@@ -2,6 +2,7 @@ package com.tappyai.app.reviews.data
 
 import com.tappyai.core.network.NetworkResult
 import com.tappyai.core.network.safeApiCall
+import com.tappyai.app.reviews.video.safeApiCallKeepingErrorCode
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -133,9 +134,11 @@ class RealReviewsRepository @Inject constructor(
         photos: List<String>?,
         link: LinkAttachment?,
         video: UploadedVideo?,
-    ): NetworkResult<ReviewModeration?> = safeApiCall {
+        videoAssetId: String?,
+    ): NetworkResult<ReviewModeration?> = safeApiCallKeepingErrorCode(keep = videoAssetId != null) {
         api.createReview(
             CreateReviewRequestDto(
+                videoAssetId = videoAssetId,
                 placeId = placeId,
                 placeName = placeName,
                 body = body,
@@ -145,7 +148,7 @@ class RealReviewsRepository @Inject constructor(
                 // media_url + thumbnail + source_type 'upload' + duration; link → 'video' +
                 // media_url = source_url + source_type/source_url + thumbnail.
                 contentType = when {
-                    video != null || link != null -> "video"
+                    video != null || link != null || videoAssetId != null -> "video"
                     !photos.isNullOrEmpty() -> "photo"
                     else -> null
                 },

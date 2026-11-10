@@ -30,6 +30,10 @@ import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Download
+import com.tappyai.app.reviews.video.ExploreVideoDownloadDialog
+import com.tappyai.app.reviews.video.VideoGallerySaver
+import com.tappyai.app.reviews.video.videoAssetIdFromManifestUrl
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MoreHoriz
@@ -199,9 +203,14 @@ fun ReviewCard(
         // full-bleed video. The rail hugs the right edge and ends above the dock; the creator
         // block sits bottom-left at the same baseline; the content block (place pill, title,
         // description) sits above the creator block, left, mid-lower screen.
+        // Explore video: the author can download their own processed clip (MP4 with the text and a watermark) into the gallery.
+        val exploreAssetId = remember(review.mediaUrl) { videoAssetIdFromManifestUrl(review.mediaUrl) }
+        var downloadOpen by remember(review.id) { mutableStateOf(false) }
+        if (downloadOpen && exploreAssetId != null) ExploreVideoDownloadDialog(exploreAssetId, onDismiss = { downloadOpen = false })
         ReviewActionRail(
             review = review,
             isMe = isMe,
+            onDownload = if (isMe && exploreAssetId != null && VideoGallerySaver.isSupported()) ({ downloadOpen = true }) else null,
             onAvatarClick = onAvatarClick,
             onFollow = onFollow,
             onLike = onLike,
@@ -384,6 +393,7 @@ private fun ReviewVideoPlaceholder(thumbnail: String?) {
 private fun ReviewActionRail(
     review: Review,
     isMe: Boolean,
+    onDownload: (() -> Unit)?,
     onAvatarClick: () -> Unit,
     onFollow: (() -> Unit)?,
     onLike: () -> Unit,
@@ -442,6 +452,7 @@ private fun ReviewActionRail(
         RailMore(
             savedByMe = review.savedByMe,
             isMe = isMe,
+            onDownload = onDownload,
             onSave = onSave,
             onDelete = onDelete,
             onHide = onHide,
@@ -581,6 +592,7 @@ private fun RailAction(
 private fun RailMore(
     savedByMe: Boolean,
     isMe: Boolean,
+    onDownload: (() -> Unit)?,
     onSave: () -> Unit,
     onDelete: () -> Unit,
     onHide: () -> Unit,
@@ -601,6 +613,13 @@ private fun RailMore(
                 leadingIcon = { Icon(if (savedByMe) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, contentDescription = null, tint = if (savedByMe) SaveAmber else Color.Unspecified) },
                 onClick = { expanded = false; onSave() },
             )
+            if (isMe && onDownload != null) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.explore_video_dl_action)) },
+                    leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null) },
+                    onClick = { expanded = false; onDownload() },
+                )
+            }
             if (isMe) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.reviews_overflow_hide_post)) },

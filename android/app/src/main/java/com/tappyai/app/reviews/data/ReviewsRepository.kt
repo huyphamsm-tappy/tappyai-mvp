@@ -118,6 +118,12 @@ interface ReviewsRepository {
         /** An uploaded clip (web: content_type 'video', media_url, thumbnail, source_type 'upload'). */
         video: UploadedVideo? = null,
         /**
+         * An Explore-video asset (the new transcode pipeline) that is `ready`: the server owns the media URL/type/length.
+         * When set, a failed result's [com.tappyai.core.network.NetworkError.Http.message] carries the server's `error`
+         * code (`video_not_ready`, `video_in_use`, …) so the composer can say exactly why.
+         */
+        videoAssetId: String? = null,
+        /**
          * 🚨 Success is NOT the same as published. The returned [ReviewModeration] is the safety
          * gate's outcome for this post: null when the gate is inactive, `PUBLISHED` when it went
          * live, and `RESTRICTED` with the author-facing wording when it did not. A caller that

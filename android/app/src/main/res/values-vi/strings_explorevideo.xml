@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Explore video: trạng thái -->
+    <string name="explore_video_phase_processing">Đang xử lý</string>
+    <string name="explore_video_phase_pending_review">Đang chờ duyệt</string>
+    <string name="explore_video_phase_ready">Sẵn sàng đăng</string>
+    <string name="explore_video_phase_published">Đã đăng</string>
+    <string name="explore_video_phase_rejected">Video này chưa thể đăng. Bạn có thể chọn một video khác.</string>
+    <string name="explore_video_sending">Đang gửi video… %1$d%%</string>
+    <string name="explore_video_timeout">Video vẫn đang được xử lý. Bạn quay lại sau ít phút nhé.</string>
+    <string name="explore_video_retry">Thử lại</string>
+
+    <!-- Lỗi tải lên -->
+    <string name="explore_video_err_too_large">Video quá lớn. Vui lòng chọn video tối đa 150MB.</string>
+    <string name="explore_video_err_unsupported">Video này chưa đúng định dạng. Bạn quay hoặc xuất lại thành MP4 hoặc MOV rồi thử lại nhé.</string>
+    <string name="explore_video_err_age">Bạn cần xác nhận đủ 18 tuổi để đăng video.</string>
+    <string name="explore_video_err_consent_declined">Bạn chưa đồng ý điều kiện đăng clip nên chưa thể đăng video. Bạn vẫn xem được video của mọi người.</string>
+    <string name="explore_video_err_ai_consent">Tài khoản của bạn đang tắt xử lý bằng AI nên chưa thể đăng video. Bạn có thể bật lại trong phần Quyền riêng tư.</string>
+    <string name="explore_video_err_session">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</string>
+    <string name="explore_video_err_asset_failed">Video này bị lỗi khi xử lý. Vui lòng thử lại.</string>
+    <string name="explore_video_err_rate_limited">Bạn thao tác hơi nhanh. Vui lòng thử lại sau ít phút.</string>
+    <string name="explore_video_err_unavailable">Tính năng đăng video tạm thời chưa dùng được. Vui lòng thử lại sau.</string>
+    <string name="explore_video_err_server">Máy chủ đang bận. Vui lòng thử lại.</string>
+    <string name="explore_video_err_network">Mất kết nối mạng. Kiểm tra mạng rồi thử lại nhé.</string>
+    <string name="explore_video_err_put_failed">Không gửi được video lên. Vui lòng thử lại.</string>
+    <string name="explore_video_err_incomplete">Video chưa gửi lên đủ. Vui lòng thử lại.</string>
+    <string name="explore_video_err_unreadable">Không đọc được video này. Hãy chọn một video khác.</string>
+    <string name="explore_video_err_too_long">Video quá dài. Vui lòng chọn video tối đa 5 phút 5 giây.</string>
+    <string name="explore_video_err_metadata">Video còn chứa thông tin vị trí hoặc thiết bị. Hãy xuất lại video rồi thử lại.</string>
+    <string name="explore_video_err_not_found">Không tìm thấy video. Vui lòng thử lại.</string>
+    <string name="explore_video_err_generic">Lỗi tải video. Vui lòng thử lại.</string>
+
+    <!-- Đồng ý điều kiện đăng clip -->
+    <string name="explore_video_consent_title">Điều kiện đăng clip</string>
+    <string name="explore_video_consent_body">Để kiểm duyệt, khung hình, lời nói và chữ bạn thêm vào clip sẽ được gửi tới nhà cung cấp AI của TappyAI, chỉ để kiểm tra nội dung phù hợp. Nếu không đồng ý, bạn vẫn xem được video nhưng không đăng được clip.</string>
+    <string name="explore_video_consent_accept">Đồng ý</string>
+    <string name="explore_video_consent_decline">Không đồng ý</string>
+
+    <!-- Đăng bài -->
+    <string name="explore_video_pub_err_not_found">Không tìm thấy video này. Hãy chọn lại video.</string>
+    <string name="explore_video_pub_err_not_ready">Video chưa sẵn sàng để đăng. Vui lòng đợi xử lý xong.</string>
+    <string name="explore_video_pub_err_in_use">Video này đã được dùng cho một bài đăng khác.</string>
+    <string name="explore_video_pub_err_promoting">Video đang được hoàn tất. Vui lòng thử đăng lại sau ít phút.</string>
+    <string name="explore_video_pub_err_unavailable">Tính năng đăng video tạm thời chưa dùng được. Vui lòng thử lại sau.</string>
+
+    <!-- Phát -->
+    <string name="explore_video_playback_unavailable">Video này hiện không xem được</string>
+    <string name="explore_video_playback_failed">Không phát được video. Vuốt để xem clip khác.</string>
+
+    <!-- Chữ trên video -->
+    <string name="explore_video_overlay_open">Thêm chữ</string>
+    <string name="explore_video_overlay_title">Chữ trên video</string>
+    <string name="explore_video_overlay_add">Thêm chữ</string>
+    <string name="explore_video_overlay_delete">Xoá lớp chữ</string>
+    <string name="explore_video_overlay_save">Lưu</string>
+    <string name="explore_video_overlay_close">Đóng</string>
+    <string name="explore_video_overlay_saved">Đã lưu chữ</string>
+    <string name="explore_video_overlay_text_hint">Nhập chữ</string>
+    <string name="explore_video_overlay_bold">Chữ đậm</string>
+    <string name="explore_video_overlay_background">Nền</string>
+    <string name="explore_video_overlay_outline">Viền</string>
+    <string name="explore_video_overlay_shadow">Đổ bóng</string>
+    <string name="explore_video_overlay_color">Màu chữ</string>
+    <string name="explore_video_overlay_align_left">Trái</string>
+    <string name="explore_video_overlay_align_center">Giữa</string>
+    <string name="explore_video_overlay_align_right">Phải</string>
+    <string name="explore_video_overlay_time">Hiện từ %1$s đến %2$s</string>
+    <string name="explore_video_overlay_hint">Kéo để di chuyển, chụm hai ngón để đổi cỡ và xoay.</string>
+    <string name="explore_video_overlay_max">Tối đa 10 lớp chữ.</string>
+    <string name="explore_video_overlay_load_failed">Không tải được chữ đã lưu.</string>
+    <string name="explore_video_overlay_save_failed">Không lưu được chữ. Vui lòng thử lại.</string>
+    <string name="explore_video_overlay_invalid">Chữ chưa hợp lệ (quá dài, trống hoặc có ký tự không dùng được).</string>
+    <string name="explore_video_overlay_too_large">Phần chữ quá lớn, hãy bớt một vài lớp.</string>
+    <string name="explore_video_overlay_deleted">Video này đã bị xoá.</string>
+    <string name="explore_video_overlay_unsupported_chars">Một số ký tự (%1$s) không có trong phông chữ nên bản tải về sẽ không tạo được.</string>
+    <string name="explore_video_overlay_conflict_title">Chữ đã được lưu ở nơi khác</string>
+    <string name="explore_video_overlay_conflict_body">Phần chữ của video này vừa được lưu từ một thiết bị khác. Bạn muốn tải bản mới (bỏ thay đổi của bạn) hay ghi đè bằng bản của bạn?</string>
+    <string name="explore_video_overlay_conflict_reload">Tải bản mới</string>
+    <string name="explore_video_overlay_conflict_overwrite">Ghi đè</string>
+
+    <!-- Tải video về -->
+    <string name="explore_video_dl_action">Tải video về</string>
+    <string name="explore_video_dl_title">Tải video về máy</string>
+    <string name="explore_video_dl_rendering">Đang tạo video có chữ và logo…</string>
+    <string name="explore_video_dl_receiving">Đang tải về… %1$d%%</string>
+    <string name="explore_video_dl_finished">Đã lưu vào thư viện (Movies/TappyAI).</string>
+    <string name="explore_video_dl_close">Đóng</string>
+    <string name="explore_video_dl_err_not_ready">Video chưa sẵn sàng để tải về.</string>
+    <string name="explore_video_dl_err_overlay_invalid">Phần chữ chưa hợp lệ nên chưa tạo được bản tải về.</string>
+    <string name="explore_video_dl_err_glyph">Có ký tự không dùng được trong chữ trên video nên chưa tạo được bản tải về. Hãy sửa chữ rồi thử lại.</string>
+    <string name="explore_video_dl_err_unavailable">Chưa tải được lúc này. Vui lòng thử lại sau.</string>
+    <string name="explore_video_dl_err_not_found">Không tìm thấy video.</string>
+    <string name="explore_video_dl_err_save">Không lưu được vào thư viện.</string>
+    <string name="explore_video_dl_err_render">Không tạo được bản tải về. Vui lòng thử lại.</string>
+</resources>

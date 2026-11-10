@@ -1,0 +1,95 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Explore video: status -->
+    <string name="explore_video_phase_processing">Processing</string>
+    <string name="explore_video_phase_pending_review">Waiting for review</string>
+    <string name="explore_video_phase_ready">Ready to post</string>
+    <string name="explore_video_phase_published">Posted</string>
+    <string name="explore_video_phase_rejected">This video can\'t be posted. You can choose another one.</string>
+    <string name="explore_video_sending">Sending video… %1$d%%</string>
+    <string name="explore_video_timeout">The video is still being processed. Please check back in a few minutes.</string>
+    <string name="explore_video_retry">Try again</string>
+
+    <!-- Upload errors -->
+    <string name="explore_video_err_too_large">Video is too large. Please choose a video up to 150MB.</string>
+    <string name="explore_video_err_unsupported">This video format isn\'t supported. Please record or export it as MP4 or MOV and try again.</string>
+    <string name="explore_video_err_age">You need to confirm you are 18 or older to post videos.</string>
+    <string name="explore_video_err_consent_declined">You haven\'t agreed to the clip conditions, so you can\'t post a video. You can still watch everyone\'s videos.</string>
+    <string name="explore_video_err_ai_consent">AI processing is turned off for your account, so you can\'t post videos. You can turn it back on in Privacy.</string>
+    <string name="explore_video_err_session">Your session has expired. Please sign in again.</string>
+    <string name="explore_video_err_asset_failed">This video failed while processing. Please try again.</string>
+    <string name="explore_video_err_rate_limited">You\'re going a bit fast. Please try again in a few minutes.</string>
+    <string name="explore_video_err_unavailable">Video posting is temporarily unavailable. Please try again later.</string>
+    <string name="explore_video_err_server">The server is busy. Please try again.</string>
+    <string name="explore_video_err_network">No connection. Check your network and try again.</string>
+    <string name="explore_video_err_put_failed">The video couldn\'t be sent. Please try again.</string>
+    <string name="explore_video_err_incomplete">The video wasn\'t fully sent. Please try again.</string>
+    <string name="explore_video_err_unreadable">This video can\'t be read. Please choose another one.</string>
+    <string name="explore_video_err_too_long">Video is too long. Please choose a video up to 5 minutes 5 seconds.</string>
+    <string name="explore_video_err_metadata">The video still carries location or device information. Please export it again and retry.</string>
+    <string name="explore_video_err_not_found">Video not found. Please try again.</string>
+    <string name="explore_video_err_generic">Video upload failed. Please try again.</string>
+
+    <!-- Clip conditions consent -->
+    <string name="explore_video_consent_title">Clip posting conditions</string>
+    <string name="explore_video_consent_body">To review clips, the frames, speech and text you add are sent to TappyAI\'s AI provider, only to check that the content is suitable. If you don\'t agree you can still watch videos, but you can\'t post clips.</string>
+    <string name="explore_video_consent_accept">Agree</string>
+    <string name="explore_video_consent_decline">Don\'t agree</string>
+
+    <!-- Posting -->
+    <string name="explore_video_pub_err_not_found">This video wasn\'t found. Please choose it again.</string>
+    <string name="explore_video_pub_err_not_ready">The video isn\'t ready to post yet. Please wait until processing finishes.</string>
+    <string name="explore_video_pub_err_in_use">This video is already used by another post.</string>
+    <string name="explore_video_pub_err_promoting">The video is being finalised. Please try posting again in a few minutes.</string>
+    <string name="explore_video_pub_err_unavailable">Video posting is temporarily unavailable. Please try again later.</string>
+
+    <!-- Playback -->
+    <string name="explore_video_playback_unavailable">This video isn\'t available right now</string>
+    <string name="explore_video_playback_failed">Couldn\'t play the video. Swipe to watch another clip.</string>
+
+    <!-- Text on video -->
+    <string name="explore_video_overlay_open">Add text</string>
+    <string name="explore_video_overlay_title">Text on video</string>
+    <string name="explore_video_overlay_add">Add text</string>
+    <string name="explore_video_overlay_delete">Delete text layer</string>
+    <string name="explore_video_overlay_save">Save</string>
+    <string name="explore_video_overlay_close">Close</string>
+    <string name="explore_video_overlay_saved">Text saved</string>
+    <string name="explore_video_overlay_text_hint">Type text</string>
+    <string name="explore_video_overlay_bold">Bold</string>
+    <string name="explore_video_overlay_background">Background</string>
+    <string name="explore_video_overlay_outline">Outline</string>
+    <string name="explore_video_overlay_shadow">Shadow</string>
+    <string name="explore_video_overlay_color">Text colour</string>
+    <string name="explore_video_overlay_align_left">Left</string>
+    <string name="explore_video_overlay_align_center">Centre</string>
+    <string name="explore_video_overlay_align_right">Right</string>
+    <string name="explore_video_overlay_time">Shown from %1$s to %2$s</string>
+    <string name="explore_video_overlay_hint">Drag to move, pinch to resize and rotate.</string>
+    <string name="explore_video_overlay_max">Up to 10 text layers.</string>
+    <string name="explore_video_overlay_load_failed">Couldn\'t load the saved text.</string>
+    <string name="explore_video_overlay_save_failed">Couldn\'t save the text. Please try again.</string>
+    <string name="explore_video_overlay_invalid">The text isn\'t valid (too long, empty or contains characters that can\'t be used).</string>
+    <string name="explore_video_overlay_too_large">The text is too large; remove a few layers.</string>
+    <string name="explore_video_overlay_deleted">This video was deleted.</string>
+    <string name="explore_video_overlay_unsupported_chars">Some characters (%1$s) are not in the font, so the downloaded copy can\'t be created.</string>
+    <string name="explore_video_overlay_conflict_title">Text was saved elsewhere</string>
+    <string name="explore_video_overlay_conflict_body">This video\'s text was just saved from another device. Load the new version (discarding your changes) or overwrite it with yours?</string>
+    <string name="explore_video_overlay_conflict_reload">Load new version</string>
+    <string name="explore_video_overlay_conflict_overwrite">Overwrite</string>
+
+    <!-- Download -->
+    <string name="explore_video_dl_action">Download video</string>
+    <string name="explore_video_dl_title">Download to your phone</string>
+    <string name="explore_video_dl_rendering">Creating the video with text and logo…</string>
+    <string name="explore_video_dl_receiving">Downloading… %1$d%%</string>
+    <string name="explore_video_dl_finished">Saved to your gallery (Movies/TappyAI).</string>
+    <string name="explore_video_dl_close">Close</string>
+    <string name="explore_video_dl_err_not_ready">The video isn\'t ready to download yet.</string>
+    <string name="explore_video_dl_err_overlay_invalid">The text isn\'t valid, so the download couldn\'t be created.</string>
+    <string name="explore_video_dl_err_glyph">Some characters in the text can\'t be drawn, so the download couldn\'t be created. Edit the text and try again.</string>
+    <string name="explore_video_dl_err_unavailable">Can\'t download right now. Please try again later.</string>
+    <string name="explore_video_dl_err_not_found">Video not found.</string>
+    <string name="explore_video_dl_err_save">Couldn\'t save to your gallery.</string>
+    <string name="explore_video_dl_err_render">Couldn\'t create the download. Please try again.</string>
+</resources>

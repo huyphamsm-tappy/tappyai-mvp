@@ -274,6 +274,8 @@ data class CreateReviewRequestDto(
     val thumbnail: String? = null,
     /** An uploaded clip's length (web `payload.duration`), for its original-sound record. */
     val duration: Double? = null,
+    /** Explore video pipeline: the id of a `ready` video (camelCase, like the web sends it). Null → omitted from the wire. */
+    val videoAssetId: String? = null,
 )
 
 /** GET /api/explore/oembed?url=… — server-side thumbnail/title proxy for TikTok/Facebook links

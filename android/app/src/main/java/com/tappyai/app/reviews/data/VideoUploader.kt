@@ -75,7 +75,8 @@ class VideoUploader @Inject constructor(
         url
     }
 
-    private class ProgressBody(private val file: File, private val type: MediaType, private val onProgress: (Int) -> Unit) : RequestBody() {
+    /** Also used by the Explore-video upload (same streamed PUT, same progress). */
+    internal class ProgressBody(private val file: File, private val type: MediaType, private val onProgress: (Int) -> Unit) : RequestBody() {
         override fun contentType() = type
         override fun contentLength() = file.length()
         override fun writeTo(sink: BufferedSink) {

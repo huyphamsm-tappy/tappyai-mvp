@@ -34,6 +34,23 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.compose.material3.Text
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.ui.res.stringResource
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.hls.HlsMediaSource
+import com.tappyai.app.R
+import com.tappyai.app.reviews.video.ExploreVideoEntryPoint
+import com.tappyai.app.reviews.video.PlaybackAccess
+import com.tappyai.app.reviews.video.isHlsUrl
+import com.tappyai.app.reviews.video.overlay.OverlayCanvas
+import com.tappyai.app.reviews.video.overlay.OverlayDoc
+import com.tappyai.app.reviews.video.playbackAccessFor
+import com.tappyai.app.reviews.video.playbackRequestProperties
+import com.tappyai.app.reviews.video.refreshDelayMs
+import com.tappyai.app.reviews.video.videoAssetIdFromManifestUrl
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.delay
 import com.tappyai.app.reviews.data.ReviewSourceType
 import com.tappyai.core.designsystem.component.TappyImage
 
@@ -63,8 +80,88 @@ internal fun ReviewFeedVideo(
         ReviewSourceType.YouTube -> ReviewYouTubeSurface(mediaUrl, thumbnail, active, modifier)
         ReviewSourceType.TikTok, ReviewSourceType.Facebook ->
             ReviewExternalClipPreview(thumbnail, sourceUrl, modifier)
-        else -> ReviewUploadVideoSurface(mediaUrl, thumbnail, active, audioUnlocked, paused, onDuration, modifier)
+        // Explore video (server-side transcode): an `.m3u8` manifest plays through the HLS path; every older MP4 clip is untouched.
+        else -> if (isHlsUrl(mediaUrl)) {
+            ReviewHlsVideoSurface(mediaUrl, thumbnail, active, audioUnlocked, paused, onDuration, modifier)
+        } else {
+            ReviewUploadVideoSurface(mediaUrl, thumbnail, active, audioUnlocked, paused, onDuration, modifier)
+        }
     }
+}
+
+/**
+ * Explore-video playback (contract §5): `POST /api/video/playback/{assetId}` {"client":"native"} gives a signed CDN cookie that
+ * must ride on EVERY manifest/playlist/segment request (the data source's default request properties); it is renewed at ~80 %
+ * of its TTL while the page is active. 404 means "do not play" (poster + a short note, nothing else); the answer's `overlay`
+ * doc, when it validates, is drawn over the picture with the same geometry the editor uses.
+ */
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
+@Composable
+private fun ReviewHlsVideoSurface(
+    url: String,
+    thumbnail: String?,
+    active: Boolean,
+    audioUnlocked: Boolean,
+    paused: Boolean,
+    onDuration: (Float) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val assetId = remember(url) { videoAssetIdFromManifestUrl(url) }
+    val remote = remember {
+        EntryPointAccessors.fromApplication(context.applicationContext, ExploreVideoEntryPoint::class.java).remote()
+    }
+    var access by remember(url) { mutableStateOf<PlaybackAccess>(PlaybackAccess.Loading) }
+    val httpFactory = remember(url) { DefaultHttpDataSource.Factory() }
+
+    // Ask while this page is the active one; renew at 80 % of the TTL. Leaving the page cancels the loop.
+    LaunchedEffect(assetId, active) {
+        if (!active) return@LaunchedEffect
+        if (assetId == null) { access = PlaybackAccess.NotAvailable; return@LaunchedEffect }
+        while (true) {
+            val next = try {
+                playbackAccessFor(remote.playback(assetId))
+            } catch (e: java.io.IOException) {
+                PlaybackAccess.Failed
+            }
+            when (next) {
+                is PlaybackAccess.Granted -> {
+                    httpFactory.setDefaultRequestProperties(playbackRequestProperties(next.grant))
+                    access = next
+                    delay(refreshDelayMs(next.grant.ttlSeconds))
+                }
+                is PlaybackAccess.NotAvailable -> { access = next; return@LaunchedEffect }
+                else -> {
+                    // A failed renewal must not kill a stream that is playing: keep the old grant and try again shortly.
+                    if (access !is PlaybackAccess.Granted) { access = next; return@LaunchedEffect }
+                    delay(10_000)
+                }
+            }
+        }
+    }
+
+    val granted = access as? PlaybackAccess.Granted
+    if (granted == null) {
+        Box(modifier = modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            if (thumbnail != null) TappyImage(url = thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            when (access) {
+                is PlaybackAccess.NotAvailable -> Text(stringResource(R.string.explore_video_playback_unavailable), color = Color.White)
+                is PlaybackAccess.Failed -> Text(stringResource(R.string.explore_video_playback_failed), color = Color.White)
+                else -> Unit
+            }
+        }
+        return
+    }
+    val manifestUrl = granted.grant.manifestUrl
+    val player = remember(manifestUrl) {
+        ExoPlayer.Builder(context).build().apply {
+            repeatMode = Player.REPEAT_MODE_ONE
+            volume = 1f
+            setMediaSource(HlsMediaSource.Factory(httpFactory).createMediaSource(MediaItem.fromUri(manifestUrl)))
+            prepare()
+        }
+    }
+    ReviewExoSurface(player, thumbnail, active, audioUnlocked, paused, onDuration, granted.grant.overlay, modifier)
 }
 
 /**
@@ -89,6 +186,34 @@ private fun ReviewUploadVideoSurface(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val player = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            repeatMode = Player.REPEAT_MODE_ONE
+            volume = 1f
+            setMediaItem(MediaItem.fromUri(url))
+            prepare()
+        }
+    }
+    ReviewExoSurface(player, thumbnail, active, audioUnlocked, paused, onDuration, null, modifier)
+}
+
+/**
+ * The shared rendering of a prepared [player] (MP4 and HLS alike): poster until the first frame, centre-cropped TextureView,
+ * play/pause and volume from the feed flags, duration report, and — when [overlay] is given — the text layers drawn over the
+ * frame at the player's current position.
+ */
+@Composable
+private fun ReviewExoSurface(
+    player: ExoPlayer,
+    thumbnail: String?,
+    active: Boolean,
+    audioUnlocked: Boolean,
+    paused: Boolean,
+    onDuration: (Float) -> Unit,
+    overlay: OverlayDoc?,
+    modifier: Modifier = Modifier,
+) {
+    val url = player
     // U08 — the poster frame, shown until ExoPlayer produces its first frame.
     //
     // This surface used to render the TextureView alone. A TextureView has nothing in it until the
@@ -105,14 +230,6 @@ private fun ReviewUploadVideoSurface(
     // a 9:16 clip fills the full-bleed page edge to edge instead of being distorted (reference
     // design 2026-09-13: the video is the canvas).
     var videoSize by remember(url) { mutableStateOf<VideoSize?>(null) }
-    val player = remember(url) {
-        ExoPlayer.Builder(context).build().apply {
-            repeatMode = Player.REPEAT_MODE_ONE
-            volume = 1f
-            setMediaItem(MediaItem.fromUri(url))
-            prepare()
-        }
-    }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -168,6 +285,20 @@ private fun ReviewUploadVideoSurface(
             update = { view -> view.applyCenterCrop(videoSize) },
             modifier = Modifier.fillMaxSize(),
         )
+        // Explore video text: the same normalised geometry as the editor, over the centre-cropped picture. The text is the
+        // validated `overlay.doc` of the playback answer; an invalid doc never reaches here (no text, the video still plays).
+        val vs = videoSize
+        if (overlay != null && vs != null && vs.width > 0 && vs.height > 0) {
+            var positionMs by remember(player) { mutableLongStateOf(0L) }
+            LaunchedEffect(player, active) {
+                while (active) {
+                    positionMs = player.currentPosition
+                    delay(100)
+                }
+            }
+            val pixelAspect = vs.pixelWidthHeightRatio.takeIf { it > 0f } ?: 1f
+            OverlayCanvas(overlay, positionMs, (vs.width * pixelAspect).toInt(), vs.height, crop = true, modifier = Modifier.fillMaxSize())
+        }
     }
 }
 

@@ -854,6 +854,46 @@ internal fun ReviewComposerHost(
         }
     }
 
+    // Explore video: polling the picked clip's status stops whenever the screen leaves the foreground and resumes on return.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.startPolling()
+                Lifecycle.Event.ON_STOP -> viewModel.stopPolling()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer); viewModel.stopPolling() }
+    }
+    var showOverlayEditor by rememberSaveable { mutableStateOf(false) }
+    val explore = uiState.explore
+    if (explore.needsConsent) {
+        // Clip-conditions gate (403 video_consent_required). Declining records nothing and posts nothing.
+        TappyDialog(
+            title = stringResource(R.string.explore_video_consent_title),
+            message = stringResource(R.string.explore_video_consent_body),
+            confirmText = stringResource(R.string.explore_video_consent_accept),
+            onConfirm = viewModel::onVideoConsentAccepted,
+            onDismiss = viewModel::onVideoConsentDeclined,
+            dismissText = stringResource(R.string.explore_video_consent_decline),
+        )
+    }
+    if (showOverlayEditor && explore.assetId != null) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showOverlayEditor = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            OverlayEditorHost(
+                assetId = explore.assetId,
+                posterUri = uiState.videoPreview,
+                durationMs = explore.durationMs ?: 0L,
+                onClose = { showOverlayEditor = false },
+            )
+        }
+    }
+
     heldNotice?.let { notice ->
         TappyDialog(
             // Server text, rendered verbatim and already in the app's language. Nothing here
@@ -915,7 +955,16 @@ internal fun ReviewComposerHost(
         videoProgress = uiState.videoProgress,
         onPickVideo = { pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
         onRemoveVideo = viewModel::onRemoveVideo,
+        explore = explore,
+        onRetryExplore = viewModel::onRetryExploreUpload,
+        onOpenOverlayEditor = { showOverlayEditor = true },
     )
+}
+
+/** The editor inside its full-screen dialog (the dialog has its own window, so it paints its own background). */
+@Composable
+private fun OverlayEditorHost(assetId: String, posterUri: String?, durationMs: Long, onClose: () -> Unit) {
+    com.tappyai.app.reviews.video.overlay.OverlayEditorScreen(assetId = assetId, posterUri = posterUri, durationMs = durationMs, onClose = onClose)
 }
 
 @Composable

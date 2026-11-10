@@ -496,6 +496,7 @@ dependencies {
     // Real audio playback for the Music feature — the AudioPlayer seam's ExoPlayer implementation.
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.common)
+    implementation(libs.media3.exoplayer.hls)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

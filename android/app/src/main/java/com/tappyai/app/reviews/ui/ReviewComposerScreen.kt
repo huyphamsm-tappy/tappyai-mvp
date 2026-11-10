@@ -106,21 +106,27 @@ fun ReviewComposerScreen(
     videoProgress: Int = 0,
     onPickVideo: () -> Unit = {},
     onRemoveVideo: () -> Unit = {},
+    /** Explore-video pipeline state of the picked clip (processing / waiting for review / ready / refused). */
+    explore: ExploreVideoUi = ExploreVideoUi(),
+    onRetryExplore: () -> Unit = {},
+    onOpenOverlayEditor: () -> Unit = {},
 ) {
     // A valid pasted link, an uploaded clip or photos are postable on their own (no body needed),
     // matching the web + backend rule that a review needs body OR media.
     val hasValidLink = linkSourceType != null && linkUrl.isNotBlank()
     val hasMedia = when (mediaMode) {
         ComposerMediaMode.Photo -> photoUrls.isNotEmpty()
-        ComposerMediaMode.Video -> hasVideo
+        ComposerMediaMode.Video -> hasVideo || explore.canPost
         ComposerMediaMode.Link -> hasValidLink
     }
+    // A clip that is still being processed (or waiting for review) cannot be posted yet: the Post button stays off.
+    val exploreBlocksPost = mediaMode == ComposerMediaMode.Video && explore.active && !explore.canPost
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(ComposerBackground),
     ) {
-        ComposerHeader(onBack = onBack, onPost = onPost, canPost = (body.isNotBlank() || hasMedia) && !isUploadingVideo && !isUploadingPhoto)
+        ComposerHeader(onBack = onBack, onPost = onPost, canPost = (body.isNotBlank() || hasMedia) && !isUploadingVideo && !isUploadingPhoto && !exploreBlocksPost)
         HorizontalDivider(color = ComposerDivider, thickness = 0.5.dp)
 
         Column(
@@ -143,6 +149,9 @@ fun ReviewComposerScreen(
                     progress = videoProgress,
                     onPick = onPickVideo,
                     onRemove = onRemoveVideo,
+                    explore = explore,
+                    onRetryExplore = onRetryExplore,
+                    onOpenOverlayEditor = onOpenOverlayEditor,
                 )
                 ComposerMediaMode.Photo -> ComposerPhotoSection(
                     photoUrls = photoUrls,
@@ -620,7 +629,17 @@ private fun ComposerFilledPreview() {
  * poster while it uploads with a progress line, "Video đã tải lên" when the server confirmed it.
  */
 @Composable
-private fun ComposerVideoSection(preview: String?, uploaded: Boolean, isUploading: Boolean, progress: Int, onPick: () -> Unit, onRemove: () -> Unit) {
+private fun ComposerVideoSection(
+    preview: String?,
+    uploaded: Boolean,
+    isUploading: Boolean,
+    progress: Int,
+    onPick: () -> Unit,
+    onRemove: () -> Unit,
+    explore: ExploreVideoUi = ExploreVideoUi(),
+    onRetryExplore: () -> Unit = {},
+    onOpenOverlayEditor: () -> Unit = {},
+) {
     Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
         Box(
             modifier = Modifier
@@ -643,6 +662,9 @@ private fun ComposerVideoSection(preview: String?, uploaded: Boolean, isUploadin
         }
         Text(stringResource(R.string.reviews_composer_video_hint), color = androidx.compose.ui.graphics.Color(0xFF9CA3AF), fontSize = 12.sp)
         when {
+            explore.failure != null -> ExploreFailureRow(explore.failure, onRetryExplore, onPick)
+            explore.active -> ExploreStatusRow(explore, onRemove, onOpenOverlayEditor, onRetryExplore)
+            isUploading && explore.durationMs != null -> Text(stringResource(R.string.explore_video_sending, progress), color = androidx.compose.ui.graphics.Color(0xFF93C5FD), fontSize = 13.sp)
             isUploading -> Text(stringResource(R.string.reviews_composer_video_uploading) + " " + progress + "%", color = androidx.compose.ui.graphics.Color(0xFF93C5FD), fontSize = 13.sp)
             uploaded -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.reviews_composer_video_uploaded), color = androidx.compose.ui.graphics.Color(0xFF6EE7B7), fontSize = 13.sp, modifier = Modifier.weight(1f))
