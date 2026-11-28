@@ -1,0 +1,83 @@
+package com.tappyai.app.consent
+
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
+
+// ── AI data consent (web `src/lib/ai/consent/aiDataConsent.ts`, `POST /api/ai-consent`; iOS `AIDataConsent`) ──────────────
+//
+// The server refuses an account's AI request with 403 `{"error":"ai_consent_required"}` (chat, translate, Messenger photos,
+// clip upload) when the account used the iOS app and has not agreed to the CURRENT disclosure (or refused / withdrew).
+// An account with no such record is not gated. There is no GET: the server never tells a client its state, so the app keeps
+// the person's last answer on the device (for the Settings row) and the server's 403 stays the only authority.
+//
+// Rules this file keeps:
+//  - the version is the web's `AI_DATA_CONSENT_VERSION` (and iOS `AIDataConsent.currentVersion`): a different number is a 400;
+//  - the app never sends the "asked" heartbeat (`granted: null`): that is iOS use only and would gate a web-only account.
+
+/** Same number as web `AI_DATA_CONSENT_VERSION` = iOS `AIDataConsent.currentVersion`. Bump only with them (it asks everyone again). */
+const val AI_CONSENT_VERSION = 2
+
+/** The server's `error` for the 403. */
+const val AI_CONSENT_REQUIRED = "ai_consent_required"
+
+/** 403 + `ai_consent_required`, by status AND code - never by status alone (a 403 can also be an age gate). */
+fun isAiConsentRequired(status: Int, code: String?): Boolean = status == 403 && code == AI_CONSENT_REQUIRED
+
+/** What the person answered on this device. [decision]: "agreed" | "refused" | "withdrawn" (the server's own words). */
+data class AiConsentRecord(val version: Int, val granted: Boolean, val decision: String, val decidedAtMs: Long)
+
+/** [Undecided]: nothing stored, or an answer to an older disclosure (it does not carry over - same as the server's `stale`). */
+enum class AiConsentState { Undecided, Granted, Refused, Withdrawn }
+
+fun aiConsentStateOf(record: AiConsentRecord?, version: Int = AI_CONSENT_VERSION): AiConsentState = when {
+    record == null || record.version != version -> AiConsentState.Undecided
+    record.granted -> AiConsentState.Granted
+    record.decision == DECISION_REFUSED -> AiConsentState.Refused
+    else -> AiConsentState.Withdrawn
+}
+
+const val DECISION_AGREED = "agreed"
+const val DECISION_REFUSED = "refused"
+const val DECISION_WITHDRAWN = "withdrawn"
+
+/**
+ * The body of `POST /api/ai-consent`: `{granted, version}` plus, for a "no", `decision` ("refused" when the person said no to the
+ * sheet, "withdrawn" when they took back an earlier yes - the server defaults to "withdrawn" without it). Pure, so the exact wire
+ * shape is testable.
+ */
+fun aiConsentBody(granted: Boolean, withdrawing: Boolean, version: Int = AI_CONSENT_VERSION): String =
+    if (granted) """{"granted":true,"version":$version}"""
+    else """{"granted":false,"version":$version,"decision":"${if (withdrawing) DECISION_WITHDRAWN else DECISION_REFUSED}"}"""
+
+/** The decision word to store for an answer. */
+fun decisionFor(granted: Boolean, withdrawing: Boolean): String = when {
+    granted -> DECISION_AGREED
+    withdrawing -> DECISION_WITHDRAWN
+    else -> DECISION_REFUSED
+}
+
+private val consentJson = Json { ignoreUnknownKeys = true; isLenient = true }
+
+/** The `error` field of a failed body, or null (empty / not JSON / none). Pure. */
+fun errorCodeOf(body: String?): String? {
+    if (body.isNullOrBlank()) return null
+    return try {
+        (consentJson.parseToJsonElement(body) as? JsonObject)?.get("error")?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+    } catch (_: Exception) {
+        null
+    }
+}
+
+/** Stored form of a record: `version|granted|decision|decidedAtMs`. Pure; an unreadable value is "nothing stored". */
+fun AiConsentRecord.encode(): String = "$version|$granted|$decision|$decidedAtMs"
+
+fun decodeAiConsentRecord(raw: String?): AiConsentRecord? {
+    val parts = raw?.split('|') ?: return null
+    if (parts.size != 4) return null
+    val version = parts[0].toIntOrNull() ?: return null
+    val granted = when (parts[1]) { "true" -> true; "false" -> false; else -> return null }
+    val at = parts[3].toLongOrNull() ?: return null
+    return AiConsentRecord(version, granted, parts[2], at)
+}

@@ -17,6 +17,12 @@ sealed class ChatException(message: String) : Exception(message) {
     class AgeDeclarationRequired(message: String) : ChatException(message)
     /** 403 `age_ineligible` / `age_verification_required` — the 18+ gate refused this identity (main #251). */
     class AgeGate(val code: String, message: String) : ChatException(message)
+    /**
+     * 403 `ai_consent_required` — the account has not agreed (or refused / withdrew) to send its content to the AI provider.
+     * The chat opens the consent sheet and, on "agree", sends the waiting turn again. [message] is the server's sentence (it
+     * speaks of the iPhone app); the screen shows its own words instead.
+     */
+    class AiConsentRequired(message: String) : ChatException(message)
     /** HTTP 413 — message payload too large. */
     class MessageTooLong(message: String) : ChatException(message)
     /** HTTP 502 with `error: "ai_error"` — upstream AI provider failure. */

@@ -1,6 +1,7 @@
 package com.tappyai.app.chat.data
 
 import com.tappyai.app.chat.ChatSessionId
+import com.tappyai.app.consent.isAiConsentRequired
 import android.content.Context
 import android.util.Base64
 import com.tappyai.app.R
@@ -293,6 +294,9 @@ internal fun chatErrorFor(code: Int, dto: ChatErrorDto?, strings: StringProvider
             ChatException.AgeDeclarationRequired(message)
         code == 403 && (dto?.error == "age_ineligible" || dto?.error == "age_verification_required") ->
             ChatException.AgeGate(dto.error, message)
+        // Not a sign-in request (AccountRequiredInterceptor leaves it alone): the person must answer the AI data consent.
+        isAiConsentRequired(code, dto?.error) ->
+            ChatException.AiConsentRequired(message)
         code == 413 ->
             ChatException.MessageTooLong(strings.get(R.string.chat_error_message_too_long))
         code == 502 ->

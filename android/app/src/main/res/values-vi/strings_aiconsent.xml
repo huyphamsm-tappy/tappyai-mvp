@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Đồng ý dữ liệu AI (web 403 ai_consent_required; cùng nội dung công bố với iOS aiConsent.*, phiên bản 2) -->
+    <string name="ai_consent_title">Gửi nội dung của bạn tới OpenAI?</string>
+    <string name="ai_consent_body">TappyAI dùng OpenAI (OpenAI OpCo, LLC, Hoa Kỳ) để tạo câu trả lời và phân tích nội dung. Khi bạn dùng tính năng AI, những nội dung sau được gửi tới OpenAI:\n\n• tên, thành phố, tuổi (hoặc nhóm tuổi) và giới tính, nếu bạn đã điền trong hồ sơ;\n• tin nhắn bạn gõ trong trò chuyện, kết quả tìm kiếm và địa điểm trợ lý tra cứu cho bạn, sở thích đã lưu và bộ nhớ trợ lý nhớ về bạn (mô hình AI cũng cập nhật bộ nhớ đó từ các cuộc trò chuyện);\n• vị trí của bạn: tọa độ điện thoại gửi khi bạn cho phép chia sẻ vị trí (để tìm địa điểm gần bạn), và khu vực bạn hay đến lấy từ bộ nhớ trợ lý;\n• ảnh bạn chọn để quét, văn bản bạn nhập vào Dịch hoặc Viết content, ảnh và chú thích của bài review bạn đăng (được kiểm tra an toàn trước khi đăng), và, với gợi ý cho nhóm, tên, ngân sách, sở thích ăn uống, kiêng khem và khu vực của từng thành viên đã tự đồng ý. Thành viên chưa đồng ý chỉ được tính là một người, không được mô tả. Đồng ý của bạn chỉ áp dụng cho thông tin của chính bạn.\n\nTin nhắn tự động: tin nhắn buổi sáng, tổng kết tuần và thông báo deal. Với các tin này, chúng tôi dùng sở thích, bộ nhớ AI và khu vực của bạn, chỉ khi bạn đồng ý tại đây. Nếu không đồng ý, các tin này được gửi không kèm thông tin cá nhân. Thông báo giá chỉ gửi cho người đã đồng ý: nếu chưa đồng ý, sản phẩm bạn theo dõi không được tra cứu và bạn không nhận thông báo giá.\n\nMục đích: trả lời bạn và gợi ý hoặc phân tích theo yêu cầu của bạn. Tìm kiếm và bản đồ (Google, Serper) nhận từ khóa tìm kiếm, không nhận thông tin tài khoản của bạn.\n\nOpenAI giữ dữ liệu gửi qua API tối đa 30 ngày để giám sát lạm dụng, trừ khi pháp luật yêu cầu giữ lâu hơn hoặc cần để bảo vệ dịch vụ hoặc bên thứ ba khỏi gây hại. Theo OpenAI, dữ liệu gửi qua API không được dùng để huấn luyện hoặc cải thiện mô hình, trừ khi khách hàng chủ động chọn chia sẻ. Chúng tôi không thể cam kết rằng OpenAI không giữ bản sao nào của dữ liệu của bạn. Theo Điều khoản dịch vụ và Thỏa thuận xử lý dữ liệu (DPA) của OpenAI, OpenAI phải giữ bí mật dữ liệu này, bảo vệ bằng biện pháp bảo mật, thông báo cho chúng tôi khi có vi phạm dữ liệu cá nhân không chậm trễ quá mức, và trả hoặc xóa dữ liệu theo chỉ dẫn của chúng tôi khi hợp đồng chấm dứt, trừ khi pháp luật yêu cầu giữ.\n\nBạn có thể không đồng ý: khi đó TappyAI không gửi nội dung nào trong số này tới OpenAI. Bạn có thể thu hồi đồng ý bất cứ lúc nào trong Cài đặt &gt; Chia sẻ dữ liệu với AI. Xem Chính sách quyền riêng tư để biết chi tiết.</string>
+    <string name="ai_consent_agree">Đồng ý</string>
+    <string name="ai_consent_decline">Không đồng ý</string>
+    <string name="ai_consent_saving">Đang ghi nhận…</string>
+    <string name="ai_consent_save_failed">Chưa ghi nhận được lựa chọn của bạn. Hãy thử lại.</string>
+    <string name="ai_consent_refusal">Tính năng AI đang tắt. Bật chia sẻ dữ liệu với AI trong Cài đặt &gt; Chia sẻ dữ liệu với AI để dùng. Chưa có gì được gửi đi.</string>
+    <string name="ai_consent_chat_needed">Để trả lời câu này, TappyAI cần bạn đồng ý gửi nội dung tới OpenAI. Chưa có gì được gửi đi.</string>
+    <string name="ai_consent_open_cta">Xem và quyết định</string>
+    <string name="ai_consent_retry_hint">Đã ghi nhận lựa chọn của bạn. Hãy thử lại.</string>
+    <string name="ai_consent_settings_title">Chia sẻ dữ liệu với AI</string>
+    <string name="ai_consent_settings_desc">Chia sẻ nội dung với OpenAI cho tính năng AI</string>
+    <string name="ai_consent_settings_on">Đã cho phép</string>
+    <string name="ai_consent_settings_off">Không cho phép</string>
+    <string name="ai_consent_settings_unset">Chưa hỏi</string>
+    <string name="ai_consent_withdraw_title">Ngừng chia sẻ với OpenAI?</string>
+    <string name="ai_consent_withdraw_body">Các tính năng AI cần nội dung của bạn (trả lời trò chuyện, kiểm tra ảnh, dịch) sẽ hỏi lại ý kiến của bạn. Bạn có thể bật lại bất cứ lúc nào.</string>
+    <string name="ai_consent_withdraw_confirm">Ngừng chia sẻ</string>
+    <string name="ai_consent_withdraw_cancel">Giữ nguyên</string>
+    <string name="ai_consent_withdraw_failed">Chưa cập nhật được lựa chọn của bạn. Hãy thử lại.</string>
+</resources>

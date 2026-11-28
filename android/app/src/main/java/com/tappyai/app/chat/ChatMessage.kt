@@ -12,7 +12,7 @@ import com.tappyai.core.designsystem.component.TappyChatRole
  *  web's `experimental_attachments`) — display-only here; [ChatRepository] reads and
  *  base64-encodes it at send time, it is never persisted as base64 in this model. */
 /** [DeclareAge] = a guest's 18+ gate, [VerifyAge] = an account without a date of birth; both open the 18+ screen. */
-enum class ChatErrorAction { SignIn, DeclareAge, VerifyAge }
+enum class ChatErrorAction { SignIn, DeclareAge, VerifyAge, AllowAi }
 
 data class ChatMessage(
     val id: Long,

@@ -528,6 +528,23 @@ fun ChatScreen(
                                             )
                                         }
                                     }
+                                    // 403 ai_consent_required: the consent sheet opens once on its own (like the 18+ screen) and this
+                                    // button reopens it. Agree -> the turn is sent again; "don't allow" -> nothing is sent.
+                                    ChatErrorAction.AllowAi -> {
+                                        var consentOpen by rememberSaveable(message.id) { mutableStateOf(true) }
+                                        TappyButton(
+                                            text = stringResource(R.string.ai_consent_open_cta),
+                                            onClick = { consentOpen = true },
+                                            size = TappyButtonSize.Small,
+                                            modifier = Modifier.testTag("chat-ai-consent-open"),
+                                        )
+                                        if (consentOpen) {
+                                            com.tappyai.app.consent.AiConsentDialog(onDecided = { granted ->
+                                                consentOpen = false
+                                                if (granted) viewModel.onAiConsentGranted() else viewModel.onAiConsentDeclined()
+                                            })
+                                        }
+                                    }
                                     null -> TappyButton(
                                         text = stringResource(R.string.chat_action_regenerate),
                                         onClick = viewModel::onRegenerate,

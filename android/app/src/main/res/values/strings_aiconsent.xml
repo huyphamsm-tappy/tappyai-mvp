@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- AI data consent (web 403 ai_consent_required; same disclosure as iOS aiConsent.*, version 2) -->
+    <string name="ai_consent_title">Send your content to OpenAI?</string>
+    <string name="ai_consent_body">TappyAI uses OpenAI (OpenAI OpCo, LLC, United States) to write answers and analyse content. When you use an AI feature, the following is sent to OpenAI:\n\n• your name, city, age or age group, and gender, if you set them in your profile;\n• the messages you type in the chat, the search results and places the assistant looks up for you, your saved preferences, and the assistant’s memory of you (the AI model also writes that memory from your chats);\n• your location: the coordinates your phone gives when you allow location sharing (to find places near you), and the area you usually go to, from the assistant’s memory;\n• photos you choose to scan, text you enter in Translate or Viết content, the photo and caption of a review you publish (checked for safety before it is published), and, for a group suggestion, the name, budget, food preferences, dietary restrictions and area of each group member who has agreed to this themselves. A member who has not agreed is only counted, never described. Your agreement covers only your own details.\n\nBackground messages: a morning message, a weekly recap and a deal alert. For these we use your preferences, your AI memory and your area, only if you agree here. If you don’t agree, these messages are sent without personal details. Price alerts are sent only to people who agree: without agreement, the products you watch are not searched and you get no price alert.\n\nPurpose: to answer you and to suggest or analyse what you ask for. Search and maps (Google, Serper) receive search terms, not your account details.\n\nOpenAI keeps the data it receives through its API for up to 30 days to monitor abuse, unless the law requires longer or it is needed to protect services or third parties from harm. According to OpenAI, data sent through the API is not used to train or improve its models unless the customer explicitly opts in. We cannot promise that OpenAI keeps no copy of your data. Under OpenAI’s Services Agreement and Data Processing Addendum, OpenAI must keep this data confidential, protect it with security measures, notify us of a personal data breach without undue delay, and return or delete it at our instruction when the contract ends, unless the law requires otherwise.\n\nYou can say no: then TappyAI sends none of this to OpenAI. You can withdraw your agreement at any time in Settings &gt; AI data sharing. See the Privacy Policy for details.</string>
+    <string name="ai_consent_agree">I agree</string>
+    <string name="ai_consent_decline">Don’t allow</string>
+    <string name="ai_consent_saving">Saving…</string>
+    <string name="ai_consent_save_failed">Could not record your choice. Please try again.</string>
+    <string name="ai_consent_refusal">AI features are off. Turn on AI data sharing in Settings &gt; AI data sharing to use them. Nothing was sent.</string>
+    <string name="ai_consent_chat_needed">To answer this, TappyAI needs your agreement to send your content to OpenAI. Nothing has been sent.</string>
+    <string name="ai_consent_open_cta">Review and decide</string>
+    <string name="ai_consent_retry_hint">Your choice is saved. Please try again.</string>
+    <string name="ai_consent_settings_title">AI data sharing</string>
+    <string name="ai_consent_settings_desc">Share my content with OpenAI for AI features</string>
+    <string name="ai_consent_settings_on">Allowed</string>
+    <string name="ai_consent_settings_off">Not allowed</string>
+    <string name="ai_consent_settings_unset">Not asked yet</string>
+    <string name="ai_consent_withdraw_title">Stop sharing with OpenAI?</string>
+    <string name="ai_consent_withdraw_body">AI features that need your content (chat answers, photo checks, translation) will ask for your agreement again. You can turn this back on at any time.</string>
+    <string name="ai_consent_withdraw_confirm">Stop sharing</string>
+    <string name="ai_consent_withdraw_cancel">Keep sharing</string>
+    <string name="ai_consent_withdraw_failed">Could not update your choice. Please try again.</string>
+</resources>

@@ -560,6 +560,21 @@ class ChatViewModel @Inject constructor(
         if (history.lastOrNull()?.role == TappyChatRole.User) streamAssistantReply(history)
     }
 
+    /** The AI consent sheet was agreed to (the server has recorded it): the refusal bubble goes and the waiting turn is sent again. */
+    fun onAiConsentGranted() = onAgeConfirmed()
+
+    /**
+     * The sheet was answered "Don't allow": nothing is sent. The refusal bubble says so (and keeps its "Review and decide" button),
+     * and no stream is started.
+     */
+    fun onAiConsentDeclined() {
+        _messages.update { msgs ->
+            val i = msgs.indexOfLast { it.role == TappyChatRole.Assistant }
+            if (i == -1 || !msgs[i].isError || msgs[i].errorAction != ChatErrorAction.AllowAi) msgs
+            else msgs.toMutableList().also { it[i] = msgs[i].copy(text = stringProvider.get(R.string.ai_consent_refusal)) }
+        }
+    }
+
     fun onQuickPromptSelected(prompt: String) = sendUserMessage(prompt)
 
     fun onFollowupSelected(followup: String) = sendUserMessage(followup)
@@ -869,6 +884,8 @@ class ChatViewModel @Inject constructor(
                 val action = when (e) {
                     is ChatException.AuthRequired, is ChatException.AnonLimitReached -> ChatErrorAction.SignIn
                     is ChatException.AgeDeclarationRequired -> ChatErrorAction.DeclareAge
+                    // 403 ai_consent_required: the consent sheet opens; "agree" sends this turn again, "no" sends nothing.
+                    is ChatException.AiConsentRequired -> ChatErrorAction.AllowAi
                     // A signed-in account with no date of birth: the same 18+ screen (web /age-check).
                     is ChatException.AgeGate -> if (e.code == "age_verification_required") ChatErrorAction.VerifyAge else null
                     else -> null
@@ -879,7 +896,8 @@ class ChatViewModel @Inject constructor(
                     msgs + ChatMessage(
                         id = nextId++,
                         role = TappyChatRole.Assistant,
-                        text = e.message?.takeIf { it.isNotBlank() } ?: stringProvider.get(R.string.chat_error_generic),
+                        text = if (e is ChatException.AiConsentRequired) stringProvider.get(R.string.ai_consent_chat_needed)
+                        else e.message?.takeIf { it.isNotBlank() } ?: stringProvider.get(R.string.chat_error_generic),
                         isError = true,
                         errorAction = action,
                     )

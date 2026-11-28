@@ -120,6 +120,9 @@ class AccountGateTest {
         assertTrue(b is ChatException.AuthRequired)
         assertEquals("Đăng nhập để tiếp tục", a.message)
         // a different 403 is not swallowed into a sign-in request
-        assertTrue(chatErrorFor(403, ChatErrorDto(error = "ai_consent_required", message = "x"), strings) is ChatException.ServerError)
+        // 28/11 (AI data consent): it is its own request - the consent sheet - still never a sign-in request (it was a generic ServerError)
+        val consent = chatErrorFor(403, ChatErrorDto(error = "ai_consent_required", message = "x"), strings)
+        assertTrue(consent is ChatException.AiConsentRequired)
+        assertFalse(consent is ChatException.AuthRequired)
     }
 }
