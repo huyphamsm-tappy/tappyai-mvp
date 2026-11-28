@@ -76,6 +76,8 @@
     <string name="chat_error_ai_service_down">The AI service is temporarily having issues. Please try again later.</string>
     <string name="chat_error_login_required">Sign in to keep chatting with Tappy.</string>
     <string name="chat_error_sign_in_cta">Sign in</string>
+    <string name="pres_pro_note">Use the Pro plan for smarter answers and more accurate data.</string>
+    <string name="pres_pro_note_cta">See the Pro plan</string>
     <string name="chat_age_declaration_hint">Tappy is for people 18 and over. Tell us your birth year, or confirm you are an adult.</string>
     <string name="chat_age_declaration_year_placeholder">Birth year</string>
     <string name="chat_age_declaration_confirm_year">Continue</string>

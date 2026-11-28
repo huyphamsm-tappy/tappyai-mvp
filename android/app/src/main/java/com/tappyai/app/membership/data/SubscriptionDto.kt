@@ -10,6 +10,8 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class SubscriptionDto(
     val isPro: Boolean = false,
+    /** The server's plan word ("free" for Free and for an anonymous visitor); null when the server did not say. */
+    val plan: String? = null,
     val status: String? = null,
     val currentPeriodEnd: String? = null,
     val freeDailyLimit: Int = 0,

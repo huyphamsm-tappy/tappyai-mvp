@@ -21,7 +21,11 @@ import javax.inject.Singleton
 data class ProductFlagsDto(val flags: FlagsDto = FlagsDto())
 
 @Serializable
-data class FlagsDto(val publicShare: Boolean = false)
+data class FlagsDto(
+    val publicShare: Boolean = false,
+    /** The web's `subscriptionsEnabled()`: plans are on sale. Off, there is no Pro to point to. */
+    val subscriptions: Boolean = false,
+)
 
 interface ProductFlagsApi {
     @GET("api/config")
@@ -33,9 +37,14 @@ class ProductFlagsRepository @Inject constructor(retrofit: Retrofit) {
     private val api = retrofit.create(ProductFlagsApi::class.java)
     private val _publicShare = MutableStateFlow(false)
     val publicShare: StateFlow<Boolean> = _publicShare.asStateFlow()
+    private val _subscriptions = MutableStateFlow(false)
+    val subscriptions: StateFlow<Boolean> = _subscriptions.asStateFlow()
 
     /** Re-reads the flags; a failure keeps the last known (initially closed) values. */
     suspend fun refresh() {
-        runCatching { api.getConfig() }.onSuccess { _publicShare.value = it.flags.publicShare }
+        runCatching { api.getConfig() }.onSuccess {
+            _publicShare.value = it.flags.publicShare
+            _subscriptions.value = it.flags.subscriptions
+        }
     }
 }

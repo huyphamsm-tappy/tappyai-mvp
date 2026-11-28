@@ -38,6 +38,8 @@ sealed interface HomeRoute {
      * [com.tappyai.app.reviews.ui.ReviewsRoute.MessageThread], so the one [com.tappyai.app.messaging.ThreadScreen] reads it the same way on every host.
      */
     @Serializable data class MessageThread(val threadId: String) : HomeRoute
+    /** The Plans screen opened from the Pro note under a Free answer in Chat; not a tab and not in any menu. */
+    @Serializable data object Membership : HomeRoute
 }
 
 /**

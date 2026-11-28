@@ -130,6 +130,8 @@ fun ChatScreen(
      * bubble with a TAPPABLE sign-in (owner decision 2026-09-17) instead of a dead error line.
      */
     onSignIn: () -> Unit = {},
+    /** Opens the Plans screen (the "See the Pro plan" button under a Free answer). */
+    onOpenMembership: () -> Unit = {},
 ) {
     // Location (UAT3, 2026-09-27 — see LocationPrompt): a send asks for coarse location at most ONCE
     // per install and the 📍 chip asks whenever it is missing. Granted → the repository sends the
@@ -160,6 +162,7 @@ fun ChatScreen(
     // STOPPED stops that churn; the ViewModel's own stream is unaffected either way.
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val publicShareEnabled by viewModel.publicShareEnabled.collectAsStateWithLifecycle()
+    val showProNote by viewModel.showProNote.collectAsStateWithLifecycle()
     val isResponding by viewModel.isAssistantResponding.collectAsStateWithLifecycle()
     val chatMode by viewModel.mode.collectAsStateWithLifecycle()
     val menuModes by viewModel.menuModes.collectAsStateWithLifecycle()
@@ -422,6 +425,10 @@ fun ChatScreen(
                                         }
                                     }
                                 }
+                            }
+                            // Free (visitor included) and plans on sale: one line under every finished answer (web ProUpsellNote).
+                            if (showProNote && !isResponding && !message.isError) {
+                                ProUpsellNote(onOpenPlans = onOpenMembership)
                             }
                             if (!isResponding && !message.isError) {
                                 Box(modifier = Modifier.fadeIn()) {

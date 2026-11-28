@@ -49,6 +49,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -79,6 +80,13 @@ class ChatViewModel @Inject constructor(
 
     /** The web's SHOW_PUBLIC_SHARE (`/api/config` flags.publicShare); false until the server says on. */
     val publicShareEnabled: kotlinx.coroutines.flow.StateFlow<Boolean> = productFlags.publicShare
+
+    /** The plan word the server gave (null until it answers or when the read fails). */
+    private val planName = MutableStateFlow<String?>(null)
+
+    /** Free (or visitor) account AND plans on sale: the Pro note under every finished answer (web ProUpsellNote). */
+    val showProNote: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(productFlags.subscriptions, planName, ::shouldShowProNote)
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
 
     val category: ChatCategory = savedStateHandle.get<String>("category")
         ?.let { name -> ChatCategory.entries.find { it.name.equals(name, ignoreCase = true) } }
@@ -320,6 +328,7 @@ class ChatViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { productFlags.refresh() }
+        viewModelScope.launch { planName.value = membershipRepository.getPlanName() }
         viewModelScope.launch {
             _menuModes.value = ChatMode.menuFor(membershipRepository.getPlanAccess())
             // a mode picked before the answer came, that the plan does not have, goes back to Auto
