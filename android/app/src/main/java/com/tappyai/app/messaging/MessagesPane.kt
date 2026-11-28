@@ -54,6 +54,7 @@ import com.tappyai.app.home.HomeV3
 import com.tappyai.app.home.V3HomeTheme
 import com.tappyai.app.messaging.data.ChatThreadSummary
 import com.tappyai.app.messaging.data.ThreadKind
+import com.tappyai.app.messaging.data.showRequestTabs
 import com.tappyai.app.personal.V3ErrorLine
 import com.tappyai.app.personal.V3Loading
 import com.tappyai.app.personal.V3PanelShape
@@ -129,8 +130,26 @@ internal fun MessagesPane(
             textSize = 13.sp,
         )
 
+        // "Tin nhắn | Tin nhắn chờ": the strip appears only when a request is waiting (or its tab is open); a dot says "something is waiting" - no number, and no push exists.
+        if (showRequestTabs(viewModel.requests.size, viewModel.showRequests)) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                RequestTab(label = stringResource(R.string.msg_v3_tab_all), selected = !viewModel.showRequests, dot = false, modifier = Modifier.weight(1f)) { viewModel.openRequests(false) }
+                RequestTab(label = stringResource(R.string.msg_v3_tab_requests), selected = viewModel.showRequests, dot = viewModel.requests.isNotEmpty(), modifier = Modifier.weight(1f)) { viewModel.openRequests(true) }
+            }
+        }
+
         val visible = viewModel.visible(fallbackUser, fallbackGroup)
         when {
+            viewModel.showRequests -> {
+                Text(text = stringResource(R.string.msg_v3_requests_hint), color = HomeV3.OnSurfaceVariant, fontSize = 11.5.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 4.dp))
+                val waiting = viewModel.visibleRequests(fallbackUser)
+                if (waiting.isEmpty()) {
+                    Text(text = stringResource(R.string.msg_v3_requests_empty), color = HomeV3.OnSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp))
+                } else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    val now = System.currentTimeMillis()
+                    waiting.forEach { thread -> ThreadRow(thread = thread, meId = viewModel.meId, nowMillis = now, onClick = { onOpenThread(thread.id) }) }
+                }
+            }
             viewModel.error != null && viewModel.threads == null ->
                 V3ErrorLine(message = viewModel.error!!, retryText = stringResource(R.string.common_try_again), onRetry = viewModel::refetch)
             visible == null -> V3Loading(height = 120.dp)
@@ -160,6 +179,23 @@ internal fun MessagesPane(
             onDismiss = { composing = false; viewModel.resetComposer() },
             onStarted = { threadId -> composing = false; onOpenThread(threadId) },
         )
+    }
+}
+
+@Composable
+private fun RequestTab(label: String, selected: Boolean, dot: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier = modifier
+            .heightIn(min = 32.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(if (selected) v3AccentSoft() else Color.Transparent)
+            .clickable(role = Role.Tab, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+    ) {
+        Text(text = label, color = if (selected) HomeV3.Purple else HomeV3.OnSurfaceVariant, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (dot) Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(HomeV3.Purple))
     }
 }
 
@@ -249,6 +285,7 @@ internal fun isoMillis(iso: String): Long = try {
 @Composable
 private fun NewMessageSheet(viewModel: MessagesViewModel, onDismiss: () -> Unit, onStarted: (String) -> Unit) {
     val errorText = stringResource(R.string.msg_v3_error)
+    val dailyLimitText = stringResource(R.string.msg_v3_request_daily_limit)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         V3HomeTheme {
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -284,7 +321,7 @@ private fun NewMessageSheet(viewModel: MessagesViewModel, onDismiss: () -> Unit,
                         .heightIn(min = 46.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(HomeV3.Purple.copy(alpha = if (enabled) 1f else 0.45f))
-                        .clickable(enabled = enabled, role = Role.Button) { viewModel.start(errorText, onStarted) }
+                        .clickable(enabled = enabled, role = Role.Button) { viewModel.start(errorText, onStarted, dailyLimitText) }
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center,

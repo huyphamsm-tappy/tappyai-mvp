@@ -52,6 +52,15 @@
     <string name="msg_v3_image_too_large">The photo is too large (5 MB at most).</string>
     <string name="msg_v3_cannot_send">You can\'t send messages in this conversation.</string>
     <string name="msg_v3_send_too_fast">You\'re sending too fast. Please try again in a few minutes.</string>
+    <string name="msg_v3_tab_all">Messages</string>
+    <string name="msg_v3_tab_requests">Message requests</string>
+    <string name="msg_v3_requests_hint">People you don\'t follow each other with. They can send at most 3 messages until you reply.</string>
+    <string name="msg_v3_requests_empty">No message requests.</string>
+    <string name="msg_v3_request_banner">This person doesn\'t follow each other with you. Reply to start chatting, or ignore.</string>
+    <string name="msg_v3_request_ignore">Ignore</string>
+    <string name="msg_v3_request_daily_limit">You\'ve reached today\'s limit of 10 new message requests. Please try again tomorrow.</string>
+    <string name="msg_v3_request_limit">You\'ve sent your 3 messages. Please wait for them to reply.</string>
+    <string name="msg_v3_request_text_only">Until they reply, you can only send text messages.</string>
     <string name="msg_v3_report_message">Report message</string>
     <string name="msg_v3_message_action">Message</string>
     <string name="msg_v3_message_failed">Could not open the conversation. Please try again.</string>

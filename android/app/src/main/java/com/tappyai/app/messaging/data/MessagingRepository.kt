@@ -118,6 +118,10 @@ interface MessagingRepository {
     suspend fun uploadMedia(threadId: String, bytes: ByteArray, mimeType: String): NetworkResult<UploadedMedia>
     suspend fun markRead(threadId: String): NetworkResult<Unit>
     suspend fun getUnread(): NetworkResult<MessageUnread>
+    /** Every message request of the caller, incoming and outgoing (see [MessageRequest]). */
+    suspend fun getRequests(): NetworkResult<List<MessageRequest>>
+    /** Ignores an incoming request; the sender is not told. A 404 (not the recipient / already handled) comes back as an error the caller treats as "gone". */
+    suspend fun declineRequest(threadId: String): NetworkResult<Unit>
 }
 
 @Singleton
@@ -126,7 +130,7 @@ class RealMessagingRepository @Inject constructor(private val api: MessagingApi)
         safeApiCall { api.getThreads().threads.map { it.toDomain() } }
 
     override suspend fun startDirect(userId: String): NetworkResult<String> =
-        safeApiCall { api.startThread(StartThreadRequestDto(kind = "direct", userId = userId)).threadId }
+        reasonedApiCall { api.startThread(StartThreadRequestDto(kind = "direct", userId = userId)).threadId }
 
     override suspend fun startGroup(userIds: List<String>, title: String?): NetworkResult<String> =
         safeApiCall {
@@ -137,7 +141,7 @@ class RealMessagingRepository @Inject constructor(private val api: MessagingApi)
         safeApiCall { api.getMessages(threadId, before, beforeId).let { MessagePage(it.messages.map { m -> m.toDomain() }, it.hasMore) } }
 
     override suspend fun sendMessage(threadId: String, body: String, clientId: String?, media: UploadedMedia?): NetworkResult<ChatMessage> =
-        safeApiCall {
+        reasonedApiCall {
             api.sendMessage(
                 threadId,
                 SendMessageRequestDto(
@@ -156,6 +160,12 @@ class RealMessagingRepository @Inject constructor(private val api: MessagingApi)
 
     override suspend fun markRead(threadId: String): NetworkResult<Unit> =
         safeApiCall { api.markRead(threadId); Unit }
+
+    override suspend fun getRequests(): NetworkResult<List<MessageRequest>> =
+        safeApiCall { api.getRequests().requests.map { it.toDomain() } }
+
+    override suspend fun declineRequest(threadId: String): NetworkResult<Unit> =
+        safeApiCall { api.declineRequest(threadId); Unit }
 
     override suspend fun getUnread(): NetworkResult<MessageUnread> =
         safeApiCall { api.getUnread().let { MessageUnread(messages = it.messages.coerceAtLeast(0), messageNotifications = it.messageNotifications.coerceAtLeast(0)) } }

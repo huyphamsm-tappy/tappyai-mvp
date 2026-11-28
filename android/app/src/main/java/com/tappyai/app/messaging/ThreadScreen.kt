@@ -58,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tappyai.app.R
 import com.tappyai.app.home.HomeV3
 import com.tappyai.app.home.V3HomeTheme
+import com.tappyai.app.messaging.data.RequestComposer
 import com.tappyai.app.messaging.data.ThreadKind
 import com.tappyai.app.messaging.data.bubbleMetas
 import com.tappyai.app.personal.V3Loading
@@ -244,9 +245,30 @@ fun ThreadScreen(onBack: () -> Unit, viewModel: ThreadViewModel = hiltViewModel(
                     Text(text = stringResource(failureTextRes(failure)), color = V3Tone.Rose, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
                 }
 
+                // A request addressed to ME: "not following each other - reply to start chatting, or ignore". A reply accepts it; ignoring tells the sender nothing.
+                if (viewModel.isIncomingRequest) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().background(HomeV3.Surface).padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(text = stringResource(R.string.msg_v3_request_banner), color = HomeV3.OnSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.weight(1f))
+                        V3OutlinePill(text = stringResource(R.string.msg_v3_request_ignore), onClick = { if (!viewModel.declining) viewModel.decline(onBack) })
+                    }
+                }
+
                 // ── Composer ──
                 HorizontalDivider(color = HomeV3.Outline)
-                if (viewModel.locked) {
+                if (!viewModel.locked && viewModel.composer == RequestComposer.Waiting) {
+                    // My 3 messages are used (or it was ignored): the same words the web shows. The server decides; this only reflects it.
+                    Text(
+                        text = stringResource(R.string.msg_v3_request_limit),
+                        color = HomeV3.OnSurfaceVariant,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().background(HomeV3.Surface).padding(horizontal = 12.dp, vertical = 16.dp),
+                    )
+                } else if (viewModel.locked) {
                     // The same neutral sentence the web shows: the server never says whether it was a block, so neither does this screen.
                     Text(
                         text = stringResource(R.string.msg_v3_cannot_send),
@@ -276,7 +298,8 @@ fun ThreadScreen(onBack: () -> Unit, viewModel: ThreadViewModel = hiltViewModel(
                         }
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             val canAttach = !viewModel.uploading && !viewModel.sending
-                            Box(
+                            // A waiting request I sent is text only (contract: no pictures until they reply): the attach button is not offered.
+                            if (viewModel.composer == RequestComposer.Open) Box(
                                 modifier = Modifier
                                     .size(44.dp)
                                     .clip(RoundedCornerShape(12.dp))
@@ -322,6 +345,8 @@ internal fun failureTextRes(failure: ThreadViewModel.ThreadFailure): Int = when 
     ThreadViewModel.ThreadFailure.Send -> R.string.msg_v3_send_error
     ThreadViewModel.ThreadFailure.SendLocked -> R.string.msg_v3_cannot_send
     ThreadViewModel.ThreadFailure.SendTooFast -> R.string.msg_v3_send_too_fast
+    ThreadViewModel.ThreadFailure.SendRequestLimit -> R.string.msg_v3_request_limit
+    ThreadViewModel.ThreadFailure.SendRequestTextOnly -> R.string.msg_v3_request_text_only
     ThreadViewModel.ThreadFailure.PhotoType -> R.string.msg_v3_image_type
     ThreadViewModel.ThreadFailure.PhotoTooLarge -> R.string.msg_v3_image_too_large
     ThreadViewModel.ThreadFailure.PhotoBlocked -> R.string.msg_v3_image_blocked

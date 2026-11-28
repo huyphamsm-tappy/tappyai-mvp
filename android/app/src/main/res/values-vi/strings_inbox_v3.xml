@@ -53,6 +53,15 @@
     <string name="msg_v3_cannot_send">Không thể gửi tin nhắn trong cuộc trò chuyện này.</string>
     <string name="msg_v3_send_too_fast">Bạn gửi quá nhanh. Hãy thử lại sau ít phút.</string>
     <string name="msg_v3_report_message">Báo cáo tin nhắn</string>
+    <string name="msg_v3_tab_all">Tin nhắn</string>
+    <string name="msg_v3_tab_requests">Tin nhắn chờ</string>
+    <string name="msg_v3_requests_hint">Những người bạn chưa theo dõi lẫn nhau. Họ chỉ nhắn được tối đa 3 tin cho đến khi bạn trả lời.</string>
+    <string name="msg_v3_requests_empty">Chưa có tin nhắn chờ.</string>
+    <string name="msg_v3_request_banner">Người này chưa theo dõi lẫn nhau với bạn. Trả lời để bắt đầu trò chuyện, hoặc bỏ qua.</string>
+    <string name="msg_v3_request_ignore">Bỏ qua</string>
+    <string name="msg_v3_request_daily_limit">Hôm nay bạn đã gửi đủ 10 lời nhắn tới người chưa theo dõi nhau. Thử lại vào ngày mai nhé.</string>
+    <string name="msg_v3_request_limit">Bạn đã gửi đủ 3 tin. Hãy chờ người này trả lời nhé.</string>
+    <string name="msg_v3_request_text_only">Khi người này chưa trả lời, bạn chỉ gửi được tin nhắn chữ.</string>
     <string name="msg_v3_message_action">Nhắn tin</string>
     <string name="msg_v3_message_failed">Không mở được cuộc trò chuyện. Vui lòng thử lại.</string>
     <string name="inbox_v3_new_messages">%1$d tin nhắn mới</string>
