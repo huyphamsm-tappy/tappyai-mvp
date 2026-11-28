@@ -501,9 +501,44 @@ private fun MarkdownBlock(block: MdBlock) {
     }
 }
 
-/** A table that scrolls sideways when wider than the bubble (web: `overflow-x-auto`); the header row bold on a tinted row. */
+/** Three or more columns: one stacked card per body row (iOS 28/11); the first cell is the bold title, the rest "Column: value". */
+@Composable
+private fun MarkdownTableCards(table: MdBlock.Table) {
+    val border = MaterialTheme.colorScheme.outlineVariant
+    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
+        MarkdownTableLayout.cards(table.header, table.rows).forEach { card ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(TappyShapes.input)
+                    .border(1.dp, border, TappyShapes.input)
+                    .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (!MarkdownTableLayout.isEmptyCell(card.title)) {
+                    Text(text = inlineText(card.title), fontWeight = FontWeight.SemiBold)
+                }
+                card.fields.forEach { field ->
+                    Text(
+                        text = buildAnnotatedString {
+                            if (field.label.isNotEmpty()) append(field.label + ": ")
+                            append(inlineText(field.value))
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Two columns: a grid that scrolls sideways when wider than the bubble (web: `overflow-x-auto`); the header row bold on a tinted row. */
 @Composable
 private fun MarkdownTable(table: MdBlock.Table) {
+    if (MarkdownTableLayout.usesCards(table.header.size)) {
+        MarkdownTableCards(table)
+        return
+    }
     val border = MaterialTheme.colorScheme.outlineVariant
     Box(
         modifier = Modifier
