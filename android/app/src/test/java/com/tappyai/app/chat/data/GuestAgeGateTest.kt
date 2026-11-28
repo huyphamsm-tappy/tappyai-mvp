@@ -60,6 +60,18 @@ class GuestAgeGateTest {
     }
 
     @Test
+    fun `under18 is a durable refusal and the adult button never undoes it`() {
+        val today = LocalDate.of(2026, 11, 28)
+        assertEquals(GuestAgeStore.Status.Ineligible, GuestAgeStore.statusOf("under18", today))
+        assertEquals("under18", GuestAgeStore.answerToStore(null, under18 = true, today = today))
+        assertEquals("under18", GuestAgeStore.answerToStore("18plus", under18 = true, today = today)) // the safe reading wins
+        assertEquals("18plus", GuestAgeStore.answerToStore(null, under18 = false, today = today))
+        assertEquals("under18", GuestAgeStore.answerToStore("under18", under18 = false, today = today))
+        assertEquals("2015-06-01", GuestAgeStore.answerToStore("2015-06-01", under18 = false, today = today)) // an old under-age answer stays
+        assertEquals("18plus", GuestAgeStore.answerToStore("1990-01-01", under18 = false, today = today))
+    }
+
+    @Test
     fun `the birth-year picker stores a bounded year, never a promotion to 18plus`() {
         val today = LocalDate.of(2026, 9, 18)
         assertEquals("1990", GuestAgeStore.valueForBirthYear(1990, today))

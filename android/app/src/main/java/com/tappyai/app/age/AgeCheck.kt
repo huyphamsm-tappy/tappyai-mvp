@@ -80,31 +80,42 @@ import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.http.Body
-import retrofit2.http.PATCH
-import java.time.LocalDate
+import retrofit2.http.GET
+import retrofit2.http.POST
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
 
 // ── The 18+ gate: D:/redesign "Xác nhận bạn đủ 18 tuổi" = web /age-check (AgeCheckView.tsx) ──────
 //
 // ONE screen for both audiences, like the web: a GUEST's answer is a self-declaration stored on this
 // device (GuestAgeStore → `x-tappy-age-declared` on every request, the web's cookie); an ACCOUNT's
-// answer is `PATCH /api/profile {dateOfBirth}` and the server's `ageStatus` decides.
-
-/** `YYYY-MM-DD` from the three fields, or null — the web's checks (`^\d{1,2}$`, `^\d{4}$`, pad) plus a real calendar date. */
-internal fun ageCheckIso(day: String, month: String, year: String): String? {
-    val d = day.trim(); val m = month.trim(); val y = year.trim()
-    if (!Regex("^\\d{4}$").matches(y) || !Regex("^\\d{1,2}$").matches(m) || !Regex("^\\d{1,2}$").matches(d)) return null
-    val iso = "$y-${m.padStart(2, '0')}-${d.padStart(2, '0')}"
-    return runCatching { LocalDate.parse(iso) }.getOrNull()?.let { iso }
-}
+// answer is `POST /api/age-declaration {confirm18:true}` / `{under18:true}`, then the server's own
+// `GET /api/profile` → `ageStatus` decides (this app never decides an account's eligibility).
+// No date of birth is asked (owner decision 28/11/2026, same as web and iOS).
 
 enum class AgeStatus { Eligible, Ineligible, Unknown }
 
-@Serializable
-private data class DobRequestDto(val dateOfBirth: String)
+/** The JSON the account route takes: "under 18" is its own key, the adult answer never carries it. */
+internal fun ageAnswerBody(under18: Boolean): String = if (under18) """{"under18":true}""" else """{"confirm18":true}"""
+
+/** The server's `ageStatus` word → status; anything else (null, "unknown", a new word) admits nobody. */
+internal fun ageStatusOf(raw: String?): AgeStatus = when (raw) {
+    "eligible" -> AgeStatus.Eligible
+    "ineligible" -> AgeStatus.Ineligible
+    else -> AgeStatus.Unknown
+}
+
+/** A guest's device verdict as the screen's status. */
+internal fun ageStatusOf(status: GuestAgeStore.Status): AgeStatus = when (status) {
+    GuestAgeStore.Status.Eligible -> AgeStatus.Eligible
+    GuestAgeStore.Status.Ineligible -> AgeStatus.Ineligible
+    GuestAgeStore.Status.Unknown -> AgeStatus.Unknown
+}
 
 @Serializable
-private data class DobResponseDto(
+private data class AgeResponseDto(
     val ageStatus: String? = null,
     val canCorrectAge: Boolean? = null,
     val error: String? = null,
@@ -112,8 +123,11 @@ private data class DobResponseDto(
 )
 
 private interface AgeApi {
-    @PATCH("api/profile")
-    suspend fun submitDateOfBirth(@Body body: DobRequestDto): Response<ResponseBody>
+    @POST("api/age-declaration")
+    suspend fun declare(@Body body: RequestBody): Response<ResponseBody>
+
+    @GET("api/profile")
+    suspend fun profile(): Response<ResponseBody>
 }
 
 @HiltViewModel
@@ -136,36 +150,37 @@ class AgeCheckViewModel @Inject constructor(
     var saving by mutableStateOf(false); private set
     var error by mutableStateOf<String?>(null); private set
     var blocked by mutableStateOf(false); private set
+    /** True when the visitor pressed "I am under 18" (the refusal sentence); false = the server refused an adult answer. */
+    var blockedByAnswer by mutableStateOf(false); private set
 
-    fun submit(day: String, month: String, year: String, guest: Boolean, onEligible: () -> Unit) {
+    private fun decode(res: Response<ResponseBody>): AgeResponseDto? =
+        runCatching { json.decodeFromString<AgeResponseDto>((if (res.isSuccessful) res.body() else res.errorBody())?.string().orEmpty()) }.getOrNull()
+
+    /** [under18] = the secondary "I am under 18" button, otherwise the primary "I confirm I am 18 or older". */
+    fun submit(under18: Boolean, guest: Boolean, onEligible: () -> Unit) {
         error = null
-        val iso = ageCheckIso(day, month, year) ?: run { error = strings.get(R.string.age_error_invalid); return }
         viewModelScope.launch {
             saving = true
             val status: AgeStatus? = if (guest) {
-                guestAgeStore.declare(iso)
-                when (GuestAgeStore.statusOf(iso)) {
-                    GuestAgeStore.Status.Eligible -> AgeStatus.Eligible
-                    GuestAgeStore.Status.Ineligible -> AgeStatus.Ineligible
-                    GuestAgeStore.Status.Unknown -> null.also { error = strings.get(R.string.age_error_invalid) }
-                }
+                guestAgeStore.declare(GuestAgeStore.answerToStore(guestAgeStore.declared(), under18))
+                ageStatusOf(guestAgeStore.status())
             } else {
-                runCatching { api.submitDateOfBirth(DobRequestDto(iso)) }.fold(
-                    onSuccess = { res ->
-                        val body = runCatching { json.decodeFromString<DobResponseDto>((if (res.isSuccessful) res.body() else res.errorBody())?.string().orEmpty()) }.getOrNull()
-                        if (!res.isSuccessful) {
-                            // The server owns the sentence for every refusal it can explain (the web does the same).
-                            error = body?.message?.takeIf { it.isNotBlank() } ?: strings.get(R.string.age_error_failed)
-                            null
-                        } else when (body?.ageStatus) {
-                            "eligible" -> AgeStatus.Eligible
-                            else -> AgeStatus.Ineligible
-                        }
-                    },
-                    onFailure = { error = strings.get(R.string.age_error_failed); null },
-                )
+                runCatching {
+                    val posted = api.declare(ageAnswerBody(under18).toRequestBody("application/json".toMediaType()))
+                    if (!posted.isSuccessful) {
+                        // The server owns the sentence for every refusal it can explain (503 fails closed).
+                        error = decode(posted)?.message?.takeIf { it.isNotBlank() } ?: strings.get(R.string.age_error_failed)
+                        null
+                    } else {
+                        // Only the server decides: re-read the profile instead of trusting our own answer.
+                        val read = api.profile()
+                        val s = if (read.isSuccessful) ageStatusOf(decode(read)?.ageStatus) else AgeStatus.Unknown
+                        if (s == AgeStatus.Unknown) { error = strings.get(R.string.age_error_failed); null } else s
+                    }
+                }.getOrElse { error = strings.get(R.string.age_error_failed); null }
             }
-            // 🚨 UAT 2026-09-28: after `PATCH /api/profile {dateOfBirth}` answers "eligible", the
+            blockedByAnswer = under18
+            // 🚨 UAT 2026-09-28: after the account's age answer reads back "eligible", the
             // SAME bearer token still gets 403 age_verification_required from gated routes, while a
             // fresh token gets 200 (measured with the API; ANDROID-REQUESTS R5). The web's cookie
             // session renews itself; a bearer does not — so refresh it before going back.
@@ -198,9 +213,6 @@ fun AgeCheckDialog(guest: Boolean, onEligible: () -> Unit, onDismiss: () -> Unit
 
 @Composable
 fun AgeCheckScreen(guest: Boolean, onEligible: () -> Unit, viewModel: AgeCheckViewModel = hiltViewModel()) {
-    var day by rememberSaveable { mutableStateOf("") }
-    var month by rememberSaveable { mutableStateOf("") }
-    var year by rememberSaveable { mutableStateOf("") }
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -258,7 +270,15 @@ fun AgeCheckScreen(guest: Boolean, onEligible: () -> Unit, viewModel: AgeCheckVi
                 if (viewModel.blocked) {
                     Text(stringResource(R.string.age_blocked_title), color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(10.dp))
-                    Text(stringResource(R.string.age_blocked_desc), color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 20.sp)
+                    Text(
+                        stringResource(if (viewModel.blockedByAnswer) R.string.age_blocked_minor_desc else R.string.age_blocked_desc),
+                        color = Muted, fontSize = 14.sp, textAlign = TextAlign.Center, lineHeight = 20.sp,
+                        modifier = Modifier.testTag("age-blocked-desc"),
+                    )
+                    if (viewModel.blockedByAnswer) {
+                        Spacer(Modifier.height(10.dp))
+                        Text(stringResource(if (guest) R.string.age_blocked_minor_thanks_device else R.string.age_blocked_minor_thanks_account), color = Muted, fontSize = 13.sp, textAlign = TextAlign.Center, lineHeight = 18.sp)
+                    }
                 } else {
                     Text(
                         buildAnnotatedString {
@@ -270,12 +290,6 @@ fun AgeCheckScreen(guest: Boolean, onEligible: () -> Unit, viewModel: AgeCheckVi
                     Spacer(Modifier.height(10.dp))
                     Text(stringResource(R.string.age_ask_desc), color = Muted, fontSize = 14.sp, lineHeight = 20.sp, textAlign = TextAlign.Center)
                     Spacer(Modifier.height(20.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                        val thisYear = LocalDate.now().year
-                        DateField(stringResource(R.string.age_field_day), day, "DD", (1..31).map { it.toString().padStart(2, '0') }, Modifier.weight(1f).testTag("age-day")) { day = it }
-                        DateField(stringResource(R.string.age_field_month), month, "MM", (1..12).map { it.toString().padStart(2, '0') }, Modifier.weight(1f).testTag("age-month")) { month = it }
-                        DateField(stringResource(R.string.age_field_year), year, "YYYY", (thisYear downTo thisYear - 100).map { it.toString() }, Modifier.weight(1.25f).testTag("age-year")) { year = it }
-                    }
                     viewModel.error?.let { Text(it, color = Color(0xFFF87171), fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(top = 12.dp)) }
                     Spacer(Modifier.height(16.dp))
                     Row(
@@ -283,7 +297,7 @@ fun AgeCheckScreen(guest: Boolean, onEligible: () -> Unit, viewModel: AgeCheckVi
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(16.dp))
                             .background(Brush.horizontalGradient(listOf(Blue, Violet)))
-                            .clickable(enabled = !viewModel.saving) { viewModel.submit(day, month, year, guest, onEligible) }
+                            .clickable(enabled = !viewModel.saving) { viewModel.submit(under18 = false, guest = guest, onEligible = onEligible) }
                             .padding(vertical = 14.dp)
                             .testTag("age-submit"),
                         horizontalArrangement = Arrangement.Center,
@@ -297,7 +311,15 @@ fun AgeCheckScreen(guest: Boolean, onEligible: () -> Unit, viewModel: AgeCheckVi
                             Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, tint = Color.White, modifier = Modifier.padding(start = 8.dp).size(18.dp))
                         }
                     }
-                    Spacer(Modifier.height(14.dp))
+                    // Secondary, dimmed: the honest "no" (stored as a durable refusal).
+                    Text(
+                        stringResource(R.string.age_minor),
+                        color = Color(0x80FFFFFF), fontSize = 14.sp, fontWeight = FontWeight.Medium, textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().padding(top = 6.dp).clip(RoundedCornerShape(12.dp))
+                            .clickable(enabled = !viewModel.saving) { viewModel.submit(under18 = true, guest = guest, onEligible = onEligible) }
+                            .padding(vertical = 12.dp).testTag("age-minor"),
+                    )
+                    Spacer(Modifier.height(8.dp))
                     Row(
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x08FFFFFF)).border(1.dp, Line, RoundedCornerShape(16.dp)).padding(14.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -347,30 +369,6 @@ fun AgeCheckScreen(guest: Boolean, onEligible: () -> Unit, viewModel: AgeCheckVi
                 Box(Modifier.width(48.dp).height(1.dp).background(Line))
             }
             Text(stringResource(R.string.age_footer_tagline), color = Color(0x59FFFFFF), fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-        }
-    }
-}
-
-/** One of the three date dropdowns — the mockup's "DD ▾ / MM ▾ / YYYY ▾" (web: a <select> each). */
-@Composable
-private fun DateField(label: String, value: String, placeholder: String, options: List<String>, modifier: Modifier, onChange: (String) -> Unit) {
-    var open by rememberSaveable { mutableStateOf(false) }
-    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, color = Color(0xB3FFFFFF), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-        Box {
-            Row(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Color(0x0DFFFFFF)).border(1.dp, Line, RoundedCornerShape(16.dp))
-                    .clickable { open = true }.padding(horizontal = 14.dp, vertical = 13.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(value.ifEmpty { placeholder }, color = if (value.isEmpty()) Color(0x59FFFFFF) else Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
-                Icon(Icons.Filled.KeyboardArrowDown, contentDescription = null, tint = Color(0x99FFFFFF), modifier = Modifier.size(18.dp))
-            }
-            androidx.compose.material3.DropdownMenu(expanded = open, onDismissRequest = { open = false }, modifier = Modifier.height(320.dp)) {
-                options.forEach { o ->
-                    androidx.compose.material3.DropdownMenuItem(text = { Text(o) }, onClick = { onChange(o); open = false })
-                }
-            }
         }
     }
 }
