@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getRequestUser } from '@/lib/auth/getRequestUser'
+import { refuseWithoutAccount } from '@/lib/auth/accountRequired'
 import { isAnonymousUser } from '@/lib/auth/socialWriteAccess'
 import { apiError } from '@/lib/http/apiError'
 import { clientIp } from '@/lib/security/rateLimit'
@@ -48,6 +49,8 @@ export async function POST(req: NextRequest) {
   // page (unlisted), a real account owns a listed one. No identity at all is
   // fine too — the content is the server's, not the caller's.
   const { user } = await getRequestUser(req)
+  const accountRefusal = refuseWithoutAccount(req, user)
+  if (accountRefusal) return accountRefusal
 
   try {
     const result = await checkUrl(parsed.data.url)
@@ -63,7 +66,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ id: row.id, slug: row.slug, path, url: absoluteUrl(path), ...scamShareSummary(result), listed: !row.owner_is_anonymous }, { status: 201 })
   } catch (err) {
     if (err instanceof SharedResultError) {
-      return NextResponse.json({ error: 'not_shareable', reason: err.message, message: serverMessage('share.notShareable', requestLocale(req)) }, { status: 422 })
+      return NextResponse.json({ error: 'not_shareable', message: serverMessage('share.notShareable', requestLocale(req)) }, { status: 422 })
     }
     const message = err instanceof Error ? err.message : 'Check failed'
     if (message.includes('private') || message.includes('internal')) return apiError(req, 'private_url', 'scam.privateUrl', 400)

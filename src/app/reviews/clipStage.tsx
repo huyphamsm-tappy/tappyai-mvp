@@ -5,11 +5,12 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import Link from 'next/link'
 import Image from '@/components/media/SafeImage'
 import {
-  ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Bookmark, Sparkles,
+  ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Bookmark,
   Loader2, AlertCircle, PlayCircle, Play, Pause, MapPin, MoreHorizontal, Maximize2, Trash2, EyeOff, Plus,
 } from 'lucide-react'
-import VideoPlayer, { type VideoPlayerHandle } from '@/components/explore/VideoPlayer'
+import VideoPlayer, { consumeAudioUnlockTap, type VideoPlayerHandle } from '@/components/explore/VideoPlayer'
 import LinkPoster from '@/components/LinkPoster'
+import { TappyMascot } from '@/components/TappyMascot'
 import { useTranslation } from '@/lib/i18n/useTranslation'
 import { isShareOnlyName, ago, type Review } from './feedShared'
 import { track } from '@/lib/tracking/tracker'
@@ -324,7 +325,15 @@ export function ClipStage({
       <div className="v3-xp-state"><AlertCircle size={34} className="opacity-60" aria-hidden="true" /><p className="text-[13px]">{t('reviews.feedLoadError')}</p></div>
     )}
     {!loading && !error && count === 0 && (
-      <div className="v3-xp-state"><PlayCircle size={34} className="opacity-50" aria-hidden="true" /><p className="text-[13px]">{t('v3.explore.empty')}</p></div>
+      <>
+        <div className="v3-xp-state"><PlayCircle size={34} className="opacity-50" aria-hidden="true" /><p className="text-[13px]">{t('v3.explore.empty')}</p></div>
+        {/* The Post CTA must exist on an EMPTY Explore too (26/11/2026: with no clip yet the button vanished and nobody could post the first one).
+            Same destination as the shell's Post / Upload. */}
+        <Link href="/reviews/new" className="v3-xp-post" data-xp-post aria-label={t('v3.explore.post')}>
+          <Plus size={21} strokeWidth={2.25} aria-hidden="true" />
+          <span>{t('v3.explore.post')}</span>
+        </Link>
+      </>
     )}
 
     {!loading && !error && count > 0 && (
@@ -527,7 +536,7 @@ function StageCard({
           playing one it toggles pause. A button, so it is keyboard-reachable. */}
       <button
         type="button"
-        onClick={() => { if (!active) { onSelect(); return } togglePause() }}
+        onClick={() => { if (!active) { onSelect(); return } if (consumeAudioUnlockTap()) return; togglePause() }}
         aria-label={active ? t('v3.explore.togglePlay') : t('v3.explore.playThis')}
         aria-pressed={active}
         tabIndex={role === 'hidden' ? -1 : 0}
@@ -666,7 +675,7 @@ function StageCard({
                   className="v3-xp-ask relative z-10 mt-2.5"
                   data-stage-ask
                 >
-                  <Sparkles size={13} aria-hidden="true" />
+                  <TappyMascot pose="wave" size={20} />
                   {t('v3.explore.askAboutVideo')}
                 </Link>
               )}

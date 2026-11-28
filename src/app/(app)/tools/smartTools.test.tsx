@@ -63,9 +63,10 @@ describe('the page renders the real registry, exactly', () => {
     const { container } = renderTools()
     // English dictionary in jsdom. Both lines render, which is the whole point of the redesign:
     // the descriptions existed and were shown nowhere.
-    const scan = within(container.querySelector('[data-tool="scan"]') as HTMLElement)
-    expect(scan.getByText('Scan Documents')).toBeTruthy()
-    expect(scan.getByText('Photograph a document or receipt and extract it')).toBeTruthy()
+    // Scan is hidden since 20/11/2026 (owner); Split the Bill carries the same two-line identity
+    const split = within(container.querySelector('[data-tool="split"]') as HTMLElement)
+    expect(split.getByText('Split the Bill')).toBeTruthy()
+    expect(split.getByText('Split a bill evenly, by person or by item')).toBeTruthy()
   })
 
   it('groups them under the three authored utility headings', () => {
@@ -134,8 +135,8 @@ describe('accessibility basics', () => {
     }
   })
 
-  it('sign-in is communicated in text, never by colour alone', () => {
-    const { container } = renderTools()
+  it('sign-in is communicated in text, never by colour alone (signed-out visitor)', () => {
+    const { container } = render(<ToolsView user={undefined} />)
     const gated = smartTools().filter((t) => t.auth)
     expect(gated.length, 'the fixture assumes at least one auth-gated tool').toBeGreaterThan(0)
     for (const tool of gated) {
@@ -144,11 +145,21 @@ describe('accessibility basics', () => {
     }
   })
 
-  it('an open tool carries no sign-in hint', () => {
+  it('a signed-in user is not told to sign in (found in a real UAT run)', () => {
     const { container } = renderTools()
-    const open = smartTools().find((t) => !t.auth)!
-    const card = container.querySelector(`[data-tool="${open.id}"]`) as HTMLElement
-    expect(card.textContent).not.toContain('Sign-in required')
+    for (const tool of smartTools().filter((t) => t.auth)) {
+      const card = container.querySelector(`[data-tool="${tool.id}"]`) as HTMLElement
+      expect(card.textContent, `${tool.id} must not show the sign-in hint to a signed-in user`).not.toContain('Sign-in required')
+    }
+  })
+
+  // owner 28/11/2026: everything except the chat needs an account, so most tools now carry the hint; any tool left without `auth` must not.
+  it('a signed-out visitor sees the sign-in hint on a tool exactly when it needs an account', () => {
+    const { container } = render(<ToolsView user={undefined} />)
+    for (const tool of smartTools()) {
+      const card = container.querySelector(`[data-tool="${tool.id}"]`) as HTMLElement
+      expect(card.textContent!.includes('Sign-in required'), tool.id).toBe(Boolean(tool.auth))
+    }
   })
 })
 

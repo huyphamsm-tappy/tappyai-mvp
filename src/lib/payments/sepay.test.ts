@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { constantTimeEqual, extractOrderCode, parseSepayTransaction, sepayAuthorized, sepayBankConfig, sepayQrUrl, sepayTransferType,
   checkSepaySignature, sepayAuthMode, sepaySignature, sepaySourceAllowed, SEPAY_WEBHOOK_IPS } from './sepay'
-import { paymentMailContent, sendPaymentMail } from './mail'
+import { paymentMailContent, pingBrevo, sendPaymentMail } from './mail'
 
 const env = (v: Record<string, string>) => v as unknown as NodeJS.ProcessEnv
 
@@ -52,16 +52,17 @@ describe('payment mail', () => {
     expect(c.subject).toContain('Coco')
     expect(c.text).toContain('175.000đ')
     expect(c.text).toContain('27/10/2026')
-    expect(c.text).toContain('Bạn hỏi AI không giới hạn, có Suy nghĩ, Tìm web và 10 lượt Nghiên cứu sâu mỗi tháng.')
+    // owner 20/11/2026: ONE allowance, Coco = 15 Deep Research reports a month (no kinds named)
+    expect(c.text).toContain('Bạn hỏi AI không giới hạn, có Suy nghĩ, Tìm web và 15 lượt Nghiên cứu sâu mỗi tháng.')
     expect(c.text).not.toMatch(/câu hỏi AI mỗi ngày/)
   })
 
-  it('a Tappy (Promax) plan mail states 50 Deep Research a month', () => {
+  it('a Tappy (Promax) plan mail states 30 Deep Research reports a month (owner 20/11/2026)', () => {
     // Owner 01/11/2026: new plan catalog
     const c = paymentMailContent({ ...m, plan: 'promax1m', amountVnd: 225000 })
     expect(c.subject).toContain('Tappy')
     expect(c.text).toContain('225.000đ')
-    expect(c.text).toContain('Bạn hỏi AI không giới hạn, có Suy nghĩ, Tìm web và 50 lượt Nghiên cứu sâu mỗi tháng.')
+    expect(c.text).toContain('Bạn hỏi AI không giới hạn, có Suy nghĩ, Tìm web và 30 lượt Nghiên cứu sâu mỗi tháng.')
   })
 
   it('is skipped without Brevo settings, and never throws', async () => {
@@ -74,6 +75,21 @@ describe('payment mail', () => {
     expect(await sendPaymentMail(m, env({ BREVO_API_KEY: 'x', PAYMENTS_MAIL_FROM: 'no-reply@tappyai.com' }), ok as unknown as typeof fetch)).toBe('sent')
     expect(ok.mock.calls[0][1].headers['api-key']).toBe('x')
   })
+
+  it('pingBrevo: read-only key check, skipped without a key, failed on non-2xx or error, never throws', async () => {
+    const f = vi.fn()
+    expect(await pingBrevo(env({}), f as unknown as typeof fetch)).toBe('skipped')
+    expect(f).not.toHaveBeenCalled()
+    const ok = vi.fn().mockResolvedValue({ ok: true })
+    expect(await pingBrevo(env({ BREVO_API_KEY: 'k' }), ok as unknown as typeof fetch)).toBe('ok')
+    expect(ok.mock.calls[0][0]).toBe('https://api.brevo.com/v3/account')
+    expect(ok.mock.calls[0][1].method).toBe('GET')
+    expect(ok.mock.calls[0][1].body).toBeUndefined()
+    const denied = vi.fn().mockResolvedValue({ ok: false, status: 401 })
+    expect(await pingBrevo(env({ BREVO_API_KEY: 'k' }), denied as unknown as typeof fetch)).toBe('failed')
+    const boom = vi.fn().mockRejectedValue(new Error('down'))
+    expect(await pingBrevo(env({ BREVO_API_KEY: 'k' }), boom as unknown as typeof fetch)).toBe('failed')
+  })
 })
 
 describe('sepayTransferType (P8-17: fail closed)', () => {
@@ -83,6 +99,15 @@ describe('sepayTransferType (P8-17: fail closed)', () => {
     expect(sepayTransferType({ transferType: 'in', accountNumber: null }, '0123')).toBe('other_account')
     expect(sepayTransferType({ transferType: 'in', accountNumber: '0123' }, null)).toBe('other_account')
     expect(sepayTransferType({ transferType: 'out', accountNumber: '0123' }, '0123')).toBe('out')
+  })
+
+  it('a BIDV virtual account: the VA in subAccount counts when the VA is what we configured; an unrelated VA or empty strings never do', () => {
+    expect(sepayTransferType({ transferType: 'in', accountNumber: '8960520881', subAccount: '96247HUYPHAM1985' }, '96247HUYPHAM1985')).toBe('in')
+    expect(sepayTransferType({ transferType: 'in', accountNumber: '8960520881', subAccount: '96247HUYPHAM1985' }, '8960520881')).toBe('in')
+    expect(sepayTransferType({ transferType: 'in', accountNumber: '8960520881', subAccount: 'OTHERVA' }, '96247HUYPHAM1985')).toBe('other_account')
+    expect(sepayTransferType({ transferType: 'in', accountNumber: '', subAccount: '' }, '')).toBe('other_account')
+    expect(sepayTransferType({ transferType: 'in', accountNumber: null, subAccount: null }, '96247HUYPHAM1985')).toBe('other_account')
+    expect(parseSepayTransaction({ id: 1, transferType: 'in', transferAmount: 25000, accountNumber: '8960520881', subAccount: '96247HUYPHAM1985', code: 'TAPPYF4U2L6' })?.subAccount).toBe('96247HUYPHAM1985')
   })
 })
 

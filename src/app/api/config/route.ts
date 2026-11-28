@@ -8,6 +8,8 @@ import {
   SHOW_APP_CONNECTIONS,
   SHOW_SCAM_SHIELD,
   SHOW_MUSIC,
+  SHOW_TRANSLATE,
+  SHOW_FORTUNE,
   SCAM_SHIELD_DAILY_LIMIT_AUTH,
   SCAM_SHIELD_DAILY_LIMIT_ANON,
   MAX_PHOTOS_PER_REVIEW,
@@ -20,6 +22,7 @@ import {
   ONBOARDING_INTERESTS,
   ONBOARDING_CITIES,
   publicShareEnabled,
+  iosMinVersion,
 } from '@/lib/config/product'
 import { userBlocksEnabled, reportsEnabled, moderationAdminEnabled } from '@/lib/safety/userBlocks'
 import { appleSignInAvailable } from '@/lib/auth/appleCapability'
@@ -68,6 +71,9 @@ export async function GET() {
         // Music is hidden on every platform while the catalogue licensing is undecided.
         // Native reads this; the underlying routes and catalogue are untouched.
         showMusic: SHOW_MUSIC,
+        // Translate and fortune telling are hidden on every platform (owner decision 18/11/2026); native reads these, the routes answer 404.
+        showTranslate: SHOW_TRANSLATE,
+        showFortune: SHOW_FORTUNE,
         // In-app account deletion (POST /api/account/delete). Native clients offer it only where the server can keep the promise
         // (ACCOUNT_SELF_DELETE_ENABLED AND the clean-up migration installed - lib/account/deletionReady.ts); off = the request-by-email
         // flow. The route is dynamic, so the value follows the running environment. A missing field (older server) means off.
@@ -80,6 +86,9 @@ export async function GET() {
         // its Apple provider as enabled (GET /auth/v1/settings, see lib/auth/appleCapability.ts); false on any doubt (unconfigured, error,
         // timeout). iOS shows the button only on true. Web has no Apple button: this flag does not change the Web login page.
         appleSignIn,
+        // The oldest iOS app version we still want people on, e.g. "1.1.0" (env IOS_MIN_VERSION, default in lib/config/product.ts).
+        // The iOS app compares its own version and nudges an update when older; a missing field (older server) means no nudge.
+        iosMinVersion: iosMinVersion(),
       },
       // User-safety surfaces a client may SHOW (Android SafetyApi / iOS AppConfig.P8 already read this block). The server
       // enforces each on its own (a guarded route answers 404 while its flag is off); this only decides whether the buttons

@@ -18,7 +18,7 @@ import ScamShieldResult, { LEVEL_TONE, linkBadgeKey, VerdictDisclaimer } from '.
 import { decodeQrFromFile } from '@/lib/scam-shield/qr/clientDecode'
 import { classifyQrPayload, type QrKind } from '@/lib/scam-shield/qr/payload'
 import ScamMessageResult, { type MessageAnalysisResponse } from './ScamMessageResult'
-import ScamKnowledgeSection from './ScamKnowledgeSection'
+import ScamKnowledgeSection, { type KnowledgeMeta } from './ScamKnowledgeSection'
 import ScamHelpCard from './ScamHelpCard'
 import { track } from '@/lib/tracking/tracker'
 import { MESSAGE_MAX_CHARS, SCREENSHOT_ALLOWED_MIME, SCREENSHOT_MAX_BYTES } from '@/lib/scam-shield/message/config'
@@ -26,6 +26,7 @@ import { MESSAGE_MAX_CHARS, SCREENSHOT_ALLOWED_MIME, SCREENSHOT_MAX_BYTES } from
 /** Reading a screenshot is a model call; it is offered only when the deployment turned the AI switch on (default OFF). */
 const SCREENSHOT_ENABLED = process.env.NEXT_PUBLIC_SCAM_SHIELD_AI_ENABLED === 'true'
 import { readScamShieldPrefill } from '@/lib/scam-shield/deepLink'
+import { redirectIfAccountRequired } from '@/lib/auth/accountRequiredClient'
 
 /**
  * Three capabilities, three tabs. `message` is Analyze Message — the SAME URL engine over every
@@ -130,7 +131,7 @@ function LevelBadge({ level, size = 'md' }: { level: RiskLevel; size?: 'sm' | 'm
   )
 }
 
-export default function ScamShieldView() {
+export default function ScamShieldView({ knowledge }: { knowledge?: KnowledgeMeta | null } = {}) {
   const { t } = useTranslation()
   const timeAgo = useTimeAgo()
 
@@ -193,6 +194,7 @@ export default function ScamShieldView() {
         body: JSON.stringify({ url: target }),
       })
       if (!res.ok) {
+        if (await redirectIfAccountRequired(res)) return // owner 28/11/2026: checking a link needs an account
         const data = await res.json().catch(() => ({} as Record<string, string>))
         const key = ERROR_I18N[data.error as string]
         setError(key ? t(key) : t('scamShield.error.checkFailed'))
@@ -258,6 +260,7 @@ export default function ScamShieldView() {
         body: JSON.stringify(body),
       })
       if (!res.ok) {
+        if (await redirectIfAccountRequired(res)) return // owner 28/11/2026: analyzing a message needs an account
         const data = await res.json().catch(() => ({} as Record<string, string>))
         const key = ERROR_I18N[data.error as string]
         setError(key ? t(key) : t('v3.scam.msg.errFailed'))
@@ -617,7 +620,7 @@ export default function ScamShieldView() {
           {messageResult && <ScamMessageResult result={messageResult} />}
 
           {/* ── Official anti-fraud knowledge — static, sourced, costs nothing to browse ── */}
-          <ScamKnowledgeSection />
+          <ScamKnowledgeSection knowledge={knowledge} />
 
           {/* ── Recent checks, on this device ── */}
           <section id="scam-shield-history" className="v3-scam-tool scroll-mt-24 p-4 sm:p-5" aria-labelledby="scam-history-title" data-scam-history>

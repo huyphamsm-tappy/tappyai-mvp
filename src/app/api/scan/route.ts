@@ -1,9 +1,11 @@
 import { AI } from '@/lib/ai/llm'
 import { NextRequest, NextResponse } from 'next/server'
 import { getRequestUser } from '@/lib/auth/getRequestUser'
+import { refuseWithoutAccount } from '@/lib/auth/accountRequired'
 import { refuseWithoutAiConsent } from '@/lib/ai/consent/aiConsentGuard'
 import { clientIpKey } from '@/lib/security/rateLimit'
-import { publicDailyRateLimit } from '@/lib/security/publicRateLimit'
+import { publicDailyRateLimit, publicRateLimit } from '@/lib/security/publicRateLimit'
+import { rateLimitedResponse } from '@/lib/security/rateLimitResponse'
 import { requestLocale } from '@/lib/i18n/requestLocale'
 import { serverMessage } from '@/lib/i18n/serverMessages'
 
@@ -15,6 +17,9 @@ const MAX_BODY_BYTES = 10_500_000
 /** Vision calls a day across ALL callers (SCAN_GLOBAL_DAILY overrides); past it the endpoint answers 429 until tomorrow. */
 const globalDailyScans = (): number => (Number(process.env.SCAN_GLOBAL_DAILY) > 0 ? Number(process.env.SCAN_GLOBAL_DAILY) : 3000)
 
+// Hardening 21/11/2026: a request that hangs (a slow upstream, a trickled upload) is cut at 30 s instead of the platform default, so it cannot hold a function open.
+export const maxDuration = 30
+
 export async function POST(req: NextRequest) {
   // Security audit 04/11 (W-03): an oversized body is refused before it is read; the per-caller cap keys an IPv6 caller by its /64 (not by
   // address); and a global daily ceiling bounds the vision spend whoever the callers are.
@@ -23,6 +28,9 @@ export async function POST(req: NextRequest) {
   }
   // P1-5: shared across instances when a store is configured (production is), in-process
   // otherwise. Unauthenticated VISION calls are the most expensive per-request path in the app.
+  // SEC4 slice 4: a burst cap in front of the daily ones (5 per minute per caller): vision calls are the dearest unauthenticated path.
+  const burst = await publicRateLimit(`scan-burst:${clientIpKey(req)}`, 5, 60_000)
+  if (!burst.ok) return rateLimitedResponse(req, burst, 'scan_burst')
   if (!(await publicDailyRateLimit(`scan:${clientIpKey(req)}`, DAILY_SCAN_LIMIT)).ok) {
     return NextResponse.json({ error: 'rate_limit', message: serverMessage('rate.scanLimit', requestLocale(req), { n: DAILY_SCAN_LIMIT }) }, { status: 429 })
   }
@@ -52,6 +60,8 @@ export async function POST(req: NextRequest) {
   // App Review 5.1.2(i): a signed-in iOS-used account sends its image only with a current agreement. Signed-out
   // callers have no account to check (see aiConsentGuard notes).
   const { user } = await getRequestUser(req).catch(() => ({ user: null }))
+  const accountRefusal = refuseWithoutAccount(req, user)
+  if (accountRefusal) return accountRefusal
   if (user) {
     const aiConsentRefusal = await refuseWithoutAiConsent(user.id, requestLocale(req))
     if (aiConsentRefusal) return aiConsentRefusal
