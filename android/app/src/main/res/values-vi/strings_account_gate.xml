@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_gate_banner">Cần đăng nhập để sử dụng. Bạn có thể xem; chỉ chat với Tappy là không cần tài khoản.</string>
+    <string name="account_gate_sign_in">Đăng nhập</string>
+</resources>

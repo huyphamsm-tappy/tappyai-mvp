@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="account_gate_banner">Sign in to use this. You can look around; only chatting with Tappy needs no account.</string>
+    <string name="account_gate_sign_in">Sign in</string>
+</resources>

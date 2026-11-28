@@ -1,6 +1,10 @@
 package com.tappyai.app.navigation
 
 import com.tappyai.app.R
+import com.tappyai.app.account.hasAccount
+import com.tappyai.app.home.SmartToolId
+import com.tappyai.app.home.SMART_TOOL_CATALOGUE
+import com.tappyai.features.auth.data.AuthSessionState
 import com.tappyai.app.chat.data.ChatErrorDto
 import com.tappyai.app.chat.data.ChatException
 import com.tappyai.app.chat.data.chatErrorFor
@@ -81,6 +85,26 @@ class AccountGateTest {
         assertTrue(signal.raise())
         now = 1_000
         assertTrue(signal.raise())
+    }
+
+    @Test
+    fun `only a signed-in account has an account - a guest session and no session do not`() {
+        assertTrue(hasAccount(AuthSessionState.Authenticated))
+        assertFalse(hasAccount(AuthSessionState.Anonymous))
+        assertFalse(hasAccount(AuthSessionState.Unauthenticated))
+        assertFalse(hasAccount(AuthSessionState.Loading))
+    }
+
+    @Test
+    fun `the tools a visitor may only look at are marked and their screens are wrapped`() {
+        assertEquals(
+            setOf(SmartToolId.Safety, SmartToolId.Scan, SmartToolId.Translate, SmartToolId.Currency, SmartToolId.Split, SmartToolId.Together),
+            SMART_TOOL_CATALOGUE.filter { it.auth }.map { it.id }.toSet(),
+        )
+        val host = java.io.File("src/main/java/com/tappyai/app/home/HomeTabHost.kt").readText()
+        for (screen in listOf("GroupDiningScreen(", "SplitBillScreen(", "ScamShieldScreen(", "ScanScreen(", "CurrencyScreen(")) {
+            assertTrue("$screen must sit inside AccountGate", host.contains("AccountGate(onSignIn = onSignIn) { $screen"))
+        }
     }
 
     private val strings = object : StringProvider {

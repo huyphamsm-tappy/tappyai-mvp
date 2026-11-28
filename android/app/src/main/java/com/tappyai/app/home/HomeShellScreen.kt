@@ -273,6 +273,7 @@ fun HomeShellScreen(
                 ) {
                     composable<HomeRoute.Home> {
                         HomeTabHost(
+                            onSignIn = onSignIn,
                             onNavigateToTab = { tab -> navController.selectTab(tab) },
                             onOpenChatWithPrefill = { prefill ->
                                 navController.navigateToChatWithPrefill(prefill)

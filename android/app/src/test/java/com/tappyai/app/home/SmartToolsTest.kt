@@ -49,7 +49,11 @@ class SmartToolsTest {
         assertEquals(SMART_TOOL_CATALOGUE, smartTools(showTranslate = true, showVietContent = true, showFortune = true))
         assertEquals(listOf("daily", "discover", "fun"), smartToolGroups(SMART_TOOL_CATALOGUE).map { it.first.name.lowercase() })
         assertEquals(listOf(5, 1, 2), smartToolGroups(SMART_TOOL_CATALOGUE).map { it.second.size })
-        assertEquals(setOf(SmartToolId.Together), SMART_TOOL_CATALOGUE.filter { it.auth }.map { it.id }.toSet())
+        // Web #357 (28/11): everything but the chat needs an account, so the registry marks all six sign-in tools; a visitor sees the lock on each.
+        assertEquals(
+            setOf(SmartToolId.Safety, SmartToolId.Scan, SmartToolId.Translate, SmartToolId.Currency, SmartToolId.Split, SmartToolId.Together),
+            SMART_TOOL_CATALOGUE.filter { it.auth }.map { it.id }.toSet(),
+        )
     }
 
     @Test
@@ -77,7 +81,8 @@ class SmartToolsTest {
         // Destination guards (no crash, back to a valid screen).
         assertTrue(host.contains("if (ProductFlags.SHOW_TRANSLATE) {"))
         assertTrue(host.contains("if (ProductFlags.SHOW_VIET_CONTENT) {"))
-        assertEquals(2, Regex("LeaveHiddenTool\\(onLeave = \\{ navController\\.popBackStack\\(\\) \\}\\)").findAll(host).count())
+        // Translate, Viết, and the four Bói (fortune) routes - SHOW_FORTUNE = false since df0274a (that commit was never compiled, so this count was stale).
+        assertEquals(6, Regex("LeaveHiddenTool\\(onLeave = \\{ navController\\.popBackStack\\(\\) \\}\\)").findAll(host).count())
         assertTrue(host.contains("LaunchedEffect(Unit) { onLeave() }"))
         // Neither flag has a deep link, shortcut or manifest entry to reach the screens another way.
         val manifest = src("app/src/main/AndroidManifest.xml")
@@ -187,7 +192,7 @@ class SmartToolsTest {
         assertTrue("the glyph in a solid badge", card.contains(".background(palette.badge)") && card.contains("tint = palette.badgeFg"))
         assertTrue("the mascot, a real image in the corner", card.contains("painterResource(tool.mascotRes)") && card.contains(".align(Alignment.TopEnd)"))
         assertTrue("copy starts under the mascot", card.contains("Spacer(modifier = Modifier.height((mascot - badgeSize + 4.dp).coerceAtLeast(12.dp)))"))
-        assertTrue("sign-in hint is text and an icon", card.contains("if (tool.auth) {") && card.contains("Icons.Filled.Lock") && card.contains("R.string.smart_tools_auth_hint"))
+        assertTrue("sign-in hint is text and an icon", card.contains("if (showAuthHint) {") && card.contains("!rememberSignedIn() && tool.auth") && card.contains("Icons.Filled.Lock") && card.contains("R.string.smart_tools_auth_hint"))
         assertTrue("the way in", card.contains("Icons.Filled.ChevronRight") && card.contains(".align(Alignment.BottomEnd)"))
         assertTrue("pressed: ripple + the web's active:scale(0.99)", card.contains("collectIsPressedAsState()") && card.contains(".scale(if (pressed) 0.99f else 1f)") && card.contains("indication = ripple(color = Color.White)"))
         assertTrue("the web's paint order: hue gradient, dark-only scrim, the sheen at 88%/8% behind the mascot", card.contains("if (dark) {") && card.contains("Color.Black.copy(alpha = 0.32f)") && card.contains("Offset(size.width * 0.88f, size.height * 0.08f)"))
