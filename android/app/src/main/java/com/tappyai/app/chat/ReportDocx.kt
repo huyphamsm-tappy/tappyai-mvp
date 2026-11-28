@@ -35,7 +35,7 @@ fun inlineRuns(s: String): List<DocxRun> {
     return out.map { it.copy(text = it.text.replace('\n', ' ')) }.filter { it.text.isNotEmpty() }
 }
 
-private sealed interface DBlock {
+internal sealed interface DBlock {
     data class Heading(val level: Int, val text: String) : DBlock
     data class Para(val text: String) : DBlock
     data class Bullet(val text: String, val depth: Int) : DBlock
@@ -54,7 +54,7 @@ private val TABLE_SEPARATOR = Regex("""^\|?\s*:?-{2,}[\s:|-]*$""")
 
 private fun cellsOf(line: String): List<String> = line.trim().removePrefix("|").removeSuffix("|").split('|').map { it.trim() }
 
-private fun parseBlocks(markdown: String): List<DBlock> {
+internal fun parseBlocks(markdown: String): List<DBlock> {
     val lines = markdown.replace(Regex("""\r\n?"""), "\n").split('\n')
     val out = mutableListOf<DBlock>()
     val para = StringBuilder()

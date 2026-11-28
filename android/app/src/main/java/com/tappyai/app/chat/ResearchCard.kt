@@ -73,6 +73,13 @@ internal fun ResearchCard(status: ResearchStatus, report: String?, charts: List<
     val saveDocx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) { target ->
         if (target != null && report != null) saveReport(context, scope, target) { writeReportDocx(title, reportMarkdown(withChartTables(report, charts, lang), status.links), it) }
     }
+    // 20/11 (web "Tải HTML"): one standalone page, no script, built here
+    val saveHtml = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/html")) { target ->
+        if (target != null && report != null) saveReport(context, scope, target) {
+            val date = java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT, Locale.getDefault()).format(java.util.Date())
+            writeReportHtml(title, reportMarkdown(withChartTables(report, charts, lang), status.links), lang, date, status.links.size, it)
+        }
+    }
     val phaseText = when (status.phase) {
         "planning" -> stringResource(R.string.chat_research_planning)
         "researching" -> stringResource(R.string.chat_research_researching, status.sources)
@@ -121,6 +128,7 @@ internal fun ResearchCard(status: ResearchStatus, report: String?, charts: List<
                 ExportButton("Markdown") { saveMd.launch(reportFileName(title, "md")) }
                 ExportButton("PDF") { savePdf.launch(reportFileName(title, "pdf")) }
                 ExportButton("Word") { saveDocx.launch(reportFileName(title, "docx")) }
+                ExportButton("HTML") { saveHtml.launch(reportFileName(title, "html")) }
             }
         }
     }
