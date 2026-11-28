@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 import retrofit2.Retrofit
 import retrofit2.http.GET
 import javax.inject.Inject
@@ -25,6 +26,11 @@ data class FlagsDto(
     val publicShare: Boolean = false,
     /** The web's `subscriptionsEnabled()`: plans are on sale. Off, there is no Pro to point to. */
     val subscriptions: Boolean = false,
+    /**
+     * Minimum app version (number = versionCode, "1.0.2" = versionName). NOT served by the web yet
+     * (it has `iosMinVersion` only); read when present, fail-open when absent. See [MinimumVersion].
+     */
+    val androidMinVersion: JsonElement? = null,
 )
 
 interface ProductFlagsApi {
@@ -39,12 +45,17 @@ class ProductFlagsRepository @Inject constructor(retrofit: Retrofit) {
     val publicShare: StateFlow<Boolean> = _publicShare.asStateFlow()
     private val _subscriptions = MutableStateFlow(false)
     val subscriptions: StateFlow<Boolean> = _subscriptions.asStateFlow()
+    private val _androidMinVersion = MutableStateFlow<String?>(null)
+
+    /** The server's minimum app version, or null while it is absent/unreadable (nobody is blocked). */
+    val androidMinVersion: StateFlow<String?> = _androidMinVersion.asStateFlow()
 
     /** Re-reads the flags; a failure keeps the last known (initially closed) values. */
     suspend fun refresh() {
         runCatching { api.getConfig() }.onSuccess {
             _publicShare.value = it.flags.publicShare
             _subscriptions.value = it.flags.subscriptions
+            _androidMinVersion.value = MinimumVersion.readRaw(it.flags.androidMinVersion)
         }
     }
 }

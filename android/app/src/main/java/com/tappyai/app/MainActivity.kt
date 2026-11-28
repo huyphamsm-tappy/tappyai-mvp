@@ -10,9 +10,13 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.tappyai.app.config.MinimumVersion
+import com.tappyai.app.config.ProductFlagsRepository
+import com.tappyai.app.config.UpdateRequiredScreen
 import com.tappyai.app.growth.PublicLinkOpener
 import com.tappyai.app.navigation.AppNavHost
 import com.tappyai.app.navigation.AppNavHostViewModel
@@ -58,6 +62,9 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var appearance: AppearanceStore
 
+    @Inject
+    lateinit var productFlags: ProductFlagsRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // TappyAI is Vietnamese-first, but with no explicit choice AppCompat falls back to the
@@ -96,15 +103,25 @@ class MainActivity : AppCompatActivity() {
                 onDispose { }
             }
 
+            // Minimum-version gate (`flags.androidMinVersion`, not served by the web yet): read at
+            // start, FAIL-OPEN — an absent, unreadable or failed flag never blocks anybody.
+            LaunchedEffect(Unit) { productFlags.refresh() }
+            val minVersion by productFlags.androidMinVersion.collectAsStateWithLifecycle()
+            val updateRequired = MinimumVersion.isUpdateRequired(minVersion, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)
+
             TappyAITheme(darkTheme = isDark) {
-                AppNavHost(
-                    isDarkTheme = isDark,
-                    // The Home toggle is an explicit choice of the OTHER side, never a reset.
-                    onToggleDarkTheme = {
-                        lifecycleScope.launch { appearance.set(if (isDark) AppearanceMode.Light else AppearanceMode.Dark) }
-                    },
-                    viewModel = navHostViewModel,
-                )
+                if (updateRequired) {
+                    UpdateRequiredScreen()
+                } else {
+                    AppNavHost(
+                        isDarkTheme = isDark,
+                        // The Home toggle is an explicit choice of the OTHER side, never a reset.
+                        onToggleDarkTheme = {
+                            lifecycleScope.launch { appearance.set(if (isDark) AppearanceMode.Light else AppearanceMode.Dark) }
+                        },
+                        viewModel = navHostViewModel,
+                    )
+                }
             }
         }
     }

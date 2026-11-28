@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown only when GET /api/config asks for a newer app than this one (flags.androidMinVersion). -->
+    <string name="update_required_title">Update needed</string>
+    <string name="update_required_body">This version of Tappy is too old to keep working. Please update the app to continue.</string>
+    <string name="update_required_button">Update on Google Play</string>
+</resources>
