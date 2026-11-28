@@ -335,9 +335,20 @@ fun ChatScreen(
                                 TappyChatBubble(role = TappyChatRole.Assistant) {
                                     Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xs)) {
                                         // A4: the answer's pictures and charts under the sections they name (web article layout)
-                                        val parts: List<Any> = remember(message) {
+                                        // The server's "🔗 Liên kết đối tác:" / "📎 Tham khảo thêm:" lines leave the prose and draw as cells + chips below it
+                                        val (parts, partnerRows) = remember(message) {
                                             val placer = ArticlePlacer(message.docMedia, message.charts)
-                                            segments.flatMap { s -> if (s is ReplySegment.Text) placer.place(s.markdown) else listOf(s) }
+                                            val partners = mutableListOf<PartnerLink>()
+                                            val more = mutableListOf<PartnerLink>()
+                                            val placed: List<Any> = segments.flatMap { s ->
+                                                if (s is ReplySegment.Text) {
+                                                    val r = extractPartnerRows(s.markdown)
+                                                    partners += r.partners
+                                                    more += r.more
+                                                    if (r.text.isBlank() && !r.isEmpty) emptyList() else placer.place(r.text)
+                                                } else listOf(s)
+                                            }
+                                            placed to PartnerRows("", partners.sortedBy { partnerRank(it.name) }, more.distinctBy { it.url })
                                         }
                                         parts.forEach { part ->
                                             when (part) {
@@ -347,6 +358,7 @@ fun ChatScreen(
                                                 is ArticlePart.Chart -> ResearchChartView(part.chart)
                                             }
                                         }
+                                        PartnerRowsView(partnerRows)
                                     }
                                 }
                             }
