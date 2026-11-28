@@ -57,6 +57,8 @@ sealed interface ChatStreamEvent {
     data class Research(val status: ResearchStatus) : ChatStreamEvent
     /** The report's charts (`8:` tappy.research_charts.v1), re-checked. */
     data class Charts(val charts: List<ResearchChart>) : ChatStreamEvent
+    /** The blocks the model declared for its answer (`8:` tappy.presentation.v1): comparison table, subject cards, choices, booking. Live-only. */
+    data class Presentation(val frame: PresentationFrame) : ChatStreamEvent
     /** The answer's pictures, each under the heading it names (`8:` tappy.doc_media.v1). */
     data class DocMedia(val items: List<DocMediaItem>) : ChatStreamEvent
     /** The server says the answer is `incomplete` or was `interrupted` (`8:` tappy.turn_status.v1): a line under it, not part of it. */

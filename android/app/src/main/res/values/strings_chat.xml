@@ -79,6 +79,11 @@
     <string name="pres_pro_note">Use the Pro plan for smarter answers and more accurate data.</string>
     <string name="pres_pro_note_cta">See the Pro plan</string>
     <string name="chat_sources_button">Sources · %1$d</string>
+    <string name="pres_pick">Tappy\'s pick</string>
+    <string name="pres_profile_sources">Sources</string>
+    <string name="pres_booking_login">Needs a login on the partner site</string>
+    <string name="pres_booking_app">Opens in the partner\'s app</string>
+    <string name="pres_booking_book">Book with %1$s</string>
     <string name="chat_age_declaration_hint">Tappy is for people 18 and over. Tell us your birth year, or confirm you are an adult.</string>
     <string name="chat_age_declaration_year_placeholder">Birth year</string>
     <string name="chat_age_declaration_confirm_year">Continue</string>

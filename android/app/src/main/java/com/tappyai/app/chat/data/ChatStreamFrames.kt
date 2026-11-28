@@ -104,6 +104,7 @@ object ChatStreamFrames {
                         OneBrainFrames.CHARTS_TYPE -> OneBrainFrames.charts(obj).takeIf { it.isNotEmpty() }?.let { ChatStreamEvent.Charts(it) }
                         OneBrainFrames.DOC_MEDIA_KIND -> OneBrainFrames.docMedia(obj).takeIf { it.isNotEmpty() }?.let { ChatStreamEvent.DocMedia(it) }
                         OneBrainFrames.TURN_STATUS_KIND -> OneBrainFrames.turnStatus(obj)?.let { ChatStreamEvent.TurnStatus(it) }
+                        PresentationFrames.KIND -> PresentationFrames.read(obj)?.let { ChatStreamEvent.Presentation(it) }
                         else -> null
                     }
                 }.getOrNull()

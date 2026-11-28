@@ -80,4 +80,6 @@ data class ChatMessage(
     val docMedia: List<DocMediaItem> = emptyList(),
     /** `incomplete` / `interrupted` from the server, or null. */
     val turnStatus: String? = null,
+    /** The blocks the model declared (tappy.presentation.v1): live-only like [livePlaces], null on a reopened chat. */
+    val presentation: com.tappyai.app.chat.data.PresentationFrame? = null,
 )

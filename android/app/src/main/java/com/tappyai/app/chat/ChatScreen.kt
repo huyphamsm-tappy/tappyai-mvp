@@ -444,6 +444,12 @@ fun ChatScreen(
                             if (showProNote && !isResponding && !message.isError) {
                                 ProUpsellNote(onOpenPlans = onOpenMembership)
                             }
+                            // The blocks the model declared (tappy.presentation.v1): comparison table, subject cards, choices, booking. Choices only work on the last answer.
+                            message.presentation?.let { frame ->
+                                if (!isResponding && !message.isError) {
+                                    PresentationBlocksView(frame = frame, enabled = isLast, onSend = viewModel::onFollowupSelected, modifier = Modifier.padding(top = 4.dp))
+                                }
+                            }
                             if (!isResponding && !message.isError) {
                                 Box(modifier = Modifier.fadeIn()) {
                                     MessageActionBar(
