@@ -93,18 +93,19 @@ class HomeAiFirstTest {
     }
 
     @Test
-    fun `the tools are the last section, below every content section`() {
+    fun `the tools sit directly under the ask bar, above "Hoi Tappy thu" (owner's iOS order 2026-11-28)`() {
+        // Changed from "the tool drawer closes the page" on purpose: the owner chose ask box → Smart
+        // Tools → "Hỏi Tappy thử" on iOS (handoff 4.9) and asked Android to follow. The AI block is
+        // still first and the tools are still on Home; only their place moved up.
         val tools = at("SmartToolsSection")
         assertTrue("the tools must still be on Home", tools >= 0)
-        assertEquals("the tool drawer closes the page", "SmartToolsSection", renderOrder().last())
-        // The AI block and the content sections all sit above it — including Continue.
-        for (section in listOf(
-            "V3AskBar",
-            "CategoryChipsSection", "SuggestionsSection", "RecentActivitySection",
-        )) {
+        val order = renderOrder()
+        assertEquals("the tool drawer follows the ask bar", order.indexOf("V3AskBar") + 1, order.indexOf("SmartToolsSection"))
+        // Every other content section — including the suggestions and Continue — sits below the drawer.
+        for (section in listOf("CategoryChipsSection", "SuggestionsSection", "RecentActivitySection")) {
             val index = at(section)
             assertTrue("$section must exist", index >= 0)
-            assertTrue("$section must not sit below the tool drawer", index < tools)
+            assertTrue("$section must sit below the tool drawer", index > tools)
         }
     }
 

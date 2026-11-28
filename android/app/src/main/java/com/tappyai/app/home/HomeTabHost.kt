@@ -104,12 +104,17 @@ fun HomeTabHost(
             AccountGate(onSignIn = onSignIn) { SplitBillScreen(onBack = { navController.popBackStack() }) }
         }
         composable<RecommendationsRoute.Main> {
-            RecommendationsScreen(
-                onBack = { navController.popBackStack() },
-                onAskAboutPlace = { prompt -> onOpenChatWithPrefill(prompt) },
-                // "Xem thêm" → the community Explore feed these places come from (web: /reviews).
-                onSeeMore = { onNavigateToTab(HomeTab.Explore) },
-            )
+            // Hidden (ProductFlags.SHOW_RECOMMENDATIONS, web owner decision 2026-11-20): a stale route leaves at once.
+            if (ProductFlags.SHOW_RECOMMENDATIONS) {
+                RecommendationsScreen(
+                    onBack = { navController.popBackStack() },
+                    onAskAboutPlace = { prompt -> onOpenChatWithPrefill(prompt) },
+                    // "Xem thêm" → the community Explore feed these places come from (web: /reviews).
+                    onSeeMore = { onNavigateToTab(HomeTab.Explore) },
+                )
+            } else {
+                LeaveHiddenTool(onLeave = { navController.popBackStack() })
+            }
         }
         composable<TranslateRoute.Main> {
             // Hidden (ProductFlags.SHOW_TRANSLATE, owner decision 2026-10-25): a stale route leaves at once.
@@ -123,7 +128,12 @@ fun HomeTabHost(
             AccountGate(onSignIn = onSignIn) { ScamShieldScreen(onBack = { navController.popBackStack() }) }
         }
         composable<ScanRoute.Main> {
-            AccountGate(onSignIn = onSignIn) { ScanScreen(onBack = { navController.popBackStack() }) }
+            // Hidden (ProductFlags.SHOW_SCAN, web SHOW_SCAN = false): a stale route leaves at once.
+            if (ProductFlags.SHOW_SCAN) {
+                AccountGate(onSignIn = onSignIn) { ScanScreen(onBack = { navController.popBackStack() }) }
+            } else {
+                LeaveHiddenTool(onLeave = { navController.popBackStack() })
+            }
         }
         composable<VietWriterRoute.Main> {
             // Hidden (ProductFlags.SHOW_VIET_CONTENT, owner decision 2026-10-25): a stale route leaves at once.
@@ -134,7 +144,12 @@ fun HomeTabHost(
             }
         }
         composable<CurrencyRoute.Main> {
-            AccountGate(onSignIn = onSignIn) { CurrencyScreen(onBack = { navController.popBackStack() }) }
+            // Hidden (ProductFlags.SHOW_CURRENCY, web SHOW_CURRENCY = false): a stale route leaves at once.
+            if (ProductFlags.SHOW_CURRENCY) {
+                AccountGate(onSignIn = onSignIn) { CurrencyScreen(onBack = { navController.popBackStack() }) }
+            } else {
+                LeaveHiddenTool(onLeave = { navController.popBackStack() })
+            }
         }
         composable<DealsRoute.Main> {
             DealsScreen(onBack = { navController.popBackStack() })

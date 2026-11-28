@@ -19,7 +19,7 @@
     <string name="home_quick_deals">Deals</string>
 
     <string name="home_section_quick_actions">Quick actions</string>
-    <string name="home_section_suggested">Suggested for you</string>
+    <string name="home_section_suggested">Try asking Tappy</string>
     <string name="home_empty_suggestions_title">No suggestions yet</string>
     <string name="home_empty_suggestions_message">Personalized suggestions will appear here as Tappy gets to know you.</string>
     <string name="home_suggestion_1">\"What to eat?\" — the hardest question of the day. Let Tappy decide 🤔</string>

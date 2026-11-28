@@ -179,6 +179,19 @@ fun HomeScreen(
                     V3HeroSection(hero = hero)
                     V3AskBar(onClick = { onNavigateToTab(HomeTab.Chat) })
                 }
+                // ── SMART TOOLS ───────────────────────────────────────────────────────────
+                // Owner's pick on iOS 2026-11-28, followed here: ask box → Smart Tools → "Hỏi Tappy
+                // thử" (the web puts "Hỏi Tappy thử" first; the handoff leaves the choice to iOS).
+                SmartToolsSection(
+                    onOpenScan = onOpenScan,
+                    onOpenScamShield = onOpenScamShield,
+                    onOpenVietWriter = onOpenVietWriter,
+                    onOpenTranslate = onOpenTranslate,
+                    onOpenSplitBill = onOpenSplitBill,
+                    onOpenCurrency = onOpenCurrency,
+                    onOpenTappyTogether = onOpenTappyTogether,
+                    onOpenSmartTools = onOpenSmartTools,
+                )
                 // ── REMAINING DISCOVERY CONTENT ───────────────────────────────────────────
                 V3DiscoverBanner(onClick = onOpenDeals)
                 // "Cảnh báo lừa đảo" (owner, 2026-09-17): its own section, directly under
@@ -198,21 +211,6 @@ fun HomeScreen(
                 // Tools page → `FortuneRoute.Hub`), so the Home tiles duplicated it.
                 SuggestionsSection(onOpenChatWithPrefill = onOpenChatWithPrefill)
                 RecentActivitySection(state = recentActivity, onOpenConversation = onOpenConversation)
-
-                // ── SMART TOOLS ───────────────────────────────────────────────────────────
-                // One home for what used to be three separate sections, and the last major
-                // section on the page: the tools are a utility drawer, not something that should
-                // compete with discovery content for attention on the way down.
-                SmartToolsSection(
-                    onOpenScan = onOpenScan,
-                    onOpenScamShield = onOpenScamShield,
-                    onOpenVietWriter = onOpenVietWriter,
-                    onOpenTranslate = onOpenTranslate,
-                    onOpenSplitBill = onOpenSplitBill,
-                    onOpenCurrency = onOpenCurrency,
-                    onOpenTappyTogether = onOpenTappyTogether,
-                    onOpenSmartTools = onOpenSmartTools,
-                )
             }
         }
     }

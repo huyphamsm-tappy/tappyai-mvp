@@ -152,8 +152,12 @@ internal fun smartTools(
     showTranslate: Boolean = ProductFlags.SHOW_TRANSLATE,
     showVietContent: Boolean = ProductFlags.SHOW_VIET_CONTENT,
     showFortune: Boolean = ProductFlags.SHOW_FORTUNE,
+    showScan: Boolean = ProductFlags.SHOW_SCAN,
+    showCurrency: Boolean = ProductFlags.SHOW_CURRENCY,
 ): List<SmartTool> = SMART_TOOL_CATALOGUE.filter {
     when (it.id) {
+        SmartToolId.Scan -> showScan
+        SmartToolId.Currency -> showCurrency
         SmartToolId.Translate -> showTranslate
         SmartToolId.Captions -> showVietContent
         SmartToolId.Fortune -> showFortune

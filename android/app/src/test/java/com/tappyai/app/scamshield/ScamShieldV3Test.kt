@@ -274,7 +274,9 @@ class ScamShieldV3Test {
     @Test
     fun `Home renders Cảnh báo lừa đảo as its own section directly under the discovery banner, once, without moving anything else`() {
         val h = home
-        val column = h.substring(h.indexOf("V3DiscoverBanner("), h.indexOf("SmartToolsSection(\n"))
+        // The Smart Tools drawer moved up under the ask bar (owner's iOS order, 2026-11-28), so the
+        // discovery column now ends at the last content section instead of at the drawer.
+        val column = h.substring(h.indexOf("V3DiscoverBanner("), h.indexOf("RecentActivitySection(state = recentActivity") + 60)
         val order = listOf("V3DiscoverBanner(", "V3ScamShieldSection(", "CommunityVideosSection(", "CategoryChipsSection(", "SuggestionsSection(", "RecentActivitySection(")
             .map { it to column.indexOf(it) }
         order.forEach { (name, at) -> assertTrue("$name is on the Home column", at >= 0) }

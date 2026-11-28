@@ -59,4 +59,26 @@ internal object ProductFlags {
      * Flip all three together.
      */
     const val SHOW_FORTUNE = false
+
+    /**
+     * Quét (Scan: photo → text) — HIDDEN, NOT DELETED. Web `SHOW_SCAN = false`
+     * (`src/lib/config/product.ts`, owner decision 2026-11-20). Same shape as [SHOW_TRANSLATE]: the
+     * Smart Tools entry is gated off, a stale route pops back, and the repository sends nothing.
+     * Flip with the web flag.
+     */
+    const val SHOW_SCAN = false
+
+    /**
+     * Tỷ giá (Currency) — HIDDEN, NOT DELETED. Web `SHOW_CURRENCY = false` (owner decision
+     * 2026-11-20). Same shape as [SHOW_TRANSLATE]. Flip with the web flag.
+     */
+    const val SHOW_CURRENCY = false
+
+    /**
+     * "Gợi ý cho bạn" — the personalised-places PAGE (`RecommendationsRoute.Main`), not Home's
+     * "Hỏi Tappy thử" prompt strip. HIDDEN, NOT DELETED. Web `SHOW_RECOMMENDATIONS = false` (the
+     * `/recommendations` route answers 404; owner decision 2026-11-20). A stale route pops back and
+     * the repository sends nothing. Flip with the web flag.
+     */
+    const val SHOW_RECOMMENDATIONS = false
 }
