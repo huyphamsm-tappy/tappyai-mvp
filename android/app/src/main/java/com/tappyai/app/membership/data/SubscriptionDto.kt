@@ -17,6 +17,8 @@ data class SubscriptionDto(
     val freeDailyLimit: Int = 0,
     val todayMessageCount: Int = 0,
     val remaining: Int = 0,
+    /** The 7-day one-time plan was already taken; the server says true for a visitor. Unknown reads as used (fail closed). */
+    val pipUsed: Boolean = true,
 )
 
 /** GET /api/payments/me: only what the app reads (the rest — quota, period end, channel — is ignored by the lenient Json). */

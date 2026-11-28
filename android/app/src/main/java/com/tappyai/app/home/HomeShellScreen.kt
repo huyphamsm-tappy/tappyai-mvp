@@ -298,7 +298,7 @@ fun HomeShellScreen(
                     }
                     // The Plans screen, reachable from the "See the Pro plan" button under a Free answer. The Profile menu entry stays hidden
                     // (SHOW_PRO_UPGRADE); only the chat note, drawn when plans are on sale, leads here. It draws its own header.
-                    composable<HomeRoute.Membership> { com.tappyai.app.membership.MembershipScreen(onBack = { navController.popBackStack() }) }
+                    composable<HomeRoute.Membership> { com.tappyai.app.membership.MembershipScreen(onBack = { navController.popBackStack() }, onSignIn = onSignIn) }
                     composable<HomeRoute.Explore> {
                         ExploreTab(
                             onEditProfile = { navController.selectTab(HomeTab.Profile) },

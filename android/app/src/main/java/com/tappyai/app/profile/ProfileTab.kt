@@ -204,7 +204,7 @@ fun ProfileTab(
             ThreadScreen(onBack = { navController.popBackStack() })
         }
         composable<ProfileRoute.Membership> {
-            MembershipScreen(onBack = { navController.popBackStack() })
+            MembershipScreen(onBack = { navController.popBackStack() }, onSignIn = onSignIn)
         }
         composable<ProfileRoute.TappyKnows> {
             MemoryScreen(onBack = { navController.popBackStack() }, onStartChat = onOpenChat)

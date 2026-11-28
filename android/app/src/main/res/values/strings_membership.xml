@@ -1,33 +1,40 @@
 <resources>
-    <string name="membership_title">Upgrade to Pro</string>
-    <string name="membership_hero_title">TappyAI Pro</string>
-    <string name="membership_hero_subtitle">The full, unlimited experience</string>
-    <string name="membership_free_status_banner">🎁 You\'re currently on the Free plan.</string>
-    <string name="membership_status_pro">✨ You\'re on TappyAI Pro</string>
-    <string name="membership_status_free_count">🎁 You\'re on Free — %1$d/%2$d messages left today</string>
-    <string name="membership_pro_active_cta">You\'re on Pro ✓</string>
-    <string name="membership_plan_name_free">Free</string>
-    <string name="membership_plan_name_pro">Pro</string>
-    <string name="membership_free_tagline">Try it for free</string>
-    <string name="membership_pro_tagline">Unlimited, every feature</string>
-    <string name="membership_per_month">/month</string>
+    <string name="membership_title">Plans</string>
+    <string name="membership_eyebrow">Upgrade Tappy</string>
+    <string name="membership_headline_prefix">Discover more with</string>
+    <string name="membership_headline_accent">Tappy</string>
+    <string name="membership_intro">Pick the plan that fits you. Chat with Tappy for free, or unlock deeper tools.</string>
+    <string name="membership_point_assistant_title">Smart AI assistant</string>
+    <string name="membership_point_assistant_sub">Ask anything</string>
+    <string name="membership_point_personal_title">Personalized suggestions</string>
+    <string name="membership_point_personal_sub">Matched to your taste</string>
+    <string name="membership_point_full_title">A complete experience</string>
+    <string name="membership_point_full_sub">Make the most of every moment</string>
+
+    <string name="membership_free_name">Pip</string>
+    <string name="membership_free_tagline">Ask Tappy every day, for free</string>
+    <string name="membership_free_price">Free</string>
+    <string name="membership_free_feature_chat">Chat with Tappy</string>
+    <string name="membership_free_feature_lookup">Light lookups for places and information</string>
     <string name="membership_current_plan">Current plan</string>
-    <string name="membership_upgrade_cta">Upgrade to Pro — %1$s/month</string>
-    <string name="membership_pro_subscription_feature_name">Pro subscription</string>
-    <string name="membership_faq_title">Frequently asked questions</string>
-    <string name="membership_free_feature_messages">10 messages / day</string>
-    <string name="membership_free_feature_search">Basic place search</string>
-    <string name="membership_free_feature_history">7-day history</string>
-    <string name="membership_pro_feature_messages">Unlimited messages</string>
-    <string name="membership_pro_feature_search">Advanced, more accurate search</string>
-    <string name="membership_pro_feature_history">Unlimited history</string>
-    <string name="membership_pro_feature_voice">Voice input</string>
-    <string name="membership_pro_feature_memory">AI remembers your preferences</string>
-    <string name="membership_pro_feature_priority">Priority, faster responses</string>
-    <string name="membership_faq_payment_q">How do I pay?</string>
-    <string name="membership_faq_payment_a">Visa/Mastercard and e-wallets supported — coming soon.</string>
-    <string name="membership_faq_cancel_q">Can I cancel anytime?</string>
-    <string name="membership_faq_cancel_a">Yes, cancel anytime — your data is kept.</string>
-    <string name="membership_faq_reset_q">When does the Free limit reset?</string>
-    <string name="membership_faq_reset_a">Resets daily at 00:00 Vietnam time.</string>
+    <string name="membership_free_sign_in">Sign in for free</string>
+
+    <string name="membership_choose_title">Choose your Tappy plan</string>
+    <string name="membership_choose_sub">Works for every Tappy AI feature</string>
+    <string name="membership_plan_momo_name">MoMo</string>
+    <string name="membership_plan_momo_desc">7-day trial, like the Coco plan</string>
+    <string name="membership_plan_momo_badge">One-time trial · does not renew</string>
+    <string name="membership_plan_coco_name">Coco</string>
+    <string name="membership_plan_coco_1m_desc">Coco 1 month</string>
+    <string name="membership_plan_coco_3m_desc" formatted="false">Coco 3 months, 10% off</string>
+    <string name="membership_plan_tappy_name">Tappy</string>
+    <string name="membership_plan_tappy_1m_desc">Tappy 1 month, the most complete</string>
+    <string name="membership_plan_tappy_3m_desc" formatted="false">Tappy 3 months, 10% off</string>
+    <string name="membership_tools_standard">Thinking, online search, place lookup and 15 Deep Research runs each month</string>
+    <string name="membership_tools_tappy">Thinking, online search, place lookup and 30 Deep Research runs each month</string>
+    <string name="membership_price_pending">Price shows when Google Play is ready</string>
+    <string name="membership_trial_note">This trial plan can only be bought once per account and does not renew.</string>
+    <string name="membership_renewal_note">Coco and Tappy renew automatically at the end of each period (1 or 3 months, depending on the plan you choose) unless you cancel in Google Play at least 24 hours before it ends.</string>
+    <string name="membership_sign_in_to_buy">Sign in to choose a plan.</string>
+    <string name="membership_not_on_sale">Plans are not on sale right now.</string>
 </resources>

@@ -1,33 +1,40 @@
 <resources>
-    <string name="membership_title">Nâng cấp TappyAI</string>
-    <string name="membership_hero_title">TappyAI Pro</string>
-    <string name="membership_hero_subtitle">Trải nghiệm đầy đủ, không giới hạn</string>
-    <string name="membership_free_status_banner">🎁 Bạn đang dùng gói Free.</string>
-    <string name="membership_status_pro">✨ Bạn đang dùng TappyAI Pro</string>
-    <string name="membership_status_free_count">🎁 Đang dùng Free — còn %1$d/%2$d tin nhắn hôm nay</string>
-    <string name="membership_pro_active_cta">Bạn đang dùng Pro ✓</string>
-    <string name="membership_plan_name_free">Free</string>
-    <string name="membership_plan_name_pro">Pro</string>
-    <string name="membership_free_tagline">Dùng thử miễn phí</string>
-    <string name="membership_pro_tagline">Không giới hạn, đầy đủ tính năng</string>
-    <string name="membership_per_month">/tháng</string>
+    <string name="membership_title">Gói Tappy</string>
+    <string name="membership_eyebrow">Nâng cấp Tappy</string>
+    <string name="membership_headline_prefix">Khám phá nhiều hơn cùng</string>
+    <string name="membership_headline_accent">Tappy</string>
+    <string name="membership_intro">Chọn gói phù hợp với bạn. Trò chuyện với Tappy miễn phí, hoặc mở thêm các công cụ chuyên sâu.</string>
+    <string name="membership_point_assistant_title">Trợ lý AI thông minh</string>
+    <string name="membership_point_assistant_sub">Hỏi bất cứ điều gì</string>
+    <string name="membership_point_personal_title">Gợi ý cá nhân hóa</string>
+    <string name="membership_point_personal_sub">Phù hợp với sở thích</string>
+    <string name="membership_point_full_title">Trải nghiệm trọn vẹn</string>
+    <string name="membership_point_full_sub">Sống trọn từng khoảnh khắc</string>
+
+    <string name="membership_free_name">Pip</string>
+    <string name="membership_free_tagline">Hỏi Tappy mỗi ngày, miễn phí</string>
+    <string name="membership_free_price">Miễn phí</string>
+    <string name="membership_free_feature_chat">Chat với Tappy</string>
+    <string name="membership_free_feature_lookup">Tra cứu nhẹ địa điểm và thông tin</string>
     <string name="membership_current_plan">Gói hiện tại</string>
-    <string name="membership_upgrade_cta">Nâng cấp lên Pro — %1$s/tháng</string>
-    <string name="membership_pro_subscription_feature_name">Gói Pro</string>
-    <string name="membership_faq_title">Câu hỏi thường gặp</string>
-    <string name="membership_free_feature_messages">10 tin nhắn / ngày</string>
-    <string name="membership_free_feature_search">Tìm kiếm địa điểm cơ bản</string>
-    <string name="membership_free_feature_history">Lưu lịch sử 7 ngày</string>
-    <string name="membership_pro_feature_messages">Tin nhắn không giới hạn</string>
-    <string name="membership_pro_feature_search">Tìm kiếm nâng cao + chính xác hơn</string>
-    <string name="membership_pro_feature_history">Lưu lịch sử không giới hạn</string>
-    <string name="membership_pro_feature_voice">Nhận giọng nói (Voice Input)</string>
-    <string name="membership_pro_feature_memory">AI nhớ sở thích cá nhân</string>
-    <string name="membership_pro_feature_priority">Ưu tiên phản hồi nhanh hơn</string>
-    <string name="membership_faq_payment_q">Thanh toán bằng gì?</string>
-    <string name="membership_faq_payment_a">Hỗ trợ thẻ Visa/Mastercard và ví điện tử — sắp ra mắt.</string>
-    <string name="membership_faq_cancel_q">Có thể hủy bất lúc nào không?</string>
-    <string name="membership_faq_cancel_a">Có, hủy bất kỳ lúc nào, dữ liệu vẫn được giữ nguyên.</string>
-    <string name="membership_faq_reset_q">Giới hạn Free được reset khi nào?</string>
-    <string name="membership_faq_reset_a">Reset lúc 00:00 mỗi ngày theo giờ Việt Nam.</string>
+    <string name="membership_free_sign_in">Đăng nhập miễn phí</string>
+
+    <string name="membership_choose_title">Chọn gói Tappy</string>
+    <string name="membership_choose_sub">Dùng cho mọi tính năng AI của Tappy</string>
+    <string name="membership_plan_momo_name">MoMo</string>
+    <string name="membership_plan_momo_desc">Dùng thử 7 ngày, như gói Coco</string>
+    <string name="membership_plan_momo_badge">Dùng thử 1 lần · không tự gia hạn</string>
+    <string name="membership_plan_coco_name">Coco</string>
+    <string name="membership_plan_coco_1m_desc">Coco 1 tháng</string>
+    <string name="membership_plan_coco_3m_desc" formatted="false">Coco 3 tháng, giảm 10%</string>
+    <string name="membership_plan_tappy_name">Tappy</string>
+    <string name="membership_plan_tappy_1m_desc">Tappy 1 tháng, đầy đủ nhất</string>
+    <string name="membership_plan_tappy_3m_desc" formatted="false">Tappy 3 tháng, giảm 10%</string>
+    <string name="membership_tools_standard">Suy nghĩ, tìm kiếm trực tuyến, tra cứu địa điểm và 15 lượt Nghiên cứu sâu mỗi tháng</string>
+    <string name="membership_tools_tappy">Suy nghĩ, tìm kiếm trực tuyến, tra cứu địa điểm và 30 lượt Nghiên cứu sâu mỗi tháng</string>
+    <string name="membership_price_pending">Giá hiển thị khi Google Play sẵn sàng</string>
+    <string name="membership_trial_note">Gói dùng thử này chỉ có thể mua một lần cho mỗi tài khoản và không tự gia hạn.</string>
+    <string name="membership_renewal_note">Coco và Tappy tự gia hạn khi hết mỗi chu kỳ (1 hoặc 3 tháng, tùy gói bạn chọn) trừ khi bạn hủy trong Google Play ít nhất 24 giờ trước khi chu kỳ kết thúc.</string>
+    <string name="membership_sign_in_to_buy">Đăng nhập để chọn gói.</string>
+    <string name="membership_not_on_sale">Hiện chưa mở bán các gói.</string>
 </resources>

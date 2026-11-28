@@ -14,8 +14,7 @@ class RealMembershipRepository @Inject constructor(
         val dto = api.getSubscription()
         MembershipStatus(
             isPro = dto.isPro,
-            remaining = dto.remaining,
-            freeDailyLimit = dto.freeDailyLimit,
+            pipUsed = dto.pipUsed,
         )
     }
 

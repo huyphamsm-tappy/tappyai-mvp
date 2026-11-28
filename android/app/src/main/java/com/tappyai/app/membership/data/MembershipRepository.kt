@@ -2,13 +2,11 @@ package com.tappyai.app.membership.data
 
 import com.tappyai.core.network.NetworkResult
 
-/** The subset of subscription data the membership screen displays — Pro/Free state plus the daily
- *  message quota shown in the Free banner. Purchase/upgrade is intentionally absent: IAP (no
- *  /api/iap/google) and Stripe checkout are backend-blocked on Android, so this stays read-only. */
+/** The subset of subscription data the Plans screen reads — paid or not, and whether the 7-day
+ *  one-time plan was already taken. No daily quota: the screen states no per-day numbers. */
 data class MembershipStatus(
     val isPro: Boolean,
-    val remaining: Int,
-    val freeDailyLimit: Int,
+    val pipUsed: Boolean = true,
 )
 
 interface MembershipRepository {
