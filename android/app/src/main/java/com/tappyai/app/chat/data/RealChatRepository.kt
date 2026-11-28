@@ -284,7 +284,10 @@ internal fun chatErrorFor(code: Int, dto: ChatErrorDto?, strings: StringProvider
             ChatException.RateLimited(message)
         code == 401 && dto?.error == "anon_limit_reached" ->
             ChatException.AnonLimitReached(message)
-        code == 401 && dto?.error == "auth_required" ->
+        // Web #357: a closed route says login_required (no session) / account_required (anonymous session); chat itself stays open,
+        // but the same words mean "sign in" wherever they arrive (a shared result, a link opened from chat).
+        (code == 401 && (dto?.error == "auth_required" || dto?.error == "login_required")) ||
+            (code == 403 && dto?.error == "account_required") ->
             ChatException.AuthRequired(strings.get(R.string.chat_error_login_required))
         code == 403 && dto?.error == "age_declaration_required" ->
             ChatException.AgeDeclarationRequired(message)

@@ -20,6 +20,7 @@ import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.tappyai.app.groupdining.GroupDetailScreen
 import com.tappyai.app.home.HomeShellScreen
@@ -78,6 +79,26 @@ fun AppNavHost(
     LaunchedEffect(Unit) {
         viewModel.navigator.backEvents.collect {
             navController.popBackStack()
+        }
+    }
+
+    // "Everything except the chat with Tappy needs an account" (web #357): the server answered a closed route with login_required /
+    // account_required (see AccountRequiredInterceptor). Sign-in opens OVER the screen the person is on - deliberately no popUpTo, so
+    // backing out returns to it - and a completed sign-in pops back to that same screen (EnterApp below) instead of restarting at Home.
+    // The signal itself is throttled to once per 20 s, so a screen that fires several requests cannot stack sign-in screens.
+    var gateOverlayOpen by remember { mutableStateOf(false) }
+    val currentBackStackEntry by navController.currentBackStackEntryAsState()
+    LaunchedEffect(currentBackStackEntry) {
+        // Back on a non-auth screen (backed out, or signed in and popped): the overlay is over.
+        if (!currentBackStackEntry?.destination.isAuthScreen()) gateOverlayOpen = false
+    }
+    LaunchedEffect(Unit) {
+        viewModel.accountRequired.collect {
+            val here = navController.currentDestination
+            if (here != null && !here.isAuthScreen()) {
+                gateOverlayOpen = true
+                navController.navigate(AuthRoute.Login)
+            }
         }
     }
 
@@ -151,6 +172,14 @@ fun AppNavHost(
                 // destination (02/11; before, the effect above opened it and this branch stood aside,
                 // and the two raced). Only one navigation, so nothing clears the deep link back out.
                 if (openPendingDeepLink()) return@LaunchedEffect
+                // Sign-in was opened over a screen by the account gate: go back to that screen (a brand-new account still gets the wizard).
+                if (gateOverlayOpen) {
+                    gateOverlayOpen = false
+                    if (!viewModel.needsOnboarding()) {
+                        navController.popBackStack(AuthRoute.Login, inclusive = true)
+                        return@LaunchedEffect
+                    }
+                }
                 val destination = if (viewModel.needsOnboarding()) AppRoute.Onboarding else AppRoute.HomeShell
                 navController.navigate(destination) {
                     popUpTo(navController.graph.id) { inclusive = true }

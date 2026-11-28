@@ -50,6 +50,7 @@ object NetworkModule {
         tokenAuthenticator: TokenAuthenticator,
         deploymentProtectionInterceptor: DeploymentProtectionInterceptor,
         guestAgeInterceptor: GuestAgeInterceptor,
+        accountRequiredInterceptor: AccountRequiredInterceptor,
         @Named("isDebug") isDebug: Boolean,
     ): OkHttpClient {
         // HEADERS, never BODY. At BODY level the interceptor reads the ENTIRE response body
@@ -78,6 +79,8 @@ object NetworkModule {
             .addInterceptor(deploymentProtectionInterceptor)
             // A guest's 18+ declaration on every own-API request (the web's cookie equivalent).
             .addInterceptor(guestAgeInterceptor)
+            // Reads the answer only (login_required / account_required): opens sign-in over the current screen.
+            .addInterceptor(accountRequiredInterceptor)
             .addInterceptor(loggingInterceptor)
             .authenticator(tokenAuthenticator)
             // Explicit rather than relying on OkHttp's undocumented-in-this-codebase implicit

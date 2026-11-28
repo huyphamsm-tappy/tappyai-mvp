@@ -8,6 +8,7 @@ import com.tappyai.app.R
 import com.tappyai.core.common.StringProvider
 import com.tappyai.core.deeplink.DeepLinkParser
 import com.tappyai.core.navigation.TappyRoute
+import com.tappyai.core.network.AccountRequiredSignal
 import com.tappyai.core.network.NetworkResult
 import com.tappyai.app.onboarding.data.OnboardingRepository
 import com.tappyai.app.notifications.data.PushRegistration
@@ -48,7 +49,11 @@ class AppNavHostViewModel @Inject constructor(
     private val authDeepLinkParser: DeepLinkParser,
     private val stringProvider: StringProvider,
     private val pushRegistration: PushRegistration,
+    accountRequiredSignal: AccountRequiredSignal,
 ) : ViewModel() {
+    /** The server said "this needs an account" (login_required / account_required); the host opens sign-in over the current screen. */
+    val accountRequired: Flow<Unit> = accountRequiredSignal.events
+
     val sessionState: StateFlow<AuthSessionState> = authRepository.sessionState
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AuthSessionState.Loading)
 
