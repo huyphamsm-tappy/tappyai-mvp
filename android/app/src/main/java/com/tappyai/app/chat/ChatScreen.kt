@@ -350,6 +350,8 @@ fun ChatScreen(
                                     }
                                 }
                             }
+                            // "Sources · N": the links the answer cites, once it is finished; a deep-research report keeps its own list in the card
+                            if (!isResponding && !message.isError && message.research == null) SourcesFooter(message.text)
                             message.turnStatus?.let { TurnStatusLine(it) }
                             message.plan?.let { plan -> TripPlanCard(plan, planJson = message.planJson) }
                             // The place decision. Rendered only once generation is done, like every
