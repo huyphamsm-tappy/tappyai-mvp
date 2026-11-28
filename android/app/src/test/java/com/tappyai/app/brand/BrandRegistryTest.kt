@@ -23,9 +23,13 @@ import org.junit.Test
  */
 class BrandRegistryTest {
 
-    /** Exactly the partner names today's production `/api/deals` sends. */
+    /**
+     * The partner names the registry must cover. d2276cd (21/11) added the official Vexere and
+     * Lazada marks to the registry (web and Android), so both belong here; leaving them out made
+     * "the registry covers every live partner" fail on the two extra brands.
+     */
     private val livePartnerNames = listOf(
-        "Shopee", "ShopeeFood", "TikTok Shop", "Grab", "Be", "Agoda", "Booking.com",
+        "Shopee", "ShopeeFood", "TikTok Shop", "Grab", "Be", "Agoda", "Booking.com", "Vexere", "Lazada",
     )
 
     @Test
@@ -74,7 +78,12 @@ class BrandRegistryTest {
     @Test
     fun `an unknown brand is null, not an error`() {
         // Graceful is the contract (§8): the caller keeps its own fallback.
-        assertNull(resolveBrand("Lazada"))
+        // Lazada used to be the unknown example; it has had an official registry entry since d2276cd.
+        // Accesstrade is a Deals partner with no registry mark on the web either (no asset to copy),
+        // so its card shows the partner name/initial instead of a logo.
+        assertNull(resolveBrand("Accesstrade"))
+        assertEquals("lazada", resolveBrand("Lazada")?.id)
+        assertEquals("vexere", resolveBrand("Vé xe rẻ")?.id)
         assertNull(resolveBrand("Some New Partner"))
         assertNull(resolveBrand(null))
         assertNull(resolveBrand(""))

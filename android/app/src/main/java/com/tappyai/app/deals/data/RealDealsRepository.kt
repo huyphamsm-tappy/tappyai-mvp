@@ -27,7 +27,8 @@ class RealDealsRepository @Inject constructor(
     private fun languageTag(): String = languageManager.currentLanguageTag()
 
     override suspend fun getDeals(): NetworkResult<List<Deal>> =
-        safeApiCall { api.getDeals(languageTag()).deals.map { it.toDomain() } }
+        // Web parity (owner 2026-11-20): only Accesstrade, Lazada, Agoda and Vexere cards are shown.
+        safeApiCall { onlyAllowedPartners(api.getDeals(languageTag()).deals.map { it.toDomain() }) }
 
     // Deliberately NOT safeApiCall: that maps failures into a NetworkResult the caller is expected
     // to react to, and there is nothing to react to here. The counter is best-effort and must never

@@ -72,10 +72,11 @@ class HomeImageParityTest {
     }
 
     @Test
-    fun `the brand marks Android ships are the registry's seven, one per web brand asset`() {
+    fun `the brand marks Android ships are the registry's nine, one per web brand asset`() {
         val web = repo("public/brands").listFiles()!!.filter { it.isFile }.map { it.nameWithoutExtension }.toSet()
         val android = File(root(), "app/src/main/assets/brands").listFiles()!!.map { it.nameWithoutExtension }.toSet()
-        assertEquals(setOf("agoda", "be", "booking", "grab", "shopee", "shopeefood", "tiktok-shop"), web)
+        // Nine since d2276cd (21/11) added the official Vexere and Lazada marks on web and Android.
+        assertEquals(setOf("agoda", "be", "booking", "grab", "lazada", "shopee", "shopeefood", "tiktok-shop", "vexere"), web)
         assertEquals("every web brand mark has its Android counterpart (PNG renditions of the SVGs)", web, android)
     }
 
