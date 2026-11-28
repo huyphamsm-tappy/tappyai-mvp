@@ -271,6 +271,34 @@ class ReviewDetailViewModel @Inject constructor(
         }
     }
 
+    /**
+     * The post's owner hides ([hidden] = true) or shows again a comment under their own post (web
+     * `setHidden`). Hiding is not deleting: the comment stays for its author and the owner. Optimistic;
+     * a failure (not the owner, or the system holds it after reports) reverts and toasts.
+     */
+    fun setCommentHidden(commentId: String, hidden: Boolean) {
+        val previous = _uiState.value.comments
+        _uiState.update { s ->
+            s.copy(comments = s.comments.map { c ->
+                if (c.id != commentId) c
+                else c.copy(
+                    hiddenAt = if (hidden) java.time.Instant.now().toString() else null,
+                    hiddenBy = if (hidden) "owner" else null,
+                )
+            })
+        }
+        viewModelScope.launch {
+            when (val result = repository.setCommentHidden(commentId, hidden)) {
+                is NetworkResult.Success -> Unit
+                is NetworkResult.Error -> {
+                    logger.e(TAG, "Hide comment failed: ${result.error}")
+                    _uiState.update { it.copy(comments = previous) }
+                    _events.send(DetailEvent.CommentFailed(reviewErrorMessages.toUserMessage(result.error)))
+                }
+            }
+        }
+    }
+
     private companion object {
         const val TAG = "ReviewDetailViewModel"
     }

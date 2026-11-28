@@ -36,6 +36,7 @@
     <string name="safety_blocked_desc">Xem và bỏ chặn người bạn đã chặn</string>
     <string name="safety_blocked_empty">Bạn chưa chặn ai.</string>
     <string name="safety_blocked_unblock">Bỏ chặn</string>
+    <string name="safety_profile_you_blocked">Bạn đã chặn người này nên không xem được hồ sơ.</string>
     <string name="safety_unblock_done">Đã bỏ chặn.</string>
     <string name="safety_unblock_failed">Chưa bỏ chặn được. Thử lại sau.</string>
 

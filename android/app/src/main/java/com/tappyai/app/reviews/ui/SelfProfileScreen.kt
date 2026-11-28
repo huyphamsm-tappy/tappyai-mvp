@@ -338,7 +338,14 @@ internal fun ReviewProfileScreen(
         // Report / block this person — each item only while the server supports it (`/api/config` → p8).
         com.tappyai.app.safety.ui.AuthorSafetyMenu(userId = userId, userName = profile?.fullName)
 
+        val unblockDone = stringResource(R.string.safety_unblock_done)
+        val unblockFailed = stringResource(R.string.safety_unblock_failed)
         when {
+            // The viewer blocked this person: say so and offer "Bỏ chặn" (web `iBlocked` strip), never a bare load error.
+            uiState.isBlocked ->
+                BlockedProfileStrip(onUnblock = {
+                    viewModel.unblock { ok -> android.widget.Toast.makeText(toastContext, if (ok) unblockDone else unblockFailed, android.widget.Toast.LENGTH_SHORT).show() }
+                })
             uiState.isLoading && profile == null ->
                 TappyLoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
             uiState.error != null && profile == null ->
@@ -377,6 +384,25 @@ internal fun ReviewProfileScreen(
                     },
                 )
             }
+        }
+    }
+}
+
+/** "Bạn đã chặn người này…" + "Bỏ chặn" — the profile of someone the viewer blocked (web `v3.publicProfile.youBlocked` + `safety.unblock`). */
+@Composable
+internal fun BlockedProfileStrip(onUnblock: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 64.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.safety_profile_you_blocked),
+            color = SelfTextSecondary,
+            textAlign = TextAlign.Center,
+        )
+        androidx.compose.material3.Button(onClick = onUnblock) {
+            Text(stringResource(R.string.safety_blocked_unblock))
         }
     }
 }

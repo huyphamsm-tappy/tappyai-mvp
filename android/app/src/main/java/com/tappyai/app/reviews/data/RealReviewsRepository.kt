@@ -80,6 +80,9 @@ class RealReviewsRepository @Inject constructor(
     override suspend fun deleteComment(reviewId: String, commentId: String): NetworkResult<Int> =
         safeApiCall { api.deleteComment(reviewId, commentId).count }
 
+    override suspend fun setCommentHidden(commentId: String, hidden: Boolean): NetworkResult<Unit> =
+        safeApiCall { api.hideComment(commentId, HideCommentRequestDto(hidden = hidden)); Unit }
+
     override suspend fun setReaction(commentId: String, reactionKey: String): NetworkResult<Unit> =
         safeApiCall { api.postReaction(commentId, ReactionRequestDto(reaction = reactionKey)); Unit }
 

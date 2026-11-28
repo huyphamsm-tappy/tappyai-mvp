@@ -59,6 +59,9 @@ interface ReviewsRepository {
     /** Deletes one of the caller's own comments; returns the review's updated comment count. */
     suspend fun deleteComment(reviewId: String, commentId: String): NetworkResult<Int>
 
+    /** The post's owner hides ([hidden] = true) or shows again a comment under their own post. */
+    suspend fun setCommentHidden(commentId: String, hidden: Boolean): NetworkResult<Unit>
+
     /** Sets (or changes) the caller's single reaction ([reactionKey]) on [commentId]. One per user. */
     suspend fun setReaction(commentId: String, reactionKey: String): NetworkResult<Unit>
 

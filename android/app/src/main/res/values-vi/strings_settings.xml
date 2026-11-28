@@ -19,6 +19,10 @@
     <string name="settings_appearance_system">Theo hệ thống</string>
     <string name="settings_appearance_light">Sáng</string>
     <string name="settings_appearance_dark">Tối</string>
+    <string name="settings_clear_photo_cache">Xóa bộ nhớ đệm ảnh</string>
+    <string name="settings_clear_photo_cache_desc">Giải phóng dung lượng trên thiết bị này. Ảnh trong tin nhắn vẫn còn, sẽ tải lại từ máy chủ khi bạn mở.</string>
+    <string name="settings_clear_photo_cache_button">Xóa</string>
+    <string name="settings_clear_photo_cache_done">Đã xóa bộ nhớ đệm ảnh trên thiết bị này.</string>
     <string name="settings_section_other">Khác</string>
     <string name="settings_how_to_use">Hướng dẫn sử dụng</string>
     <string name="settings_terms_of_service">Điều khoản dịch vụ</string>

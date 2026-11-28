@@ -171,7 +171,9 @@ private fun ReviewHlsVideoSurface(
  * on top, matching the web's `<video>` + absolutely-positioned overlays). Autoplays WITH sound when
  * [active] and not [paused], loops. Unlike a browser `<video>`, ExoPlayer has no muted-until-gesture
  * autoplay restriction, so audio is on from the first frame ([audioUnlocked] defaults true) — the
- * user never has to tap to hear it. Taps (play/pause toggle) are handled by the feed card's gesture
+ * user never has to tap to hear it. [audioUnlocked] is what the card passes: the feed's permission AND
+ * this clip not muted by the viewer's speaker button ([com.tappyai.app.reviews.data.ClipMuteStore],
+ * one clip at a time, remembered on the device) — a tap never un-mutes a muted clip. Taps (play/pause toggle) are handled by the feed card's gesture
  * layer (see ReviewCard), which drives [paused]. Reports the clip duration in seconds via
  * [onDuration] once ExoPlayer reaches READY, for the feed's completion-rate analytics.
  */

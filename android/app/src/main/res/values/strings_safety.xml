@@ -36,6 +36,7 @@
     <string name="safety_blocked_desc">See and unblock people you blocked</string>
     <string name="safety_blocked_empty">You have not blocked anyone.</string>
     <string name="safety_blocked_unblock">Unblock</string>
+    <string name="safety_profile_you_blocked">You blocked this person, so you cannot see their profile.</string>
     <string name="safety_unblock_done">Unblocked.</string>
     <string name="safety_unblock_failed">Could not unblock. Try again later.</string>
 

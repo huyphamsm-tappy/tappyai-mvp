@@ -11,6 +11,13 @@
     <string name="reviews_comment_input_hint">Thêm bình luận…</string>
     <string name="reviews_comment_send">Gửi bình luận</string>
     <string name="reviews_comment_delete">Xoá bình luận</string>
+    <string name="reviews_clip_mute">Tắt tiếng clip này</string>
+    <string name="reviews_clip_unmute">Bật tiếng clip này</string>
+    <string name="reviews_comment_hide">Ẩn bình luận</string>
+    <string name="reviews_comment_unhide">Hiện lại bình luận</string>
+    <string name="reviews_comment_hidden_owner">Bạn đã ẩn bình luận này (chỉ bạn và người viết nhìn thấy)</string>
+    <string name="reviews_comment_hidden_review">Bình luận đang được xem xét vì bị báo cáo</string>
+    <string name="reviews_comment_hidden_for_you">Chủ bài viết đã ẩn bình luận này khỏi người khác</string>
     <string name="reviews_comment_reply">Trả lời</string>
     <string name="reviews_comment_react">Cảm xúc</string>
     <string name="reviews_comment_replying_to">Đang trả lời %1$s</string>

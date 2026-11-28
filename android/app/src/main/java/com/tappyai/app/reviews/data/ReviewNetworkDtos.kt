@@ -93,7 +93,18 @@ data class CommentDto(
     @SerialName("parent_comment_id") val parentCommentId: String? = null,
     val reactions: Map<String, Int> = emptyMap(),
     @SerialName("my_reaction") val myReaction: String? = null,
+    // Hidden comment (web 21/11/2026): present only on rows the server returns to the author and the post's owner.
+    @SerialName("hidden_at") val hiddenAt: String? = null,
+    @SerialName("hidden_by") val hiddenBy: String? = null,
 )
+
+/** POST /api/comments/{commentId}/hide request body: the post's owner hides (true) or shows again (false). */
+@Serializable
+data class HideCommentRequestDto(val hidden: Boolean)
+
+/** POST /api/comments/{commentId}/hide response: `{ ok, hidden }`. */
+@Serializable
+data class HideCommentResponseDto(val ok: Boolean = false, val hidden: Boolean = false)
 
 /** POST /api/reviews/{id}/comments request body — the new comment text (backend enforces 1–300).
  *  [parentId] replies to another comment; null (omitted, encodeDefaults=false) posts a top-level one. */
@@ -409,6 +420,8 @@ fun CommentDto.toDomain(): ReviewComment = ReviewComment(
     parentCommentId = parentCommentId,
     reactions = reactions,
     myReaction = myReaction,
+    hiddenAt = hiddenAt,
+    hiddenBy = hiddenBy,
 )
 
 /**

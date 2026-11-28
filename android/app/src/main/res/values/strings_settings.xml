@@ -20,6 +20,10 @@
     <string name="settings_appearance_system">System</string>
     <string name="settings_appearance_light">Light</string>
     <string name="settings_appearance_dark">Dark</string>
+    <string name="settings_clear_photo_cache">Clear photo cache</string>
+    <string name="settings_clear_photo_cache_desc">Free up space on this device. Photos in your messages stay safe and load again from the server when you open them.</string>
+    <string name="settings_clear_photo_cache_button">Clear</string>
+    <string name="settings_clear_photo_cache_done">Photo cache on this device cleared.</string>
     <string name="settings_section_other">Other</string>
     <string name="settings_how_to_use">How to use TappyAI</string>
     <string name="settings_terms_of_service">Terms of Service</string>

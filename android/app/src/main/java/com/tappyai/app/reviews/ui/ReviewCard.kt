@@ -20,6 +20,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.platform.LocalContext
+import com.tappyai.app.reviews.data.ClipMuteStore
+import com.tappyai.app.reviews.data.ReviewSourceType
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Favorite
@@ -142,6 +148,12 @@ fun ReviewCard(
     // recycled pager page doesn't inherit the previous clip's paused/burst state.
     var paused by remember(review.id) { mutableStateOf(false) }
     var heartBurstKey by remember(review.id) { mutableIntStateOf(0) }
+    // The viewer's own mute for THIS clip (speaker button), remembered on the device — never the whole
+    // feed (web owner decision 2026-11-26). Only clips this app plays itself have a sound to turn off.
+    val context = LocalContext.current
+    val hasOwnSound = review.contentType == ReviewContentType.Video && review.mediaUrl != null &&
+        (review.sourceType == null || review.sourceType == ReviewSourceType.Upload)
+    var clipMuted by remember(review.id) { mutableStateOf(hasOwnSound && ClipMuteStore.isMuted(context, review.mediaUrl)) }
 
     Box(
         modifier = modifier
@@ -151,7 +163,8 @@ fun ReviewCard(
         ReviewMediaBackground(
             review = review,
             active = active,
-            audioUnlocked = audioUnlocked,
+            // A tap never un-mutes a clip the viewer silenced: sound = the feed's permission AND this clip not muted.
+            audioUnlocked = audioUnlocked && !clipMuted,
             paused = paused,
             onVideoDuration = onVideoDuration,
             onRequestAudioUnlock = onRequestAudioUnlock,
@@ -199,6 +212,20 @@ fun ReviewCard(
 
         HeartBurst(triggerKey = heartBurstKey, modifier = Modifier.align(Alignment.Center))
 
+        if (hasOwnSound) {
+            ClipSpeakerButton(
+                muted = clipMuted,
+                onToggle = {
+                    clipMuted = !clipMuted
+                    ClipMuteStore.setMuted(context, review.mediaUrl, clipMuted)
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .statusBarsPadding()
+                    .padding(top = 56.dp, end = 12.dp),
+            )
+        }
+
         // Reference design ("TappyAI — Immersive AI Discovery"): everything floats over the
         // full-bleed video. The rail hugs the right edge and ends above the dock; the creator
         // block sits bottom-left at the same baseline; the content block (place pill, title,
@@ -238,6 +265,27 @@ fun ReviewCard(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = 16.dp, end = 96.dp, bottom = bottomClearance + 40.dp),
+        )
+    }
+}
+
+/** The speaker button: tap turns THIS clip's sound off or on (web: the speaker over the clip). */
+@Composable
+private fun ClipSpeakerButton(muted: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
+    val label = stringResource(if (muted) R.string.reviews_clip_unmute else R.string.reviews_clip_mute)
+    Box(
+        modifier = modifier
+            .size(TappyMinTouchTarget)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.35f))
+            .clickable(onClickLabel = label, onClick = onToggle),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            imageVector = if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+            contentDescription = label,
+            tint = Color.White,
+            modifier = Modifier.size(22.dp),
         )
     }
 }

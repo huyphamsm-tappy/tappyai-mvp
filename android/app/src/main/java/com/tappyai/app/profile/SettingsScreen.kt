@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Copyright
 import androidx.compose.material.icons.filled.Description
@@ -116,8 +117,23 @@ fun SettingsScreen(
     var showLanguagePicker by remember { mutableStateOf(false) }
     var showAppearancePicker by remember { mutableStateOf(false) }
     var confirmDeleteAccount by remember { mutableStateOf(false) }
+    var confirmClearPhotoCache by remember { mutableStateOf(false) }
     val appearanceMode by viewModel.appearanceMode.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    if (confirmClearPhotoCache) {
+        val cleared = stringResource(R.string.settings_clear_photo_cache_done)
+        TappyDialog(
+            title = stringResource(R.string.settings_clear_photo_cache),
+            message = stringResource(R.string.settings_clear_photo_cache_desc),
+            confirmText = stringResource(R.string.settings_clear_photo_cache_button),
+            onConfirm = {
+                confirmClearPhotoCache = false
+                viewModel.clearPhotoCache { Toast.makeText(context, cleared, Toast.LENGTH_SHORT).show() }
+            },
+            onDismiss = { confirmClearPhotoCache = false },
+        )
+    }
 
     V3HomeTheme {
         Column(
@@ -202,6 +218,17 @@ fun SettingsScreen(
                             accent = AccentPurple,
                             titleFontWeight = FontWeight.SemiBold,
                             onClick = { showAppearancePicker = true },
+                        )
+                        SettingsDivider()
+                        // "Xóa bộ nhớ đệm ảnh" (web `settings.clearCache`): frees the space this phone's copy of
+                        // Messenger pictures and the image cache take. Nothing is lost: pictures load again.
+                        TappyMenuRow(
+                            icon = Icons.Filled.DeleteSweep,
+                            title = stringResource(R.string.settings_clear_photo_cache),
+                            subtitle = stringResource(R.string.settings_clear_photo_cache_desc),
+                            accent = AccentSlate,
+                            titleFontWeight = FontWeight.SemiBold,
+                            onClick = { confirmClearPhotoCache = true },
                         )
                     }
                 }

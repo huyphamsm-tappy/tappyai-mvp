@@ -677,6 +677,8 @@ internal fun ReviewDetailScreen(
                     }
                 }
                 reviewCommentItems(
+                    viewerOwnsPost = uiState.currentUserId != null && uiState.review?.userId == uiState.currentUserId,
+                    onToggleCommentHidden = viewModel::setCommentHidden,
                     onReportComment = if (safetyFlags.reports) ({ id -> reportCommentFor = id }) else null,
                     comments = uiState.comments,
                     nowMillis = nowMillis,

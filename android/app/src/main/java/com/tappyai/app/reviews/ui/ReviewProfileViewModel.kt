@@ -38,6 +38,11 @@ data class ReviewProfileUiState(
     val isOpeningMessage: Boolean = false,
     /** The last "Nhắn tin" did not open a conversation. ONE sentence on purpose: "blocked", "not allowed to reach you" and "no such account" are indistinguishable — the web does the same. */
     val messageFailed: Boolean = false,
+    /**
+     * The viewer has BLOCKED this person (web `iBlocked`): the profile shows "Bạn đã chặn người này…" with a
+     * "Bỏ chặn" button instead of the profile or a generic load error.
+     */
+    val isBlocked: Boolean = false,
 )
 
 @HiltViewModel
@@ -85,7 +90,12 @@ class ReviewProfileViewModel @Inject constructor(
         viewModelScope.launch {
             combine(safety.blockedIds, safety.reportedIds) { blocked, reported -> blocked to reported }
                 .collect { (blocked, reported) ->
-                    _uiState.update { s -> s.copy(reviews = s.reviews.withoutHidden(blocked, reported, safety.me)) }
+                    _uiState.update { s ->
+                        s.copy(
+                            reviews = s.reviews.withoutHidden(blocked, reported, safety.me),
+                            isBlocked = loadedUserId?.let { it in blocked } ?: false,
+                        )
+                    }
                 }
         }
     }
@@ -93,7 +103,18 @@ class ReviewProfileViewModel @Inject constructor(
     fun load(userId: String) {
         if (loadedUserId == userId) return
         loadedUserId = userId
+        _uiState.update { it.copy(isBlocked = userId in safety.blockedIds.value) }
         reload(userId)
+    }
+
+    /** "Bỏ chặn" on the blocked strip: lifts the block on the server, then reloads the profile. [onResult] gets whether it worked. */
+    fun unblock(onResult: (Boolean) -> Unit) {
+        val userId = loadedUserId ?: return
+        viewModelScope.launch {
+            val ok = safety.unblock(userId)
+            if (ok) reload(userId)
+            onResult(ok)
+        }
     }
 
     fun retry() {

@@ -12,7 +12,18 @@ data class ReviewComment(
     val reactions: Map<String, Int> = emptyMap(),
     /** The signed-in user's own reaction key on this comment (one per user), or null. */
     val myReaction: String? = null,
-)
+    /**
+     * Non-null when the comment is HIDDEN (not deleted): the post's owner hid it, or reports made the
+     * system hide it. The server only returns a hidden comment to its author and to the post's owner
+     * (the database read policy enforces it), so seeing one means the viewer is one of those two.
+     */
+    val hiddenAt: String? = null,
+    /** Who hid it: `"owner"` (the post's owner) or anything else (the system, after reports / a moderator). */
+    val hiddenBy: String? = null,
+) {
+    val isHidden: Boolean get() = hiddenAt != null
+    val hiddenByOwner: Boolean get() = hiddenBy == "owner"
+}
 
 /**
  * What `POST /api/reviews/{id}/comments` gives back: the created [comment] and the review's

@@ -31,8 +31,9 @@ class SettingsV3Test {
             // 2026-09-17: "Giao diện" (System / Light / Dark) joins the options card after Language.
             // 2026-09-21: "Chính sách bản quyền" joins the legal rows after Privacy (F-032 cleanup —
             // opens the web /copyright policy; the native music-copyright screen was removed).
+            // 2026-11-28: "Xóa bộ nhớ đệm ảnh" (web settings.clearCache) closes the options card after Giao diện.
             listOf("settings_notifications", "settings_memory", "settings_tappy_notification_sound", "settings_language", "settings_appearance",
-                "settings_how_to_use", "settings_terms_of_service", "settings_privacy_policy", "settings_copyright_policy", "settings_delete_account"),
+                "settings_clear_photo_cache", "settings_how_to_use", "settings_terms_of_service", "settings_privacy_policy", "settings_copyright_policy", "settings_delete_account"),
             rows.filter { it != "settings_sign_out" && it != "settings_signing_out" },
         )
         for (cb in listOf("onOpenNotifications", "onOpenTappyKnows", "onOpenGuide", "onOpenTerms", "onOpenPrivacy")) assertTrue(cb, body.contains("onClick = $cb,"))
@@ -44,8 +45,9 @@ class SettingsV3Test {
         assertTrue("delete stays a confirmed request", body.contains("onClick = { confirmDeleteAccount = true },") && screen.contains("""Uri.parse("mailto:${'$'}SUPPORT_EMAIL")""") && screen.contains("Intent(Intent.ACTION_SENDTO)"))
         assertTrue("version line", body.contains("R.string.settings_version, BuildConfig.VERSION_NAME"))
         assertTrue("guest → sign-in card with the existing Settings copy; account → sign-out", body.contains("if (viewModel.isAnonymous) {") && body.contains("SignInCard(onClick = onSignIn, subtitle = stringResource(R.string.settings_sign_in_desc))") && body.contains("onClick = viewModel::signOut,") && body.contains("R.string.settings_sign_out"))
-        // 11 + the conditional «Tài khoản đã chặn» row (drawn only while the server supports blocking; see SafetyWiringTest).
-        assertEquals("every row is the design-system row", 12, Regex("""TappyMenuRow\(""").findAll(body).count())
+        // 11 + the conditional «Tài khoản đã chặn» row (drawn only while the server supports blocking; see SafetyWiringTest)
+        // + «Xóa bộ nhớ đệm ảnh» (2026-11-28, web settings.clearCache).
+        assertEquals("every row is the design-system row", 13, Regex("""TappyMenuRow\(""").findAll(body).count())
         assertFalse(screen.contains("Switch("))
     }
 

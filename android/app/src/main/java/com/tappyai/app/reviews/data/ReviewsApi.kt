@@ -67,6 +67,14 @@ interface ReviewsApi {
         @Query("commentId") commentId: String,
     ): DeleteCommentResponseDto
 
+    /** The POST's owner hides (`hidden = true`) or shows again (`false`) a comment under their own post.
+     *  404 when the caller does not own the post; 409 `held_by_moderation` when the system hid it. */
+    @POST("api/comments/{commentId}/hide")
+    suspend fun hideComment(
+        @Path("commentId") commentId: String,
+        @Body body: HideCommentRequestDto,
+    ): HideCommentResponseDto
+
     /** Sets (or changes) the caller's single reaction on a comment. One row per (comment, user)
      *  server-side, so a repeat with a different key just updates it. Web: POST /api/comments/{id}/reactions. */
     @POST("api/comments/{commentId}/reactions")
