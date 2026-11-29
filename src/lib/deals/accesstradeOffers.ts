@@ -27,6 +27,7 @@ export interface DealSource {
 export const DEAL_SOURCES: readonly DealSource[] = [
   { partnerId: 'lazada', partnerName: 'Lazada', partnerType: 'ecommerce', category: DEAL_CATEGORY_SHOPPING, linkHosts: OFFER_ROUTES.lazada.linkHosts, displayOrder: 20 },
   { partnerId: 'vexere', partnerName: 'Vexere', partnerType: 'travel', category: DEAL_CATEGORY_TRAVEL, linkHosts: OFFER_ROUTES.vexere.linkHosts, displayOrder: 21 },
+  { partnerId: 'shopee', partnerName: 'Shopee', partnerType: 'ecommerce', category: DEAL_CATEGORY_SHOPPING, linkHosts: OFFER_ROUTES.shopee.linkHosts, displayOrder: 22 },
 ]
 
 /** At most this many deals per partner stay on the page. */

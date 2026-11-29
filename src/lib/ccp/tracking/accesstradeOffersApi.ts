@@ -12,6 +12,8 @@ const OFFERS_ENDPOINT = 'https://api.accesstrade.vn/v1/offers_informations'
 export const OFFER_ROUTES = {
   lazada: { domain: 'lazada.vn', merchant: 'lazada', linkHosts: ['go.isclix.com', 'lazada.vn'] },
   vexere: { domain: 'vexere.com', merchant: 'vexere', linkHosts: ['go.isclix.com', 'vexere.com'] },
+  // 29/11/2026: the account receives Shopee offers only (measured: 50 active, `merchant: shopee`, `domain: shopee.vn`; none for Lazada or Vexere).
+  shopee: { domain: 'shopee.vn', merchant: 'shopee', linkHosts: ['go.isclix.com', 'shopee.vn', 'shope.ee'] },
 } as const
 
 export type OfferRouteId = keyof typeof OFFER_ROUTES

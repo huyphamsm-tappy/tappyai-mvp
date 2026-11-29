@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { DEAL_SOURCES } from '@/lib/deals/accesstradeOffers'
+
+const SOURCES = DEAL_SOURCES.length // the importer's own request is sent once per source (Lazada, Vexere, Shopee)
 
 // The daily Accesstrade importer: cron secret required, key required, a bad fetch or an empty result leaves the page as it is, old importer rows go only after the new ones are in.
 const h = vi.hoisted(() => ({
@@ -136,8 +139,8 @@ describe('GET /api/cron/deal-ingest', () => {
       expect(all!.detail.variants[0]).toMatchObject({ variant: 'all_active', offers: 2, merchants: ['lazada', 'tiki'] })
       const text = JSON.stringify(h.diag)
       for (const leak of ['test-key', 'SECRET NAME', 'SECRETLINK', 'SECRETCODE']) expect(text).not.toContain(leak)
-      // the importer's own two requests + two probes per partner + one all-active probe
-      expect(f.mock.calls.length).toBe(2 + 2 * 2 + 1)
+      // the importer's own request per source + two probes per partner + one all-active probe
+      expect(f.mock.calls.length).toBe(SOURCES + 2 * SOURCES + 1)
     })
 
     it('a probe NEVER changes the page: offers a probe finds are not written, and nothing is deleted', async () => {
@@ -153,7 +156,7 @@ describe('GET /api/cron/deal-ingest', () => {
       h.diag = []; h.diagThrows = false
       const f = vi.fn(async () => new Response(JSON.stringify({ data: [goodOffer] }), { status: 200 })); vi.stubGlobal('fetch', f)
       await call()
-      expect(f.mock.calls.length).toBe(2)
+      expect(f.mock.calls.length).toBe(SOURCES)
       expect(h.diag.some(r => r.kind === 'empty_probe')).toBe(false)
     })
 
