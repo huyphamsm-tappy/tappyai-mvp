@@ -8,9 +8,9 @@ import com.tappyai.core.designsystem.component.TappyChatRole
 
 /** One message in a conversation. [isError] flags backend error responses so the UI can
  *  suppress action buttons that don't apply to error text (copy, share, feedback, TTS).
- *  [imageUri] is a locally-picked photo attached to a user turn (vision input, mirrors the
- *  web's `experimental_attachments`) — display-only here; [ChatRepository] reads and
- *  base64-encodes it at send time, it is never persisted as base64 in this model. */
+ *  [attachments] are the pictures and documents attached to a user turn (mirrors the web's
+ *  `experimental_attachments`); [ChatRepository] base64-encodes them at send time, and they are
+ *  never persisted — a saved conversation keeps the words that name them. */
 /** [DeclareAge] = a guest's 18+ gate, [VerifyAge] = an account without a date of birth; both open the 18+ screen. */
 enum class ChatErrorAction { SignIn, DeclareAge, VerifyAge, AllowAi }
 
@@ -51,11 +51,11 @@ data class ChatMessage(
      * self-declaration step for `age_declaration_required`. Null = a plain error line.
      */
     val errorAction: ChatErrorAction? = null,
-    val imageUri: Uri? = null,
-    /** 02/11: what [imageUri] points at when it is not a photo - `application/pdf` (sent as an attachment, as on the web); null = a photo. */
-    val attachmentMime: String? = null,
-    /** The attached file's name (a PDF's, shown in the bubble and named in the history). */
-    val attachmentName: String? = null,
+    /**
+     * 29/11 (iOS `ChatMessage.attachments`, web `experimental_attachments`): the pictures and documents of a user turn — several per message
+     * (5 pictures, 3 documents, 3 MB together), shown in the bubble and sent with the last question only; an earlier turn's are named in the history.
+     */
+    val attachments: List<ChatAttachment> = emptyList(),
     /**
      * The assistant's reply EXACTLY as it arrived, markers included.
      *

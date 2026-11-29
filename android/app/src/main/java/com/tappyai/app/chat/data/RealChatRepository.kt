@@ -148,33 +148,23 @@ class RealChatRepository @Inject constructor(
         return chatErrorFor(code, dto, stringProvider)
     }
 
-    /** Text-only turns send `content` as a plain string; a turn with [ChatMessage.imageUri] reads
-     *  and base64-encodes the photo, sending the vision content-parts shape instead. A read
-     *  failure (revoked URI, I/O error) degrades to text-only rather than failing the whole
-     *  send — the user's typed text still reaches the model even if the photo didn't attach. */
+    /** Text-only turns send `content` as a plain string. A turn with [ChatMessage.attachments] sends the text as `content` and every
+     *  picture and document as `experimental_attachments` (data URL, type, name) — what the web's useChat sends and iOS now sends
+     *  (29/11); the files were read and, for a picture, shrunk when the person chose them, so there is no file I/O left here. */
     private fun ChatMessage.toDto(): ChatMessageDto {
         val role = if (this.role == TappyChatRole.User) "user" else "assistant"
-        val isPdf = attachmentMime == PDF_MIME
-        val dataUrl = imageUri?.let { uri ->
-            try {
-                val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                val mimeType = if (isPdf) PDF_MIME else context.contentResolver.getType(uri)?.takeIf { it.startsWith("image/") } ?: "image/jpeg"
-                bytes?.let { "data:$mimeType;base64,${Base64.encodeToString(it, Base64.NO_WRAP)}" }
-            } catch (e: Exception) {
-                logger.e(TAG, "Failed to read chat image attachment", e)
-                null
-            }
-        }
         // An assistant turn goes back AS IT ARRIVED, markers included — what web's useChat sends. The
         // server reads them (consultBrain.wasAskReply: [TAPPY_ASK]; the accepted "Lên kế hoạch chi
         // tiết" offer in [FOLLOWUPS]) and strips them itself before the model sees the history
         // (sanitizePriorAssistantContent). Sending the reader-facing [text] lost that state: after
         // "Lên kế hoạch chi tiết" the server asked "Bạn muốn đi đâu?" on Android (UAT 2026-09-29).
         val body = historyBody(role, text, raw)
-        // 02/11: a PDF goes as the web sends it (an attachment; the server reads its text); a photo as the vision part, as before
-        if (isPdf && dataUrl != null) return ChatMessageDto(role = role, content = textContent(body), experimental_attachments = listOf(pdfAttachment(dataUrl, attachmentName.orEmpty())))
-        val content = if (dataUrl != null) textAndImageContent(body, dataUrl) else textContent(body)
-        return ChatMessageDto(role = role, content = content)
+        if (attachments.isEmpty()) return ChatMessageDto(role = role, content = textContent(body))
+        return ChatMessageDto(
+            role = role,
+            content = textContent(body),
+            experimental_attachments = attachments.map { AttachmentDto(url = "data:${it.mime};base64,${Base64.encodeToString(it.bytes, Base64.NO_WRAP)}", contentType = it.mime, name = it.name) },
+        )
     }
 
     private companion object {

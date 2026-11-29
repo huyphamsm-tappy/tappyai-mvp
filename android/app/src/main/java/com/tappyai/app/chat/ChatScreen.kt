@@ -29,6 +29,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -290,18 +291,8 @@ fun ChatScreen(
                         TappyChatRole.User -> Column(modifier = Modifier.fillMaxWidth().messageAppear(), horizontalAlignment = Alignment.End) {
                             TappyChatBubble(role = TappyChatRole.User) {
                             Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xs)) {
-                                // 02/11: a PDF shows as its name (the server reads its text), a photo as itself
-                                if (message.imageUri != null && message.attachmentMime == com.tappyai.app.chat.data.PDF_MIME) {
-                                    Text("📄 ${message.attachmentName ?: "PDF"}", style = MaterialTheme.typography.labelLarge)
-                                } else message.imageUri?.let { uri ->
-                                    TappyImage(
-                                        url = uri.toString(),
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(160.dp)
-                                            .clip(TappyShapes.card),
-                                    )
-                                }
+                                // 29/11: every file of the question, in the order chosen — a picture as itself, a document as its icon and name
+                                UserAttachments(message.attachments)
                                 if (message.text.isNotBlank()) Text(message.text)
                             }
                             }
@@ -639,34 +630,38 @@ fun ChatScreen(
             contract = ActivityResultContracts.RequestPermission(),
         ) { granted -> if (granted) viewModel.startVoiceInput(deferAutoSend = true) }
 
-        // 02/11: the "+" menu's «Thêm ảnh & tệp PDF» (web parity); the file's type, name and size come from the system, checked before staging
-        val attachPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-            if (uri != null) {
+        // 29/11: the "+" menu's «Thêm ảnh & tệp» (web parity, several files at once); each file's type, name and size come from the system, checked before staging
+        val attachPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) {
                 val resolver = context.contentResolver
-                var name: String? = null
-                var size: Long? = null
-                runCatching {
-                    resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
-                        if (c.moveToFirst()) { name = c.getString(0); size = if (c.isNull(1)) null else c.getLong(1) }
-                    }
-                }
-                val mime = resolver.getType(uri)
-                // review 01/11: a PDF whose provider reports no size is measured from its stream (a missing size was taken as 0 bytes)
-                if (size == null && mime == com.tappyai.app.chat.data.PDF_MIME) {
-                    size = runCatching { resolver.openInputStream(uri)?.use { countBytesUpTo(it, PDF_LIMIT_BYTES + 1) } }.getOrNull()
-                }
-                viewModel.onAttachmentPicked(uri, mime, name, size)
+                viewModel.onFilesPicked(
+                    uris.map { uri ->
+                        var name: String? = null
+                        var size: Long? = null
+                        runCatching {
+                            resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+                                if (c.moveToFirst()) { name = c.getString(0); size = if (c.isNull(1)) null else c.getLong(1) }
+                            }
+                        }
+                        ChatViewModel.PickedFile(uri, resolver.getType(uri), name, size)
+                    },
+                )
             }
         }
-        viewModel.pendingImageUri?.let { uri ->
-            if (viewModel.pendingMime == com.tappyai.app.chat.data.PDF_MIME) {
-                Row(modifier = Modifier.padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm), verticalAlignment = Alignment.CenterVertically) {
-                    Text("📄 ${viewModel.pendingName ?: "PDF"}", style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f, fill = false))
-                    IconButton(onClick = viewModel::onClearPendingImage) {
-                        Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.chat_clear_pending_image), modifier = Modifier.size(16.dp))
-                    }
+        // The chosen photos and documents, side by side and scrolling when they do not fit, each with a button to take it off again.
+        if (viewModel.stagedAttachments.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
+                verticalAlignment = Alignment.Top,
+            ) {
+                viewModel.stagedAttachments.forEach { file ->
+                    StagedAttachmentCard(file = file, onRemove = { viewModel.onRemoveAttachment(file.id) })
                 }
-            } else PendingImagePreview(uri = uri, onClear = viewModel::onClearPendingImage)
+            }
         }
         viewModel.attachError?.let { why ->
             Text(why, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = TappySpacing.md))
@@ -679,7 +674,7 @@ fun ChatScreen(
         ChatComposer(
             input = viewModel.input,
             isResponding = isResponding,
-            hasPendingImage = viewModel.pendingImageUri != null,
+            hasPendingImage = viewModel.stagedAttachments.isNotEmpty(),
             onInputChange = viewModel::onInputChange,
             onEmojiPicked = viewModel::onEmojiPicked,
             onSend = { withLocationPrompt(false) { viewModel.onSend() } },
@@ -943,37 +938,84 @@ private fun FollowupChip(text: String, index: Int, onClick: () -> Unit) {
     )
 }
 
+/** The files of a question inside its bubble: the pictures side by side (one alone is larger), then each document as its icon and name. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PendingImagePreview(uri: Uri, onClear: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-    ) {
+private fun UserAttachments(files: List<ChatAttachment>) {
+    if (files.isEmpty()) return
+    val images = files.filter { it.kind == AttachKind.Image }
+    if (images.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(TappySpacing.md), verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
+            images.forEach { file ->
+                TappyImage(
+                    url = file.uri?.toString().orEmpty(),
+                    contentDescription = stringResource(R.string.chat_attach_image_a11y),
+                    modifier = Modifier
+                        .size(if (images.size == 1) 200.dp else 110.dp)
+                        .clip(TappyShapes.card),
+                )
+            }
+        }
+    }
+    files.filter { it.kind.isDocument }.forEach { file ->
+        Text("${file.kind.docIcon} ${file.name}", style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/** The icon of a document chip (the web's `docIcon`: 📄 PDF, 📝 Word, 📊 Excel). */
+private val AttachKind.docIcon: String
+    get() = when (this) {
+        AttachKind.Word -> "📝"
+        AttachKind.Excel -> "📊"
+        AttachKind.Pdf, AttachKind.Image -> "📄"
+    }
+
+/** The chosen file above the box: a small picture, or a document's icon and name, with a button to take it off again (iOS `StagedAttachmentCard`). */
+@Composable
+private fun StagedAttachmentCard(file: ChatAttachment, onRemove: () -> Unit) {
+    val remove = stringResource(R.string.chat_clear_pending_image)
+    if (file.kind == AttachKind.Image) {
         Box {
             TappyImage(
-                url = uri.toString(),
-                contentDescription = null,
+                url = file.uri?.toString().orEmpty(),
+                contentDescription = stringResource(R.string.chat_attach_image_a11y),
                 modifier = Modifier
                     .size(64.dp)
                     .clip(TappyShapes.card),
             )
-            IconButton(
-                onClick = onClear,
+            // Not an IconButton: its 48dp touch box draws far outside a 64dp thumbnail.
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(20.dp)
+                    .padding(3.dp)
+                    .size(22.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)),
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f))
+                    .clickable(onClickLabel = remove, onClick = onRemove),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.chat_clear_pending_image),
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(14.dp),
-                )
+                Icon(Icons.Filled.Close, contentDescription = remove, tint = Color.White, modifier = Modifier.size(14.dp))
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .clip(TappyShapes.card)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(start = TappySpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
+        ) {
+            Text(file.kind.docIcon, fontSize = 14.sp)
+            Text(
+                text = file.name,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 220.dp),
+            )
+            IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Filled.Close, contentDescription = remove, modifier = Modifier.size(16.dp))
             }
         }
     }

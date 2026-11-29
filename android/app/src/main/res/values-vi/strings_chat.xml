@@ -62,7 +62,7 @@
     <string name="chat_chip_trip_prefill">"Lịch trình "</string>
     <string name="chat_chip_price_watch_prefill">"Tappy theo dõi "</string>
     <string name="chat_action_voice_stop">Dừng ghi âm</string>
-    <string name="chat_clear_pending_image">Xóa ảnh</string>
+    <string name="chat_clear_pending_image">Bỏ tệp đính kèm</string>
     <string name="chat_voice_recognition_failed">Nhập bằng giọng nói hiện không khả dụng.</string>
     <string name="chat_composer_placeholder">Nhắn tin cho Tappy…</string>
     <string name="chat_action_stop">Dừng</string>
@@ -374,8 +374,17 @@
     <string name="chat_research_sources">Nguồn</string>
     <string name="chat_research_download">Tải báo cáo:</string>
     <!-- 02/11: đính kèm, đúng chữ của web (composer.attach*, attach.*) -->
-    <string name="chat_attach">Thêm ảnh &amp; tệp PDF</string>
-    <string name="chat_attach_hint">Ảnh chụp, ảnh màn hình, PDF tới 3 MB</string>
-    <string name="chat_attach_unsupported">Tappy đọc được ảnh (PNG, JPG, WEBP, GIF) và tệp PDF.</string>
-    <string name="chat_attach_pdf_too_large">Tệp PDF lớn hơn 3 MB, Tappy chưa đọc được. Bạn thử gửi tệp nhỏ hơn hoặc chỉ các trang cần hỏi.</string>
+    <!-- 29/11 (khớp iOS): nhiều tệp, Word và Excel, tệp văn bản -->
+    <string name="chat_attach">Thêm ảnh &amp; tệp</string>
+    <string name="chat_attach_hint">Tối đa 5 ảnh và 3 tài liệu, tổng cộng 3 MB</string>
+    <string name="chat_attach_unsupported">Tappy đọc được ảnh (PNG, JPG, WEBP, GIF), tệp PDF, Word (.docx), Excel (.xlsx) và tệp văn bản thuần.</string>
+    <string name="chat_attach_pdf_too_large">Tệp lớn hơn 3 MB, Tappy chưa đọc được. Bạn thử gửi tệp nhỏ hơn hoặc chỉ phần cần hỏi.</string>
+    <string name="chat_attach_too_many_images">Mỗi tin nhắn đính kèm được tối đa 5 ảnh.</string>
+    <string name="chat_attach_too_many_documents">Mỗi tin nhắn đính kèm được tối đa 3 tài liệu.</string>
+    <string name="chat_attach_too_big">Các tệp cộng lại quá lớn (tối đa 3 MB). Bạn bỏ bớt một tệp hoặc chọn tệp nhỏ hơn.</string>
+    <string name="chat_attach_text_unreadable">Không đọc được tệp văn bản này.</string>
+    <string name="chat_attach_text_no_room">Tin nhắn không còn chỗ cho tệp này.</string>
+    <string name="chat_attach_text_truncated">Tệp dài nên chỉ thêm phần đầu.</string>
+    <string name="chat_attach_read_failed">Không đọc được tệp này. Bạn thử chọn lại.</string>
+    <string name="chat_attach_image_a11y">Ảnh đính kèm</string>
 </resources>

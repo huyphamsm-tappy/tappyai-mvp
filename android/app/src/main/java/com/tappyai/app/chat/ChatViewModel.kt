@@ -195,9 +195,9 @@ class ChatViewModel @Inject constructor(
     var input by mutableStateOf("")
         private set
 
-    /** A photo picked for the next outgoing turn (vision input), staged until send — mirrors the
-     *  web's `experimental_attachments` preview-before-send UX. */
-    var pendingImageUri by mutableStateOf<Uri?>(null)
+    /** The pictures and documents chosen for the next outgoing turn, staged until send — mirrors the web's
+     *  `experimental_attachments` preview-before-send UX (several at once since 29/11, as on the web and iOS). */
+    var stagedAttachments by mutableStateOf<List<ChatAttachment>>(emptyList())
         private set
 
     /**
@@ -510,40 +510,90 @@ class ChatViewModel @Inject constructor(
         voiceInputBase = null
     }
 
-    fun onImagePicked(uri: Uri) { pendingImageUri = uri; pendingMime = null; pendingName = null; attachError = null }
+    /** One file the picker returned: where it is, and what the system says of its type, name and size (any of them may be missing). */
+    class PickedFile(val uri: Uri, val mime: String?, val name: String?, val sizeBytes: Long?)
 
     /**
-     * 02/11 (web parity: the composer's «Thêm ảnh & tệp PDF»): a photo or a PDF picked from the "+" menu, checked with the web's limits
-     * before it is staged; a refused file says why (the web's words) and stages nothing.
+     * 29/11 (web parity and iOS `attachFiles`: «Thêm ảnh & tệp», several files at once): each picked file goes through the web's checks in turn.
+     * A plain text file is read into the message box; a picture is shrunk to a JPEG within the server's bounds; a PDF, Word or Excel file goes
+     * through the type and size check. [attachmentRoom] then says whether it still fits beside the files already chosen (5 pictures, 3 documents,
+     * 3 MB together). A refused file says why (the web's words) and stages nothing; the others still go in.
      */
-    fun onAttachmentPicked(uri: Uri, mime: String?, name: String?, sizeBytes: Long?) {
-        when (attachmentCheck(mime, sizeBytes)) {
-            AttachCheck.Image -> onImagePicked(uri)
-            AttachCheck.Pdf -> { pendingImageUri = uri; pendingMime = mime; pendingName = name; attachError = null }
-            AttachCheck.PdfTooLarge -> attachError = stringProvider.get(R.string.chat_attach_pdf_too_large)
-            AttachCheck.Unsupported -> attachError = stringProvider.get(R.string.chat_attach_unsupported)
+    fun onFilesPicked(files: List<PickedFile>) {
+        viewModelScope.launch {
+            // At most 12 looked at (the web's `attachableList`).
+            for (file in files.take(AttachLimits.MAX_PICKED_AT_ONCE)) attachOne(file)
         }
     }
 
-    fun onClearPendingImage() { pendingImageUri = null; pendingMime = null; pendingName = null }
+    private fun refuse(res: Int) { attachError = stringProvider.get(res) }
 
-    /** The staged file's type when it is a PDF (null = a photo) and its name; why the last pick was refused, or null. */
-    var pendingMime by mutableStateOf<String?>(null)
-        private set
-    var pendingName by mutableStateOf<String?>(null)
-        private set
+    private suspend fun attachOne(file: PickedFile) {
+        val name = file.name.orEmpty()
+        val resolver = context.contentResolver
+        if (ChatTextFile.isTextFile(name)) {
+            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AttachmentPreparer.readBytes(resolver, file.uri, ChatTextFile.MAX_READ_BYTES.toLong()) }
+            if (bytes == null) { refuse(R.string.chat_attach_text_unreadable); return }
+            val room = ChatTextFile.MESSAGE_LIMIT - ChatTextFile.RESERVED_FOR_TYPING - input.length
+            when (val read = ChatTextFile.read(bytes, name, room)) {
+                ChatTextFile.Result.Unreadable -> refuse(R.string.chat_attach_text_unreadable)
+                ChatTextFile.Result.NoRoom -> refuse(R.string.chat_attach_text_no_room)
+                is ChatTextFile.Result.Ok -> {
+                    input += read.block
+                    attachError = if (read.truncated) stringProvider.get(R.string.chat_attach_text_truncated) else null
+                }
+            }
+            return
+        }
+        val mime = AttachLimits.normalizedMime(file.mime ?: resolver.getType(file.uri), name)
+        // A picture (any format the system reads: HEIC, BMP, …) becomes a JPEG within the server's bounds, like a library photo.
+        if (mime.startsWith("image/")) {
+            val jpeg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                AttachmentPreparer.readBytes(resolver, file.uri, MAX_PICTURE_BYTES)?.let { AttachmentPreparer.jpegForSending(it) }
+            }
+            if (jpeg == null) { refuse(R.string.chat_attach_unsupported); return }
+            stage(AttachKind.Image, name = "", mime = "image/jpeg", bytes = jpeg, uri = file.uri)
+            return
+        }
+        val verdict = attachmentCheck(mime, file.sizeBytes, name)
+        val kind = (verdict as? AttachVerdict.Ok)?.kind
+        if (kind == null) { refuse(verdict.errorRes ?: R.string.chat_attach_unsupported); return }
+        val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AttachmentPreparer.readBytes(resolver, file.uri, AttachLimits.DOCUMENT_BYTES) }
+        if (bytes == null) { refuse(R.string.chat_attach_read_failed); return }
+        // A provider that reported no size is measured from what was read.
+        if (bytes.size > AttachLimits.DOCUMENT_BYTES) { refuse(R.string.chat_attach_pdf_too_large); return }
+        stage(kind, name, mime, bytes, file.uri)
+    }
+
+    private fun stage(kind: AttachKind, name: String, mime: String, bytes: ByteArray, uri: Uri?) {
+        attachmentRoom(stagedAttachments, kind, bytes.size.toLong())?.let { refusal ->
+            refuse(refusal.errorRes ?: R.string.chat_attach_too_big)
+            return
+        }
+        attachError = null
+        stagedAttachments = stagedAttachments + ChatAttachment(id = java.util.UUID.randomUUID().toString(), kind = kind, name = name, mime = mime, bytes = bytes, uri = uri)
+    }
+
+    /** The preview card's ×: takes that one file off (the others stay). */
+    fun onRemoveAttachment(id: String) { stagedAttachments = stagedAttachments.filterNot { it.id == id }; attachError = null }
+
+    /** Takes every chosen file off. */
+    fun onClearAttachments() { stagedAttachments = emptyList(); attachError = null }
+
+    /** Why the last pick was refused, or null. */
     var attachError by mutableStateOf<String?>(null)
         private set
 
     fun onSend() {
         val text = input.trim()
-        val image = pendingImageUri
-        if (text.isEmpty() && image == null) return
+        val files = stagedAttachments
+        // Staged files are a question by themselves (the web sends them with an empty box).
+        if (text.isEmpty() && files.isEmpty()) return
         // the text send is locked while a reply streams, but the voice screen and the recognizer's auto-send come here too: sending now
         // would cancel the reply with nothing kept; the transcript stays in the field to send once the reply is done
         if (_isAssistantResponding.value) return
-        sendUserMessage(text, image, pendingMime, pendingName)
-        onClearPendingImage()
+        sendUserMessage(text, files)
+        stagedAttachments = emptyList()
         attachError = null
     }
 
@@ -749,8 +799,8 @@ class ChatViewModel @Inject constructor(
         analytics.track("shopping_search_click", mapOf("domain" to "shopping", "platform" to platform))
     }
 
-    private fun sendUserMessage(text: String, imageUri: Uri? = null, attachmentMime: String? = null, attachmentName: String? = null) {
-        _messages.update { it + ChatMessage(id = nextId++, role = TappyChatRole.User, text = text, imageUri = imageUri, attachmentMime = attachmentMime, attachmentName = attachmentName) }
+    private fun sendUserMessage(text: String, attachments: List<ChatAttachment> = emptyList()) {
+        _messages.update { it + ChatMessage(id = nextId++, role = TappyChatRole.User, text = text, attachments = attachments) }
         input = ""
         streamAssistantReply(_messages.value)
     }
@@ -1104,7 +1154,8 @@ class ChatViewModel @Inject constructor(
             // reopened conversation could never show them again because the data was gone from
             // storage, not merely undecoded. Web and iOS both save the unstripped content for this
             // exact reason. `ifBlank` covers user turns, which have no raw form and need none.
-            .map { StoredChatMessage(role = if (it.role == TappyChatRole.User) "user" else "assistant", content = it.raw.ifBlank { it.text }) }
+            // A question that was only files is saved as the words naming them (29/11, iOS `saved(from:)`), so it is not an empty message.
+            .map { StoredChatMessage(role = if (it.role == TappyChatRole.User) "user" else "assistant", content = it.raw.ifBlank { it.text.ifBlank { if (it.attachments.isNotEmpty()) attachmentNote(it.attachments) else "" } }) }
         if (stored.isEmpty()) return
 
         // Same title rule as the web: first message's text, capped at 50 chars.
@@ -1142,6 +1193,8 @@ class ChatViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "ChatViewModel"
+        /** The most of a picture read before it is shrunk (a phone photo is a few MB; this only stops a huge file being read whole). */
+        const val MAX_PICTURE_BYTES = 30_000_000L
         /** Read-aloud chars-per-second estimate — matches the web useTTS `CPS = 13` for progress/skip. */
         const val TTS_CPS = 13f
         /** Matches the web's `all[0]?.content?.slice(0, 50)` title rule. */

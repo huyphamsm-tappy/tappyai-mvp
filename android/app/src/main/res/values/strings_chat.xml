@@ -63,7 +63,7 @@
     <string name="chat_chip_trip_prefill">"Itinerary for "</string>
     <string name="chat_chip_price_watch_prefill">"Tappy, track "</string>
     <string name="chat_action_voice_stop">Stop recording</string>
-    <string name="chat_clear_pending_image">Remove photo</string>
+    <string name="chat_clear_pending_image">Remove attachment</string>
     <string name="chat_voice_recognition_failed">Voice input isn\'t available right now.</string>
     <string name="chat_composer_placeholder">Message Tappy…</string>
     <string name="chat_action_stop">Stop</string>
@@ -377,8 +377,17 @@
     <string name="chat_research_sources">Sources</string>
     <string name="chat_research_download">Download report:</string>
     <!-- 02/11: attaching, the web's words (composer.attach*, attach.*) -->
-    <string name="chat_attach">Add photos &amp; PDF files</string>
-    <string name="chat_attach_hint">Photos, screenshots, PDFs up to 3 MB</string>
-    <string name="chat_attach_unsupported">Tappy can read images (PNG, JPG, WEBP, GIF) and PDF files.</string>
-    <string name="chat_attach_pdf_too_large">This PDF is larger than 3 MB, so Tappy cannot read it yet. Try a smaller file or only the pages you need.</string>
+    <!-- 29/11 (iOS parity): several files, Word and Excel, text files -->
+    <string name="chat_attach">Add photos &amp; files</string>
+    <string name="chat_attach_hint">Up to 5 photos and 3 documents, 3 MB together</string>
+    <string name="chat_attach_unsupported">Tappy can read pictures (PNG, JPG, WEBP, GIF), PDF, Word (.docx), Excel (.xlsx) and plain text files.</string>
+    <string name="chat_attach_pdf_too_large">This file is larger than 3 MB, so Tappy cannot read it yet. Try a smaller file or only the pages you need.</string>
+    <string name="chat_attach_too_many_images">You can attach up to 5 pictures to one message.</string>
+    <string name="chat_attach_too_many_documents">You can attach up to 3 documents to one message.</string>
+    <string name="chat_attach_too_big">The files together are too large (3 MB at most). Remove one or choose smaller ones.</string>
+    <string name="chat_attach_text_unreadable">This text file could not be read.</string>
+    <string name="chat_attach_text_no_room">The message has no room left for this file.</string>
+    <string name="chat_attach_text_truncated">The file is long: only its beginning was added.</string>
+    <string name="chat_attach_read_failed">Could not read this file. Please try again.</string>
+    <string name="chat_attach_image_a11y">Attached photo</string>
 </resources>
