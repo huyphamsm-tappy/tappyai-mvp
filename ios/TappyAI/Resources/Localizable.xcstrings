@@ -11437,13 +11437,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Without an account — chat and browse."
+            "value": "No account — you can still chat with Tappy and look around."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chưa có tài khoản — vẫn trò chuyện và xem được."
+            "value": "Chưa có tài khoản — vẫn trò chuyện với Tappy và xem nội dung."
           }
         }
       }
@@ -11453,13 +11453,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can start using TappyAI without an account. Signing in is what lets your things follow you."
+            "value": "You can chat with TappyAI right away without an account. The other features need you to sign in."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bạn dùng TappyAI được ngay mà không cần tài khoản. Đăng nhập là để mọi thứ của bạn đi theo bạn."
+            "value": "Bạn trò chuyện với TappyAI được ngay mà không cần tài khoản. Các tính năng khác cần bạn đăng nhập."
           }
         }
       }
@@ -11469,13 +11469,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When something needs an account, TappyAI asks you to sign in at that point rather than blocking you earlier."
+            "value": "When you tap something that needs an account, TappyAI asks you to sign in right then."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Khi có việc cần tài khoản, TappyAI mới mời bạn đăng nhập ngay lúc đó, chứ không chặn bạn từ trước."
+            "value": "Khi bạn chạm vào việc cần tài khoản, TappyAI mời bạn đăng nhập ngay lúc đó."
           }
         }
       }
@@ -11485,13 +11485,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "With an account — saved items, your reviews, notifications, and preferences."
+            "value": "With an account — tools, saved places, your posts, notifications and your own settings."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Có tài khoản — mục đã lưu, bài đánh giá của bạn, thông báo và tuỳ chọn riêng."
+            "value": "Có tài khoản — công cụ, mục đã lưu, bài đăng của bạn, thông báo và tuỳ chọn riêng."
           }
         }
       }
@@ -12189,13 +12189,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A feed of short reviews people have posted about places."
+            "value": "A feed of short videos and posts from the community."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Một dòng các bài đánh giá ngắn mọi người viết về địa điểm."
+            "value": "Một dòng video ngắn và bài đăng từ cộng đồng."
           }
         }
       }
@@ -12205,13 +12205,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Newer or quieter places may have no reviews yet."
+            "value": "A newly opened or little-known place may have no posts yet."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Những nơi mới mở hoặc ít người biết có thể chưa có bài đánh giá nào."
+            "value": "Những nơi mới mở hoặc ít người biết có thể chưa có bài nào."
           }
         }
       }
@@ -12221,13 +12221,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Reviews to browse the feed."
+            "value": "Open the Explore tab and swipe up to see the next one. Switch between Following, For you and Latest at the top."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mở mục Đánh giá để xem."
+            "value": "Mở tab Khám phá và vuốt lên để xem tiếp. Đổi giữa Theo dõi, Dành cho bạn và Mới nhất ở phía trên."
           }
         }
       }
@@ -12237,13 +12237,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open a review to read it in full and see the place."
+            "value": "Like, comment, save or share a post, or ask Tappy about it."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mở một bài để đọc đầy đủ và xem địa điểm."
+            "value": "Thích, bình luận, lưu hoặc chia sẻ một bài, hoặc hỏi Tappy về bài đó."
           }
         }
       }
@@ -12253,13 +12253,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Post your own review from the same screen."
+            "value": "Post your own clip, photo or link from the same screen (switch on AI processing in Settings first: clips are checked automatically)."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đăng bài đánh giá của chính bạn ngay ở màn hình đó."
+            "value": "Đăng clip, ảnh hoặc link của riêng bạn ngay ở màn hình đó (hãy bật xử lý AI trong Cài đặt trước: clip được kiểm duyệt tự động)."
           }
         }
       }
@@ -12269,13 +12269,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reviews from other people"
+            "value": "Explore"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đánh giá của người khác"
+            "value": "Khám phá"
           }
         }
       }
@@ -12477,13 +12477,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each tool tells you when it cannot finish — for example when a photo is too blurry to read."
+            "value": "These tools need an account; without one you can look at them but not use them."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mỗi công cụ đều báo khi không làm được — ví dụ ảnh quá mờ nên không đọc nổi chữ."
+            "value": "Các công cụ này cần tài khoản; chưa đăng nhập thì bạn chỉ xem được, chưa dùng được."
           }
         }
       }
@@ -26358,6 +26358,125 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kiểm tra lần cuối: %@"
+          }
+        }
+      }
+    },
+    "guide.deals.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deals"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ưu đãi"
+          }
+        }
+      }
+    },
+    "guide.deals.intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current offers from partner merchants."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Các ưu đãi hiện có từ những đối tác."
+          }
+        }
+      }
+    },
+    "guide.deals.step1": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the Deals tab."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mở tab Ưu đãi."
+          }
+        }
+      }
+    },
+    "guide.deals.step2": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick an offer to see its terms on the partner's own page."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn một ưu đãi để xem điều kiện ngay trên trang của đối tác."
+          }
+        }
+      }
+    },
+    "guide.deals.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices and offers are as published by each platform and may change."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giá và ưu đãi theo công bố của từng nền tảng, có thể thay đổi."
+          }
+        }
+      }
+    },
+    "guide.tools.scamshield": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scam Shield — check a suspicious link, message or QR code."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cảnh báo lừa đảo — kiểm tra link, tin nhắn hoặc mã QR đáng ngờ."
+          }
+        }
+      }
+    },
+    "guide.tools.together": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group dining — pick a place together with friends."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhóm ăn — cùng bạn bè chọn quán."
           }
         }
       }

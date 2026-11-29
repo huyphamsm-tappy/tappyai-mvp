@@ -83,13 +83,22 @@ struct HowToUseView: View {
             outcome: nil,
             note: "guide.tappysound.note"
         ),
+        // The Explore tab (keys keep their old `guide.reviews.*` names; the words describe Khám phá, as the web's app guide does).
         Section(
-            id: "reviews",
+            id: "explore",
             title: "guide.reviews.title",
             intro: "guide.reviews.intro",
             steps: ["guide.reviews.step1", "guide.reviews.step2", "guide.reviews.step3"],
             outcome: nil,
             note: "guide.reviews.note"
+        ),
+        Section(
+            id: "deals",
+            title: "guide.deals.title",
+            intro: "guide.deals.intro",
+            steps: ["guide.deals.step1", "guide.deals.step2"],
+            outcome: nil,
+            note: "guide.deals.note"
         ),
         Section(
             id: "saves",
@@ -104,10 +113,11 @@ struct HowToUseView: View {
             title: "guide.tools.title",
             intro: "guide.tools.intro",
             // Only the tools this build still shows (the web guide lists what its Smart Tools list shows).
-            steps: (ProductFlags.showScan ? ["guide.tools.scan"] : [])
+            steps: ["guide.tools.scamshield"]
+                + (ProductFlags.showScan ? ["guide.tools.scan"] : [])
                 + (ProductFlags.showTranslate ? ["guide.tools.translate"] : [])
                 + (ProductFlags.showCurrency ? ["guide.tools.currency"] : [])
-                + ["guide.tools.splitbill"],
+                + ["guide.tools.splitbill", "guide.tools.together"],
             outcome: nil,
             note: "guide.tools.note"
         ),
