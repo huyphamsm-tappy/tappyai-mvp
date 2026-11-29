@@ -222,6 +222,13 @@ final class ChatService: Sendable {
         guard let bodyData = try? JSONSerialization.data(withJSONObject: bodyDict) else {
             return AsyncThrowingStream { $0.finish(throwing: AppError.validation(message: "Failed to encode chat request")) }
         }
+        // Sizes only, never content: a question refused before any byte (owner UAT 29/11, a photo) can then be told from a body over the server's
+        // 4 500 000-byte ceiling (413 `body_too_large`) or an image over its own bound.
+        let files = messages.flatMap(\.attachments)
+        if !files.isEmpty {
+            let list = files.map { "\($0.kind.rawValue):\($0.byteCount)" }.joined(separator: ",")
+            DiagnosticSnapshot.shared.record("chat request bytes=\(bodyData.count) files=\(files.count) [\(list)] ceiling=4500000")
+        }
         var headers: [String: String] = [
             ChatClientDeclaration.surfaceHeader: ChatClientDeclaration.surface,
             ChatClientDeclaration.capsHeader: ChatClientDeclaration.caps,

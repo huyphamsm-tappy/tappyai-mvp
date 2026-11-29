@@ -75,6 +75,22 @@ final class ChatAttachmentParityRulesTests: XCTestCase {
         XCTAssertEqual(MessagePayload.attachmentNote(document()), "[Attached with this message: a.pdf]")
     }
 
+    func testAPreparedPictureCanNeverPushTheRequestPastTheServersBodyCeiling() {
+        // The server refuses a body over 4 500 000 bytes (413 body_too_large); the picture bound alone (8 000 000 characters) was above it.
+        XCTAssertLessThanOrEqual(AttachmentPreparer.maxPreparedDataURLChars, 4_000_000)
+        XCTAssertLessThan(AttachmentPreparer.maxPreparedDataURLChars, 4_500_000)
+        XCTAssertLessThanOrEqual(AttachmentPreparer.maxPreparedDataURLChars, AttachmentPreparer.maxImageDataURLChars)
+    }
+
+    func testANetworkErrorTagCarriesTheStatusAndTheServersCode() {
+        XCTAssertEqual(AppError.network(status: 413, code: "body_too_large").diagnosticTag, "AppError.network(status=413 code=body_too_large)")
+        XCTAssertEqual(AppError.network(status: 400, code: "invalid_content").diagnosticTag, "AppError.network(status=400 code=invalid_content)")
+        XCTAssertEqual(AppError.network(status: 500, code: nil).diagnosticTag, "AppError.network(status=500)")
+        XCTAssertEqual(AppError.network(status: nil, code: nil).diagnosticTag, "AppError.network")
+        // a code that is not a short identifier (it could be user text) is left out
+        XCTAssertEqual(AppError.network(status: 400, code: "a message with spaces").diagnosticTag, "AppError.network(status=400)")
+    }
+
     func testTheLatestQuestionCarriesAllItsFilesAnEarlierOneOnlyNamesThem() {
         let first = ChatMessage(role: .user, content: "Đọc giúp", attachments: [document(), photo()])
         let reply = ChatMessage(role: .assistant, content: "Xong")
