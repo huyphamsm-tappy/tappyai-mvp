@@ -3,10 +3,13 @@ package com.tappyai.app.membership
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import com.tappyai.app.R
+import com.tappyai.app.billing.PlayStorePriceProvider
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import javax.inject.Singleton
 
 /**
@@ -43,9 +46,12 @@ fun visiblePlanRows(signedIn: Boolean, pipUsed: Boolean): List<PlanRow> =
 /** The price the store shows for a plan, already formatted for the account's country; null = the store has none yet. */
 interface PlanPriceProvider {
     fun priceFor(plan: PlanRow): String?
+
+    /** Emits when the store's prices changed, so the screen can read them again. */
+    val updates: Flow<Unit> get() = emptyFlow()
 }
 
-/** Until Play Billing exists there is no store price: every row says the price shows when Google Play is ready. */
+/** A provider with no store price: every row says the price shows when Google Play is ready. Used by tests and previews. */
 object NoStorePrices : PlanPriceProvider {
     override fun priceFor(plan: PlanRow): String? = null
 }
@@ -53,7 +59,8 @@ object NoStorePrices : PlanPriceProvider {
 @Module
 @InstallIn(SingletonComponent::class)
 object PlanPriceModule {
+    /** The real prices come from Google Play (see `billing/PlayStorePriceProvider`). */
     @Provides
     @Singleton
-    fun providePlanPriceProvider(): PlanPriceProvider = NoStorePrices
+    fun providePlanPriceProvider(impl: PlayStorePriceProvider): PlanPriceProvider = impl
 }

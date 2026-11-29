@@ -27,6 +27,11 @@ data class FlagsDto(
     /** The web's `subscriptionsEnabled()`: plans are on sale. Off, there is no Pro to point to. */
     val subscriptions: Boolean = false,
     /**
+     * Google Play purchases are verified by the server (`POST /api/iap/google` exists and is on). NOT served by the
+     * web yet; absent or false = the buy buttons stay off (prices may still show). Fail-closed.
+     */
+    val googlePlayPurchases: Boolean = false,
+    /**
      * Minimum app version (number = versionCode, "1.0.2" = versionName). NOT served by the web yet
      * (it has `iosMinVersion` only); read when present, fail-open when absent. See [MinimumVersion].
      */
@@ -45,6 +50,10 @@ class ProductFlagsRepository @Inject constructor(retrofit: Retrofit) {
     val publicShare: StateFlow<Boolean> = _publicShare.asStateFlow()
     private val _subscriptions = MutableStateFlow(false)
     val subscriptions: StateFlow<Boolean> = _subscriptions.asStateFlow()
+    private val _googlePlayPurchases = MutableStateFlow(false)
+
+    /** `flags.googlePlayPurchases`: the server can verify a Google Play purchase. Closed until the server says so. */
+    val googlePlayPurchases: StateFlow<Boolean> = _googlePlayPurchases.asStateFlow()
     private val _androidMinVersion = MutableStateFlow<String?>(null)
 
     /** The server's minimum app version, or null while it is absent/unreadable (nobody is blocked). */
@@ -55,6 +64,7 @@ class ProductFlagsRepository @Inject constructor(retrofit: Retrofit) {
         runCatching { api.getConfig() }.onSuccess {
             _publicShare.value = it.flags.publicShare
             _subscriptions.value = it.flags.subscriptions
+            _googlePlayPurchases.value = it.flags.googlePlayPurchases
             _androidMinVersion.value = MinimumVersion.readRaw(it.flags.androidMinVersion)
         }
     }

@@ -31,6 +31,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
@@ -40,7 +41,11 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import com.tappyai.app.R
+import com.tappyai.app.billing.PurchaseGate
 import com.tappyai.core.designsystem.component.TappyCard
 import com.tappyai.core.designsystem.theme.TappyContainers
 import com.tappyai.core.designsystem.theme.TappyShapes
@@ -51,8 +56,9 @@ import com.tappyai.core.designsystem.theme.TappySpacing
  * "Tappy" in the brand color, three points, the free Pip card, then the five paid plans on a brand-colored
  * block. Every string is a resource, so the language is the one chosen inside the app.
  *
- *  - No price is written here: each row shows what [PlanPriceProvider] returns, or "Price shows when
- *    Google Play is ready" while the store has none (today: always). A row never leads anywhere to pay.
+ *  - No price is written here: each row shows the price Google Play reports (formatted by Google for the
+ *    country), or "Price shows when Google Play is ready" while the store has none. A row's button buys only
+ *    while the server flag `flags.googlePlayPurchases` is on and the account is signed in ([PurchaseGate]).
  *  - A visitor sees the screen; tapping a plan (or "Sign in for free") opens sign-in via [onSignIn].
  *  - The 7-day plan shows only for a signed-in account that has not used it; the paid plans show only while
  *    plans are on sale (`flags.subscriptions`).
@@ -65,6 +71,8 @@ fun MembershipScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val onSale by viewModel.subscriptionsOnSale.collectAsStateWithLifecycle()
+    val purchasesOn by viewModel.purchasesEnabled.collectAsStateWithLifecycle()
+    val activity = LocalContext.current.findActivity()
 
     Column(
         modifier = Modifier
@@ -89,7 +97,12 @@ fun MembershipScreen(
             Hero()
             FreeCard(signedIn = state.signedIn, isPro = state.isPro, onSignIn = onSignIn)
             if (onSale) {
-                PlansBlock(state = state, prices = viewModel.prices, onSignIn = onSignIn)
+                PlansBlock(
+                    state = state,
+                    purchasesOn = purchasesOn,
+                    onSignIn = onSignIn,
+                    onBuy = { plan -> activity?.let { viewModel.buy(plan, it) } },
+                )
             } else {
                 Text(
                     text = stringResource(R.string.membership_not_on_sale),
@@ -99,6 +112,16 @@ fun MembershipScreen(
             }
         }
     }
+}
+
+/** The Activity behind a Compose context (Play's purchase sheet needs one); null when there is none. */
+private fun Context.findActivity(): Activity? {
+    var c: Context? = this
+    while (c is ContextWrapper) {
+        if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
 }
 
 @Composable
@@ -249,7 +272,7 @@ private fun FreeCard(signedIn: Boolean, isPro: Boolean, onSignIn: () -> Unit) {
 }
 
 @Composable
-private fun PlansBlock(state: MembershipUiState, prices: PlanPriceProvider, onSignIn: () -> Unit) {
+private fun PlansBlock(state: MembershipUiState, purchasesOn: Boolean, onSignIn: () -> Unit, onBuy: (PlanRow) -> Unit) {
     val rows = visiblePlanRows(signedIn = state.signedIn, pipUsed = state.pipUsed)
     val onBrand = MaterialTheme.colorScheme.onPrimary
     Column(
@@ -274,7 +297,31 @@ private fun PlansBlock(state: MembershipUiState, prices: PlanPriceProvider, onSi
             )
         }
         rows.forEach { plan ->
-            PlanRowCard(plan = plan, price = prices.priceFor(plan), signedIn = state.signedIn, onSignIn = onSignIn)
+            val price = state.prices[plan]
+            val canBuy = PurchaseGate.canBuy(
+                flagOn = purchasesOn,
+                onSale = true, // this block is only drawn while plans are on sale
+                signedIn = state.signedIn,
+                pipUsed = state.pipUsed,
+                plan = plan,
+                storePrice = price,
+            )
+            PlanRowCard(
+                plan = plan,
+                price = price,
+                signedIn = state.signedIn,
+                canBuy = canBuy,
+                onSignIn = onSignIn,
+                onBuy = { onBuy(plan) },
+            )
+        }
+        state.message?.let {
+            Text(
+                text = stringResource(it),
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = FontWeight.Bold,
+                color = onBrand,
+            )
         }
         if (!state.signedIn) {
             Text(
@@ -301,11 +348,18 @@ private fun PlansBlock(state: MembershipUiState, prices: PlanPriceProvider, onSi
 
 /**
  * One plan. A visitor's tap opens sign-in (the store must never charge a session without an account).
- * For a signed-in account the row does nothing yet: with no store price there is nothing to buy (Play
- * Billing is not built), and the row says so instead of showing an amount.
+ * For a signed-in account the row shows Google Play's price when it has one, and a "Choose this plan" button
+ * only when [canBuy] (server flag on, price known); otherwise it is read-only.
  */
 @Composable
-private fun PlanRowCard(plan: PlanRow, price: String?, signedIn: Boolean, onSignIn: () -> Unit) {
+private fun PlanRowCard(
+    plan: PlanRow,
+    price: String?,
+    signedIn: Boolean,
+    canBuy: Boolean,
+    onSignIn: () -> Unit,
+    onBuy: () -> Unit,
+) {
     val base = Modifier
         .fillMaxWidth()
         .clip(TappyShapes.card)
@@ -351,6 +405,24 @@ private fun PlanRowCard(plan: PlanRow, price: String?, signedIn: Boolean, onSign
                 fontWeight = FontWeight.Bold,
                 color = if (price != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (canBuy) {
+                Box(
+                    modifier = Modifier
+                        .padding(top = TappySpacing.sm)
+                        .clip(TappyShapes.input)
+                        .background(MaterialTheme.colorScheme.primary)
+                        .clickable(onClick = onBuy)
+                        .padding(horizontal = TappySpacing.xl, vertical = TappySpacing.md),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        text = stringResource(R.string.billing_buy),
+                        style = MaterialTheme.typography.bodyMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                    )
+                }
+            }
         }
     }
 }
