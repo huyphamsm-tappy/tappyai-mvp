@@ -20,5 +20,6 @@
     <string name="ai_consent_withdraw_body">Các tính năng AI cần nội dung của bạn (trả lời trò chuyện, kiểm tra ảnh, dịch) sẽ hỏi lại ý kiến của bạn. Bạn có thể bật lại bất cứ lúc nào.</string>
     <string name="ai_consent_withdraw_confirm">Ngừng chia sẻ</string>
     <string name="ai_consent_withdraw_cancel">Giữ nguyên</string>
+    <string name="ai_consent_ok">Đã hiểu</string>
     <string name="ai_consent_withdraw_failed">Chưa cập nhật được lựa chọn của bạn. Hãy thử lại.</string>
 </resources>

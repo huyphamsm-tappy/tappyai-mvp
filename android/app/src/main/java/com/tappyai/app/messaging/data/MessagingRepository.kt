@@ -152,8 +152,9 @@ class RealMessagingRepository @Inject constructor(private val api: MessagingApi)
             ).message.toDomain()
         }
 
+    // reasonedApiCall: a 403 keeps its named reason (`ai_consent_required` opens the AI consent sheet)
     override suspend fun uploadMedia(threadId: String, bytes: ByteArray, mimeType: String): NetworkResult<UploadedMedia> =
-        safeApiCall {
+        reasonedApiCall {
             val part = MultipartBody.Part.createFormData("file", "photo", bytes.toRequestBody(mimeType.toMediaType()))
             api.uploadMedia(threadId, part).media.let { UploadedMedia(path = it.path, width = it.width, height = it.height) }
         }

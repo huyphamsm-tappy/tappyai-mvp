@@ -5,6 +5,7 @@ import com.tappyai.app.chat.data.ChatException
 import com.tappyai.app.chat.data.chatErrorFor
 import com.tappyai.core.common.StringProvider
 import com.tappyai.core.network.AccountRequiredInterceptor
+import com.tappyai.core.network.NetworkError
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -71,6 +72,23 @@ class AiConsentTest {
 
     @Test fun `the account-required interceptor does not read it as a sign-in`() {
         assertFalse(AccountRequiredInterceptor.isAccountRequired(403, """{"error":"ai_consent_required"}"""))
+    }
+
+    @Test fun `translate and Messenger photo keep the named 403 reason so the sheet can open`() {
+        assertTrue(NetworkError.Http(403, "ai_consent_required").isAiConsentRequired())
+        // the plain mapper keeps only the status line: "Forbidden" cannot be told from any other 403
+        assertFalse(NetworkError.Http(403, "Forbidden").isAiConsentRequired())
+        assertFalse(NetworkError.Http(401, "ai_consent_required").isAiConsentRequired())
+        assertFalse(NetworkError.NoConnectivity.isAiConsentRequired())
+        fun src(p: String) = File("src/main/java/com/tappyai/app/$p").let { if (it.exists()) it else File("app/" + it.path) }.readText()
+        assertTrue(src("translate/data/RealTranslateRepository.kt").contains("reasonedApiCall {"))
+        assertTrue(src("messaging/data/MessagingRepository.kt").contains("reasonedApiCall {\n            val part"))
+    }
+
+    @Test fun `each state has its own word in Settings`() {
+        // granted / not allowed (refused and withdrawn read the same) / not asked yet
+        assertEquals(3, AiConsentState.values().map(::aiConsentValueRes).toSet().size)
+        assertEquals(aiConsentValueRes(AiConsentState.Refused), aiConsentValueRes(AiConsentState.Withdrawn))
     }
 
     // ── what is stored on the device ───────────────────────────────────────────────────────────────────────────────────────

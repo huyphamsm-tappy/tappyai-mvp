@@ -15,7 +15,7 @@
     <string name="explore_video_err_unsupported">This video format isn\'t supported. Please record or export it as MP4 or MOV and try again.</string>
     <string name="explore_video_err_age">You need to confirm you are 18 or older to post videos.</string>
     <string name="explore_video_err_consent_declined">You haven\'t agreed to the clip conditions, so you can\'t post a video. You can still watch everyone\'s videos.</string>
-    <string name="explore_video_err_ai_consent">AI processing is turned off for your account, so you can\'t post videos. You can turn it back on in Privacy.</string>
+    <string name="explore_video_err_ai_consent">AI processing is turned off for your account, so you can\'t post videos. Tap \"Review and decide\" to turn it on, or use Settings &gt; AI data sharing.</string>
     <string name="explore_video_err_session">Your session has expired. Please sign in again.</string>
     <string name="explore_video_err_asset_failed">This video failed while processing. Please try again.</string>
     <string name="explore_video_err_rate_limited">You\'re going a bit fast. Please try again in a few minutes.</string>

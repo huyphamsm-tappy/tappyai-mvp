@@ -17,6 +17,7 @@ import com.tappyai.app.messaging.data.MessagingRepository
 import com.tappyai.app.messaging.data.RequestComposer
 import com.tappyai.app.messaging.data.RequestDirection
 import com.tappyai.app.messaging.data.RequestReason
+import com.tappyai.app.consent.isAiConsentRequired
 import com.tappyai.app.messaging.data.UploadedMedia
 import com.tappyai.app.messaging.data.afterSend
 import com.tappyai.app.messaging.data.requestComposer
@@ -222,12 +223,24 @@ class ThreadViewModel @Inject constructor(
                         logger.e(TAG, "Upload failed: ${result.error}")
                         val status = (result.error as? NetworkError.Http)?.code
                         if (status == 404) locked = true
-                        failed = uploadFailureFor(status)
+                        // 403 ai_consent_required: the consent sheet opens for THIS picture; agree uploads it again, "no" sends nothing
+                        if (result.error.isAiConsentRequired()) consentPhoto = uri else failed = uploadFailureFor(status)
                     }
                 }
             }
             uploading = false
         }
+    }
+
+    /** The picture waiting for the AI consent answer (the server refused its upload with `ai_consent_required`), or null. */
+    var consentPhoto by mutableStateOf<Uri?>(null)
+        private set
+
+    /** The sheet was answered: "agree" (recorded by the server) uploads the waiting picture again; "no" uploads nothing and says so. */
+    fun onConsentDecided(granted: Boolean) {
+        val waiting = consentPhoto ?: return
+        consentPhoto = null
+        if (granted) pickPhoto(waiting) else failed = ThreadFailure.PhotoConsent
     }
 
     fun removePhoto() { photo = null }

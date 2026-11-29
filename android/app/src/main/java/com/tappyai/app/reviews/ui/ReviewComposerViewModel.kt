@@ -400,7 +400,8 @@ class ReviewComposerViewModel @Inject constructor(
             is UploadResult.NotAvailable -> return false
             is UploadResult.NeedsConsent -> _uiState.update { it.copy(isUploadingVideo = false, explore = it.explore.copy(needsConsent = true)) }
             is UploadResult.Failed -> {
-                if (result.failure.retry != UploadFailure.Retry.Again) { clip.file.delete(); pendingClip = null }
+                // AiConsentRefused keeps the clip too: the author can answer the AI consent sheet and the same file goes again.
+                if (result.failure.retry != UploadFailure.Retry.Again && result.failure != UploadFailure.AiConsentRefused) { clip.file.delete(); pendingClip = null }
                 _uiState.update { it.copy(isUploadingVideo = false, explore = it.explore.copy(failure = result.failure)) }
             }
             is UploadResult.Uploaded -> {

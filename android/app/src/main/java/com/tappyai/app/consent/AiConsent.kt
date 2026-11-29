@@ -1,5 +1,6 @@
 package com.tappyai.app.consent
 
+import com.tappyai.core.network.NetworkError
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -24,6 +25,12 @@ const val AI_CONSENT_REQUIRED = "ai_consent_required"
 
 /** 403 + `ai_consent_required`, by status AND code - never by status alone (a 403 can also be an age gate). */
 fun isAiConsentRequired(status: Int, code: String?): Boolean = status == 403 && code == AI_CONSENT_REQUIRED
+
+/**
+ * A failed call whose 403 named `ai_consent_required`. [com.tappyai.app.messaging.data.reasonedApiCall] keeps the server's named
+ * reason of a 403 in `Http.message`; the plain mapper keeps only the status line, which cannot tell this 403 from any other.
+ */
+fun NetworkError.isAiConsentRequired(): Boolean = (this as? NetworkError.Http)?.let { isAiConsentRequired(it.code, it.message) } == true
 
 /** What the person answered on this device. [decision]: "agreed" | "refused" | "withdrawn" (the server's own words). */
 data class AiConsentRecord(val version: Int, val granted: Boolean, val decision: String, val decidedAtMs: Long)

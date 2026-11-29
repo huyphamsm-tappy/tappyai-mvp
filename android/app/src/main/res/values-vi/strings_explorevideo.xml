@@ -15,7 +15,7 @@
     <string name="explore_video_err_unsupported">Video này chưa đúng định dạng. Bạn quay hoặc xuất lại thành MP4 hoặc MOV rồi thử lại nhé.</string>
     <string name="explore_video_err_age">Bạn cần xác nhận đủ 18 tuổi để đăng video.</string>
     <string name="explore_video_err_consent_declined">Bạn chưa đồng ý điều kiện đăng clip nên chưa thể đăng video. Bạn vẫn xem được video của mọi người.</string>
-    <string name="explore_video_err_ai_consent">Tài khoản của bạn đang tắt xử lý bằng AI nên chưa thể đăng video. Bạn có thể bật lại trong phần Quyền riêng tư.</string>
+    <string name="explore_video_err_ai_consent">Tài khoản của bạn đang tắt xử lý bằng AI nên chưa thể đăng video. Chạm \"Xem và quyết định\" để bật lại, hoặc vào Cài đặt &gt; Chia sẻ dữ liệu với AI.</string>
     <string name="explore_video_err_session">Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.</string>
     <string name="explore_video_err_asset_failed">Video này bị lỗi khi xử lý. Vui lòng thử lại.</string>
     <string name="explore_video_err_rate_limited">Bạn thao tác hơi nhanh. Vui lòng thử lại sau ít phút.</string>

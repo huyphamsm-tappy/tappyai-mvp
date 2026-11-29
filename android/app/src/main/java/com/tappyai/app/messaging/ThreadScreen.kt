@@ -86,6 +86,11 @@ fun ThreadScreen(onBack: () -> Unit, viewModel: ThreadViewModel = hiltViewModel(
     var menuFor by remember { mutableStateOf<String?>(null) }
     var reportingId by remember { mutableStateOf<String?>(null) }
 
+    // 403 ai_consent_required on a picture: the consent sheet; agree uploads that picture again.
+    if (viewModel.consentPhoto != null) {
+        com.tappyai.app.consent.AiConsentDialog(onDecided = viewModel::onConsentDecided)
+    }
+
     LifecycleResumeEffect(Unit) {
         viewModel.poll()
         onPauseOrDispose { }
@@ -351,5 +356,6 @@ internal fun failureTextRes(failure: ThreadViewModel.ThreadFailure): Int = when 
     ThreadViewModel.ThreadFailure.PhotoTooLarge -> R.string.msg_v3_image_too_large
     ThreadViewModel.ThreadFailure.PhotoBlocked -> R.string.msg_v3_image_blocked
     ThreadViewModel.ThreadFailure.PhotoScanUnavailable -> R.string.msg_v3_scan_unavailable
-    ThreadViewModel.ThreadFailure.PhotoConsent, ThreadViewModel.ThreadFailure.PhotoUpload -> R.string.msg_v3_upload_error
+    ThreadViewModel.ThreadFailure.PhotoConsent -> R.string.ai_consent_refusal
+    ThreadViewModel.ThreadFailure.PhotoUpload -> R.string.msg_v3_upload_error
 }

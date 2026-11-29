@@ -1,9 +1,9 @@
 package com.tappyai.app.translate.data
 
 import com.tappyai.app.ProductFlags
+import com.tappyai.app.messaging.data.reasonedApiCall
 import com.tappyai.core.network.NetworkError
 import com.tappyai.core.network.NetworkResult
-import com.tappyai.core.network.safeApiCall
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -27,7 +27,8 @@ class RealTranslateRepository internal constructor(
 
     override suspend fun translate(text: String, targetLang: String): NetworkResult<String> {
         if (!enabled) return NetworkResult.Error(NetworkError.Http(code = 404, message = "not_available"))
-        return safeApiCall {
+        // reasonedApiCall = safeApiCall that keeps the named reason of a 403 (`ai_consent_required`) in Http.message
+        return reasonedApiCall {
             api.translate(TranslateRequestDto(text = text, targetLang = targetLang)).translation
         }
     }

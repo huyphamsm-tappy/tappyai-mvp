@@ -46,8 +46,10 @@ class SettingsV3Test {
         assertTrue("version line", body.contains("R.string.settings_version, BuildConfig.VERSION_NAME"))
         assertTrue("guest → sign-in card with the existing Settings copy; account → sign-out", body.contains("if (viewModel.isAnonymous) {") && body.contains("SignInCard(onClick = onSignIn, subtitle = stringResource(R.string.settings_sign_in_desc))") && body.contains("onClick = viewModel::signOut,") && body.contains("R.string.settings_sign_out"))
         // 11 + the conditional «Tài khoản đã chặn» row (drawn only while the server supports blocking; see SafetyWiringTest)
-        // + «Xóa bộ nhớ đệm ảnh» (2026-11-28, web settings.clearCache).
-        assertEquals("every row is the design-system row", 13, Regex("""TappyMenuRow\(""").findAll(body).count())
+        // + «Xóa bộ nhớ đệm ảnh» (2026-11-28, web settings.clearCache)
+        // + «Chia sẻ dữ liệu với AI» (2026-11-28, AI data consent; account only, titled ai_consent_settings_title so the order list above is unchanged).
+        assertEquals("every row is the design-system row", 14, Regex("""TappyMenuRow\(""").findAll(body).count())
+        assertTrue("the AI data sharing row exists, for accounts only", body.contains("R.string.ai_consent_settings_title") && body.contains("if (!viewModel.isAnonymous) {\n                            TappyMenuRow("))
         assertFalse(screen.contains("Switch("))
     }
 

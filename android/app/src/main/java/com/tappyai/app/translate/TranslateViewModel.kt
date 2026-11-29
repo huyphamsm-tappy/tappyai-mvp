@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.tappyai.app.consent.isAiConsentRequired
 import com.tappyai.app.translate.data.TranslateErrorMessages
 import com.tappyai.app.translate.data.TranslateRepository
 import com.tappyai.core.logging.LoggerProvider
@@ -102,11 +103,23 @@ class TranslateViewModel @Inject constructor(
                 is NetworkResult.Success -> translation = result.data
                 is NetworkResult.Error -> {
                     logger.e(TAG, "translate failed: ${result.error}")
-                    errorMessage = translateErrorMessages.toUserMessage(result.error)
+                    // 403 ai_consent_required: the consent sheet opens; the text stays in the box, nothing is lost
+                    if (result.error.isAiConsentRequired()) consentRequired = true
+                    else errorMessage = translateErrorMessages.toUserMessage(result.error)
                 }
             }
             isTranslating = false
         }
+    }
+
+    /** True while the AI consent sheet is to be shown over the screen (the server answered `ai_consent_required`). */
+    var consentRequired by mutableStateOf(false)
+        private set
+
+    /** The sheet was answered: "agree" (the server recorded it) translates the waiting text again; "no" sends nothing and says so. */
+    fun onConsentDecided(granted: Boolean) {
+        consentRequired = false
+        if (granted) translate() else errorMessage = translateErrorMessages.consentRefused()
     }
 
     /** Toggle read-aloud for [text] in [ttsTag]'s locale — stops if already speaking, matching

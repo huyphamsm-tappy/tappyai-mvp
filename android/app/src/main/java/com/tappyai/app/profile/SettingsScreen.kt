@@ -112,14 +112,43 @@ fun SettingsScreen(
     onOpenBlocked: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     safetyViewModel: SafetyViewModel = hiltViewModel(),
+    aiConsentViewModel: com.tappyai.app.consent.AiConsentSettingsViewModel = hiltViewModel(),
 ) {
     val safetyFlags by safetyViewModel.flags.collectAsStateWithLifecycle()
+    val aiConsentState by aiConsentViewModel.state.collectAsStateWithLifecycle()
+    var showAiConsentSheet by remember { mutableStateOf(false) }
+    var confirmAiWithdraw by remember { mutableStateOf(false) }
     var showLanguagePicker by remember { mutableStateOf(false) }
     var showAppearancePicker by remember { mutableStateOf(false) }
     var confirmDeleteAccount by remember { mutableStateOf(false) }
     var confirmClearPhotoCache by remember { mutableStateOf(false) }
     val appearanceMode by viewModel.appearanceMode.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    // AI data sharing (iOS: Settings > Privacy): "agree" is recorded by the server inside the sheet; withdrawing asks first.
+    if (showAiConsentSheet) {
+        com.tappyai.app.consent.AiConsentDialog(onDecided = { showAiConsentSheet = false })
+    }
+    if (confirmAiWithdraw) {
+        TappyDialog(
+            title = stringResource(R.string.ai_consent_withdraw_title),
+            message = stringResource(R.string.ai_consent_withdraw_body),
+            confirmText = stringResource(R.string.ai_consent_withdraw_confirm),
+            dismissText = stringResource(R.string.ai_consent_withdraw_cancel),
+            onConfirm = { confirmAiWithdraw = false; aiConsentViewModel.withdraw() },
+            onDismiss = { confirmAiWithdraw = false },
+        )
+    }
+    if (aiConsentViewModel.withdrawFailed) {
+        TappyDialog(
+            title = stringResource(R.string.ai_consent_settings_title),
+            message = stringResource(R.string.ai_consent_withdraw_failed),
+            confirmText = stringResource(R.string.ai_consent_ok),
+            dismissText = null,
+            onConfirm = aiConsentViewModel::clearFailure,
+            onDismiss = aiConsentViewModel::clearFailure,
+        )
+    }
 
     if (confirmClearPhotoCache) {
         val cleared = stringResource(R.string.settings_clear_photo_cache_done)
@@ -266,6 +295,24 @@ fun SettingsScreen(
                             onClick = onOpenPrivacy,
                         )
                         SettingsDivider()
+                        // Whether TappyAI may send this account's content to OpenAI (web ai_consent_required, iOS aiConsent.toggle).
+                        // An account is needed to record it; a visitor has nothing to consent for.
+                        if (!viewModel.isAnonymous) {
+                            TappyMenuRow(
+                                icon = Icons.Filled.Shield,
+                                title = stringResource(R.string.ai_consent_settings_title),
+                                subtitle = stringResource(R.string.ai_consent_settings_desc),
+                                valueText = stringResource(com.tappyai.app.consent.aiConsentValueRes(aiConsentState)),
+                                valueColor = if (aiConsentState == com.tappyai.app.consent.AiConsentState.Granted) AccentGreen else null,
+                                accent = AccentBlue,
+                                titleFontWeight = FontWeight.SemiBold,
+                                onClick = {
+                                    if (aiConsentState == com.tappyai.app.consent.AiConsentState.Granted) confirmAiWithdraw = true
+                                    else showAiConsentSheet = true
+                                },
+                            )
+                            SettingsDivider()
+                        }
                         // People the viewer blocked, with "Bỏ chặn". Drawn only while the server says
                         // it supports blocking (`/api/config` → p8.userBlocks); absent otherwise.
                         if (safetyFlags.userBlocks) {
