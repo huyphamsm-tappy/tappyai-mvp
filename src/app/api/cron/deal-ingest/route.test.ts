@@ -9,7 +9,10 @@ const h = vi.hoisted(() => ({
   calls: [] as string[],
   inserted: [] as unknown[],
   insertError: null as null | { message: string },
-  oldIds: ['old1'] as string[],
+  oldRows: [{ id: 'old1', partner_slug: 'lazada-at-gone' }] as Array<{ id: string; partner_slug: string }>,
+  likePattern: '' as string,
+  upsertOpts: null as null | { onConflict?: string },
+  deleted: [] as string[],
   diag: [] as Array<Record<string, unknown>>,
   diagThrows: false,
 }))
@@ -20,9 +23,11 @@ vi.mock('@/lib/supabase/admin', () => ({
       insert: async (row: Record<string, unknown>) => { if (h.diagThrows) throw new Error('relation "cron_diagnostics" does not exist'); h.diag.push(row); return { error: null } },
       delete: () => ({ lt: async () => ({ error: null }) }),
     }) : ({
-      select: () => ({ eq: () => ({ eq: async () => { h.calls.push('select-old'); return { data: h.oldIds.map(id => ({ id })), error: null } } }) }),
-      insert: (rows: unknown[]) => ({ select: async () => { h.calls.push('insert'); h.inserted.push(...rows); return h.insertError ? { data: null, error: h.insertError } : { data: rows.map((_, i) => ({ id: `n${i}` })), error: null } } }),
-      delete: () => ({ in: async () => { h.calls.push('delete-old'); return { error: null } } }),
+      // the table has a UNIQUE index on partner_slug (idx_partner_deals_slug): a plain insert of a slug that exists fails, so the importer must upsert on it
+      select: () => ({ like: (_col: string, pattern: string) => ({ eq: async () => { h.calls.push('select-old'); h.likePattern = pattern; return { data: h.oldRows.filter(r => r.partner_slug.startsWith(pattern.replace('%', ''))), error: null } } }) }),
+      insert: () => ({ select: async () => { h.calls.push('plain-insert'); return { data: null, error: { message: 'duplicate key value violates unique constraint "idx_partner_deals_slug"' } } } }),
+      upsert: (rows: unknown[], opts: { onConflict?: string }) => ({ select: async () => { h.calls.push('insert'); h.upsertOpts = opts; h.inserted.push(...rows); return h.insertError ? { data: null, error: h.insertError } : { data: rows.map((_, i) => ({ id: `n${i}` })), error: null } } }),
+      delete: () => ({ in: async (_c: string, ids: string[]) => { h.calls.push('delete-old'); h.deleted.push(...ids); return { error: null } } }),
     }),
   }),
 }))
@@ -33,7 +38,7 @@ const call = () => GET(new Request('https://www.tappyai.com/api/cron/deal-ingest
 
 describe('GET /api/cron/deal-ingest', () => {
   const prevKey = process.env.ACCESSTRADE_API_KEY
-  beforeEach(() => { h.authorized = true; h.calls = []; h.inserted = []; h.insertError = null; h.oldIds = ['old1']; process.env.ACCESSTRADE_API_KEY = 'test-key' })
+  beforeEach(() => { h.authorized = true; h.calls = []; h.inserted = []; h.insertError = null; h.oldRows = [{ id: 'old1', partner_slug: 'lazada-at-gone' }]; h.deleted = []; h.likePattern = ''; h.upsertOpts = null; process.env.ACCESSTRADE_API_KEY = 'test-key' })
   afterEach(() => { vi.unstubAllGlobals(); if (prevKey === undefined) delete process.env.ACCESSTRADE_API_KEY; else process.env.ACCESSTRADE_API_KEY = prevKey })
 
   it('401 without the cron secret, 503 without the key; nothing is fetched or written', async () => {
@@ -56,6 +61,20 @@ describe('GET /api/cron/deal-ingest', () => {
     expect(h.inserted.length).toBeGreaterThan(0)
     expect(h.calls.indexOf('insert')).toBeLessThan(h.calls.indexOf('delete-old'))
     expect(JSON.stringify(body)).not.toContain('test-key')
+  })
+
+  it('every row has its OWN slug (partner_slug is unique in the table: 29/11/2026 Shopee kept 4 offers and wrote 0 on a duplicate key), upserts on it, and keeps old rows whose slug was written again', async () => {
+    h.oldRows = [{ id: 'o-same', partner_slug: 'lazada-at-a1' }, { id: 'o-gone', partner_slug: 'lazada-at-zzz' }]
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [goodOffer, { ...goodOffer, id: 'B 2/x' }] }), { status: 200 })))
+    await call()
+    const lazada = (h.inserted as Array<{ partner_slug: string; partner_name: string }>).filter(r => r.partner_name === 'Lazada')
+    expect(lazada.map(r => r.partner_slug).sort()).toEqual(['lazada-at-a1', 'lazada-at-b-2-x'])
+    for (const r of lazada) expect(r.partner_slug).toMatch(/^[a-z0-9][a-z0-9-]*$/)
+    expect(h.upsertOpts).toEqual({ onConflict: 'partner_slug' })
+    expect(h.likePattern).toMatch(/^(lazada|vexere|shopee)-at-%$/)
+    expect(h.deleted).toContain('o-gone')
+    expect(h.deleted).not.toContain('o-same')
+    expect(h.calls).not.toContain('plain-insert')
   })
 
   it('a failed fetch or an answer with no valid offer leaves the page as it is (nothing inserted, nothing deleted)', async () => {

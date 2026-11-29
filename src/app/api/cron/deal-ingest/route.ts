@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isAuthorizedCronRequest } from '@/lib/security/cronAuth'
 import { accesstradeAllActiveProbe, accesstradeOffersProbeRequests, accesstradeOffersRequest, isAccesstradeOffersConfigured, type OfferProbeRequest } from '@/lib/ccp/tracking/accesstradeOffersApi'
-import { DEAL_SOURCES, describeAnswer, describeProbeAnswer, rowsForSource, type DealRow, type DealSource } from '@/lib/deals/accesstradeOffers'
+import { DEAL_SOURCES, importedSlugPrefix, describeAnswer, describeProbeAnswer, rowsForSource, type DealRow, type DealSource } from '@/lib/deals/accesstradeOffers'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -106,12 +106,14 @@ export async function GET(req: Request) {
         out.skipped = 'no_valid_offers'; outcomes.push(out); continue
       }
 
-      // the importer's previous rows of this partner, read BEFORE inserting so only they are removed afterwards
-      const { data: old } = await admin.from('partner_deals').select('id').eq('partner_slug', src.partnerId).eq('metadata->>source', 'accesstrade')
-      const { data: inserted, error } = await admin.from('partner_deals').insert(rows).select('id')
+      // the importer's previous rows of this partner (their slugs are `<partner>-at-<offer id>`, never the admin-managed bare slug), read BEFORE writing so only they are removed afterwards
+      const { data: old } = await admin.from('partner_deals').select('id, partner_slug').like('partner_slug', `${importedSlugPrefix(src.partnerId)}%`).eq('metadata->>source', 'accesstrade')
+      // UPSERT on the unique slug: today's offer that is already on the page is updated in place, a new one is added; a plain insert fails on the second run of the same offer
+      const { data: inserted, error } = await admin.from('partner_deals').upsert(rows, { onConflict: 'partner_slug' }).select('id')
       if (error) { console.error('[deal-ingest] insert:', error.message); out.skipped = 'insert_failed'; outcomes.push(out); continue }
       out.written = inserted?.length ?? 0
-      const oldIds = ((old ?? []) as Array<{ id: string }>).map(r => r.id)
+      const written = new Set(rows.map(r => r.partner_slug))
+      const oldIds = ((old ?? []) as Array<{ id: string; partner_slug: string }>).filter(r => !written.has(r.partner_slug)).map(r => r.id)
       if (oldIds.length) await admin.from('partner_deals').delete().in('id', oldIds)
     } catch (e) {
       console.error('[deal-ingest]', src.partnerId, e instanceof Error ? e.message : e)

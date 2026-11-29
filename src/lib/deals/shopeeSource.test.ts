@@ -29,7 +29,7 @@ describe('Shopee as a deal source', () => {
 
   it('turns an offer into a row: its own name, code and tracked link; nothing invented', () => {
     const row = offerToRow(offer(), SHOPEE!, NOW)!
-    expect(row).toMatchObject({ partner_slug: 'shopee', partner_name: 'Shopee', title: 'Giảm 30K đơn từ 199K', official_url: offer().aff_link })
+    expect(row).toMatchObject({ partner_slug: 'shopee-at-s1', partner_name: 'Shopee', title: 'Giảm 30K đơn từ 199K', official_url: offer().aff_link })
     expect(row.metadata.promotion).toEqual({ discountLabel: 'Giảm 30.000đ', voucherCode: 'SP30' })
   })
 
