@@ -10,8 +10,8 @@ const OFFERS_ENDPOINT = 'https://api.accesstrade.vn/v1/offers_informations'
 
 /** Which merchants the importer asks for, and where a tracked link of each may point (the Accesstrade deep-link host and the merchant's own). */
 export const OFFER_ROUTES = {
-  lazada: { domain: 'lazada.vn', linkHosts: ['go.isclix.com', 'lazada.vn'] },
-  vexere: { domain: 'vexere.com', linkHosts: ['go.isclix.com', 'vexere.com'] },
+  lazada: { domain: 'lazada.vn', merchant: 'lazada', linkHosts: ['go.isclix.com', 'lazada.vn'] },
+  vexere: { domain: 'vexere.com', merchant: 'vexere', linkHosts: ['go.isclix.com', 'vexere.com'] },
 } as const
 
 export type OfferRouteId = keyof typeof OFFER_ROUTES
@@ -26,4 +26,30 @@ export function accesstradeOffersRequest(route: OfferRouteId): { url: string; he
   if (!key) return null
   const query = new URLSearchParams({ domain: OFFER_ROUTES[route].domain, status: '1', limit: '50', page: '1' })
   return { url: `${OFFERS_ENDPOINT}?${query.toString()}`, headers: { Authorization: `Token ${key}`, Accept: 'application/json' } }
+}
+
+export interface OfferProbeRequest { label: string; url: string; headers: Record<string, string> }
+
+function probe(label: string, params: Record<string, string>): OfferProbeRequest | null {
+  const key = process.env.ACCESSTRADE_API_KEY
+  if (!key) return null
+  const query = new URLSearchParams({ ...params, limit: '50', page: '1' })
+  return { label, url: `${OFFERS_ENDPOINT}?${query.toString()}`, headers: { Authorization: `Token ${key}`, Accept: 'application/json' } }
+}
+
+/**
+ * DIAGNOSTICS ONLY (28/11/2026: the importer got an answer with `data` and no offer for both merchants): the importer's request with one filter changed, sent only after an
+ * EMPTY answer so the log shows which variant finds offers. Their answers are never turned into rows.
+ */
+export function accesstradeOffersProbeRequests(route: OfferRouteId): OfferProbeRequest[] {
+  const r = OFFER_ROUTES[route]
+  return [
+    probe('domain_any_status', { domain: r.domain }),                  // the same domain, expired and active offers alike
+    probe('merchant_active', { merchant: r.merchant, status: '1' }),   // the merchant by name instead of by domain
+  ].filter((p): p is OfferProbeRequest => p !== null)
+}
+
+/** DIAGNOSTICS ONLY: no merchant and no domain filter: which merchants does this account receive at all. */
+export function accesstradeAllActiveProbe(): OfferProbeRequest | null {
+  return probe('all_active', { status: '1' })
 }
