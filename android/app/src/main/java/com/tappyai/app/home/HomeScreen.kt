@@ -47,6 +47,18 @@ import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.History
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Lightbulb
@@ -137,6 +149,8 @@ fun HomeScreen(
     onOpenSplitBill: () -> Unit,
     /** The Smart Tools catalogue page (web `/tools`) — the section's "Xem tất cả". */
     onOpenSmartTools: () -> Unit = {},
+    /** The ask box's "+ → Deep Research": Chat, the next question set to Deep Research. */
+    onOpenChatDeep: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val recentActivity by viewModel.recentActivityState.collectAsStateWithLifecycle()
@@ -178,7 +192,11 @@ fun HomeScreen(
                 // Header (drawn by the shell) -> hero -> ask box, 20 apart (iOS).
                 Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xxl)) {
                     V3HeroSection(hero = hero)
-                    V3AskBar(onClick = { onNavigateToTab(HomeTab.Chat) })
+                    V3AskBar(
+                        onSend = onOpenChatWithPrefill,
+                        onAttach = { onNavigateToTab(HomeTab.Chat) },
+                        onDeepResearch = onOpenChatDeep,
+                    )
                 }
                 // ── SMART TOOLS ───────────────────────────────────────────────────────────
                 // Owner's pick on iOS 2026-11-28, followed here: ask box → Smart Tools → "Hỏi Tappy
@@ -342,58 +360,89 @@ private fun BoxScope.Sparkle(size: androidx.compose.ui.unit.Dp, alpha: Float, x:
 }
 
 /**
- * The V3 ask box, per the mockup: a tall pill with the placeholder, a microphone glyph and a
- * large purple sparkle action.
- *
- * Still a tap target that opens the Chat tab rather than an inline field — the composer, its
- * history and its voice input all live in Chat, and a second one here would be a second chat
- * implementation. The microphone is part of that single target rather than a separate control,
- * so it never implies that recording starts on Home.
+ * The V3 ask box — iOS `HomeAskBar` (29/11): a real text field, as on the web's `ask(text)`. Typing and
+ * sending hands the question to Chat (which sends it there) — Home never answers in place, so it still
+ * renders no thread. The "+" menu is the web composer's: attaching a photo or file (opens Chat, where
+ * the picker lives) and Deep Research for the next question. The microphone stays in Chat.
  */
 @Composable
-private fun V3AskBar(onClick: () -> Unit) {
-    val shape = RoundedCornerShape(34.dp)
+private fun V3AskBar(onSend: (String) -> Unit, onAttach: () -> Unit, onDeepResearch: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var menuOpen by remember { mutableStateOf(false) }
+    val trimmed = text.trim()
+    val submit = { if (trimmed.isNotEmpty()) { text = ""; onSend(trimmed) } }
+    val shape = RoundedCornerShape(32.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(72.dp)
-            // The soft blue/purple halo that makes this THE action on the page.
-            .shadow(elevation = 18.dp, shape = shape, ambientColor = HomeV3.Purple.copy(alpha = 0.55f), spotColor = HomeV3.Purple.copy(alpha = 0.55f))
+            .height(64.dp)
+            // iOS: a soft violet halo (radius 10, 25%) behind the pill.
+            .shadow(elevation = 10.dp, shape = shape, ambientColor = HomeV3.Purple.copy(alpha = 0.25f), spotColor = HomeV3.Purple.copy(alpha = 0.25f))
             .clip(shape)
             .background(HomeV3.Surface)
             .border(1.dp, Brush.linearGradient(listOf(HomeV3.Purple.copy(alpha = 0.55f), HomeV3.Blue.copy(alpha = 0.45f))), shape)
-            .clickable(onClickLabel = stringResource(R.string.home_v3_ask_action), onClick = onClick)
-            .padding(start = TappySpacing.xxl, end = TappySpacing.md, top = TappySpacing.md, bottom = TappySpacing.md),
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
+            .padding(start = 20.dp, end = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.home_v3_ask_placeholder),
-            fontSize = 17.sp,
-            color = HomeV3.OnSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            imageVector = Icons.Filled.Mic,
-            contentDescription = null,
-            tint = HomeV3.OnSurfaceVariant,
-            modifier = Modifier.size(24.dp),
+        Box {
+            Box(
+                modifier = Modifier
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable(onClickLabel = stringResource(R.string.home_ask_more)) { menuOpen = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.home_ask_more), tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(22.dp))
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.home_ask_attach)) },
+                    leadingIcon = { Icon(Icons.Filled.AttachFile, contentDescription = null) },
+                    onClick = { menuOpen = false; onAttach() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.home_ask_deep)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    onClick = { menuOpen = false; onDeepResearch() },
+                )
+            }
+        }
+        Icon(Icons.Filled.Search, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(20.dp))
+        BasicTextField(
+            value = text,
+            onValueChange = { text = it },
+            singleLine = true,
+            textStyle = TextStyle(fontSize = 17.sp, color = HomeV3.OnSurface),
+            cursorBrush = SolidColor(HomeV3.Purple),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { submit() }),
+            modifier = Modifier.weight(1f).testTag("home-ask"),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (text.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.home_v3_ask_placeholder),
+                            fontSize = 17.sp,
+                            color = HomeV3.OnSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    inner()
+                }
+            },
         )
         Box(
             modifier = Modifier
-                .size(56.dp)
+                .size(48.dp)
+                .alpha(if (trimmed.isEmpty()) 0.45f else 1f)
                 .clip(RoundedCornerShape(18.dp))
-                .background(HomeV3.ActionGradient),
+                .background(HomeV3.ActionGradient)
+                .clickable(enabled = trimmed.isNotEmpty(), onClickLabel = stringResource(R.string.home_v3_ask_action)) { submit() },
             contentAlignment = Alignment.Center,
         ) {
-            Icon(
-                imageVector = Icons.Filled.AutoAwesome,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(24.dp),
-            )
+            Icon(imageVector = Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.home_v3_ask_action), tint = Color.White, modifier = Modifier.size(22.dp))
         }
     }
 }

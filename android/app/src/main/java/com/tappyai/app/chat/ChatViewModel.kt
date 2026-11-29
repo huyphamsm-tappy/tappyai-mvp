@@ -147,7 +147,8 @@ class ChatViewModel @Inject constructor(
     private var currentAnnotations: TurnAnnotations? = null
 
     // The answer mode sent with the next turn (web parity, 02/11: the one-brain modes; the web starts on Auto).
-    private val _mode = MutableStateFlow(ChatMode.Default)
+    // 29/11 (iOS `chatWantsDeep`): the Home ask box's "+ → Deep Research" opens Chat with the next question set to Deep Research.
+    private val _mode = MutableStateFlow(if (savedStateHandle.get<Boolean>("deep") == true) ChatMode.Deep else ChatMode.Default)
     val mode: StateFlow<ChatMode> = _mode.asStateFlow()
     fun onModeSelected(mode: ChatMode) {
         if (mode !in _menuModes.value) return

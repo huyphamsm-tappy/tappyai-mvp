@@ -28,6 +28,8 @@ sealed interface HomeRoute {
         // A message to pre-fill and auto-send on entry (the web's `/chat?q=…`), used when arriving
         // from a "ask Tappy about this" shortcut. Null for a plain new/resumed chat.
         val prefill: String? = null,
+        // The next question is a Deep Research one (Home's ask box "+" menu).
+        val deep: Boolean = false,
     ) : HomeRoute
     @Serializable data object Explore : HomeRoute
     @Serializable data object Deals : HomeRoute

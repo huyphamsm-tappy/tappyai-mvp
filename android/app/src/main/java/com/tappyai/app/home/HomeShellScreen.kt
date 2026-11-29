@@ -279,6 +279,7 @@ fun HomeShellScreen(
                             onOpenChatWithPrefill = { prefill ->
                                 navController.navigateToChatWithPrefill(prefill)
                             },
+                            onOpenChatDeep = { navController.navigateToChatDeep() },
                             onOpenChatWithCategory = { category ->
                                 navController.navigateToChatWithCategory(category)
                             },
@@ -372,6 +373,13 @@ private fun NavHostController.navigateToConversation(conversationId: String) {
  * a restored Chat back stack would ignore the prompt, so this pushes a new entry carrying it.
  */
 /** Opens the Chat tab on a fresh, EMPTY conversation (the web's plain `/chat` link). */
+private fun NavHostController.navigateToChatDeep() {
+    navigate(HomeRoute.Chat(deep = true)) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+    }
+}
+
 private fun NavHostController.navigateToChat() {
     navigate(HomeRoute.Chat()) {
         popUpTo(graph.findStartDestination().id) { saveState = true }

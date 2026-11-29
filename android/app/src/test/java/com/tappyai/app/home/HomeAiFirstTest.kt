@@ -183,10 +183,11 @@ class HomeAiFirstTest {
 
     @Test
     fun `Home is not Chat — it navigates rather than rendering a thread`() {
-        // The ask bar's action is a tab navigation, not an inline send.
+        // Changed 29/11 (iOS `HomeAskBar`): the ask bar is a real field, but it still never answers in place —
+        // sending hands the question to Chat (sent there), "+ → attach" opens Chat, "+ → Deep Research" opens Chat in that mode.
         assertTrue(
-            "the ask bar must navigate to the Chat tab",
-            body.contains("V3AskBar(onClick = { onNavigateToTab(HomeTab.Chat) })"),
+            "the ask bar must hand the question to Chat, never answer it",
+            body.contains("onSend = onOpenChatWithPrefill,") && body.contains("onAttach = { onNavigateToTab(HomeTab.Chat) },") && body.contains("onDeepResearch = onOpenChatDeep,"),
         )
         // None of the chat rendering surfaces belong on Home.
         for (forbidden in listOf("TappyChatBubble", "ChatResponseParser", "streamingText", "TypingIndicator")) {

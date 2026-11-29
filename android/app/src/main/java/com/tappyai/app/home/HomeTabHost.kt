@@ -53,6 +53,8 @@ fun HomeTabHost(
     onOpenChatWithCategory: (String) -> Unit,
     onOpenConversation: (String) -> Unit,
     onSignIn: () -> Unit = {},
+    /** Home's ask box "+ → Deep Research": the Chat tab, the next question set to Deep Research. */
+    onOpenChatDeep: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     ReportNestedScreen(HomeTab.Home, navController)
@@ -63,6 +65,7 @@ fun HomeTabHost(
                 onNavigateToTab = onNavigateToTab,
                 onOpenChatWithCategory = onOpenChatWithCategory,
                 onOpenChatWithPrefill = onOpenChatWithPrefill,
+                onOpenChatDeep = onOpenChatDeep,
                 onOpenConversation = onOpenConversation,
                 onOpenTranslate = { navController.navigate(TranslateRoute.Main) },
                 onOpenCurrency = { navController.navigate(CurrencyRoute.Main) },
