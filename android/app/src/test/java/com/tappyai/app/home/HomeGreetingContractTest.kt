@@ -48,11 +48,17 @@ class HomeGreetingContractTest {
         assertTrue(screen.contains("V3HeroSection(hero = hero)") && screen.contains("private fun V3HeroSection(hero: HeroGreeting)"))
         val hero = screen.substring(screen.indexOf("private fun V3HeroSection(hero: HeroGreeting)"), screen.indexOf("private fun BoxScope.Sparkle("))
         assertTrue("title = engine line 1", hero.contains("text = hero.title,"))
-        assertTrue("supporting = engine line 2 (tagline only as a fallback)", hero.contains("text = hero.supporting ?: stringResource(R.string.home_v3_hero_tagline),"))
-        assertTrue("the welcome line is the anchor (36sp) above the engine title (24sp) and supporting line (16sp)", hero.contains("text = hero.welcome,") && hero.indexOf("text = hero.welcome,") < hero.indexOf("text = hero.title,") && hero.contains("fontSize = 36.sp") && hero.contains("fontSize = 24.sp") && hero.contains("fontSize = 16.sp"))
+        // Changed 29/11 (owner: Home like the latest iOS): the hero is iOS `HomeGreetingSection` — eyebrow, welcome (15),
+        // engine line 1 (26), engine line 2 (26, accent, only when the template has one), the ask sub-line (15 light);
+        // the old static-tagline fallback and the two status pills are gone, as on iOS.
+        assertTrue("supporting = engine line 2, drawn only when the template has one", hero.contains("hero.supporting?.let { supporting ->") && hero.contains("text = supporting,"))
+        assertTrue("order: eyebrow, welcome, engine title, engine supporting, ask sub-line",
+            listOf("R.string.home_v3_eyebrow", "text = hero.welcome,", "text = hero.title,", "text = supporting,", "R.string.home_v3_ask_sub").map { hero.indexOf(it) }.let { at -> at.all { it >= 0 } && at == at.sorted() })
+        assertTrue("iOS sizes: welcome 15, engine lines 26, eyebrow 10.5, sub-line 15 light", hero.contains("fontSize = 15.sp") && hero.contains("fontSize = 26.sp") && hero.contains("fontSize = 10.5.sp") && hero.contains("FontWeight.Light"))
+        assertFalse("no status pills any more", hero.contains("home_v3_status_ready") || hero.contains("home_v3_status_traits"))
         assertFalse("the engine line is no longer a 30sp headline", hero.contains("fontSize = 30.sp"))
         assertTrue("engine still the web port", src("app/src/main/java/com/tappyai/app/home/HomeViewModel.kt").contains("return HomeGreeting.heroText("))
-        assertTrue("the V3 composition: mascot, glow, sparkles, the content-sized hero (min 212dp)", hero.contains("painterResource(R.drawable.tappy_wave)") && hero.contains("HomeV3.HeroGlow") && hero.contains("Sparkle(size = 12.dp") && hero.contains(".heightIn(min = 212.dp)"))
+        assertTrue("the V3 composition: mascot, glow, sparkles, the content-sized hero (min 212dp)", hero.contains("painterResource(R.drawable.tappy_wave)") && hero.contains("HomeV3.HeroGlow") && hero.contains("Sparkle(size = 11.dp") && hero.contains(".heightIn(min = 212.dp)"))
         assertFalse("no timer/tick was added (pre-V3 contract: evaluated on composition)", screen.contains("delay(") || screen.contains("LaunchedEffect(Unit) {\n        while"))
     }
 

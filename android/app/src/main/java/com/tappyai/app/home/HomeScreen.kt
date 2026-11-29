@@ -19,6 +19,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -44,6 +46,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.History
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Lightbulb
@@ -137,7 +140,6 @@ fun HomeScreen(
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val recentActivity by viewModel.recentActivityState.collectAsStateWithLifecycle()
-    val communityVideos by viewModel.communityVideosState.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     // The hero heading is the EXISTING time-of-day engine ([HomeGreeting] through
     // [HomeViewModel.greeting]): 7 local-time slots × weekday/weekend × day-of-month rotation, the
@@ -168,20 +170,19 @@ fun HomeScreen(
                 modifier = Modifier
                     .widthIn(max = TappyContainers.content)
                     .fillMaxWidth()
-                    .padding(TappySpacing.xl),
+                    // iOS `HomeView`: 20 on the sides, 16 above and below, sections 28 apart.
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
-                // ── PRIMARY AI BLOCK (master mockup 05_07_31) ─────────────────────────────
-                // Header (drawn by the shell) -> hero -> ask box.
-                // The mockup reads the greeting and the ask box as one block, so they get their
-                // own tighter spacing instead of the section rhythm the rest of the page uses.
+                // ── PRIMARY AI BLOCK ──────────────────────────────────────────────────────
+                // Header (drawn by the shell) -> hero -> ask box, 20 apart (iOS).
                 Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xxl)) {
                     V3HeroSection(hero = hero)
                     V3AskBar(onClick = { onNavigateToTab(HomeTab.Chat) })
                 }
                 // ── SMART TOOLS ───────────────────────────────────────────────────────────
                 // Owner's pick on iOS 2026-11-28, followed here: ask box → Smart Tools → "Hỏi Tappy
-                // thử" (the web puts "Hỏi Tappy thử" first; the handoff leaves the choice to iOS).
+                // thử" → "Tiếp tục" (the web puts "Hỏi Tappy thử" first; iOS HomeView, 29/11, is unchanged).
                 SmartToolsSection(
                     onOpenScan = onOpenScan,
                     onOpenScamShield = onOpenScamShield,
@@ -192,23 +193,9 @@ fun HomeScreen(
                     onOpenTappyTogether = onOpenTappyTogether,
                     onOpenSmartTools = onOpenSmartTools,
                 )
-                // ── REMAINING DISCOVERY CONTENT ───────────────────────────────────────────
-                V3DiscoverBanner(onClick = onOpenDeals)
-                // "Cảnh báo lừa đảo" (owner, 2026-09-17): its own section, directly under
-                // the discovery banner. The tool also stays in the Smart Tools drawer below, where
-                // the whole registry is catalogued (DD-002: no tool leaves the drawer).
-                V3ScamShieldSection(onOpenScamShield = onOpenScamShield)
-                CommunityVideosSection(
-                    state = communityVideos,
-                    onOpenExplore = { onNavigateToTab(HomeTab.Explore) },
-                )
-                // The five-category pill row under "Kham pha theo linh vuc" — the single
-                // category-discovery surface on Home now, and the one that keeps "Spa & Beauty"
-                // reachable.
-                CategoryChipsSection(onOpenCategory = onOpenChatWithCategory)
-                // "Xem bói hôm nay" used to sit here (three emoji tiles). Removed 2026-09-14: the
-                // Fortune hub is a Smart Tools destination (`SmartToolId.Fortune` → the Smart
-                // Tools page → `FortuneRoute.Hub`), so the Home tiles duplicated it.
+                // 29/11 (iOS, owner "Home = the web's Home"): the discovery banner, the Scam Shield
+                // section (reachable from Smart Tools), the community videos and the category row are
+                // no longer drawn on Home. Their composables stay below, as the iOS views do.
                 SuggestionsSection(onOpenChatWithPrefill = onOpenChatWithPrefill)
                 RecentActivitySection(state = recentActivity, onOpenConversation = onOpenConversation)
             }
@@ -251,112 +238,106 @@ private fun V3HeroSection(hero: HeroGreeting) {
                 .height(0.dp)
                 .wrapContentHeight(unbounded = true, align = Alignment.Top),
         ) {
-            Box(modifier = Modifier.size(250.dp).offset(x = 44.dp, y = (-18).dp)) {
+            // iOS `HomeGreetingSection`: a 200dp mascot over a 300dp glow, nudged (40, -10) off the corner.
+            Box(modifier = Modifier.size(width = 200.dp, height = 212.dp).offset(x = 40.dp, y = (-10).dp)) {
                 // Radial AI glow behind the mascot. A real radial gradient rather than a blurred
                 // circle: Modifier.blur clips to its own layer bounds, which drew the glow as a
                 // visible rectangle.
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .offset(x = 20.dp, y = (-18).dp)
-                        .size(320.dp)
-                        .background(Brush.radialGradient(listOf(HomeV3.HeroGlow, Color.Transparent))),
+                        .requiredSize(300.dp)
+                        .background(Brush.radialGradient(listOf(HomeV3.HeroGlow, Color.Transparent), radius = with(LocalDensity.current) { 150.dp.toPx() })),
                 )
                 Image(
                     painter = painterResource(R.drawable.tappy_wave),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.align(Alignment.Center).requiredSize(200.dp),
                 )
+                // Sparkle accents around the mascot (iOS offsets from the centre of the slot).
+                Sparkle(size = 11.dp, alpha = 0.9f, x = (-80).dp, y = (-100).dp)
+                Sparkle(size = 8.dp, alpha = 0.7f, x = (-90).dp, y = 70.dp)
+                Sparkle(size = 7.dp, alpha = 0.55f, x = 95.dp, y = 40.dp)
             }
         }
-        // Sparkle accents, mirroring the mockup's particle cluster around the mascot.
-        Sparkle(size = 12.dp, alpha = 0.9f, x = 240.dp, y = 4.dp)
-        Sparkle(size = 8.dp, alpha = 0.7f, x = 232.dp, y = 168.dp)
-        Sparkle(size = 7.dp, alpha = 0.55f, x = 356.dp, y = 136.dp)
+        // iOS order: eyebrow → welcome → the engine's two lines → the ask sub-line. No status pills.
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(top = 10.dp)
-                .fillMaxWidth(0.62f),
-            verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
+                .padding(top = 8.dp, end = 110.dp)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier.size(19.dp).clip(RoundedCornerShape(6.dp)).background(HomeV3.Purple),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(imageVector = Icons.Filled.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+                }
+                Text(
+                    text = stringResource(R.string.home_v3_eyebrow).uppercase(),
+                    fontSize = 10.5.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.6.sp,
+                    color = HomeV3.Blue,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 text = hero.welcome,
-                fontSize = 36.sp,
-                lineHeight = 42.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.5).sp,
-                color = HomeV3.OnSurface,
-                maxLines = 2,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Medium,
+                color = HomeV3.OnSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = hero.title,
-                fontSize = 24.sp,
-                lineHeight = 29.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 26.sp,
+                lineHeight = 31.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = HomeV3.OnSurface,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                // The engine's second line; the static tagline only if a template ever lacks one.
-                text = hero.supporting ?: stringResource(R.string.home_v3_hero_tagline),
-                fontSize = 16.sp,
-                lineHeight = 21.sp,
-                color = HomeV3.OnSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // The two status pills under the copy (mockup): a live dot + "Luôn sẵn sàng", and the
-            // three-word promise. Visual reinforcement in the owner's approved wording, not a claim
-            // computed from anything. They wrap inside the copy column so they never run under the
-            // mascot.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
-                verticalArrangement = Arrangement.spacedBy(TappySpacing.md),
-                modifier = Modifier.padding(top = TappySpacing.sm),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(StatusGreen.copy(alpha = 0.16f))
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) {
-                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(StatusGreen))
-                    Text(text = stringResource(R.string.home_v3_status_ready), fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = StatusGreen)
-                }
+            hero.supporting?.let { supporting ->
                 Text(
-                    text = stringResource(R.string.home_v3_status_traits),
-                    fontSize = 13.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = HomeV3.OnSurfaceVariant,
-                    maxLines = 1,
+                    text = supporting,
+                    fontSize = 26.sp,
+                    lineHeight = 31.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = HomeV3.Blue,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(HomeV3.SurfaceVariant)
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
                 )
             }
+            Text(
+                text = stringResource(R.string.home_v3_ask_sub),
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Light,
+                color = HomeV3.OnSurfaceVariant,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
 
-private val StatusGreen = Color(0xFF34D399)
-
-/** One decorative sparkle dot in the hero's particle cluster. */
+/** One decorative sparkle in the hero's particle cluster, placed from the centre of the mascot slot. */
 @Composable
 private fun BoxScope.Sparkle(size: androidx.compose.ui.unit.Dp, alpha: Float, x: androidx.compose.ui.unit.Dp, y: androidx.compose.ui.unit.Dp) {
     Icon(
         imageVector = Icons.Filled.AutoAwesome,
         contentDescription = null,
         tint = HomeV3.Blue.copy(alpha = alpha),
-        modifier = Modifier.align(Alignment.TopStart).offset(x = x, y = y).size(size),
+        modifier = Modifier.align(Alignment.Center).offset(x = x, y = y).size(size),
     )
 }
 
@@ -870,7 +851,7 @@ private fun RecentActivitySection(
     onOpenConversation: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
-        SectionHeader(title = stringResource(R.string.home_section_recent_activity))
+        SectionHeader(title = stringResource(R.string.home_v3_continue))
         when (state) {
             UiState.Loading -> LoadingBlock()
             is UiState.Success -> {
@@ -888,26 +869,41 @@ private fun RecentActivitySection(
             }
             // Empty / Error / Idle → the honest empty-chat state (web parity: user with no
             // conversations sees the empty prompt, not a fabricated list).
-            else -> TappyEmptyState(
-                icon = Icons.Filled.History,
-                title = stringResource(R.string.home_empty_recent_title),
-                message = stringResource(R.string.home_empty_recent_message),
-            )
+            // iOS: a 16-radius card (surface + outline), the clock glyph, a 15 semibold title and a
+            // 13 centred message.
+            else -> Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(HomeV3.Surface)
+                    .border(1.dp, HomeV3.Outline, RoundedCornerShape(16.dp))
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Filled.History, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(26.dp))
+                Text(stringResource(R.string.home_empty_recent_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = HomeV3.OnSurface)
+                Text(stringResource(R.string.home_empty_recent_message), fontSize = 13.sp, color = HomeV3.OnSurfaceVariant, textAlign = TextAlign.Center)
+            }
         }
     }
 }
 
 @Composable
 private fun RecentConversationRow(conversation: Conversation, nowMillis: Long, onClick: () -> Unit) {
-    TappyCard(
+    // iOS row: 14 padding, 16 radius, surface + outline, 12 between the tile, the copy and the arrow.
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(TappyShapes.card)
-            .clickable(onClick = onClick),
+            .clip(RoundedCornerShape(16.dp))
+            .background(HomeV3.Surface)
+            .border(1.dp, HomeV3.Outline, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Web parity: a 40px rounded-xl gray tile with a MessageCircle icon in primary-400
@@ -916,7 +912,7 @@ private fun RecentConversationRow(conversation: Conversation, nowMillis: Long, o
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(HomeV3.SurfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -926,25 +922,30 @@ private fun RecentConversationRow(conversation: Conversation, nowMillis: Long, o
                     modifier = Modifier.size(18.dp),
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = conversation.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = HomeV3.OnSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(R.string.home_recent_message_count, conversation.messageCount) +
                         " · " + formatRelativeTime(conversation.updatedAtMillis, nowMillis),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = HomeV3.OnSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = HomeV3.OnSurfaceVariant,
             )
         }
     }
@@ -1148,35 +1149,26 @@ private fun SectionHeader(
             Icon(
                 imageVector = Icons.Filled.AutoAwesome,
                 contentDescription = null,
-                tint = HeroAccent500, // accent-500 #FF9500
-                modifier = Modifier.size(16.dp),
+                tint = HomeV3.BrandSpark, // accent-500 #FF9500
+                modifier = Modifier.size(14.dp),
             )
         }
+        // iOS `HomeSmallHeading`: 17pt semibold in the page's text colour.
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            fontSize = 17.sp,
+            lineHeight = 22.sp,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = HomeV3.OnSurface,
             modifier = Modifier.weight(1f),
         )
         action?.invoke()
     }
 }
 
-/** Web section "See all"/"Open" trailing link: `text-sm text-primary-500 font-medium`. */
+/** iOS `HomeSeeAll`: the accent link, 14pt semibold, with its trailing chevron. */
 @Composable
-private fun SectionLink(text: String, onClick: () -> Unit) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = TappySpacing.sm, vertical = TappySpacing.xs),
-    )
-}
+private fun SectionLink(text: String, onClick: () -> Unit) = V3SeeAll(text = text, onClick = onClick)
 
 @Composable
 private fun LoadingBlock() {

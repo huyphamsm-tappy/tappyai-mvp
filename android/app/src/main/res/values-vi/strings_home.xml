@@ -73,6 +73,13 @@
     <!-- V3 (ported from A 77b0bb7): Home mockup + video rail -->
     <string name="home_v3_ask_action">Hỏi TappyAI</string>
     <string name="home_v3_ask_placeholder">Bạn muốn hỏi gì, đi gì?</string>
+    <!-- 29/11 iOS parity: hero eyebrow + sub-line, "Tiếp tục" heading, the ask box's "+" menu. -->
+    <string name="home_v3_eyebrow">Trợ lý AI cá nhân của bạn</string>
+    <string name="home_v3_ask_sub">Nói cho Tappy biết bạn cần gì. Tappy sẽ giúp bạn tìm, lên kế hoạch và thực hiện.</string>
+    <string name="home_v3_continue">Tiếp tục</string>
+    <string name="home_ask_more">Thêm</string>
+    <string name="home_ask_attach">Thêm ảnh &amp; tệp</string>
+    <string name="home_ask_deep">Nghiên cứu sâu</string>
     <string name="home_v3_banner_subtitle">Ưu đãi \u2022 Trải nghiệm \u2022 Cuộc sống tốt đẹp hơn</string>
     <string name="home_v3_banner_title">Khám phá thêm cùng TappyAI</string>
     <string name="home_v3_brand_ai">AI</string>

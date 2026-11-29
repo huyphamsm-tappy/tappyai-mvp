@@ -73,6 +73,13 @@
     <!-- V3 (ported from A 77b0bb7): Home mockup + video rail -->
     <string name="home_v3_ask_action">Ask TappyAI</string>
     <string name="home_v3_ask_placeholder">What do you want to ask or do?</string>
+    <!-- 29/11 iOS parity: hero eyebrow + sub-line, "Continue" heading, the ask box's "+" menu. -->
+    <string name="home_v3_eyebrow">Your personal AI agent</string>
+    <string name="home_v3_ask_sub">Tell Tappy what you need. Tappy will find it, plan it and help you do it.</string>
+    <string name="home_v3_continue">Continue</string>
+    <string name="home_ask_more">More</string>
+    <string name="home_ask_attach">Add photos &amp; files</string>
+    <string name="home_ask_deep">Deep Research</string>
     <string name="home_v3_banner_subtitle">Deals \u2022 Experiences \u2022 A better everyday</string>
     <string name="home_v3_banner_title">Discover more with TappyAI</string>
     <string name="home_v3_brand_ai">AI</string>

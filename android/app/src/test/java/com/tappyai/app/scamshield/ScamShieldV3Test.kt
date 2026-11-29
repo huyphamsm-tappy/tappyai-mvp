@@ -272,16 +272,12 @@ class ScamShieldV3Test {
     // ── 6. Home: the section, immediately above Ưu đãi hôm nay, opening the same route ──
 
     @Test
-    fun `Home renders Cảnh báo lừa đảo as its own section directly under the discovery banner, once, without moving anything else`() {
+    fun `Cảnh báo lừa đảo is no longer a Home section (iOS HomeView 29-11) - its view stays and the Smart Tools card still opens it`() {
         val h = home
-        // The Smart Tools drawer moved up under the ask bar (owner's iOS order, 2026-11-28), so the
-        // discovery column now ends at the last content section instead of at the drawer.
-        val column = h.substring(h.indexOf("V3DiscoverBanner("), h.indexOf("RecentActivitySection(state = recentActivity") + 60)
-        val order = listOf("V3DiscoverBanner(", "V3ScamShieldSection(", "CommunityVideosSection(", "CategoryChipsSection(", "SuggestionsSection(", "RecentActivitySection(")
-            .map { it to column.indexOf(it) }
-        order.forEach { (name, at) -> assertTrue("$name is on the Home column", at >= 0) }
-        assertEquals("the column order", order.map { it.first }, order.sortedBy { it.second }.map { it.first })
-        assertEquals("the scam section is rendered exactly once", 1, Regex("""V3ScamShieldSection\(onOpenScamShield""").findAll(column).count())
+        // Changed 29/11 (owner: Home like the latest iOS Home): Home draws the AI block, Smart Tools, "Hỏi Tappy thử" and
+        // "Tiếp tục" only. The section's composable stays defined (as on iOS); the tool is one of the Smart Tools cards.
+        val column = h.substring(h.indexOf("fun HomeScreen("), h.indexOf("\n}\n", h.indexOf("fun HomeScreen(")))
+        assertEquals("the scam section is not rendered on Home", 0, Regex("""V3ScamShieldSection\(onOpenScamShield""").findAll(column).count())
         assertEquals("the removed deals section is not rendered", 0, Regex("""V3DealsSection\(""").findAll(h).count())
         assertTrue("the section's title is the canonical name", h.contains("private fun V3ScamShieldSection(") && h.contains("stringResource(R.string.home_scam_shield_title)"))
         assertTrue("the same header rhythm as Ưu đãi hôm nay: 52dp tile, 21sp title, see-all", h.substring(h.indexOf("private fun V3ScamShieldSection(")).let { it.contains(".size(52.dp)") && it.contains("fontSize = 21.sp") && it.contains("V3SeeAll(") })

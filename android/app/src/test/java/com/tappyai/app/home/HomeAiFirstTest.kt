@@ -101,8 +101,8 @@ class HomeAiFirstTest {
         assertTrue("the tools must still be on Home", tools >= 0)
         val order = renderOrder()
         assertEquals("the tool drawer follows the ask bar", order.indexOf("V3AskBar") + 1, order.indexOf("SmartToolsSection"))
-        // Every other content section — including the suggestions and Continue — sits below the drawer.
-        for (section in listOf("CategoryChipsSection", "SuggestionsSection", "RecentActivitySection")) {
+        // Every other content section — the suggestions and Continue — sits below the drawer.
+        for (section in listOf("SuggestionsSection", "RecentActivitySection")) {
             val index = at(section)
             assertTrue("$section must exist", index >= 0)
             assertTrue("$section must sit below the tool drawer", index > tools)
@@ -110,11 +110,18 @@ class HomeAiFirstTest {
     }
 
     @Test
-    fun `the discovery banner is the first content section after the AI block`() {
-        val ask = at("V3AskBar")
-        val banner = at("V3DiscoverBanner")
-        assertTrue("the banner must exist", banner >= 0)
-        assertTrue("the banner follows the ask bar", ask < banner)
+    fun `Home is exactly the AI block, the tools, the suggestions and Continue (iOS HomeView 29-11)`() {
+        // Changed on purpose, 29/11: the owner asked for Home to follow the latest iOS Home, whose
+        // body draws only these five blocks. The discovery banner, the Scam Shield section, the
+        // community videos and the category row are no longer drawn there (their views stay in
+        // the file on both platforms; Scam Shield stays reachable from Smart Tools).
+        assertEquals(
+            listOf("V3HeroSection", "V3AskBar", "SmartToolsSection", "SuggestionsSection", "RecentActivitySection"),
+            renderOrder(),
+        )
+        for (gone in listOf("V3DiscoverBanner", "V3ScamShieldSection", "CommunityVideosSection", "CategoryChipsSection")) {
+            assertEquals("$gone is not drawn on Home any more", -1, at(gone))
+        }
     }
 
     @Test
@@ -125,7 +132,7 @@ class HomeAiFirstTest {
         assertTrue("no Fortune section definition", !source.contains("fun FortuneSection(") && !source.contains("class FortuneEntry("))
         assertTrue("HomeScreen takes no Fortune callbacks", !Regex("""onOpen(Tarot|TuVi|Zodiac)""").containsMatchIn(source))
         val order = renderOrder()
-        assertEquals("the categories lead straight into the suggestions", order.indexOf("CategoryChipsSection") + 1, order.indexOf("SuggestionsSection"))
+        assertEquals("the tools lead straight into the suggestions", order.indexOf("SmartToolsSection") + 1, order.indexOf("SuggestionsSection"))
 
         // It is still reachable: the registry lists it, and the Home tab hosts the hub and its
         // three readings on the same routes as before.
@@ -167,10 +174,9 @@ class HomeAiFirstTest {
         val missing = required.filter { (_, key) -> !drawer.contains(key) }.keys.toList()
         assertEquals("DD-002: tools are de-emphasised, never removed", emptyList<String>(), missing)
 
-        // The discovery section P4-11 also promised to keep. (Fortune left Home on 2026-09-14 —
-        // not removed from the product: it is a Smart Tools destination, asserted below.)
-        val missingSections = listOf("CategoryChipsSection").filter { at(it) < 0 }
-        assertEquals("discovery sections are kept", emptyList<String>(), missingSections)
+        // The category row P4-11 also promised to keep left Home on 29/11 (iOS parity, owner): the
+        // composable stays defined — nothing was deleted — it is just not drawn.
+        assertTrue("the category row's view is kept", source.contains("private fun CategoryChipsSection("))
     }
 
     // ── Rule 2: Home is not Chat ────────────────────────────────────────────────────────────

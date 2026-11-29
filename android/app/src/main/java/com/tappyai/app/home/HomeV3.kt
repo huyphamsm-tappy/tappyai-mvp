@@ -79,16 +79,18 @@ internal data class V3Palette(
 
 /** The mockup's night palette: near-black navy grounds, luminous accents. */
 private val V3DarkPalette = V3Palette(
-    background = Color(0xFF050814),
-    surface = Color(0xFF0F1730),
-    surfaceVariant = Color(0xFF18213D),
-    purple = Color(0xFF7C5CFF),
+    // 29/11: the web's --v3-* tokens, the same values iOS `HomeV3` carries (page, panel,
+    // panel-elevated, violet, accent, fg, fg-secondary, border).
+    background = Color(0xFF0A0F1C),
+    surface = Color(0xFF111827),
+    surfaceVariant = Color(0xFF161F32),
+    purple = Color(0xFF8B5CF6),
     blue = Color(0xFF3391FF),
-    onSurface = Color(0xFFEEF1FB),
-    onSurfaceVariant = Color(0xFF98A2C4),
-    outline = Color(0xFF26314F),
+    onSurface = Color(0xFFF3F4F6),
+    onSurfaceVariant = Color(0xFFDCE2EC),
+    outline = Color(0xFF1F2937),
     brandSpark = Color(0xFFFF9500),
-    heroGlow = Color(0xFF3391FF).copy(alpha = 0.32f),
+    heroGlow = Color(0xFF3391FF).copy(alpha = 0.28f),
     // The mockup's active pill: a saturated purple tint with a bright lavender glyph.
     navIndicator = Color(0xFF3A2C86),
     navOnIndicator = Color(0xFFDCD3FF),
@@ -103,16 +105,17 @@ private val V3DarkPalette = V3Palette(
  * over unchanged, because they are the identity rather than the appearance.
  */
 private val V3LightPalette = V3Palette(
-    background = TappyPalette.Neutral50,
-    surface = TappyPalette.Neutral0,
-    surfaceVariant = TappyPalette.Neutral100,
-    purple = Color(0xFF6B47FF),
-    blue = Color(0xFF1877E8),
-    onSurface = TappyPalette.Neutral900,
-    onSurfaceVariant = TappyPalette.Neutral600,
-    outline = TappyPalette.Neutral200,
+    // 29/11: iOS `HomeV3` light values (the web's --v3-* tokens).
+    background = Color(0xFFF5F7FA),
+    surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFEEF1F6),
+    purple = Color(0xFF6D28D9),
+    blue = Color(0xFF0069DB),
+    onSurface = Color(0xFF111827),
+    onSurfaceVariant = Color(0xFF4B5563),
+    outline = Color(0xFFE3E8EF),
     brandSpark = Color(0xFFFF9500),
-    heroGlow = Color(0xFF3391FF).copy(alpha = 0.14f),
+    heroGlow = Color(0xFF3391FF).copy(alpha = 0.28f),
     navIndicator = Color(0xFFE7E0FF),
     navOnIndicator = Color(0xFF4C2FCF),
     navContainer = TappyPalette.Neutral0,
