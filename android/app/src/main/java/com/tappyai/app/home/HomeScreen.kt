@@ -55,6 +55,7 @@ import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
@@ -702,20 +703,6 @@ private val HOME_CATEGORIES = listOf(
     HomeCategory("spa", "💆", R.string.home_category_spa),
 )
 
-private data class HomeSuggestion(@StringRes val textRes: Int, val category: String, val emoji: String)
-
-// Curated prompt cards mirroring web HomeView's Suggestions section. UI parity ONLY — a fixed
-// subset of the web WITTY_PROMPTS pool, deliberately NOT the personalization engine (owner: no new
-// features). Tapping opens Chat pre-filled with the prompt, like the web `/chat?q=…` link.
-private val HOME_SUGGESTIONS = listOf(
-    HomeSuggestion(R.string.home_suggestion_1, "food", "🍜"),
-    HomeSuggestion(R.string.home_suggestion_2, "entertainment", "🎁"),
-    HomeSuggestion(R.string.home_suggestion_3, "food", "🍜"),
-    HomeSuggestion(R.string.home_suggestion_4, "travel", "✈️"),
-    HomeSuggestion(R.string.home_suggestion_5, "shopping", "🛍️"),
-    HomeSuggestion(R.string.home_suggestion_6, "entertainment", "🎮"),
-)
-
 // Discoverability fix (2026-07-20): the pill strip used to be a single horizontalScroll Row, so on a
 // phone the trailing categories (esp. "Spa & Beauty") scrolled off-screen with only a right-edge
 // fade as a hint. Web shows all five at once — CategoryPills wraps on `sm+` (`sm:flex-wrap`). Mirror
@@ -770,22 +757,28 @@ private fun CategoryPill(emoji: String, label: String, onClick: () -> Unit) {
 
 @Composable
 private fun SuggestionsSection(onOpenChatWithPrefill: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
-        SectionHeader(title = stringResource(R.string.home_section_suggested))
-        // 2-column grid of curated prompt cards (web HomeView Suggestions). UI parity only.
-        // Art per card, the web's way: unique across the row while the pool allows it.
-        val art = remember { assignInspireArt(HOME_SUGGESTIONS.map { it.category }) }
-        HOME_SUGGESTIONS.chunked(2).forEachIndexed { rowIndex, pair ->
+    // 29/11 (iOS `HomeSuggestionsSection`): five cards drawn the web's way — `getDynamicPrompts` for the hour and
+    // weekday in Vietnam time, then `assignCardArt` — once per appearance of Home (not on every redraw), in the app language.
+    val english = booleanResource(R.bool.resources_are_english)
+    val suggestions = remember(english) {
+        val (hour, day) = HomeSuggestedPrompts.vietnamHourAndDay(System.currentTimeMillis())
+        val prompts = HomeSuggestedPrompts.get(hour = hour, dayOfWeek = day, count = SUGGESTION_COUNT).take(SUGGESTION_COUNT)
+        val art = HomeCardArt.assign(prompts.map { HomeCardArt.Card(category = it.category, topic = it.topic) })
+        prompts.mapIndexed { i, p -> HomeSuggestionCard(text = if (english) p.textEn else p.text, category = p.category, emoji = p.emoji, tone = p.tone, art = art[i]) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.lg)) {
+        SectionHeader(title = stringResource(R.string.home_section_suggested), showSparkle = true)
+        // 2-column grid, 12 apart (iOS LazyVGrid).
+        suggestions.chunked(2).forEach { pair ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
+                horizontalArrangement = Arrangement.spacedBy(TappySpacing.lg),
             ) {
-                pair.forEachIndexed { column, suggestion ->
+                pair.forEach { suggestion ->
                     SuggestionCard(
                         suggestion = suggestion,
-                        art = art[rowIndex * 2 + column],
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),
@@ -798,6 +791,12 @@ private fun SuggestionsSection(onOpenChatWithPrefill: (String) -> Unit) {
     }
 }
 
+/** Web `getDynamicPrompts(…, 5)` → five cards (iOS `HomeSuggestionsSection.cardCount`). */
+private const val SUGGESTION_COUNT = 5
+
+/** One drawn card: the prompt it sends (in the app language), its category, badge emoji and tone, and the picture the web rule assigned. */
+private data class HomeSuggestionCard(val text: String, val category: String, val emoji: String, val tone: String, val art: String)
+
 /**
  * One "Gợi ý cho bạn" card — the web Home's for-you tile (`HomeV3.tsx`): the photograph on top
  * (`object-cover`, 94px), the category as a small dark badge on the art, the prompt's emoji in a
@@ -807,30 +806,41 @@ private fun SuggestionsSection(onOpenChatWithPrefill: (String) -> Unit) {
  */
 @Composable
 private fun SuggestionCard(
-    suggestion: HomeSuggestion,
-    @DrawableRes art: Int,
+    suggestion: HomeSuggestionCard,
     modifier: Modifier,
     onClick: (String) -> Unit,
 ) {
-    val text = stringResource(suggestion.textRes)
-    TappyCard(
+    val text = suggestion.text
+    val cardShape = RoundedCornerShape(16.dp)
+    Column(
         modifier = modifier
-            .clip(TappyShapes.card)
+            .clip(cardShape)
+            .background(HomeV3.Surface)
+            .border(1.dp, HomeV3.Outline, cardShape)
             .clickable { onClick(text) },
-        contentPadding = PaddingValues(0.dp),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        run {
+            val mascot = HomeCardArt.isMascot(suggestion.art)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(94.dp), // web h-[94px]
+                    .height(94.dp) // web h-[94px]
+                    .clipToBounds()
+                    // Web: a mascot card sits on a deep-blue gradient (HomeV3.tsx:727).
+                    .then(
+                        if (mascot) Modifier.background(Brush.linearGradient(0f to Color(0xFF1B2A5E), 0.55f to Color(0xFF2B2260), 1f to Color(0xFF162447)))
+                        else Modifier.background(HomeV3.SurfaceVariant),
+                    ),
             ) {
-                Image(
-                    painter = painterResource(art),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                homeCardArtRes(suggestion.art)?.let { res ->
+                    Image(
+                        painter = painterResource(res),
+                        contentDescription = null,
+                        // Photos fill the art box; a mascot pose is fitted with 8dp of padding, as on the web.
+                        contentScale = if (mascot) ContentScale.Fit else ContentScale.Crop,
+                        modifier = if (mascot) Modifier.fillMaxSize().padding(8.dp) else Modifier.fillMaxSize(),
+                    )
+                }
                 // The category is a badge on the art (web); the value is the card's real category.
                 suggestionCategoryLabel(suggestion.category)?.let { labelRes ->
                     Text(
@@ -854,44 +864,48 @@ private fun SuggestionCard(
                         .padding(10.dp)
                         .size(32.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(suggestionGradient(suggestion.category)),
+                        .background(suggestionGradient(suggestion.tone)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(text = suggestion.emoji, fontSize = 15.sp)
                 }
             }
-            Text(
-                text = text,
-                modifier = Modifier.padding(TappySpacing.lg), // web p-3 = 12px
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2, // web line-clamp-2
-                overflow = TextOverflow.Ellipsis,
-            )
         }
+        // Web does not clamp the prompt (HomeV3.tsx:761); 13 medium, 12 padding, at least 60 high (iOS).
+        Text(
+            text = text,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(12.dp),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            fontWeight = FontWeight.Medium,
+            color = HomeV3.OnSurface,
+        )
     }
 }
 
-/** The web's `CATEGORY_LABEL` for the badge on the art — the app's own category strings. */
+/** The web's `CATEGORY_LABEL` for the badge on the art; any-topic cards carry none. */
 @StringRes
 private fun suggestionCategoryLabel(category: String): Int? = when (category) {
-    "food" -> R.string.home_category_food
-    "travel" -> R.string.home_category_travel
-    "shopping" -> R.string.home_category_shopping
-    "entertainment" -> R.string.home_category_entertainment
-    "spa" -> R.string.home_category_spa
+    "food" -> R.string.home_suggest_cat_food
+    "travel" -> R.string.home_suggest_cat_travel
+    "shopping" -> R.string.home_suggest_cat_shopping
+    "entertainment" -> R.string.home_suggest_cat_entertainment
+    "spa" -> R.string.home_suggest_cat_spa
     else -> null
 }
 
-/** Category → light gradient, mirroring the web DEFAULT_GRADIENT tints for the suggestion header. */
-private fun suggestionGradient(category: String): Brush = when (category) {
-    "food" -> Brush.verticalGradient(listOf(Color(0xFFFFEDD5), Color(0xFFFFF7ED)))
-    "shopping" -> Brush.verticalGradient(listOf(Color(0xFFFCE7F3), Color(0xFFFDF2F8)))
-    "entertainment" -> Brush.verticalGradient(listOf(Color(0xFFF3E8FF), Color(0xFFFAF5FF)))
-    "travel" -> Brush.verticalGradient(listOf(Color(0xFFDBEAFE), Color(0xFFEFF6FF)))
-    "spa" -> Brush.verticalGradient(listOf(Color(0xFFDCFCE7), Color(0xFFF0FDF4)))
-    else -> Brush.verticalGradient(listOf(Color(0xFFF3F4F6), Color(0xFFF9FAFB)))
+/** Badge gradient per tone (web `DEFAULT_GRADIENT` / `CAFE_GRADIENT`: `from-*-100 to-*-50`, bottom-right). */
+private fun suggestionGradient(tone: String): Brush {
+    val (from, to) = when (tone) {
+        "food" -> 0xFFFFEDD5 to 0xFFFFF7ED
+        "shopping" -> 0xFFFCE7F3 to 0xFFFDF2F8
+        "entertainment" -> 0xFFF3E8FF to 0xFFFAF5FF
+        "travel" -> 0xFFDBEAFE to 0xFFEFF6FF
+        "spa" -> 0xFFDCFCE7 to 0xFFF0FDF4
+        "cafe" -> 0xFFFEF3C7 to 0xFFFFFBEB
+        else -> 0xFFEDE9FE to 0xFFF5F3FF // general: violet
+    }
+    return Brush.linearGradient(listOf(Color(from), Color(to)))
 }
 
 @Composable

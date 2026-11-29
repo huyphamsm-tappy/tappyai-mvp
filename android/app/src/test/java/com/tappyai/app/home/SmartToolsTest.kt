@@ -129,7 +129,8 @@ class SmartToolsTest {
         assertTrue(src("app/src/main/java/com/tappyai/app/recommendations/RecommendationsRoute.kt").contains("data object Main : RecommendationsRoute"))
         // Home keeps its own "Gợi ý cho bạn" section, untouched.
         assertTrue(home.contains("private fun SuggestionsSection("))
-        assertTrue(home.contains("SectionHeader(title = stringResource(R.string.home_section_suggested))"))
+        // 29/11: the heading leads with the orange sparkle, as iOS `HomeSmallHeading(sparkle: true)` does.
+        assertTrue(home.contains("SectionHeader(title = stringResource(R.string.home_section_suggested), showSparkle = true)"))
         // Renamed to the web's "Hỏi Tappy thử" / "Try asking Tappy" (`v3.home.forYouTitle`): the web gave the
         // strip its own name because "Gợi ý cho bạn" is the hidden personalised-places page.
         assertTrue(vi.contains("<string name=\"home_section_suggested\">Hỏi Tappy thử</string>"))

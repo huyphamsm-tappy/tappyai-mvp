@@ -77,6 +77,12 @@
     <string name="home_v3_eyebrow">Your personal AI agent</string>
     <string name="home_v3_ask_sub">Tell Tappy what you need. Tappy will find it, plan it and help you do it.</string>
     <string name="home_v3_continue">Continue</string>
+    <!-- The badge on a "Try asking Tappy" card's picture (web CATEGORY_LABEL). -->
+    <string name="home_suggest_cat_food">Food</string>
+    <string name="home_suggest_cat_travel">Travel</string>
+    <string name="home_suggest_cat_shopping">Shopping</string>
+    <string name="home_suggest_cat_entertainment">Entertainment</string>
+    <string name="home_suggest_cat_spa">Wellness</string>
     <string name="home_ask_more">More</string>
     <string name="home_ask_attach">Add photos &amp; files</string>
     <string name="home_ask_deep">Deep Research</string>

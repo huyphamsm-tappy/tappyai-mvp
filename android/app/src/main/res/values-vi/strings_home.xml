@@ -77,6 +77,12 @@
     <string name="home_v3_eyebrow">Trợ lý AI cá nhân của bạn</string>
     <string name="home_v3_ask_sub">Nói cho Tappy biết bạn cần gì. Tappy sẽ giúp bạn tìm, lên kế hoạch và thực hiện.</string>
     <string name="home_v3_continue">Tiếp tục</string>
+    <!-- Nhãn trên ảnh của thẻ "Hỏi Tappy thử" (web CATEGORY_LABEL). -->
+    <string name="home_suggest_cat_food">Ẩm thực</string>
+    <string name="home_suggest_cat_travel">Du lịch</string>
+    <string name="home_suggest_cat_shopping">Mua sắm</string>
+    <string name="home_suggest_cat_entertainment">Giải trí</string>
+    <string name="home_suggest_cat_spa">Thư giãn</string>
     <string name="home_ask_more">Thêm</string>
     <string name="home_ask_attach">Thêm ảnh &amp; tệp</string>
     <string name="home_ask_deep">Nghiên cứu sâu</string>
