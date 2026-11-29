@@ -8,4 +8,5 @@ export const DEAL_CATEGORY_TRAVEL = 'Du lịch'
 export const DEAL_FALLBACK_TITLE = {
   lazada: 'Ưu đãi Lazada',
   vexere: 'Ưu đãi Vexere',
+  shopee: 'Ưu đãi Shopee',
 } as const
