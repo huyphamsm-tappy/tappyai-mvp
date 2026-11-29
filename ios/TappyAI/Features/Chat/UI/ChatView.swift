@@ -14,7 +14,8 @@ struct ChatView: View {
     @State private var showCamera = false
     @State private var showPhotoPicker = false
     @State private var showPdfPicker = false
-    @State private var pickedPhoto: PhotosPickerItem?
+    /// Photos chosen in the library, several at once (the web takes up to 5 pictures per message).
+    @State private var pickedPhotos: [PhotosPickerItem] = []
     /// The given name for the opening greeting («Huy ơi, chào buổi sáng!»): the last word of the profile's name, when signed in.
     @State private var givenName: String?
     private let profileService: ProfileService
@@ -147,9 +148,9 @@ struct ChatView: View {
                             case .file: showPdfPicker = true
                             }
                         },
-                        stagedAttachment: vm.stagedAttachment,
+                        stagedAttachments: vm.stagedAttachments,
                         attachError: vm.attachError,
-                        onRemoveAttachment: { vm.removeAttachment() }
+                        onRemoveAttachment: { vm.removeAttachment(id: $0) }
                     )
                     // Blocked under 18, or a turn held for the AI-sharing sheet: the input is locked (and send() refuses too).
                     .disabled(vm.isAgeBlocked || vm.isAwaitingConsent)
@@ -173,15 +174,18 @@ struct ChatView: View {
         .toolbarBackground(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
         // One presentation per anchor view.
-        .background(Color.clear.photosPicker(isPresented: $showPhotoPicker, selection: $pickedPhoto, matching: .images))
-        .onChange(of: pickedPhoto) { item in
-            guard let item else { return }
-            pickedPhoto = nil
-            Task { await vm.attachPhoto(from: item) }
+        // Photos: up to the room left of the 5 pictures a message may carry (at least 1, so the picker still opens and the refusal says why).
+        .background(Color.clear.photosPicker(isPresented: $showPhotoPicker, selection: $pickedPhotos,
+                                             maxSelectionCount: max(1, ChatAttachmentLimits.maxImages - vm.stagedAttachments.filter { $0.kind == .image }.count),
+                                             matching: .images))
+        .onChange(of: pickedPhotos) { items in
+            guard !items.isEmpty else { return }
+            pickedPhotos = []
+            Task { await vm.attachPhotos(from: items) }
         }
-        // Files: a PDF or any picture (the web also takes .docx/.xlsx/text; the server path for those is not on iOS yet).
-        .background(Color.clear.fileImporter(isPresented: $showPdfPicker, allowedContentTypes: [UTType.pdf, UTType.image], allowsMultipleSelection: false) { result in
-            Task { await vm.attachFile(from: result) }
+        // Files, as on the web: PDF, Word, Excel, any picture, and plain text files (their text goes into the message box). Several at once.
+        .background(Color.clear.fileImporter(isPresented: $showPdfPicker, allowedContentTypes: ChatFilePicker.contentTypes, allowsMultipleSelection: true) { result in
+            Task { await vm.attachFiles(from: result) }
         })
         .fullScreenCover(isPresented: $showCamera) {
             CameraPicker { image in

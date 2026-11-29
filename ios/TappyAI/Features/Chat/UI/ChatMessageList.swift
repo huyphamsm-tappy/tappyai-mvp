@@ -106,7 +106,7 @@ struct ChatMessageList: View {
 
                     ForEach(Array(messages.enumerated()).suffix(shownRows), id: \.element.id) { index, msg in
                         if msg.isUser {
-                            UserBubble(content: msg.content, attachment: msg.attachment)
+                            UserBubble(content: msg.content, attachments: msg.attachments)
                         } else if isStreaming && index == messages.count - 1 && msg.content.isEmpty {
                             // The reply being written has no text yet: the thinking indicator below stands for it. An empty bubble here
                             // was the blank screen while Tappy thought (a second question showed nothing but an avatar).
@@ -319,20 +319,20 @@ struct ChatMessageList: View {
 
 private struct UserBubble: View {
     let content: String
-    var attachment: ChatAttachment? = nil
+    var attachments: [ChatAttachment] = []
 
     var body: some View {
         HStack {
             Spacer(minLength: Spacing.lg)   // was xxl: the person's own message gets more of the width
             VStack(alignment: .trailing, spacing: Spacing.xxs) {
-                // The photo or PDF sent with the question (web: above the text, which is hidden when empty).
-                if let attachment {
+                // The photos and documents sent with the question (web: above the text, which is hidden when empty).
+                ForEach(attachments) { attachment in
                     switch attachment.kind {
                     case .image: AttachmentPhotoView(attachment: attachment)
-                    case .pdf: AttachmentPdfChip(name: attachment.name)
+                    case .pdf, .word, .excel: AttachmentPdfChip(name: attachment.name, symbol: attachment.kind.symbol)
                     }
                 }
-                if attachment == nil || !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if attachments.isEmpty || !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text(content)
                         .font(TappyFont.body)
                         .foregroundStyle(.white)

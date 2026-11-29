@@ -140,27 +140,33 @@ final class ChatViewModel: AppObservableObject {
         mode = .auto
     }
 
-    // MARK: - Attachment (the composer's "+" -> photo or PDF)
+    // MARK: - Attachments (the composer's "+" -> photos, PDF / Word / Excel, text files)
 
-    /// The photo or PDF chosen for the next question; sent with it (even with no text) and then cleared.
-    @AppPublished private(set) var stagedAttachment: ChatAttachment? = nil
+    /// The pictures and documents chosen for the next question (up to 5 pictures and 3 documents, 3 MB together); sent with it (even with no text) and then cleared.
+    @AppPublished private(set) var stagedAttachments: [ChatAttachment] = []
+    /// The first of them (a question used to carry one).
+    var stagedAttachment: ChatAttachment? { stagedAttachments.first }
     /// Why the last chosen file was not taken (the web's `attachError`), in the app's language; nil when there is nothing to say.
     @AppPublished private(set) var attachError: String? = nil
 
-    /// Offers a chosen file to the composer. `attachmentCheck` decides by type and size; a refusal says why and stages nothing, and a
-    /// file that passed but could not be read says so. `data` may be nil only for a file refused by its size alone.
+    /// Offers a chosen file to the composer. `attachmentCheck` decides by type and size, `attachmentRoom` by what is already chosen; a refusal says why
+    /// and stages nothing, and a file that passed but could not be read says so. `data` may be nil only for a file refused by its size alone.
     func attach(mime: String?, name: String, byteCount: Int, data: Data?) {
-        let check = attachmentCheck(mime: mime, byteCount: byteCount)
+        let check = attachmentCheck(mime: mime, byteCount: byteCount, name: name)
         guard case .ok(let kind) = check else {
             attachError = NSLocalizedString(check.errorKey ?? "chat.attach.unsupported", comment: "")
             return
         }
-        guard let data, let mime else {
+        guard let data else {
             attachError = NSLocalizedString("chat.attach.readFailed", comment: "")
             return
         }
+        if let refusal = attachmentRoom(current: stagedAttachments, kind: kind, byteCount: data.count) {
+            attachError = NSLocalizedString(refusal.errorKey ?? "chat.attach.tooBig", comment: "")
+            return
+        }
         attachError = nil
-        stagedAttachment = ChatAttachment(kind: kind, name: name, mime: mime.lowercased(), data: data)
+        stagedAttachments.append(ChatAttachment(kind: kind, name: name, mime: ChatAttachmentLimits.normalizedMime(mime, name: name), data: data))
     }
 
     /// A photo from the photo library: read, turned into a JPEG within the server's bounds, then offered as any file.
@@ -176,19 +182,36 @@ final class ChatViewModel: AppObservableObject {
         attach(mime: "image/jpeg", name: "", byteCount: jpeg.count, data: jpeg)
     }
 
-    /// A file from the Files picker (`fileImporter`'s result): read with its security scope, then offered as any file.
-    func attachFile(from result: Result<[URL], Error>) async {
-        guard case .success(let urls) = result, let url = urls.first else {
+    /// Several photos chosen at once, in the order picked; each is checked against the room left, so the last ones past the limit say why.
+    func attachPhotos(from items: [PhotosPickerItem]) async {
+        for item in items { await attachPhoto(from: item) }
+    }
+
+    /// Files from the Files picker (`fileImporter`'s result, several allowed): read with their security scope. A text file goes into the message box;
+    /// a picture becomes a JPEG within the server's bounds like a library photo; a PDF / Word / Excel file goes through the type and size check.
+    func attachFiles(from result: Result<[URL], Error>) async {
+        guard case .success(let urls) = result, !urls.isEmpty else {
             // The person cancelled, or the picker failed: only a failure is worth a sentence.
             if case .failure = result { attachError = NSLocalizedString("chat.attach.readFailed", comment: "") }
             return
         }
+        // At most 12 looked at (the web's `attachableList`), readable ones first so a refused file does not hide the good ones.
+        for url in urls.prefix(12) {
+            await attachOneFile(at: url)
+        }
+    }
+
+    private func attachOneFile(at url: URL) async {
         guard let picked = await AttachmentPreparer.readPickedFile(at: url) else {
             attachError = NSLocalizedString("chat.attach.readFailed", comment: "")
             return
         }
+        if ChatTextFile.isTextFile(name: picked.name) {
+            attachTextFile(name: picked.name, data: picked.data)
+            return
+        }
         // A picture chosen in Files (any format the system reads: HEIC, TIFF, …) is brought to a JPEG within the
-        // server's bounds exactly like a library photo; everything else (a PDF) goes through the type and size check.
+        // server's bounds exactly like a library photo; everything else (a document) goes through the type and size check.
         if let mime = picked.mime, mime.hasPrefix("image/"), let raw = picked.data {
             guard let jpeg = await AttachmentPreparer.prepareJPEG(raw) else {
                 attachError = NSLocalizedString("chat.attach.unsupported", comment: "")
@@ -198,6 +221,24 @@ final class ChatViewModel: AppObservableObject {
             return
         }
         attach(mime: picked.mime, name: picked.name, byteCount: picked.byteCount, data: picked.data)
+    }
+
+    /// A plain text file: its text is put into the message box as a fenced block after what the person typed (nothing is uploaded).
+    func attachTextFile(name: String, data: Data?) {
+        guard let data else {
+            attachError = NSLocalizedString("chat.attach.textUnreadable", comment: "")
+            return
+        }
+        let room = ChatTextFile.messageLimit - ChatTextFile.reservedForTyping - inputText.count
+        switch ChatTextFile.read(data: data, name: name, room: room) {
+        case .unreadable:
+            attachError = NSLocalizedString("chat.attach.textUnreadable", comment: "")
+        case .noRoom:
+            attachError = NSLocalizedString("chat.attach.textNoRoom", comment: "")
+        case .ok(let block, let truncated):
+            inputText += block
+            attachError = truncated ? NSLocalizedString("chat.attach.textTruncated", comment: "") : nil
+        }
     }
 
     /// A photo taken with the camera: the same JPEG preparation as a library photo.
@@ -211,9 +252,15 @@ final class ChatViewModel: AppObservableObject {
         attach(mime: "image/jpeg", name: "", byteCount: jpeg.count, data: jpeg)
     }
 
-    /// The preview card's ×.
+    /// The preview card's ×: takes that one file off (the others stay).
+    func removeAttachment(id: String) {
+        stagedAttachments.removeAll { $0.id == id }
+        attachError = nil
+    }
+
+    /// Takes every chosen file off.
     func removeAttachment() {
-        stagedAttachment = nil
+        stagedAttachments = []
         attachError = nil
     }
 
@@ -474,15 +521,15 @@ final class ChatViewModel: AppObservableObject {
     func send() {
         cancelAutoSend()
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let attachment = stagedAttachment
-        // A staged photo or PDF is a question by itself (the web sends it with an empty box).
-        guard !text.isEmpty || attachment != nil, !isStreaming, !isAgeBlocked, !isAwaitingConsent else { return }
+        let attachments = stagedAttachments
+        // Staged photos or documents are a question by themselves (the web sends them with an empty box).
+        guard !text.isEmpty || !attachments.isEmpty, !isStreaming, !isAgeBlocked, !isAwaitingConsent else { return }
         inputText = ""
         error = nil
-        stagedAttachment = nil
+        stagedAttachments = []
         attachError = nil
 
-        let userMsg = ChatMessage(role: .user, content: text, status: .complete, attachment: attachment)
+        let userMsg = ChatMessage(role: .user, content: text, status: .complete, attachments: attachments)
         messages.append(userMsg)
 
         startStreaming()
@@ -710,7 +757,7 @@ final class ChatViewModel: AppObservableObject {
                 self.startStreaming()
             } else if let last = self.messages.last, last.isUser {
                 self.inputText = last.content
-                self.stagedAttachment = last.attachment
+                self.stagedAttachments = last.attachments
                 self.messages.removeLast()
             }
         }

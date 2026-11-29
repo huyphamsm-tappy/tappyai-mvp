@@ -29,10 +29,10 @@ struct ChatInputBar: View {
     var onClearMode: () -> Void = {}
     /// Adding a photo (camera or library) or a file. Nil = this build cannot attach yet: the items are not shown.
     var onAttach: ((ChatAttachSource) -> Void)? = nil
-    /// The photo or PDF chosen for the next question (shown above the box, with a button to remove it), and why the last one was refused.
-    var stagedAttachment: ChatAttachment? = nil
+    /// The photos and documents chosen for the next question (shown above the box, each with a button to remove it), and why the last one was refused.
+    var stagedAttachments: [ChatAttachment] = []
     var attachError: String? = nil
-    var onRemoveAttachment: () -> Void = {}
+    var onRemoveAttachment: (String) -> Void = { _ in }
 
     @FocusState private var isFocused: Bool
 
@@ -127,11 +127,17 @@ struct ChatInputBar: View {
                         .padding(.horizontal, Spacing.md)
                 }
 
-                // The chosen photo or PDF, and why a refused file was not taken.
-                if let stagedAttachment {
-                    StagedAttachmentCard(attachment: stagedAttachment, onRemove: onRemoveAttachment)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                // The chosen photos and documents (side by side, scrolling when they do not fit), and why a refused file was not taken.
+                if !stagedAttachments.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: Spacing.sm) {
+                            ForEach(stagedAttachments) { attachment in
+                                StagedAttachmentCard(attachment: attachment, onRemove: { onRemoveAttachment(attachment.id) })
+                            }
+                        }
                         .padding(.horizontal, Spacing.md)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if let attachError, !attachError.isEmpty {
                     Text(attachError)
@@ -353,9 +359,9 @@ struct ChatInputBar: View {
         .opacity(isStreaming ? 0.4 : 1)
     }
 
-    /// Text, or a chosen photo / PDF (a question by itself, as on the web), and no reply streaming.
+    /// Text, or chosen files (a question by itself, as on the web), and no reply streaming.
     private var canSend: Bool {
-        (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || stagedAttachment != nil) && !isStreaming
+        (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !stagedAttachments.isEmpty) && !isStreaming
     }
 }
 

@@ -39,14 +39,16 @@ struct AttachmentPhotoView: View {
     }
 }
 
-/// A PDF the person attached: its icon and name (no preview of a document's pages), as the web shows it.
+/// A document the person attached (PDF, Word, Excel): its icon and name (no preview of a document's pages), as the web shows it.
 struct AttachmentPdfChip: View {
     let name: String
+    /// The SF Symbol of the document kind (`doc.fill` PDF, `doc.text.fill` Word, `tablecells.fill` Excel).
+    var symbol: String = "doc.fill"
     var onRemove: (() -> Void)? = nil
 
     var body: some View {
         HStack(spacing: Spacing.xs) {
-            Image(systemName: "doc.fill")
+            Image(systemName: symbol)
                 .font(.system(size: 14))
                 .foregroundStyle(TappyColor.secondary)
                 .accessibilityHidden(true)
@@ -96,8 +98,19 @@ struct StagedAttachmentCard: View {
                 .accessibilityLabel(Text("chat.attach.remove"))
                 .minimumTapTarget()
             }
-        case .pdf:
-            AttachmentPdfChip(name: attachment.name, onRemove: onRemove)
+        case .pdf, .word, .excel:
+            AttachmentPdfChip(name: attachment.name, symbol: attachment.kind.symbol, onRemove: onRemove)
+        }
+    }
+}
+
+extension ChatAttachmentKind {
+    /// The icon of a document chip (the web's `docIcon`: 📄 PDF, 📝 Word, 📊 Excel).
+    var symbol: String {
+        switch self {
+        case .word: return "doc.text.fill"
+        case .excel: return "tablecells.fill"
+        case .pdf, .image: return "doc.fill"
         }
     }
 }

@@ -18,9 +18,11 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     /// for the session; never persisted — Places data is live-only, and `persistConversation`
     /// sends `content` alone.
     var placesView: SharePlacesView? = nil
-    /// The photo or PDF the person sent with this question (a user message). In memory for the session, like the web's
-    /// `experimental_attachments`: never part of `content`, never saved with the conversation (`persistConversation` sends `content` alone).
-    var attachment: ChatAttachment? = nil
+    /// The pictures and documents the person sent with this question (a user message), up to 5 pictures and 3 documents. In memory for the session,
+    /// like the web's `experimental_attachments`: never part of `content`, never saved with the conversation (`persistConversation` sends `content` alone).
+    var attachments: [ChatAttachment] = []
+    /// The first of them (a question used to carry one).
+    var attachment: ChatAttachment? { attachments.first }
     /// The Deep Research card of this reply (`tappy.research.v1`): plan, steps, source count and the cited sources. In memory for the
     /// session, like the web's annotations: never part of `content`, never saved (the server keeps the text alone). Nil on every other reply.
     var research: ResearchStatus? = nil
@@ -37,14 +39,14 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
 
     init(id: String = UUID().uuidString, role: MessageRole, content: String,
          status: MessageStatus = .complete, toolInvocations: [ToolInvocation] = [],
-         livePlaces: PlacesLiveView? = nil, attachment: ChatAttachment? = nil) {
+         livePlaces: PlacesLiveView? = nil, attachment: ChatAttachment? = nil, attachments: [ChatAttachment] = []) {
         self.id = id
         self.role = role
         self.content = content
         self.status = status
         self.toolInvocations = toolInvocations
         self.livePlaces = livePlaces
-        self.attachment = attachment
+        self.attachments = attachments.isEmpty ? [attachment].compactMap { $0 } : attachments
     }
 
     var isUser: Bool { role == .user }

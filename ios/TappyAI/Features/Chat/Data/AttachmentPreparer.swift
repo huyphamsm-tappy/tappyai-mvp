@@ -2,6 +2,18 @@ import Foundation
 import UIKit
 import UniformTypeIdentifiers
 
+/// What the Files picker offers in the chat, as the web's file input does (`ATTACH_ACCEPT`): pictures, PDF, Word (.docx), Excel (.xlsx), and plain text
+/// files (.txt, .md, .csv, .tsv, .json, .log), whose text goes into the message box (`ChatTextFile`).
+enum ChatFilePicker {
+    static let contentTypes: [UTType] = {
+        var types: [UTType] = [.image, .pdf, .plainText, .commaSeparatedText, .tabSeparatedText, .json]
+        for ext in ["docx", "xlsx", "md", "markdown", "log", "txt"] {
+            if let type = UTType(filenameExtension: ext), !types.contains(type) { types.append(type) }
+        }
+        return types
+    }()
+}
+
 /// Gets a picked photo or PDF ready for the chat request, off the main thread (a camera photo is several megabytes; a PDF is read whole).
 enum AttachmentPreparer {
     /// A photo is drawn no bigger than this on its longer side before it goes: a phone photo is 4000+ px, and the model needs far less.

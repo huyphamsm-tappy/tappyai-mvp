@@ -1167,6 +1167,38 @@
         }
       }
     },
+    "share.card.googlePlay": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Play"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Play"
+          }
+        }
+      }
+    },
+    "share.card.appStore": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store"
+          }
+        }
+      }
+    },
     "share.card.appsTitle": {
       "localizations": {
         "en": {
@@ -1179,38 +1211,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tải ứng dụng TappyAI"
-          }
-        }
-      }
-    },
-    "share.card.androidSoon": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Android · Coming soon to Google Play"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Android · Sắp có trên Google Play"
-          }
-        }
-      }
-    },
-    "share.card.iosSoon": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iOS · Coming soon to the App Store"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iOS · Sắp có trên App Store"
           }
         }
       }
@@ -12888,8 +12888,8 @@
     },
     "chat.attach.pickFile": {
       "localizations": {
-        "en": { "stringUnit": { "state": "translated", "value": "Choose a file (PDF or picture)" } },
-        "vi": { "stringUnit": { "state": "translated", "value": "Chọn tệp (PDF hoặc ảnh)" } }
+        "en": { "stringUnit": { "state": "translated", "value": "Choose files (PDF, Word, Excel, text or pictures)" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chọn tệp (PDF, Word, Excel, văn bản hoặc ảnh)" } }
       }
     },
     "update.title": {
@@ -26481,6 +26481,108 @@
         }
       }
     },
+    "chat.attach.tooManyImages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can attach up to 5 pictures to one message."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mỗi tin nhắn đính kèm được tối đa 5 ảnh."
+          }
+        }
+      }
+    },
+    "chat.attach.tooManyDocuments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can attach up to 3 documents to one message."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mỗi tin nhắn đính kèm được tối đa 3 tài liệu."
+          }
+        }
+      }
+    },
+    "chat.attach.tooBig": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The files together are too large (3 MB at most). Remove one or choose smaller ones."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Các tệp cộng lại quá lớn (tối đa 3 MB). Bạn bỏ bớt một tệp hoặc chọn tệp nhỏ hơn."
+          }
+        }
+      }
+    },
+    "chat.attach.textUnreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This text file could not be read."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không đọc được tệp văn bản này."
+          }
+        }
+      }
+    },
+    "chat.attach.textNoRoom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The message has no room left for this file."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn không còn chỗ cho tệp này."
+          }
+        }
+      }
+    },
+    "chat.attach.textTruncated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file is long: only its beginning was added."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tệp dài nên chỉ thêm phần đầu."
+          }
+        }
+      }
+    },
     "agecheck.confirm": {
       "extractionState": "manual",
       "localizations": {
@@ -32948,13 +33050,13 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thêm ảnh & tệp PDF"
+            "value": "Thêm ảnh & tệp"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add photos & PDF files"
+            "value": "Add photos & files"
           }
         }
       }
@@ -32965,13 +33067,13 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ảnh chụp, ảnh màn hình, PDF tới 3 MB"
+            "value": "Tối đa 5 ảnh và 3 tài liệu, tổng cộng 3 MB"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photos, screenshots, PDFs up to 3 MB"
+            "value": "Up to 5 photos and 3 documents, 3 MB together"
           }
         }
       }
@@ -33033,13 +33135,13 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tappy đọc được ảnh (PNG, JPG, WEBP, GIF) và tệp PDF."
+            "value": "Tappy đọc được ảnh (PNG, JPG, WEBP, GIF), tệp PDF, Word (.docx), Excel (.xlsx) và tệp văn bản thuần."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tappy can read images (PNG, JPG, WEBP, GIF) and PDF files."
+            "value": "Tappy can read pictures (PNG, JPG, WEBP, GIF), PDF, Word (.docx), Excel (.xlsx) and plain text files."
           }
         }
       }
@@ -33050,13 +33152,13 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tệp PDF lớn hơn 3 MB, Tappy chưa đọc được. Bạn thử gửi tệp nhỏ hơn hoặc chỉ các trang cần hỏi."
+            "value": "Tệp lớn hơn 3 MB, Tappy chưa đọc được. Bạn thử gửi tệp nhỏ hơn hoặc chỉ phần cần hỏi."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This PDF is larger than 3 MB, so Tappy cannot read it yet. Try a smaller file or only the pages you need."
+            "value": "This file is larger than 3 MB, so Tappy cannot read it yet. Try a smaller file or only the pages you need."
           }
         }
       }
@@ -33152,13 +33254,13 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tệp PDF đính kèm: %@"
+            "value": "Tệp đính kèm: %@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attached PDF: %@"
+            "value": "Attached file: %@"
           }
         }
       }
