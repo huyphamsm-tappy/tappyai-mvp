@@ -122,8 +122,10 @@ final class ShareCardFiles {
                 features: (1...4).map { CardCopy.string("share.card.feat\($0)", lang: lang) },
                 website: CardCopy.website(),
                 apps: .init(title: CardCopy.string("share.card.appsTitle", lang: lang),
-                            android: CardCopy.string("share.card.androidSoon", lang: lang),
-                            ios: CardCopy.string("share.card.iosSoon", lang: lang),
+                            androidLabel: CardCopy.string("share.card.googlePlay", lang: lang),
+                            iosLabel: CardCopy.string("share.card.appStore", lang: lang),
+                            androidURL: TappyStoreLinks.googlePlay,
+                            iosURL: TappyStoreLinks.appStore,
                             orWebsite: CardCopy.string("share.card.orWebsite", lang: lang)))
             image = Self.rasterise(view, width: 1200, height: nil)
         case .review, .clip:

@@ -5,9 +5,9 @@ import SwiftUI
 /// code with its full quiet zone and blue brackets OUTSIDE it, name + caption, the slogan banner
 /// with the hoodie otter, the website panel, and the feature strip. Nothing is drawn inside the code.
 ///
-/// No Google Play badge on iOS (an iPhone user cannot use it and Apple's review does not welcome another store's badge). Like the
-/// Web card while no store listing is public (Phase 7), the bottom panel names both apps: «Android · Sắp có…» and «iOS · Sắp có…»,
-/// each with its platform chip (green Android robot head / black Apple mark, `PlatformLogo`, Web `drawPlatformLogo`), then «Hoặc truy cập website» (`apps`).
+/// Both apps are published (owner 29/11/2026: the card still said «Sắp có»), so the bottom panel carries, for each store, its platform chip
+/// (green Android robot head / black Apple mark, `PlatformLogo`, Web `drawPlatformLogo`), its name and ITS OWN QR code: a person who scans the
+/// one under their phone's logo lands on that store's TappyAI page and can install. Then «Hoặc truy cập website» (`apps`).
 struct BrandedQrCardView: View {
     let text: String
     let displayName: String
@@ -19,14 +19,16 @@ struct BrandedQrCardView: View {
     let websiteLabel: String?
     let features: [String]
     let website: String?
-    /// Web `brandedCard.ts` `apps` (Phase 7, no store listing public yet): «Tải ứng dụng TappyAI» with Android and iOS each on its own line
-    /// («Sắp có»), then «Hoặc truy cập website». Nil keeps the single-column website panel.
-    var apps: AppsComingSoon? = nil
+    /// «Tải ứng dụng TappyAI» with Google Play and the App Store each as logo + name + its own QR code, then «Hoặc truy cập website».
+    /// Nil keeps the single-column website panel.
+    var apps: StoreApps? = nil
 
-    struct AppsComingSoon {
+    struct StoreApps {
         let title: String
-        let android: String
-        let ios: String
+        let androidLabel: String
+        let iosLabel: String
+        let androidURL: String
+        let iosURL: String
         let orWebsite: String
     }
 
@@ -83,21 +85,18 @@ struct BrandedQrCardView: View {
     }
 
     /// Two columns, as the Web card: the apps on the left (platform chip per system), a divider, the website on the right.
-    private func appsPanel(_ apps: AppsComingSoon, _ website: String) -> some View {
+    private func appsPanel(_ apps: StoreApps, _ website: String) -> some View {
         HStack(spacing: 0) {
-            VStack(alignment: .leading, spacing: 16) {
+            VStack(spacing: 18) {
                 Text(apps.title).font(.system(size: 32, weight: .heavy)).foregroundStyle(CardLight.ink)
                     .lineLimit(1).minimumScaleFactor(0.6)
-                ForEach(Array([apps.android, apps.ios].enumerated()), id: \.offset) { i, line in
-                    HStack(spacing: PlatformLogo.textGap) {
-                        PlatformLogo(kind: i == 0 ? .android : .apple).accessibilityHidden(true)
-                        Text(line).font(.system(size: 25, weight: .semibold)).foregroundStyle(CardLight.muted)
-                            .lineLimit(2).minimumScaleFactor(0.6)
-                    }
+                HStack(spacing: 28) {
+                    storeCell(kind: .android, label: apps.androidLabel, url: apps.androidURL)
+                    storeCell(kind: .apple, label: apps.iosLabel, url: apps.iosURL)
                 }
             }
-            .padding(.horizontal, 40)
-            .frame(width: (width - pad * 2) * 0.52, alignment: .leading)
+            .padding(.horizontal, 28)
+            .frame(width: (width - pad * 2) * 0.62)
 
             Rectangle().fill(CardLight.panelBorder).frame(width: 2).padding(.vertical, 36)
 
@@ -109,9 +108,28 @@ struct BrandedQrCardView: View {
             .padding(.horizontal, 24)
             .frame(maxWidth: .infinity)
         }
-        .frame(width: width - pad * 2, height: 250)
+        .frame(width: width - pad * 2, height: 360)
         .background(RoundedRectangle(cornerRadius: 32, style: .continuous).fill(Color.white))
         .overlay(RoundedRectangle(cornerRadius: 32, style: .continuous).stroke(CardLight.panelBorder, lineWidth: 2))
+    }
+
+    /// One store: its own QR code (to that store's TappyAI page) with the platform chip and name under it.
+    private func storeCell(kind: PlatformLogo.Kind, label: String, url: String) -> some View {
+        VStack(spacing: 12) {
+            ZStack {
+                RoundedRectangle(cornerRadius: 16, style: .continuous).fill(Color.white)
+                if let qr = CardQR.image(for: url) {
+                    Image(uiImage: qr).interpolation(.none).resizable().padding(10)
+                }
+            }
+            .frame(width: 190, height: 190)
+            .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(CardLight.panelBorder, lineWidth: 2))
+            HStack(spacing: 12) {
+                PlatformLogo(kind: kind).accessibilityHidden(true)
+                Text(label).font(.system(size: 26, weight: .bold)).foregroundStyle(CardLight.ink)
+                    .lineLimit(1).minimumScaleFactor(0.6)
+            }
+        }
     }
 
     private func plainWebsitePanel(_ website: String) -> some View {
@@ -140,6 +158,13 @@ struct BrandedQrCardView: View {
         }
         .frame(width: width - pad * 2)
     }
+}
+
+/// The two public store listings of TappyAI — the targets of the QR codes on the share card. Same addresses as the web's `src/lib/share/storeListing.ts`
+/// (App Store id 6816654420, Google Play package com.tappyai.app); both answer publicly (web check 21/11/2026, App Review approval 29/11).
+enum TappyStoreLinks {
+    static let appStore = "https://apps.apple.com/vn/app/tappyai/id6816654420"
+    static let googlePlay = "https://play.google.com/store/apps/details?id=com.tappyai.app"
 }
 
 // MARK: - Platform logo chips (Web `brandedCard.ts` `drawPlatformLogo`, `STORE_LOGO = 46`)
