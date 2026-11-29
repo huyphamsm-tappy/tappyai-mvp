@@ -127,7 +127,7 @@ struct DealsView: View {
                     dealCard(deal)
                 }
                 // The web's footer: the deals are the platforms' own offers, not paid advertising.
-                Text("Đây không phải quảng cáo trả tiền; giá và ưu đãi theo công bố của nền tảng, có thể thay đổi.")
+                Text("deals.footer")
                     .font(.system(size: 11)).foregroundStyle(TappyColor.textSecondary)
                     .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)

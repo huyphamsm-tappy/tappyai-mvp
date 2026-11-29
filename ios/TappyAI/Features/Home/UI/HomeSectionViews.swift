@@ -155,15 +155,15 @@ struct HomeAskBar: View {
     var body: some View {
         HStack(spacing: 12) {
             Menu {
-                Button { onAttach() } label: { Label("Thêm ảnh & tệp", systemImage: "paperclip") }
+                Button { onAttach() } label: { Label("home.ask.attach", systemImage: "paperclip") }
                     .accessibilityIdentifier("home-ask-attach")
-                Button { onDeepResearch() } label: { Label("Nghiên cứu sâu", systemImage: "magnifyingglass.circle") }
+                Button { onDeepResearch() } label: { Label("home.ask.deep", systemImage: "magnifyingglass.circle") }
                     .accessibilityIdentifier("home-ask-deep")
             } label: {
                 Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(HomeV3.onSurfaceVariant)
                     .frame(width: 32, height: 32)
             }
-            .accessibilityLabel(Text("Thêm"))
+            .accessibilityLabel(Text("home.ask.more"))
             .accessibilityIdentifier("home-ask-plus")
             Image(systemName: "magnifyingglass").font(.system(size: 18)).foregroundStyle(HomeV3.onSurfaceVariant)
                 .accessibilityHidden(true)

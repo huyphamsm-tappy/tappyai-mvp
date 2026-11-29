@@ -23,6 +23,8 @@ final class LocalizationManager: AppObservableObject {
     private let store: UserDefaultsStore
 
     init(store: UserDefaultsStore = UserDefaultsStore()) {
+        // Every `NSLocalizedString` in the app now answers in the app's own language, not the phone's (see `AppLanguageBundle`).
+        AppLanguageBundle.install()
         self.store = store
         let saved = store.string(.language).flatMap(AppLanguage.init(rawValue:))
         self.language = saved ?? Self.systemDefault()
