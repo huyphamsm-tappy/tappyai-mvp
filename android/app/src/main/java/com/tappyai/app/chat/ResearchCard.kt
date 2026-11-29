@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -55,6 +56,7 @@ private fun saveReport(context: android.content.Context, scope: kotlinx.coroutin
     }
 }
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 internal fun ResearchCard(status: ResearchStatus, report: String?, charts: List<ResearchChart>, modifier: Modifier = Modifier) {
     val context = LocalContext.current
@@ -123,7 +125,8 @@ internal fun ResearchCard(status: ResearchStatus, report: String?, charts: List<
         }
         if (status.phase == "done" && !report.isNullOrBlank()) {
             HorizontalDivider(color = line, modifier = Modifier.padding(vertical = 4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // FlowRow, not Row: four buttons plus the label do not fit one line on a 720 px phone (SM-A127F, 29/11) - the last chip was squeezed to a sliver.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(stringResource(R.string.chat_research_download), fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 4.dp))
                 ExportButton("Markdown") { saveMd.launch(reportFileName(title, "md")) }
                 ExportButton("PDF") { savePdf.launch(reportFileName(title, "pdf")) }
