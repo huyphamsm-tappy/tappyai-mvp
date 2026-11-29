@@ -108,6 +108,10 @@ zxing = "3.5.3"
 # MediaItem.fromUri() directly at that same URL — no new backend surface needed.
 media3 = "1.5.0"
 
+# Google Play Billing (Plans screen: store prices + purchase flow). 7.x line (stable); the library adds the
+# com.android.vending.BILLING permission itself and ships consumer R8 rules.
+playBilling = "7.1.1"
+
 # V2-03: the Google Services plugin that reads app/google-services.json. `firebaseBom` and the
 # messaging artifact were already pinned above as "reserved for later phases" — this is the phase.
 googleServices = "4.4.2"
@@ -183,6 +187,7 @@ media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", versi
 media3-common = { group = "androidx.media3", name = "media3-common", version.ref = "media3" }
 # HLS (.m3u8) playback for Explore video (the server-side transcode pipeline); SAME version as the other media3 artifacts.
 media3-exoplayer-hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }
+play-billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "playBilling" }
 media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
 
 junit = { group = "junit", name = "junit", version.ref = "junit" }

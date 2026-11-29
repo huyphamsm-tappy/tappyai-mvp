@@ -497,6 +497,8 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.common)
     implementation(libs.media3.exoplayer.hls)
+    // Google Play Billing: store prices and the purchase flow of the Plans screen.
+    implementation(libs.play.billing.ktx)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)
