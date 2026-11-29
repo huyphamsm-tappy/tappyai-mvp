@@ -30,6 +30,17 @@ export const DEAL_SOURCES: readonly DealSource[] = [
   { partnerId: 'shopee', partnerName: 'Shopee', partnerType: 'ecommerce', category: DEAL_CATEGORY_SHOPPING, linkHosts: OFFER_ROUTES.shopee.linkHosts, displayOrder: 22 },
 ]
 
+/**
+ * partner_slug is UNIQUE in the table (idx_partner_deals_slug) and the admin-managed rows already use the bare partner slug ("shopee"), so every imported row has its own slug:
+ * `<partner>-at-<offer id>`, lowercase letters, digits and hyphens (the table's own rule). The same offer gets the same slug on every run, which is what lets the importer upsert.
+ * 29/11/2026: with the bare slug the insert failed on a duplicate key and nothing was ever written.
+ */
+export const importedSlugPrefix = (partnerId: string) => `${partnerId}-at-`
+export function importedSlug(partnerId: string, offerId: string): string {
+  const id = offerId.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
+  return `${importedSlugPrefix(partnerId)}${id || 'x'}`
+}
+
 /** At most this many deals per partner stay on the page. */
 export const MAX_DEALS_PER_PARTNER = 4
 
@@ -172,7 +183,7 @@ export function offerToRow(raw: unknown, src: DealSource, now: Date): DealRow | 
   const image = str(o.image) ?? str(banners[0]?.link) ?? null
 
   return {
-    partner_slug: src.partnerId,
+    partner_slug: importedSlug(src.partnerId, id),
     partner_name: src.partnerName,
     partner_type: src.partnerType,
     category: src.category,

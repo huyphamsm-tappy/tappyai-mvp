@@ -20,7 +20,7 @@ describe('Accesstrade offers -> partner_deals rows', () => {
   it('maps a coupon offer: title, voucher code, the coupon\'s own description as the label, the tracked link, the end of the day in Vietnam', () => {
     const row = offerToRow(offer(), LAZADA, NOW)!
     expect(row).toMatchObject({
-      partner_slug: 'lazada', partner_name: 'Lazada', title: 'Giảm 50K đơn đầu', official_url: expect.stringContaining('go.isclix.com'),
+      partner_slug: 'lazada-at-o1', partner_name: 'Lazada', title: 'Giảm 50K đơn đầu', official_url: expect.stringContaining('go.isclix.com'),
       description: 'Áp dụng cho đơn đầu tiên', end_at: '2026-12-31T16:59:59.000Z', is_active: true, country_code: 'VN',
       metadata: { source: 'accesstrade', external_id: 'o1', promotion: { discountLabel: 'Giảm 50.000đ', voucherCode: 'LZD50' } },
     })
