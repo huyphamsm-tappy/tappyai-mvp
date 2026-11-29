@@ -89,6 +89,8 @@ describe('GET /api/cron/deal-ingest', () => {
     expect(text).toContain('link_host')
     expect(text).toContain('pub.example-affiliate.vn')
     expect(text).not.toContain('test-key'); expect(text).not.toContain('SECRETCODE'); expect(text).not.toContain('ZZZ')
+    // the answer held an offer (only a refused one): the reasons already explain it, so nothing is probed
+    expect(h.diag.some(r => r.kind === 'empty_probe')).toBe(false)
   })
 
   it('records the HTTP status of a failed fetch', async () => {
@@ -109,6 +111,67 @@ describe('GET /api/cron/deal-ingest', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [] }), { status: 200 })))
     expect((await call()).status).toBe(200)
     h.diagThrows = false
+  })
+
+  describe('an EMPTY answer is explained by probes (diagnostics only)', () => {
+    const merchantRow = { id: 'm1', merchant: 'lazada', domain: 'lazada.vn', name: 'SECRET NAME', aff_link: 'https://go.isclix.com/deep_link/1?c=SECRETLINK', coupons: [{ coupon_code: 'SECRETCODE' }], end_time: '2099-01-01' }
+    const byUrl = (url: string): unknown => {
+      const q = new URL(url).searchParams
+      if (q.get('domain') && q.get('status') === '1') return { data: [] }                       // the importer's own request: empty
+      if (q.get('merchant') === 'lazada') return { data: [merchantRow] }                         // the same merchant by name: found
+      if (!q.get('domain') && !q.get('merchant') && q.get('status') === '1') return { data: [merchantRow, { id: 'x', merchant: 'tiki', domain: 'tiki.vn' }] }
+      return { data: [] }
+    }
+
+    it('records, per partner and once for the whole run, which variant of the request finds offers: shapes, merchants and domains only', async () => {
+      h.diag = []; h.diagThrows = false
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const f = vi.fn(async (url: string) => new Response(JSON.stringify(byUrl(url)), { status: 200 })); vi.stubGlobal('fetch', f)
+      await call()
+      const lazada = h.diag.find(r => r.partner === 'lazada' && r.kind === 'empty_probe') as { detail: { variants: Array<Record<string, unknown>> } } | undefined
+      expect(lazada).toBeDefined()
+      expect(lazada!.detail.variants.map(v => v.variant)).toEqual(['domain_any_status', 'merchant_active'])
+      expect(lazada!.detail.variants[1]).toMatchObject({ http: 200, offers: 1, merchants: ['lazada'], domains: ['lazada.vn'] })
+      const all = h.diag.find(r => r.partner === 'all' && r.kind === 'empty_probe') as { detail: { variants: Array<Record<string, unknown>> } } | undefined
+      expect(all!.detail.variants[0]).toMatchObject({ variant: 'all_active', offers: 2, merchants: ['lazada', 'tiki'] })
+      const text = JSON.stringify(h.diag)
+      for (const leak of ['test-key', 'SECRET NAME', 'SECRETLINK', 'SECRETCODE']) expect(text).not.toContain(leak)
+      // the importer's own two requests + two probes per partner + one all-active probe
+      expect(f.mock.calls.length).toBe(2 + 2 * 2 + 1)
+    })
+
+    it('a probe NEVER changes the page: offers a probe finds are not written, and nothing is deleted', async () => {
+      h.diag = []; h.diagThrows = false; h.calls = []; h.inserted = []
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(byUrl(url)), { status: 200 })))
+      const body = await (await call()).json()
+      expect(h.inserted).toEqual([]); expect(h.calls).toEqual([])
+      expect(body.outcomes.every((o: { skipped?: string; written: number }) => o.skipped === 'no_valid_offers' && o.written === 0)).toBe(true)
+    })
+
+    it('no probe at all when the importer found valid offers', async () => {
+      h.diag = []; h.diagThrows = false
+      const f = vi.fn(async () => new Response(JSON.stringify({ data: [goodOffer] }), { status: 200 })); vi.stubGlobal('fetch', f)
+      await call()
+      expect(f.mock.calls.length).toBe(2)
+      expect(h.diag.some(r => r.kind === 'empty_probe')).toBe(false)
+    })
+
+    it('a probe that fails (HTTP 500, or a network error) is recorded and never breaks the import', async () => {
+      h.diag = []; h.diagThrows = false
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const f = vi.fn(async (url: string) => {
+        const q = new URL(url).searchParams
+        if (q.get('domain') && q.get('status') === '1') return new Response(JSON.stringify({ data: [] }), { status: 200 })
+        if (q.get('merchant')) throw new Error('network down')
+        return new Response('boom', { status: 500 })
+      }); vi.stubGlobal('fetch', f)
+      const res = await call()
+      expect(res.status).toBe(200)
+      const lazada = h.diag.find(r => r.partner === 'lazada' && r.kind === 'empty_probe') as { detail: { variants: Array<Record<string, unknown>> } }
+      expect(lazada.detail.variants[0]).toMatchObject({ variant: 'domain_any_status', http: 500 })
+      expect(lazada.detail.variants[1]).toMatchObject({ variant: 'merchant_active', error: 'Error' })
+    })
   })
 
   it('a failed insert deletes nothing', async () => {

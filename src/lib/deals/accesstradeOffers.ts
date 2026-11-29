@@ -107,6 +107,26 @@ export function rejectReason(raw: unknown, src: DealSource, now: Date): 'not_obj
   return null
 }
 
+/** What `data` of an answer is: an array (its length), an object (its key names), or something else (its type). Key names and counts only. */
+function dataShape(json: unknown): { dataKind: string; dataLength?: number; dataKeys?: string[] } {
+  if (!json || typeof json !== 'object' || !('data' in json)) return { dataKind: 'missing' }
+  const d = (json as { data: unknown }).data
+  if (Array.isArray(d)) return { dataKind: 'array', dataLength: d.length }
+  if (d === null) return { dataKind: 'null' }
+  if (typeof d === 'object') return { dataKind: 'object', dataKeys: Object.keys(d as object).slice(0, 12) }
+  return { dataKind: typeof d }
+}
+
+const MAX_PROBE_NAMES = 10
+const distinctText = (values: unknown[], max: number) => [...new Set(values.filter((v): v is string => typeof v === 'string' && v.trim().length > 0).map(v => v.trim().slice(0, max)))].slice(0, MAX_PROBE_NAMES)
+
+/** A log-safe summary of a PROBE answer (diagnostics only): offer count, the shape of `data`, and which merchants and domains it held. No offer name, code or link. */
+export function describeProbeAnswer(json: unknown) {
+  const offers = offersOf(json)
+  const rows = offers.map(o => (o && typeof o === 'object' ? (o as Record<string, unknown>) : {}))
+  return { ...dataShape(json), offers: offers.length, merchants: distinctText(rows.map(r => r.merchant), 30), domains: distinctText(rows.map(r => r.domain), 40) }
+}
+
 /** A log-safe summary of one answer: how many offers, why they were refused, and the shape of the first three. */
 export function describeAnswer(json: unknown, src: DealSource, now: Date) {
   const offers = offersOf(json)
@@ -116,6 +136,7 @@ export function describeAnswer(json: unknown, src: DealSource, now: Date) {
   const top = json && typeof json === 'object' ? Object.keys(json as object).slice(0, 8) : []
   return {
     topKeys: top,
+    ...dataShape(json),
     offers: offers.length,
     reasons,
     sample: offers.slice(0, 3).map(o => {
