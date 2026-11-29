@@ -313,7 +313,9 @@ final class URLSessionStreamingClient: StreamingClient {
                     continuation.finish()
                 } catch {
                     let ns = error as NSError
-                    DiagnosticSnapshot.shared.record("chat stream error \(ns.domain)#\(ns.code) \(activity.summary())", isError: true)
+                    // `diagnosticTag` adds the HTTP status and the server's code when the request was refused before any byte (owner UAT 29/11: an image
+                    // question failed with `TappyAI.AppError#0` and nothing to tell a 413 from a dropped connection).
+                    DiagnosticSnapshot.shared.record("chat stream error \(error.diagnosticTag) (\(ns.domain)#\(ns.code)) \(activity.summary())", isError: true)
                     if activity.isStalled {
                         continuation.finish(throwing: AppError.network(status: nil, code: StreamWatchdog.stalledCode))
                     } else {

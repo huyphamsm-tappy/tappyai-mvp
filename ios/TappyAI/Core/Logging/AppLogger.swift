@@ -82,9 +82,18 @@ extension Error {
         switch self {
         case let appError as AppError:
             switch appError {
-            case .network(let status, _):
-                if let status { return "AppError.network(status=\(status))" }
-                return "AppError.network"
+            case .network(let status, let code):
+                // The server's machine code (`image_too_large`, `invalid_content`…) is a short identifier, never user text: it is kept only
+                // when it looks like one, so a refused request can be told from a dropped connection in the diagnostics.
+                let safeCode = code.flatMap { c in
+                    (1...40).contains(c.count) && c.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "_" || $0 == "-") } ? c : nil
+                }
+                switch (status, safeCode) {
+                case let (status?, code?): return "AppError.network(status=\(status) code=\(code))"
+                case let (status?, nil): return "AppError.network(status=\(status))"
+                case let (nil, code?): return "AppError.network(code=\(code))"
+                case (nil, nil): return "AppError.network"
+                }
             case .authentication: return "AppError.authentication"
             case .streaming: return "AppError.streaming"
             case .validation: return "AppError.validation"
