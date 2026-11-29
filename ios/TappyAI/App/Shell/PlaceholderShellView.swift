@@ -17,6 +17,10 @@ struct PlaceholderShellView: View {
     @State private var showHistory = false
     /// Bumped by «Cuộc trò chuyện mới»: the Chat tab root is rebuilt with an empty conversation.
     @State private var chatEpoch = 0
+    /// Bumped when the signed-in account changes (signed out, or A → B): every tab root is rebuilt so no screen keeps the previous account's data.
+    @State private var accountEpoch = 0
+    /// The account the screens were built for (nil for a guest); compared on each change of `session.userId`.
+    @State private var lastAccountId: String?
     @State private var showDiagnostics = false
 
     var body: some View {
@@ -24,6 +28,8 @@ struct PlaceholderShellView: View {
             ForEach(AppTab.allCases) { tab in
                 NavigationStack(path: router.path(for: tab)) {
                     tabRoot(for: tab)
+                        // A new identity → a new root: its view models (Chat answers, Home's recent chats, Explore, Profile hub) start empty.
+                        .id(accountEpoch)
                         // Registered for EVERY tab, on purpose. A review detail is opened from
                         // Explore, from Profile (favourites, my posts) and from Home; a public
                         // profile is opened from a review's author row, from people search and
@@ -120,6 +126,18 @@ struct PlaceholderShellView: View {
         }
         .onChange(of: session.state.isAuthenticated) { signedIn in
             if !signedIn { router.resetAfterSignOut() }
+        }
+        .onAppear { lastAccountId = session.userId }
+        // Owner UAT 29/11: after sign-out and a sign-in as another account the Chat tab still showed the first account's conversation.
+        .onChange(of: session.userId) { newId in
+            if AccountSwitch.resetsScreens(from: lastAccountId, to: newId) {
+                accountEpoch += 1
+                chatEpoch = 0
+                showHistory = false
+                // A cached GET answer was made for the previous account's token; none of it may be shown to the next one.
+                URLCache.shared.removeAllCachedResponses()
+            }
+            lastAccountId = newId
         }
         .modifier(AIConsentSheet(consent: deps.aiConsent))
         .sheet(isPresented: $showHistory) {
