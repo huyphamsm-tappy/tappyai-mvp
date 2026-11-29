@@ -26,6 +26,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -259,13 +263,13 @@ fun ChatScreen(
                 TappyLoadingIndicator()
             }
         } else if (messages.isEmpty() && !isResponding) {
-            WelcomeState(
-                // A7 (02/11): one welcome, the general Tappy's, whatever shortcut opened the chat (web: one welcome; one brain decides)
-                category = ChatCategory.General,
-                onMoodSelected = viewModel::onMoodSelected,
-                onQuickPromptSelected = viewModel::onQuickPromptSelected,
+            // 29/11 (iOS `ChatEmptyState`, web `HomeGreeting`): the mascot and ONE greeting line for the time the person has —
+            // no mood buttons, no suggested questions (owner UAT 25/11). The name is read after the first paint; without it the line is said plainly.
+            val greetingModel: ChatGreetingViewModel = hiltViewModel()
+            val givenName by greetingModel.givenName.collectAsStateWithLifecycle()
+            ChatEmptyState(
+                greeting = ChatGreeting.line(english = promptsInEnglish, name = givenName),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                dynamicPrompts = dynamicPrompts,
             )
         } else {
             LazyColumn(
@@ -668,19 +672,9 @@ fun ChatScreen(
             Text(why, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = TappySpacing.md))
         }
 
-        // Quick prompt chips (web parity: the 4 static action chips above the composer —
-        // ChatInterface "Action chips" row). Always visible, disabled while responding.
-        // The 📍 chip IS the person asking for location, so it may ask again (explicit = true);
-        // the other chips send as they always did.
-        val nearbyPrompt = stringResource(R.string.chat_chip_nearby_prompt)
-        ChatActionChips(
-            isResponding = isResponding,
-            onSend = { prompt ->
-                if (prompt == nearbyPrompt) withLocationPrompt(true) { viewModel.onQuickPromptSelected(prompt) }
-                else viewModel.onQuickPromptSelected(prompt)
-            },
-            onPrefill = viewModel::onInputChange,
-        )
+        // The row of action chips (Gần bạn / Tối nay / Lên kế hoạch / Theo dõi giá) is not drawn any more: the web hides it
+        // (ChatInterface `ACTION_CHIPS_VISIBLE`, owner 19/11) and iOS dropped it (owner UAT 25/11: a bigger chat area, no
+        // suggested questions). [ChatActionChips] stays defined, as the callbacks do on iOS.
 
         ChatComposer(
             input = viewModel.input,
@@ -721,6 +715,40 @@ fun ChatScreen(
     }
     }
 
+}
+
+/**
+ * The empty chat — iOS `ChatEmptyState`: Tappy's round avatar (112dp, the mascot on a light-blue badge) and ONE greeting
+ * line in the web's gold (a deeper amber on light so it can be read). Nothing else: no moods, no suggested questions.
+ */
+@Composable
+private fun ChatEmptyState(greeting: String, modifier: Modifier = Modifier) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = TappySpacing.lg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(TappySpacing.xl, Alignment.CenterVertically),
+    ) {
+        Image(
+            painter = painterResource(R.drawable.tappy_wave),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            modifier = Modifier
+                .size(112.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF007AFF).copy(alpha = 0.12f)),
+        )
+        Text(
+            text = greeting,
+            fontSize = 24.sp,
+            lineHeight = 30.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (dark) Color(0xFFFFC83D) else Color(0xFFB45309),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = TappySpacing.md).testTag("home-greeting-line"),
+        )
+    }
 }
 
 @Composable
@@ -969,17 +997,13 @@ private fun ChatComposer(
     onAttach: (() -> Unit)? = null,
 ) {
     val canSend = input.isNotBlank() || hasPendingImage
-    // Web parity: the composer's Smile button toggles an emoji panel; picking one inserts it
-    // into the draft and closes the panel (ChatInterface `showEmojiPanel` + `insertEmoji`).
-    var showEmojiPanel by remember { mutableStateOf(false) }
+    // 29/11 (iOS `ChatInputBar`, owner UAT 25/11 «làm giống ChatGPT»): ONE capsule — "+", the text, the microphone and the
+    // round send button inside a single rounded field, taller and nearly full width. The emoji button and its panel are gone
+    // (the phone keyboard has its own emoji key).
+    val capsule = RoundedCornerShape(30.dp)
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Column {
         HorizontalDivider()
-        if (showEmojiPanel) {
-            EmojiPanel(onPick = { emoji ->
-                showEmojiPanel = false
-                onEmojiPicked(emoji)
-            })
-        }
         ChatModeChip(
             mode = mode,
             onClear = onModeCleared,
@@ -988,9 +1012,15 @@ private fun ChatComposer(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
+                .padding(horizontal = 6.dp)
+                .padding(top = 4.dp, bottom = 2.dp)
+                .heightIn(min = 60.dp)
+                .clip(capsule)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, capsule)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             // 02/11: attaching is the "+" menu's first item, as on the web (a photo or a PDF; pendingImageUri → preview → send).
             // ── Vietnamese IME composition ───────────────────────────────────────────
@@ -1010,7 +1040,7 @@ private fun ChatComposer(
                 mode = mode,
                 modes = menuModes,
                 enabled = !isResponding,
-                container = if (MaterialTheme.colorScheme.background.luminance() < 0.5f) WebGray800 else WebGray100,
+                container = Color.Transparent, // inside the capsule: no box of its own (iOS)
                 onPick = onModePicked,
                 onAttach = onAttach,
             )
@@ -1031,27 +1061,12 @@ private fun ChatComposer(
                 singleLine = false,
                 maxLines = 6,
                 modifier = Modifier.weight(1f),
-                filled = true, // Web: `bg-gray-100 dark:bg-gray-800 rounded-2xl px-4 py-3` (no outline), focus ring primary-500/50
+                bare = true, // the capsule paints the surface; the field is just text inside it
                 // Enter sends, exactly as the send arrow does and under the same gate — web
                 // parity (Enter sends, Shift+Enter breaks the line). While a reply is still
                 // arriving Enter does nothing, like the arrow that is a Stop button then.
                 onSubmit = { if (canSend && !isResponding) onSend() },
             )
-            // Emoji toggle — sits between the input and the mic, mirroring the web control order
-            // (textarea → emoji → mic → send). Tinted while the panel is open (web accent state).
-            val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-            val buttonBg = if (isDark) WebGray800 else WebGray100
-            ComposerSquareButton(
-                onClick = { showEmojiPanel = !showEmojiPanel },
-                container = if (showEmojiPanel) (if (isDark) WebAccent900.copy(alpha = 0.30f) else WebAccent100) else buttonBg,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Mood,
-                    contentDescription = stringResource(R.string.chat_action_emoji),
-                    tint = if (showEmojiPanel) WebAccent500 else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
             // Mic: while listening, it pulses red so the user can clearly tell recording is active
             // (mirrors the web's `isListening` state); tapping again stops.
             val micPulse by rememberInfiniteTransition(label = "mic").animateFloat(
@@ -1060,8 +1075,8 @@ private fun ChatComposer(
                 animationSpec = infiniteRepeatable(tween(600), RepeatMode.Reverse),
                 label = "mic-scale",
             )
-            // Web: `w-11 h-11 rounded-2xl`, gray-100/800 fill, the Mic icon #FF9500; listening = white mic on an orange fill.
-            ComposerSquareButton(onClick = onVoice, container = if (isListening) WebAccent500 else buttonBg) {
+            // iOS: a 44dp round button, the orange mic; listening = a white mic on an orange fill.
+            ComposerRoundButton(onClick = onVoice, container = if (isListening) WebAccent500 else Color.Transparent) {
                 Icon(
                     imageVector = Icons.Filled.Mic,
                     contentDescription = stringResource(
@@ -1072,23 +1087,23 @@ private fun ChatComposer(
                 )
             }
             if (isResponding) {
-                // Web: gray-200 / gray-700 fill, a 15px filled square in gray-700 / gray-200.
-                ComposerSquareButton(onClick = onStop, container = if (isDark) WebGray700 else WebGray200) {
+                // iOS: the stop square in the text colour on a round fill of the opposite tone.
+                ComposerRoundButton(onClick = onStop, container = MaterialTheme.colorScheme.onSurface) {
                     Icon(
                         imageVector = Icons.Filled.Stop,
                         contentDescription = stringResource(R.string.chat_action_stop),
-                        tint = if (isDark) WebGray200 else WebGray700,
-                        modifier = Modifier.size(15.dp),
+                        tint = MaterialTheme.colorScheme.background,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             } else {
-                // Web: `bg-interactive` (#0062CC), the Send icon white 18px, `disabled:opacity-40`.
-                ComposerSquareButton(onClick = onSend, enabled = canSend, container = WebInteractiveBlue) {
+                // iOS: a round `--v3-interactive` (#0062CC) button, an up arrow, 40% until there is something to send.
+                ComposerRoundButton(onClick = onSend, enabled = canSend, container = WebInteractiveBlue) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        imageVector = Icons.Filled.ArrowUpward,
                         contentDescription = stringResource(R.string.chat_action_send),
                         tint = Color.White,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -1191,6 +1206,25 @@ private val WebAccent100 = Color(0xFFFFE9CC)
 private val WebAccent500 = Color(0xFFFF9500)
 private val WebAccent900 = Color(0xFF331E00)
 private val WebInteractiveBlue = Color(0xFF0062CC)
+
+/** iOS composer button: a 44dp circle on a filled (or clear) container; disabled = 40%. */
+@Composable
+private fun ComposerRoundButton(
+    onClick: () -> Unit,
+    container: Color,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .clip(CircleShape)
+            .background(container)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
 
 /** Web composer button: `w-11 h-11 rounded-2xl` (44dp, 16dp corners) on a filled container; disabled = `opacity-40`. */
 @Composable
