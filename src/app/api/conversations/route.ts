@@ -5,6 +5,7 @@ import { searchParam } from '@/lib/http/searchParams'
 import { HISTORY_PAGE_SIZE } from '@/lib/chat/workspace/historyModel'
 import { requestLocale } from '@/lib/i18n/requestLocale'
 import { serverMessage } from '@/lib/i18n/serverMessages'
+import { attachSignedUrlsToRows, sanitizeSavedMessages, aiMediaPathsOf, removeAiMedia } from '@/lib/chat/aiMedia'
 
 // ── V3 User Data Foundation: which verbs are gated, and why not all four ─────
 //
@@ -30,14 +31,17 @@ export async function GET(req: Request) {
   if (before) query = query.lt('updated_at', before)
   const { data, error } = await query.order('updated_at', { ascending: false }).limit(HISTORY_PAGE_SIZE)
   if (error) { console.error('[conversations]', error); return NextResponse.json({ error: 'server_error', message: serverMessage('server.error', requestLocale(req)) }, { status: 500 }) }
-  return NextResponse.json(data)
+  // Pictures the person sent (owner 30/11/2026): a message carries a reference, and every read makes fresh short-lived links (lib/chat/aiMedia.ts).
+  return NextResponse.json(await attachSignedUrlsToRows(data ?? []))
 }
 
 export async function POST(req: Request) {
   const access = await requireEligibleUser(req)
   if (!access.ok) return productAccessResponse(access)
   const { user, supabase } = access
-  const { title, category, messages } = await req.json()
+  const { title, category, messages: rawMessages } = await req.json()
+  // only the caller's own picture references survive; a link or somebody else's path is dropped (lib/chat/aiMedia.ts)
+  const messages = sanitizeSavedMessages(rawMessages, user.id)
   if (Array.isArray(messages)) {
     if (messages.length > MAX_MESSAGES) return NextResponse.json({ error: 'too_many_messages', message: serverMessage('conversation.tooMany', requestLocale(req)) }, { status: 413 })
     if (JSON.stringify(messages).length > MAX_PAYLOAD_BYTES) return NextResponse.json({ error: 'payload_too_large', message: serverMessage('conversation.tooLarge', requestLocale(req)) }, { status: 413 })
@@ -51,7 +55,8 @@ export async function PUT(req: Request) {
   const access = await requireEligibleUser(req)
   if (!access.ok) return productAccessResponse(access)
   const { user, supabase } = access
-  const { id, title, messages, pinned, archived, projectId } = await req.json()
+  const { id, title, messages: rawMessages, pinned, archived, projectId } = await req.json()
+  const messages = sanitizeSavedMessages(rawMessages, user.id)
   if (Array.isArray(messages)) {
     if (messages.length > MAX_MESSAGES) return NextResponse.json({ error: 'too_many_messages', message: serverMessage('conversation.tooMany', requestLocale(req)) }, { status: 413 })
     if (JSON.stringify(messages).length > MAX_PAYLOAD_BYTES) return NextResponse.json({ error: 'payload_too_large', message: serverMessage('conversation.tooLarge', requestLocale(req)) }, { status: 413 })
@@ -90,6 +95,15 @@ export async function DELETE(req: Request) {
   let id = new URL(req.url).searchParams.get('id')
   if (!id) { try { id = (await req.json())?.id } catch { /* no body */ } }
   if (!id) return NextResponse.json({ error: 'missing_fields', message: serverMessage('validation.missingFields', requestLocale(req)) }, { status: 400 })
+  // The pictures go FIRST (owner 30/11/2026): if the storage cannot remove them the row stays and the person retries, so a picture is never left behind with no way to reach it.
+  const { data: existing } = await supabase.from('conversations').select('messages').eq('id', id).eq('user_id', user.id).maybeSingle()
+  const picturePaths = aiMediaPathsOf((existing as { messages?: unknown } | null)?.messages)
+  if (picturePaths.length) {
+    try { await removeAiMedia(user.id, picturePaths) } catch (e) {
+      console.error('[conversations] picture removal:', e instanceof Error ? e.message : e)
+      return NextResponse.json({ error: 'server_error', message: serverMessage('server.error', requestLocale(req)) }, { status: 500 })
+    }
+  }
   const { error } = await supabase.from('conversations').delete().eq('id', id).eq('user_id', user.id)
   if (error) { console.error('[conversations]', error); return NextResponse.json({ error: 'server_error', message: serverMessage('server.error', requestLocale(req)) }, { status: 500 }) }
   return NextResponse.json({ ok: true })

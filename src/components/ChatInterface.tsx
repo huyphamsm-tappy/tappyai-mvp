@@ -148,6 +148,8 @@ import { getTappyPose } from '@/lib/TappyMascotState'
 import { track } from '@/lib/tracking/tracker'
 import { ensureAnonymousSession } from '@/lib/auth/ensureAnonymousSession'
 import { attachSavedContext, type SavedMessage } from '@/lib/chat/savedContext'
+import { restoredAttachments, withSavedAttachments, type SavedRef } from '@/lib/chat/savedAttachments'
+import { uploadChatPicture, dataUrlToBlob } from '@/lib/chat/uploadChatPicture'
 import { withCompactedHistory } from '@/lib/chat/requestHistory'
 import { withCutWatch } from '@/lib/chat/streamCut'
 import { stripRemainingFooter } from '@/lib/chat/footerLine'
@@ -219,7 +221,7 @@ interface ChatInterfaceProps {
   initialCategory?: string
   initialContext?: ChatContext
   conversationId?: string
-  savedMessages?: Array<{ role: 'user' | 'assistant'; content: string }>
+  savedMessages?: Array<{ role: 'user' | 'assistant'; content: string; attachments?: Array<SavedRef & { url?: string }> }>
   onSave?: (messages: SavedMessage[], title: string) => void | Promise<void>
 }
 
@@ -936,6 +938,10 @@ export default function ChatInterface({
   // Allows the CTA click handler to block even when savePromiseRef.current is
   // momentarily null (between onFinish being queued and it actually running).
   const savePendingRef = useRef(false)
+  // Pictures the person sent (owner 30/11/2026): a reopened conversation shows them again (the server made fresh links) and the references of every message already saved are remembered, so a
+  // later save uploads nothing twice and never loses one (lib/chat/savedAttachments.ts).
+  const restoredRef = useRef<ReturnType<typeof restoredAttachments> | null>(null)
+  if (restoredRef.current === null) restoredRef.current = restoredAttachments(savedMessages ?? [])
   // Always-current mirror of `messages`. onFinish's own `messages` closure is
   // captured at submit time (the running request holds the submit-time onFinish,
   // per @ai-sdk/react's useCallback triggerRequest) and does NOT include the
@@ -1170,7 +1176,7 @@ export default function ChatInterface({
       pendingResultIdRef.current = rid
       emitQuery({ domain: category, result_id: rid })
     },
-    initialMessages: savedMessages?.map((m, i) => ({ id: String(i), role: m.role, content: m.content })),
+    initialMessages: savedMessages ? restoredRef.current!.messages : undefined,
     onFinish: async (finished) => {
       // UAT3: one reply, not two. A reply that streamed the same answer twice (lib/chat/replyRepeat)
       // is collapsed to its last version — on screen and in what is saved. The server guard
@@ -1196,7 +1202,10 @@ export default function ChatInterface({
         // The clip reference rides on the first saved message so `/chat/<id>` can hand it back
         // as `initialContext` — see `lib/chat/savedContext.ts`. Threads without one save exactly
         // the `{ role, content }` list they always did.
-        const p = Promise.resolve(onSave(attachSavedContext(all, initialContext), all[0]?.content?.slice(0, 50) || 'Chat'))
+        // the pictures the person sent are uploaded once and saved as references (a failed upload saves the text alone, as before)
+        const p = withSavedAttachments(all as Parameters<typeof withSavedAttachments>[0], restoredRef.current!.known, { upload: uploadChatPicture, toBlob: dataUrlToBlob })
+          .catch(() => all.map(m => ({ role: m.role as string, content: typeof m.content === 'string' ? m.content : '' })))
+          .then(saved => onSave(attachSavedContext(saved, initialContext), all[0]?.content?.slice(0, 50) || 'Chat'))
         savePromiseRef.current = p
         // try/finally so a rejected save can't leave savePendingRef stuck true
         // (which would strand the CTA-click await path).
