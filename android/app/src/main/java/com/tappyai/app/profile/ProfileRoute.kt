@@ -19,6 +19,10 @@ sealed interface ProfileRoute {
     @Serializable
     data object BlockedUsers : ProfileRoute
 
+    /** Settings → Thông báo kiểm duyệt (only reachable while the server's `p8.moderationNotices` is on). */
+    @Serializable
+    data object ModerationNotices : ProfileRoute
+
     /** The push-preference screen (Settings → Notifications). */
     @Serializable
     data object Notifications : ProfileRoute

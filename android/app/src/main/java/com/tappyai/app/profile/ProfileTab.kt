@@ -165,7 +165,11 @@ fun ProfileTab(
                 onOpenTerms = { navController.navigate(ProfileRoute.Terms) },
                 onOpenPrivacy = { openPrivacyPolicy(context) },
                 onOpenBlocked = { navController.navigate(ProfileRoute.BlockedUsers) },
+                onOpenNotices = { navController.navigate(ProfileRoute.ModerationNotices) },
             )
+        }
+        composable<ProfileRoute.ModerationNotices> {
+            com.tappyai.app.safety.ui.ModerationNoticesScreen(onBack = { navController.popBackStack() })
         }
         composable<ProfileRoute.BlockedUsers> {
             com.tappyai.app.safety.ui.BlockedUsersScreen(onBack = { navController.popBackStack() })

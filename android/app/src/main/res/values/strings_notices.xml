@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safety_notices_title">Moderation notices</string>
+    <string name="safety_notices_desc">Notices about your content, and how to appeal</string>
+    <string name="notices_title">Violation notices</string>
+    <string name="notices_intro">These are decisions about your own content. Each decision can be appealed once within %1$d days. You can also write to support@tappyai.com.</string>
+    <string name="notices_empty">You have no violation notices.</string>
+    <string name="notices_error">Could not load. Please try again later.</string>
+    <string name="notices_rule">Rule</string>
+    <string name="notices_strike_until">Strike expires: %1$s</string>
+    <string name="notices_outcome_warning">Warning (no effect on your account)</string>
+    <string name="notices_outcome_content_removed">Content removed and 1 strike</string>
+    <string name="notices_outcome_restricted">Posting and commenting restricted for %1$d days</string>
+    <string name="notices_outcome_banned">Account locked</string>
+    <string name="notices_outcome_other">A decision was made about your content</string>
+    <string name="notices_appeal_pending">Your appeal is being reviewed.</string>
+    <string name="notices_appeal_upheld">Reviewed: the decision stands.</string>
+    <string name="notices_appeal_reversed">Reviewed: the decision was reversed.</string>
+    <string name="notices_appeal_cta">Appeal</string>
+    <string name="notices_appeal_label">Why do you think this is a mistake? (at least 10 characters)</string>
+    <string name="notices_appeal_send">Send appeal</string>
+    <string name="notices_appeal_sent">Sent. We will tell you the result in Notifications.</string>
+    <string name="notices_appeal_failed">Could not send. Please try again.</string>
+    <string name="notices_appeal_closed">The appeal window has closed.</string>
+    <string name="notices_rule_spam">Spam</string>
+    <string name="notices_rule_harassment">Harassment and bullying</string>
+    <string name="notices_rule_hate">Hate</string>
+    <string name="notices_rule_sexual">Sensitive / sexual content</string>
+    <string name="notices_rule_violence_selfharm">Violence and self-harm</string>
+    <string name="notices_rule_scam_misinfo">Scams and harmful misinformation</string>
+    <string name="notices_rule_impersonation">Impersonation</string>
+    <string name="notices_rule_ip_privacy">Copyright and privacy</string>
+    <string name="notices_rule_illegal_goods">Illegal goods and services</string>
+    <string name="notices_rule_child_safety">Child safety</string>
+</resources>

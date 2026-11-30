@@ -48,7 +48,8 @@ class SettingsV3Test {
         // 11 + the conditional «Tài khoản đã chặn» row (drawn only while the server supports blocking; see SafetyWiringTest)
         // + «Xóa bộ nhớ đệm ảnh» (2026-11-28, web settings.clearCache)
         // + «Chia sẻ dữ liệu với AI» (2026-11-28, AI data consent; account only, titled ai_consent_settings_title so the order list above is unchanged).
-        assertEquals("every row is the design-system row", 14, Regex("""TappyMenuRow\(""").findAll(body).count())
+        // + «Thông báo kiểm duyệt» (2026-11-30, p8.moderationNotices flag + signed-in member; titled safety_notices_title so the order list above is unchanged).
+        assertEquals("every row is the design-system row", 15,Regex("""TappyMenuRow\(""").findAll(body).count())
         assertTrue("the AI data sharing row exists, for accounts only", body.contains("R.string.ai_consent_settings_title") && body.contains("if (!viewModel.isAnonymous) {\n                            TappyMenuRow("))
         assertFalse(screen.contains("Switch("))
     }

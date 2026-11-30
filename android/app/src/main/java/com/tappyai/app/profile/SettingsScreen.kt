@@ -110,6 +110,8 @@ fun SettingsScreen(
     onOpenPrivacy: () -> Unit,
     /** Opens the blocked-accounts list; the row exists only while the server supports blocking. */
     onOpenBlocked: () -> Unit = {},
+    /** Opens the violation notices and appeals; the row exists only while `p8.moderationNotices` is on. */
+    onOpenNotices: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     safetyViewModel: SafetyViewModel = hiltViewModel(),
     aiConsentViewModel: com.tappyai.app.consent.AiConsentSettingsViewModel = hiltViewModel(),
@@ -323,6 +325,18 @@ fun SettingsScreen(
                                 accent = AccentSlate,
                                 titleFontWeight = FontWeight.SemiBold,
                                 onClick = onOpenBlocked,
+                            )
+                            SettingsDivider()
+                        }
+                        // Violation notices + appeal (web /profile/notices): only while the server turned moderation notices on.
+                        if (safetyFlags.moderationNotices && !viewModel.isAnonymous) {
+                            TappyMenuRow(
+                                icon = Icons.Filled.Shield,
+                                title = stringResource(R.string.safety_notices_title),
+                                subtitle = stringResource(R.string.safety_notices_desc),
+                                accent = AccentSlate,
+                                titleFontWeight = FontWeight.SemiBold,
+                                onClick = onOpenNotices,
                             )
                             SettingsDivider()
                         }

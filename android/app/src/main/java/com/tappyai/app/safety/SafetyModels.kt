@@ -5,10 +5,11 @@ import com.tappyai.app.reviews.data.Review
 import com.tappyai.app.reviews.data.ReviewComment
 
 /** What the server says it supports (`/api/config` → `p8`). Closed until it says otherwise. */
-data class SafetyFlags(val reports: Boolean = false, val userBlocks: Boolean = false) {
+data class SafetyFlags(val reports: Boolean = false, val userBlocks: Boolean = false, val moderationNotices: Boolean = false) {
     companion object {
         val Closed = SafetyFlags()
-        fun from(p8: P8SafetyDto?): SafetyFlags = SafetyFlags(reports = p8?.reports == true, userBlocks = p8?.userBlocks == true)
+        fun from(p8: P8SafetyDto?): SafetyFlags =
+            SafetyFlags(reports = p8?.reports == true, userBlocks = p8?.userBlocks == true, moderationNotices = p8?.moderationNotices == true)
     }
 }
 
