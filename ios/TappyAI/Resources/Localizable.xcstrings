@@ -23031,6 +23031,22 @@
         }
       }
     },
+    "sub.change.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change or upgrade your plan"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đổi hoặc nâng hạng gói"
+          }
+        }
+      }
+    },
     "sub.manage": {
       "localizations": {
         "en": {

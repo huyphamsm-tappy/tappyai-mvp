@@ -78,6 +78,7 @@ struct NotificationsInboxView: View {
     @ViewBuilder
     private func row(_ item: NotificationDTO) -> some View {
         Button {
+            vm.markOpened(item)
             navigate(item)
         } label: {
             HStack(alignment: .top, spacing: Spacing.sm) {
@@ -85,7 +86,7 @@ struct NotificationsInboxView: View {
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.title)
-                        .font(.system(size: 14, weight: item.isUnread ? .semibold : .regular))
+                        .font(.system(size: 14, weight: vm.isUnread(item) ? .semibold : .regular))
                         .foregroundStyle(TappyColor.textPrimary)
                     // A collapsed message row stands for `count` unread messages: the web's "N tin nhắn mới" replaces its own text.
                     Text(Self.bodyText(for: item))
@@ -98,13 +99,13 @@ struct NotificationsInboxView: View {
                 }
                 Spacer()
 
-                if item.isUnread {
+                if vm.isUnread(item) {
                     Circle().fill(TappyColor.primary).frame(width: 8, height: 8)
                 }
             }
             .padding(.horizontal, Spacing.md)
             .padding(.vertical, Spacing.sm)
-            .background(item.isUnread ? TappyColor.primary.opacity(0.04) : Color.clear)
+            .background(vm.isUnread(item) ?TappyColor.primary.opacity(0.04) : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

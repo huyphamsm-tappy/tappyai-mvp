@@ -63,6 +63,7 @@ struct ChatMessageList: View {
     /// Whether the first and the last row are on screen: they drive the up / down arrows (web: the same jump buttons).
     @State private var atTop = true
     @State private var atBottom = true
+    @State private var viewportHeight: CGFloat = 10_000
     /// When the person last swiped the list and when it last followed the streaming text. A reference, so writing it draws nothing again.
     @State private var scrollClock = ScrollClock()
 
@@ -71,8 +72,9 @@ struct ChatMessageList: View {
             ScrollView {
                 ChatRowsContainer(eager: ChatListMode.eagerRows(messageCount: messages.count)) {
                     Color.clear.frame(height: 1).id("top")
-                        .onAppear { atTop = true }
-                        .onDisappear { atTop = false }
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: ChatTopMarkKey.self, value: g.frame(in: .named("chatScroll")).minY)
+                        })
 
                     // Memory indicator while chatting
                     if hasMemory && !messages.isEmpty {
@@ -236,11 +238,29 @@ struct ChatMessageList: View {
                     }
 
                     Color.clear.frame(height: 1).id("bottom")
-                        .onAppear { atBottom = true }
-                        .onDisappear { atBottom = false }
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: ChatBottomMarkKey.self, value: g.frame(in: .named("chatScroll")).maxY)
+                        })
                 }
                 .padding(.horizontal, Spacing.md)
                 .padding(.vertical, Spacing.md)
+            }
+            // The arrows follow where the first and last row really are, measured in the scroll view's own space. onAppear/onDisappear
+            // cannot tell: a non-lazy list (the freeze mitigation of 27/11, `eager`) "appears" every row at once and never disappears one, so
+            // atBottom stayed true and the down arrow vanished in a long chat. A row that is not built reports nothing (nil) = not on screen.
+            .coordinateSpace(name: "chatScroll")
+            .background(GeometryReader { g in
+                Color.clear
+                    .onAppear { viewportHeight = g.size.height }
+                    .onChange(of: g.size.height) { viewportHeight = $0 }
+            })
+            .onPreferenceChange(ChatTopMarkKey.self) { y in
+                let value = y.map { $0 > -40 } ?? false
+                if value != atTop { atTop = value }
+            }
+            .onPreferenceChange(ChatBottomMarkKey.self) { y in
+                let value = y.map { $0 < viewportHeight + 80 } ?? false
+                if value != atBottom { atBottom = value }
             }
             .onChange(of: messages.count) { _ in
                 // No animation and not inside this layout pass: an animated jump to a not-yet-measured row of the lazy list, started in the

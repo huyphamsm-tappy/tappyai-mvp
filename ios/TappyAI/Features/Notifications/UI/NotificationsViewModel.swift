@@ -36,6 +36,21 @@ final class NotificationsViewModel: AppObservableObject {
         }
     }
 
+    /// Rows the person opened in this visit: they stop looking unread at once, before the server answers.
+    @AppPublished var openedIds: Set<String> = []
+
+    func isUnread(_ item: NotificationDTO) -> Bool { item.isUnread && !openedIds.contains(item.id) }
+
+    /// Opening a row reads it (as the web does): the dot goes at once, the server is told, the count is reconciled.
+    func markOpened(_ item: NotificationDTO) {
+        guard isUnread(item) else { return }
+        openedIds.insert(item.id)
+        unreadCount = max(0, unreadCount - 1)
+        Task {
+            do { try await service.markRead(id: item.id) } catch { log.error("mark-read failed: \(error)") }
+        }
+    }
+
     func markAllRead() {
         let hadUnread = items.contains { $0.isUnread }
         guard hadUnread else { return }
