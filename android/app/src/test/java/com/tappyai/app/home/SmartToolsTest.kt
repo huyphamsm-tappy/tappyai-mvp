@@ -42,7 +42,14 @@ class SmartToolsTest {
         // web's group and flags.
         // The FULL catalogue (hidden tools included) is still the web's registry, row for row.
         val ours = SMART_TOOL_CATALOGUE.map { listOf(it.id.name.lowercase(), it.group.name.lowercase(), it.home.toString(), it.auth.toString()) }
-        assertEquals(rows.filter { it[0] != "suggest" && it[0] != "music" }, ours)
+        // 30/11 owner decision (via the iOS session): Home previews ONLY the five DAILY tools, as iOS `SmartTool.home` (group == .daily).
+        // The web registry still says `home: true` for Tappy Together (group "discover"); Android follows the owner, so that ONE
+        // flag differs (false here). Id, order, group and sign-in flag stay the web's, row for row.
+        val webWithOwnerHome = rows.filter { it[0] != "suggest" && it[0] != "music" }
+            .map { if (it[0] == "together") listOf(it[0], it[1], "false", it[3]) else it }
+        assertEquals(webWithOwnerHome, ours)
+        assertEquals("the home flag is exactly the daily group", SMART_TOOL_CATALOGUE.filter { it.group == SmartToolGroup.Daily }, SMART_TOOL_CATALOGUE.filter { it.home })
+        assertEquals(listOf("safety", "scan", "translate", "currency", "split"), SMART_TOOL_CATALOGUE.filter { it.home }.map { it.id.name.lowercase() })
         assertEquals(8, SMART_TOOL_CATALOGUE.size)
         assertEquals(listOf("safety", "scan", "translate", "currency", "split", "together", "fortune", "captions"), SMART_TOOL_CATALOGUE.map { it.id.name.lowercase() })
         // Un-hidden, the offered list is the whole catalogue again — the day the flags flip nothing is lost.
@@ -79,7 +86,12 @@ class SmartToolsTest {
         // Home and the Smart Tools page (and its search) read SMART_TOOLS, so Dịch, Viết and Coi bói appear on none of them.
         assertTrue(SMART_TOOLS.none { it.id == SmartToolId.Translate || it.id == SmartToolId.Captions || it.id == SmartToolId.Fortune || it.id == SmartToolId.Scan || it.id == SmartToolId.Currency })
         assertTrue("the page searches the shipped list", screen.contains("smartToolGroups(filterSmartTools(SMART_TOOLS, query))"))
-        assertTrue("Home previews from the shipped list", home.contains("SMART_TOOLS.filter { it.id in previewed }"))
+        assertTrue("Home previews from the shipped list, daily tools only", home.contains("val tools = homeSmartTools()"))
+        // Decision on Home (pure): with the shipped flags only Chống lừa đảo and Chia tiền show; the eating group never does.
+        assertEquals(listOf("safety", "split"), homeSmartTools().map { it.id.name.lowercase() })
+        assertEquals(listOf("safety", "scan", "translate", "currency", "split"), homeSmartTools(smartTools(showTranslate = true, showVietContent = true, showFortune = true, showScan = true, showCurrency = true)).map { it.id.name.lowercase() })
+        assertTrue(homeSmartTools(SMART_TOOL_CATALOGUE).none { it.id == SmartToolId.Together })
+        assertTrue("Together stays in the full list (Smart Tools page)", SMART_TOOLS.any { it.id == SmartToolId.Together })
     }
 
     @Test
@@ -281,7 +293,7 @@ class SmartToolsTest {
         assertTrue("the landing's own callback", host.contains("onOpenSmartTools = { navController.navigate(HomeTabRoute.SmartTools) },"))
         assertTrue(src("app/src/main/java/com/tappyai/app/home/HomeTabRoute.kt").contains("data object SmartTools : HomeTabRoute"))
         val section = home.substring(home.indexOf("private fun SmartToolsSection("), home.indexOf("private fun V3ScamShieldSection("))
-        assertTrue("the section previews the registry's cards, compact", section.contains("SMART_TOOLS.filter { it.id in previewed }") && section.contains("variant = SmartToolCardVariant.Compact"))
+        assertTrue("the section previews the registry's cards, compact", section.contains("val tools = homeSmartTools()") && section.contains("variant = SmartToolCardVariant.Compact"))
         assertTrue("Xem tất cả → the page", section.contains("SectionLink(text = stringResource(R.string.smart_tools_see_all), onClick = onOpenSmartTools)"))
         assertEquals("the seven the section shows (music dropped with reuse)", 7, Regex("""SmartToolId\.\w+ -> onOpen(?!SmartTools)\w+\(\)""").findAll(section).count())
         assertFalse("the old hand-built tiles are gone", home.contains("private fun FeatureTile(") || home.contains("featureGradient("))

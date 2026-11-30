@@ -582,11 +582,8 @@ private fun SmartToolsSection(
     onOpenSmartTools: () -> Unit,
 ) {
     // The section's previewed tools, as registry ids, resolved to the callbacks the shell already passes.
-    val previewed = setOf(
-        SmartToolId.Scan, SmartToolId.Translate, SmartToolId.Currency, SmartToolId.Split,
-        SmartToolId.Safety, SmartToolId.Together, SmartToolId.Captions,
-    )
-    val tools = SMART_TOOLS.filter { it.id in previewed }
+    // 30/11 (owner, as iOS): only the five DAILY tools; Together and the rest live on the Smart Tools page.
+    val tools = homeSmartTools()
 
     Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
         SectionHeader(

@@ -138,7 +138,7 @@ internal val SMART_TOOL_CATALOGUE: List<SmartTool> = listOf(
     SmartTool(SmartToolId.Translate, R.string.smart_tool_translate, R.string.smart_tool_translate_desc, Icons.Filled.Translate, SmartToolHue.Indigo, R.drawable.tappy_speaking, SmartToolGroup.Daily, home = true, auth = true),
     SmartTool(SmartToolId.Currency, R.string.smart_tool_currency, R.string.smart_tool_currency_desc, Icons.Filled.SwapHoriz, SmartToolHue.Emerald, R.drawable.tappy_deals, SmartToolGroup.Daily, home = true, auth = true),
     SmartTool(SmartToolId.Split, R.string.smart_tool_split, R.string.smart_tool_split_desc, Icons.Filled.Calculate, SmartToolHue.Amber, R.drawable.tappy_welcome, SmartToolGroup.Daily, home = true, auth = true),
-    SmartTool(SmartToolId.Together, R.string.smart_tool_together, R.string.smart_tool_together_desc, Icons.Filled.Group, SmartToolHue.Rose, R.drawable.tappy_food, SmartToolGroup.Discover, home = true, auth = true),
+    SmartTool(SmartToolId.Together, R.string.smart_tool_together, R.string.smart_tool_together_desc, Icons.Filled.Group, SmartToolHue.Rose, R.drawable.tappy_food, SmartToolGroup.Discover, home = false, auth = true),
     SmartTool(SmartToolId.Fortune, R.string.smart_tool_fortune, R.string.smart_tool_fortune_desc, Icons.Filled.AutoAwesome, SmartToolHue.Violet, R.drawable.tappy_thinking, SmartToolGroup.Fun, home = false),
     SmartTool(SmartToolId.Captions, R.string.smart_tool_captions, R.string.smart_tool_captions_desc, Icons.Filled.Edit, SmartToolHue.Pink, R.drawable.tappy_phone, SmartToolGroup.Fun, home = false),
 )
@@ -167,6 +167,14 @@ internal fun smartTools(
 
 /** What Home, the Smart Tools page and its search show — [smartTools] with the product flags. */
 internal val SMART_TOOLS: List<SmartTool> = smartTools()
+
+/**
+ * The tools Home previews: the five DAILY ones (safety check, scan, translate, currency, split bill), as iOS
+ * `SmartTool.home` (group == .daily). Owner decision 30/11: Tappy Together (group "discover") is NOT on Home - only in
+ * the full Smart Tools page - although the web registry still has `home: true` for it, so the catalogue's `home` flag
+ * for Together is false here. Tools hidden by a product flag drop out through [SMART_TOOLS], so Home shows only what is on.
+ */
+internal fun homeSmartTools(tools: List<SmartTool> = SMART_TOOLS): List<SmartTool> = tools.filter { it.home }
 
 /** The registry by group, in group order — `smartToolGroups()` on the web. */
 internal fun smartToolGroups(tools: List<SmartTool> = SMART_TOOLS): List<Pair<SmartToolGroup, List<SmartTool>>> =
