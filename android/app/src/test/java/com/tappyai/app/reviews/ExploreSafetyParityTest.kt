@@ -63,6 +63,13 @@ class ExploreSafetyParityTest {
         assertTrue(card.contains("ClipMuteStore.setMuted(context, review.mediaUrl, clipMuted)"))
         assertTrue("remembered per clip: state is keyed by the review", card.contains("remember(review.id) { mutableStateOf(hasOwnSound && ClipMuteStore.isMuted(context, review.mediaUrl)) }"))
         assertTrue("only clips the app plays itself have a speaker", card.contains("review.sourceType == null || review.sourceType == ReviewSourceType.Upload"))
+        // Layout pin: the speaker is a rail action (never an overlay at TopEnd, which the avatar covered on a 720x1600 phone).
+        val body = card.substring(card.indexOf("fun ReviewCard("), card.indexOf("private fun ReviewMediaBackground("))
+        assertFalse("no free-floating speaker over the feed", card.contains("ClipSpeakerButton") || body.contains("Alignment.TopEnd"))
+        val rail = card.substring(card.indexOf("private fun ReviewActionRail("), card.indexOf("private fun RailAvatar("))
+        assertTrue("sound action in the rail, after the avatar, only when the clip has its own sound",
+            rail.indexOf("RailAvatar(") < rail.indexOf("R.string.reviews_clip_sound") && rail.contains("if (soundMuted != null) {"))
+        assertTrue(body.contains("soundMuted = if (hasOwnSound) clipMuted else null,"))
         val pager = src("src/main/java/com/tappyai/app/reviews/ui/ReviewClipPager.kt")
         assertTrue("the feed's own flag is still a single value, never flipped by the speaker", pager.contains("var audioUnlocked by rememberSaveable { mutableStateOf(true) }"))
     }

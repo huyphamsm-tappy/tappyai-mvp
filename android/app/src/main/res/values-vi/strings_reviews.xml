@@ -11,6 +11,7 @@
     <string name="reviews_comment_input_hint">Thêm bình luận…</string>
     <string name="reviews_comment_send">Gửi bình luận</string>
     <string name="reviews_comment_delete">Xoá bình luận</string>
+    <string name="reviews_clip_sound">Âm thanh</string>
     <string name="reviews_clip_mute">Tắt tiếng clip này</string>
     <string name="reviews_clip_unmute">Bật tiếng clip này</string>
     <string name="reviews_comment_hide">Ẩn bình luận</string>

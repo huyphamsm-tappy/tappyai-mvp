@@ -212,20 +212,6 @@ fun ReviewCard(
 
         HeartBurst(triggerKey = heartBurstKey, modifier = Modifier.align(Alignment.Center))
 
-        if (hasOwnSound) {
-            ClipSpeakerButton(
-                muted = clipMuted,
-                onToggle = {
-                    clipMuted = !clipMuted
-                    ClipMuteStore.setMuted(context, review.mediaUrl, clipMuted)
-                },
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .statusBarsPadding()
-                    .padding(top = 56.dp, end = 12.dp),
-            )
-        }
-
         // Reference design ("TappyAI — Immersive AI Discovery"): everything floats over the
         // full-bleed video. The rail hugs the right edge and ends above the dock; the creator
         // block sits bottom-left at the same baseline; the content block (place pill, title,
@@ -238,6 +224,12 @@ fun ReviewCard(
             review = review,
             isMe = isMe,
             onDownload = if (isMe && exploreAssetId != null && VideoGallerySaver.isSupported()) ({ downloadOpen = true }) else null,
+            // The speaker lives IN the rail (drawn after the avatar, never over it or the feed's top bar).
+            soundMuted = if (hasOwnSound) clipMuted else null,
+            onToggleSound = {
+                clipMuted = !clipMuted
+                ClipMuteStore.setMuted(context, review.mediaUrl, clipMuted)
+            },
             onAvatarClick = onAvatarClick,
             onFollow = onFollow,
             onLike = onLike,
@@ -265,27 +257,6 @@ fun ReviewCard(
             modifier = Modifier
                 .align(Alignment.BottomStart)
                 .padding(start = 16.dp, end = 96.dp, bottom = bottomClearance + 40.dp),
-        )
-    }
-}
-
-/** The speaker button: tap turns THIS clip's sound off or on (web: the speaker over the clip). */
-@Composable
-private fun ClipSpeakerButton(muted: Boolean, onToggle: () -> Unit, modifier: Modifier = Modifier) {
-    val label = stringResource(if (muted) R.string.reviews_clip_unmute else R.string.reviews_clip_mute)
-    Box(
-        modifier = modifier
-            .size(TappyMinTouchTarget)
-            .clip(CircleShape)
-            .background(Color.Black.copy(alpha = 0.35f))
-            .clickable(onClickLabel = label, onClick = onToggle),
-        contentAlignment = Alignment.Center,
-    ) {
-        Icon(
-            imageVector = if (muted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-            contentDescription = label,
-            tint = Color.White,
-            modifier = Modifier.size(22.dp),
         )
     }
 }
@@ -442,6 +413,8 @@ private fun ReviewActionRail(
     review: Review,
     isMe: Boolean,
     onDownload: (() -> Unit)?,
+    soundMuted: Boolean?,
+    onToggleSound: () -> Unit,
     onAvatarClick: () -> Unit,
     onFollow: (() -> Unit)?,
     onLike: () -> Unit,
@@ -496,6 +469,16 @@ private fun ReviewActionRail(
             // Reply's arrow curves left; the share arrow of the reference curves right.
             iconModifier = Modifier.graphicsLayer { scaleX = -1f },
         )
+
+        if (soundMuted != null) {
+            // THIS clip's own sound (only clips the app plays itself): same glass circle + label as the rest.
+            RailAction(
+                icon = if (soundMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                label = stringResource(R.string.reviews_clip_sound),
+                tint = ReviewTextPrimary,
+                onClick = onToggleSound,
+            )
+        }
 
         RailMore(
             savedByMe = review.savedByMe,

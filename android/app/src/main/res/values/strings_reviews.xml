@@ -11,6 +11,7 @@
     <string name="reviews_comment_input_hint">Add a comment…</string>
     <string name="reviews_comment_send">Send comment</string>
     <string name="reviews_comment_delete">Delete comment</string>
+    <string name="reviews_clip_sound">Sound</string>
     <string name="reviews_clip_mute">Turn sound off for this clip</string>
     <string name="reviews_clip_unmute">Turn sound on for this clip</string>
     <string name="reviews_comment_hide">Hide comment</string>
