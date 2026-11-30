@@ -132,6 +132,7 @@ class ReviewComposerViewModel @Inject constructor(
     private val videoUploader: com.tappyai.app.reviews.data.VideoUploader,
     private val exploreUploader: ExploreVideoUploader,
     private val exploreRemote: ExploreVideoRemote,
+    private val productFlags: com.tappyai.app.config.ProductFlagsRepository,
 ) : ViewModel() {
 
     /**
@@ -324,7 +325,13 @@ class ReviewComposerViewModel @Inject constructor(
                     f
                 }.getOrNull()
             } ?: return@launch fail(R.string.reviews_composer_video_read_error)
-            if (local.length() > MAX_VIDEO_SIZE_MB * 1024L * 1024L) { local.delete(); return@launch fail(R.string.reviews_composer_video_too_large) }
+            // The ceilings come from the server (`/api/config` → upload.*), so a server change needs no app update; the web's numbers are the fallback.
+            val limits = productFlags.videoLimits.value
+            if (local.length() > limits.maxSizeMb * 1024L * 1024L) {
+                local.delete()
+                _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
+                return@launch _events.send(ComposerEvent.Failed(context.getString(R.string.reviews_composer_video_too_large, limits.maxSizeMb)))
+            }
             val (durationSec, poster) = withContext(Dispatchers.IO) {
                 val r = android.media.MediaMetadataRetriever()
                 try {
@@ -344,7 +351,11 @@ class ReviewComposerViewModel @Inject constructor(
                 }
             }
             if (durationSec == null) { local.delete(); return@launch fail(R.string.reviews_composer_video_read_error) }
-            if (durationSec > MAX_VIDEO_DURATION_ACCEPT_SEC) { local.delete(); return@launch fail(R.string.reviews_composer_video_too_long) }
+            if (durationSec > limits.maxDurationSec) {
+                local.delete()
+                _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
+                return@launch _events.send(ComposerEvent.Failed(context.getString(R.string.reviews_composer_video_too_long, limits.maxDurationSec / 60, limits.maxDurationSec % 60)))
+            }
             _uiState.update { it.copy(videoPreview = poster?.let { f -> Uri.fromFile(f).toString() }) }
             // The Explore-video pipeline first. A 404 on its first call means the server flag is off: fall through to the
             // legacy clip upload below, byte for byte what it was before.

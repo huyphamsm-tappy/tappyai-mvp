@@ -19,7 +19,25 @@ import javax.inject.Singleton
  * failed.
  */
 @Serializable
-data class ProductFlagsDto(val flags: FlagsDto = FlagsDto())
+data class ProductFlagsDto(val flags: FlagsDto = FlagsDto(), val upload: UploadLimitsDto = UploadLimitsDto())
+
+/** `/api/config` → `upload`: the clip ceilings the server applies (MAX_VIDEO_SIZE_MB, MAX_VIDEO_DURATION_ACCEPT_SEC). Absent = the built-in defaults. */
+@Serializable
+data class UploadLimitsDto(val maxVideoSizeMb: Int? = null, val maxVideoDurationAcceptSec: Int? = null)
+
+/** What the composer checks a picked clip against before any byte leaves the phone. */
+data class VideoLimits(val maxSizeMb: Int = DEFAULT_MAX_SIZE_MB, val maxDurationSec: Int = DEFAULT_MAX_DURATION_ACCEPT_SEC) {
+    companion object {
+        const val DEFAULT_MAX_SIZE_MB = 150
+        const val DEFAULT_MAX_DURATION_ACCEPT_SEC = 305
+
+        /** A missing, zero or negative value keeps the default: a broken config must never make every clip "too big". */
+        fun from(dto: UploadLimitsDto?): VideoLimits = VideoLimits(
+            maxSizeMb = dto?.maxVideoSizeMb?.takeIf { it > 0 } ?: DEFAULT_MAX_SIZE_MB,
+            maxDurationSec = dto?.maxVideoDurationAcceptSec?.takeIf { it > 0 } ?: DEFAULT_MAX_DURATION_ACCEPT_SEC,
+        )
+    }
+}
 
 @Serializable
 data class FlagsDto(
@@ -50,6 +68,10 @@ class ProductFlagsRepository @Inject constructor(retrofit: Retrofit) {
     val publicShare: StateFlow<Boolean> = _publicShare.asStateFlow()
     private val _subscriptions = MutableStateFlow(false)
     val subscriptions: StateFlow<Boolean> = _subscriptions.asStateFlow()
+    private val _videoLimits = MutableStateFlow(VideoLimits())
+
+    /** The server's clip ceilings (`upload.maxVideoSizeMb` / `maxVideoDurationAcceptSec`); the web's current numbers until the config is read. */
+    val videoLimits: StateFlow<VideoLimits> = _videoLimits.asStateFlow()
     private val _googlePlayPurchases = MutableStateFlow(false)
 
     /** `flags.googlePlayPurchases`: the server can verify a Google Play purchase. Closed until the server says so. */
@@ -62,6 +84,7 @@ class ProductFlagsRepository @Inject constructor(retrofit: Retrofit) {
     /** Re-reads the flags; a failure keeps the last known (initially closed) values. */
     suspend fun refresh() {
         runCatching { api.getConfig() }.onSuccess {
+            _videoLimits.value = VideoLimits.from(it.upload)
             _publicShare.value = it.flags.publicShare
             _subscriptions.value = it.flags.subscriptions
             _googlePlayPurchases.value = it.flags.googlePlayPurchases
