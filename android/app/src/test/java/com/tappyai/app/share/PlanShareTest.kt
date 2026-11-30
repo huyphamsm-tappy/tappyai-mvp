@@ -133,7 +133,16 @@ class PlanShareTest {
         assertEquals(PlanShareOutcome.NotShareable, repo(FakeApi { throw http(400) }).publish(block))
         assertEquals(PlanShareOutcome.NotShareable, repo(FakeApi { throw http(413) }).publish(block))
         assertEquals(PlanShareOutcome.Failed, repo(FakeApi { throw http(500) }).publish(block))
-        assertEquals(PlanShareOutcome.Offline, repo(FakeApi { throw IOException("offline") }).publish(block))
+        // Expectation changed (was: any IOException = Offline): "Offline" only when the phone has no network; on an online phone
+        // the server did not answer, which is a plain failure (the "No connection" sentence would be false).
+        try {
+            com.tappyai.core.network.NetworkAvailability.setProbe { false }
+            assertEquals(PlanShareOutcome.Offline, repo(FakeApi { throw IOException("offline") }).publish(block))
+            com.tappyai.core.network.NetworkAvailability.setProbe { true }
+            assertEquals(PlanShareOutcome.Failed, repo(FakeApi { throw IOException("refused") }).publish(block))
+        } finally {
+            com.tappyai.core.network.NetworkAvailability.setProbe { true }
+        }
         assertEquals(PlanShareOutcome.Offline, repo(FakeApi { throw SocketTimeoutException("timeout") }).publish(block))
     }
 

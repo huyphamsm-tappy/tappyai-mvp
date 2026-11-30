@@ -26,6 +26,7 @@
     <string name="auth_error_too_many_attempts">Bạn đã thử quá nhiều lần. Vui lòng đợi một chút rồi thử lại.</string>
     <string name="auth_error_generic_with_code">Đã có lỗi xảy ra (mã %1$d). Vui lòng thử lại.</string>
     <string name="auth_error_no_connectivity">Không có kết nối mạng. Vui lòng kiểm tra mạng và thử lại.</string>
+    <string name="auth_error_server_unreachable">Không kết nối được tới máy chủ TappyAI. Vui lòng thử lại sau.</string>
     <string name="auth_error_timeout">Yêu cầu mất quá nhiều thời gian. Vui lòng thử lại.</string>
     <string name="auth_error_generic">Đã có lỗi xảy ra. Vui lòng thử lại.</string>
 

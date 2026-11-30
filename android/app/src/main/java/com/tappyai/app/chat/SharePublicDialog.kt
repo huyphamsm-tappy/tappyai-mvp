@@ -90,7 +90,9 @@ fun SharePublicDialog(
                             SharePublicFailure.AccountRequired -> R.string.chat_error_login_required
                             SharePublicFailure.RateLimited -> R.string.chat_share_public_rate_limited
                             SharePublicFailure.NotShareable -> R.string.chat_share_public_not_shareable
-                            SharePublicFailure.Network -> R.string.chat_error_connection
+                            SharePublicFailure.Network ->
+                                if (com.tappyai.core.network.NetworkAvailability.isOnline()) R.string.network_error_server_unreachable
+                                else R.string.chat_error_connection
                         },
                     ),
                 )

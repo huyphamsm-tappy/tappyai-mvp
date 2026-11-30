@@ -101,7 +101,16 @@ class MessageRequestsTest {
         val unnamed = reasonedApiCall<String> { throw failing(403, """{"error":"consent_required"}""") } as NetworkResult.Error
         assertNull(unnamed.error.requestReason())
         assertEquals("ok", (reasonedApiCall { "ok" } as NetworkResult.Success).data)
-        assertTrue((reasonedApiCall<String> { throw java.io.IOException("x") } as NetworkResult.Error).error is NetworkError.NoConnectivity)
+        // Expectation changed (was: IOException always NoConnectivity): an IOException is "no connection" only when the PHONE is offline;
+        // online it is ServerUnreachable. The probe is set explicitly so the test does not depend on a device.
+        try {
+            com.tappyai.core.network.NetworkAvailability.setProbe { false }
+            assertTrue((reasonedApiCall<String> { throw java.io.IOException("x") } as NetworkResult.Error).error is NetworkError.NoConnectivity)
+            com.tappyai.core.network.NetworkAvailability.setProbe { true }
+            assertTrue((reasonedApiCall<String> { throw java.io.IOException("x") } as NetworkResult.Error).error is NetworkError.ServerUnreachable)
+        } finally {
+            com.tappyai.core.network.NetworkAvailability.setProbe { true }
+        }
     }
 
     @Test

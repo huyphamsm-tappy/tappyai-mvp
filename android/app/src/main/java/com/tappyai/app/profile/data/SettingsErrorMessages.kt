@@ -15,6 +15,7 @@ class SettingsErrorMessages @Inject constructor(
 ) {
     fun toSignOutMessage(error: NetworkError): String = when (error) {
         is NetworkError.NoConnectivity -> stringProvider.get(R.string.settings_error_no_connectivity)
+        is NetworkError.ServerUnreachable -> stringProvider.get(R.string.network_error_server_unreachable)
         is NetworkError.Timeout -> stringProvider.get(R.string.settings_error_timeout)
         else -> stringProvider.get(R.string.settings_error_generic)
     }

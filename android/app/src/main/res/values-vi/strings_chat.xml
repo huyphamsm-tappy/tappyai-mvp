@@ -69,7 +69,7 @@
     <string name="chat_action_send">Gửi</string>
 
     <string name="chat_error_generic">Có lỗi xảy ra.</string>
-    <string name="chat_error_connection">Có lỗi kết nối. Vui lòng kiểm tra mạng và thử lại.</string>
+    <string name="chat_error_connection">Không có kết nối mạng. Vui lòng kiểm tra và thử lại.</string>
     <string name="chat_error_generic_with_code">Có lỗi xảy ra (mã %1$d)</string>
     <string name="chat_error_message_too_long">Tin nhắn quá dài. Vui lòng thử lại với nội dung ngắn hơn.</string>
     <string name="chat_error_ai_service_down">Dịch vụ AI tạm thời gặp sự cố. Vui lòng thử lại sau.</string>

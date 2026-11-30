@@ -5,6 +5,8 @@ package com.tappyai.core.network
 sealed class NetworkError {
     data class Http(val code: Int, val message: String?) : NetworkError()
     data object NoConnectivity : NetworkError()
+    /** The phone HAS a network, but the TappyAI server could not be reached (refused, unreachable, dropped). */
+    data object ServerUnreachable : NetworkError()
     data object Timeout : NetworkError()
     data class Serialization(val throwable: Throwable) : NetworkError()
     data class Unknown(val throwable: Throwable) : NetworkError()

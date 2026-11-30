@@ -961,7 +961,11 @@ class ChatViewModel @Inject constructor(
                     msgs + ChatMessage(
                         id = nextId++,
                         role = TappyChatRole.Assistant,
-                        text = stringProvider.get(R.string.chat_error_connection),
+                        text = stringProvider.get(
+                            // Phone online + the call failed = the server did not answer, not "no internet".
+                            if (com.tappyai.core.network.NetworkAvailability.isOnline()) R.string.network_error_server_unreachable
+                            else R.string.chat_error_connection,
+                        ),
                         isError = true,
                     )
                 }

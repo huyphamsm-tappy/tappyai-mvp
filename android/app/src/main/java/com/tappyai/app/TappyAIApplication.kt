@@ -11,6 +11,8 @@ class TappyAIApplication : Application() {
 
     override fun onCreate() {
         super.onCreate()
+        // So a failed call says "can't reach the server" (phone online) vs "no internet" (phone offline).
+        com.tappyai.core.network.NetworkAvailability.install(this)
         // Create the notification channels up front rather than on the first notification.
         // Android only lists channels that exist, so deferring it means "Tappy notification sound"
         // is missing from the system notification settings until a notification has already

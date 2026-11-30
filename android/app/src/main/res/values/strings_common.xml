@@ -1,4 +1,5 @@
 <resources>
+    <string name="network_error_server_unreachable">Can\'t reach the TappyAI server. Please try again later.</string>
     <string name="common_back">Back</string>
     <string name="common_next">Next</string>
     <string name="common_skip">Skip</string>

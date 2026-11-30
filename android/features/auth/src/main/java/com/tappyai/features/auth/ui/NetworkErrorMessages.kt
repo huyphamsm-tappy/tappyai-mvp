@@ -18,7 +18,8 @@ class NetworkErrorMessages @Inject constructor(
             else -> stringProvider.get(R.string.auth_error_generic_with_code, error.code)
         }
         NetworkError.NoConnectivity -> stringProvider.get(R.string.auth_error_no_connectivity)
-        NetworkError.Timeout -> stringProvider.get(R.string.auth_error_timeout)
+        NetworkError.ServerUnreachable -> stringProvider.get(R.string.auth_error_server_unreachable)
+        NetworkError.Timeout ->stringProvider.get(R.string.auth_error_timeout)
         is NetworkError.Serialization -> stringProvider.get(R.string.auth_error_generic)
         is NetworkError.Unknown -> stringProvider.get(R.string.auth_error_generic)
     }

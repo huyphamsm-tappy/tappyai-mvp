@@ -27,6 +27,7 @@
     <string name="auth_error_too_many_attempts">Too many attempts. Please wait a moment and try again.</string>
     <string name="auth_error_generic_with_code">Something went wrong (code %1$d). Please try again.</string>
     <string name="auth_error_no_connectivity">No internet connection. Check your network and try again.</string>
+    <string name="auth_error_server_unreachable">Can\'t reach the TappyAI server. Please try again later.</string>
     <string name="auth_error_timeout">The request took too long. Please try again.</string>
     <string name="auth_error_generic">Something went wrong. Please try again.</string>
 

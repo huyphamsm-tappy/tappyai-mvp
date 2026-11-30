@@ -70,7 +70,7 @@
     <string name="chat_action_send">Send</string>
 
     <string name="chat_error_generic">Something went wrong.</string>
-    <string name="chat_error_connection">Connection error. Please check your network and try again.</string>
+    <string name="chat_error_connection">No internet connection. Please check and try again.</string>
     <string name="chat_error_generic_with_code">Something went wrong (code %1$d)</string>
     <string name="chat_error_message_too_long">Message is too long. Please try again with shorter content.</string>
     <string name="chat_error_ai_service_down">The AI service is temporarily having issues. Please try again later.</string>
