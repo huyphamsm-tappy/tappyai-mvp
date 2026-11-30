@@ -104,16 +104,23 @@ class ExploreV3Test {
     }
 
     @Test
-    fun `the segment keeps the three real feeds in a floating pill, the selected one filled indigo`() {
+    // 2026-11-30 (owner UAT on the Samsung): Explore follows iOS — plain text tabs with a 30x2
+    // underline in the order Following / For You / Latest, and a sideways swipe (a HorizontalPager
+    // kept in step with the tab bar) changes the tab. The old glass-pill assertions were replaced,
+    // not weakened: the three real feeds, no fake categories and the same ViewModel switch remain.
+    fun `the tabs are the three real feeds in iOS order, underlined text, and a swipe pager changes the tab`() {
         val tabs = screens.substring(screens.indexOf("private fun FeedTabs("), screens.indexOf("fun FeedEmptyState("))
-        assertEquals(1, Regex("ReviewFeedType\\.ForYou\\)").findAll(tabs).count())
-        assertEquals(1, Regex("ReviewFeedType\\.Following\\)").findAll(tabs).count())
-        assertEquals(1, Regex("ReviewFeedType\\.Latest\\)").findAll(tabs).count())
+        assertTrue("order Following, For You, Latest like the iOS FeedTab.allCases",
+            tabs.contains("internal val FeedTabOrder = listOf(ReviewFeedType.Following, ReviewFeedType.ForYou, ReviewFeedType.Latest)"))
+        assertTrue(tabs.contains("R.string.reviews_tab_following") && tabs.contains("R.string.reviews_tab_for_you") && tabs.contains("R.string.reviews_tab_latest"))
         assertFalse("no Food/Travel/Life without a backend filter", tabs.contains("reviews_tab_food") || tabs.contains("reviews_tab_travel") || tabs.contains("reviews_tab_life"))
-        assertTrue("a glass pill container", tabs.contains(".background(ExploreV3.Glass)") && tabs.contains("RoundedCornerShape(50)"))
-        assertTrue("the selected segment is the indigo fill", tabs.contains("if (selected) ExploreV3.SegmentSelected else Color.Transparent"))
-        assertTrue("15sp, medium/semibold", tabs.contains("fontSize = 15.sp"))
+        assertTrue("selected tab: white text and a 30x2 underline, no pill", tabs.contains(".width(30.dp)") && tabs.contains(".height(2.dp)") && !tabs.contains("ExploreV3.Glass"))
         assertTrue("the same ViewModel switch as before", screens.contains("onSelect = viewModel::onFeedTypeChange,"))
+        val feed = screens.substring(screens.indexOf("internal fun ReviewsFeedScreen("), screens.indexOf("internal fun ProfileClipsScreen("))
+        assertTrue("a HorizontalPager over the three tabs", feed.contains("HorizontalPager(") && feed.contains("pageCount = { FeedTabOrder.size }"))
+        assertTrue("a settled swipe selects the tab, a tab change scrolls the pager",
+            feed.contains("snapshotFlow { tabPagerState.settledPage }") && feed.contains("viewModel.onFeedTypeChange(FeedTabOrder[page])") && feed.contains("tabPagerState.animateScrollToPage(target)"))
+        assertTrue("clips still page vertically inside the selected tab", feed.contains("ReviewClipPager("))
     }
 
     // ── the card ──────────────────────────────────────────────────────────

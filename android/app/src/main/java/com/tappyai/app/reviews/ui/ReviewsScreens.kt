@@ -34,7 +34,9 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -131,6 +133,24 @@ internal fun ReviewsFeedScreen(
     }
     val pagerState = rememberPagerState(pageCount = { reviews.size })
 
+    // The tab pager (iOS parity: a sideways swipe changes the tab, Following / For You / Latest).
+    // It is the swipe surface and stays in step with the tab bar: a swipe that settles on a page
+    // selects that tab; a tab tap, the empty state's "See For You" or the Inbox hand-off scrolls
+    // the pager to the tab. Only the selected tab's page draws the clips (one list in the ViewModel).
+    val tabPagerState = rememberPagerState(
+        initialPage = FeedTabOrder.indexOf(uiState.feedType).coerceAtLeast(0),
+        pageCount = { FeedTabOrder.size },
+    )
+    LaunchedEffect(tabPagerState) {
+        snapshotFlow { tabPagerState.settledPage }.collect { page -> viewModel.onFeedTypeChange(FeedTabOrder[page]) }
+    }
+    LaunchedEffect(uiState.feedType) {
+        val target = FeedTabOrder.indexOf(uiState.feedType)
+        if (target >= 0 && tabPagerState.currentPage != target) tabPagerState.animateScrollToPage(target)
+        // A new tab starts on its first clip (iOS: activeIndex = 0 on a tab switch).
+        if (pagerState.currentPage != 0 && reviews.isEmpty()) pagerState.scrollToPage(0)
+    }
+
     LaunchedEffect(requestedFeedType) {
         requestedFeedType?.let { viewModel.onFeedTypeChange(it) }
     }
@@ -144,41 +164,51 @@ internal fun ReviewsFeedScreen(
             .fillMaxSize()
             .background(ExploreV3.Background),
     ) {
-        when {
-            uiState.isInitialLoading && reviews.isEmpty() -> {
-                TappyLoadingIndicator(modifier = Modifier.align(Alignment.Center))
+        HorizontalPager(
+            state = tabPagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 0,
+        ) { tabPage ->
+          Box(modifier = Modifier.fillMaxSize()) {
+            // The neighbour pages are the black canvas while a swipe is in flight; the selected
+            // tab's page holds its list, loading, error or empty state.
+            if (FeedTabOrder[tabPage] == uiState.feedType) when {
+                uiState.isInitialLoading && reviews.isEmpty() -> {
+                    TappyLoadingIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+                uiState.error != null && reviews.isEmpty() -> {
+                    TappyErrorState(
+                        title = stringResource(R.string.reviews_feed_error_title),
+                        message = uiState.error,
+                        retryText = stringResource(R.string.common_try_again),
+                        onRetry = { viewModel.refresh() },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                reviews.isEmpty() -> {
+                    FeedEmptyState(
+                        feedType = uiState.feedType,
+                        onSeeForYou = { viewModel.onFeedTypeChange(ReviewFeedType.ForYou) },
+                        onCompose = onCompose,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                else -> {
+                    // The pager, card, audio default, comment sheet and analytics — shared with the
+                    // profile clip pager (ReviewClipPager.kt); moved there unchanged.
+                    ReviewClipPager(
+                        reviews = reviews,
+                        pagerState = pagerState,
+                        currentUserId = uiState.currentUserId,
+                        viewModel = viewModel,
+                        onAuthorClick = onAuthorClick,
+                        onAskTappy = onAskTappy,
+                        bottomClearance = ExploreV3.DockClearance,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
-            uiState.error != null && reviews.isEmpty() -> {
-                TappyErrorState(
-                    title = stringResource(R.string.reviews_feed_error_title),
-                    message = uiState.error,
-                    retryText = stringResource(R.string.common_try_again),
-                    onRetry = { viewModel.refresh() },
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
-            reviews.isEmpty() -> {
-                FeedEmptyState(
-                    feedType = uiState.feedType,
-                    onSeeForYou = { viewModel.onFeedTypeChange(ReviewFeedType.ForYou) },
-                    onCompose = onCompose,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
-            else -> {
-                // The pager, card, audio default, comment sheet and analytics — shared with the
-                // profile clip pager (ReviewClipPager.kt); moved there unchanged.
-                ReviewClipPager(
-                    reviews = reviews,
-                    pagerState = pagerState,
-                    currentUserId = uiState.currentUserId,
-                    viewModel = viewModel,
-                    onAuthorClick = onAuthorClick,
-                    onAskTappy = onAskTappy,
-                    bottomClearance = ExploreV3.DockClearance,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+          }
         }
         // The floating chrome, drawn last so it sits over the clip.
         Column(
@@ -302,55 +332,60 @@ private fun FeedTabs(
     onSelect: (ReviewFeedType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // iOS parity: plain text tabs in the order Following / For You / Latest, the selected one
+    // white with a 30x2 underline, the others muted; the pager below moves with a sideways swipe.
     Row(
-        modifier = modifier
-            .padding(top = 6.dp)
-            .clip(RoundedCornerShape(50))
-            .background(ExploreV3.Glass)
-            .border(1.dp, ExploreV3.GlassBorder, RoundedCornerShape(50))
-            .padding(4.dp),
+        modifier = modifier.padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(20.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FeedTab(
-            label = stringResource(R.string.reviews_tab_for_you),
-            selected = selected == ReviewFeedType.ForYou,
-            onClick = { onSelect(ReviewFeedType.ForYou) },
-        )
-        FeedTab(
-            label = stringResource(R.string.reviews_tab_following),
-            selected = selected == ReviewFeedType.Following,
-            onClick = { onSelect(ReviewFeedType.Following) },
-        )
-        FeedTab(
-            label = stringResource(R.string.reviews_tab_latest),
-            selected = selected == ReviewFeedType.Latest,
-            onClick = { onSelect(ReviewFeedType.Latest) },
-        )
+        FeedTabOrder.forEach { type ->
+            FeedTab(
+                label = stringResource(
+                    when (type) {
+                        ReviewFeedType.Following -> R.string.reviews_tab_following
+                        ReviewFeedType.ForYou -> R.string.reviews_tab_for_you
+                        ReviewFeedType.Latest -> R.string.reviews_tab_latest
+                    },
+                ),
+                selected = selected == type,
+                onClick = { onSelect(type) },
+            )
+        }
     }
 }
 
+/** Left-to-right order of the Explore tabs — the iOS `FeedTab.allCases`; the tab pager's pages. */
+internal val FeedTabOrder = listOf(ReviewFeedType.Following, ReviewFeedType.ForYou, ReviewFeedType.Latest)
+
 @Composable
 private fun FeedTab(label: String, selected: Boolean, onClick: () -> Unit) {
-    // The selection slides between segments as a colour change, nothing more — the reference is restrained.
-    val fill by animateColorAsState(if (selected) ExploreV3.SegmentSelected else Color.Transparent, label = "segment-fill")
-    Box(
+    val color by animateColorAsState(if (selected) ExploreV3.OnSurface else ExploreV3.OnVideoMuted, label = "tab-color")
+    Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(fill)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = label,
-            color = if (selected) ExploreV3.OnSurface else ExploreV3.OnVideoMuted,
-            fontSize = 15.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = color,
+            fontSize = 16.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
+            style = LocalTextStyle.current.copy(shadow = Shadow(color = Color(0x99000000), offset = Offset(0f, 1f), blurRadius = 6f)),
+        )
+        Box(
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .width(30.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(if (selected) ExploreV3.OnSurface else Color.Transparent),
         )
     }
 }
