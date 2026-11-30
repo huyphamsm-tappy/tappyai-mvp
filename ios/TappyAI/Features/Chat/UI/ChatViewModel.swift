@@ -285,13 +285,7 @@ final class ChatViewModel: AppObservableObject {
         wireReadAloudLanguage()
 
         if let saved = savedMessages {
-            self.messages = saved.enumerated().map { idx, m in
-                ChatMessage(
-                    id: String(idx),
-                    role: MessageRole(rawValue: m.role) ?? .user,
-                    content: m.content
-                )
-            }
+            self.messages = saved.enumerated().map { idx, m in m.chatMessage(id: String(idx)) }
         }
 
         voice.onTranscript = { [weak self] text in
@@ -438,13 +432,7 @@ final class ChatViewModel: AppObservableObject {
         isLoadingConversation = true
         do {
             let conversation = try await service.loadConversation(id: id)
-            let history = conversation.messages.enumerated().map { idx, m in
-                ChatMessage(
-                    id: String(idx),
-                    role: MessageRole(rawValue: m.role) ?? .user,
-                    content: m.content
-                )
-            }
+            let history = conversation.messages.enumerated().map { idx, m in m.chatMessage(id: String(idx)) }
             // The stored history goes IN FRONT of whatever is already on screen: a question sent while it
             // was loading must not be overwritten when it arrives.
             messages = history + messages
@@ -757,7 +745,7 @@ final class ChatViewModel: AppObservableObject {
                 self.startStreaming()
             } else if let last = self.messages.last, last.isUser {
                 self.inputText = last.content
-                self.stagedAttachments = last.attachments
+                self.stagedAttachments = last.attachments.filter { !$0.data.isEmpty }
                 self.messages.removeLast()
             }
         }
@@ -1152,9 +1140,13 @@ final class ChatViewModel: AppObservableObject {
     /// is still streaming is not part of it.
     private func persistConversation() async {
         guard session.state.isAuthenticated else { return }
+        // The pictures of the questions go to the server first (once each); a failed upload leaves the picture without a path and the save
+        // carries the text as before: the next save tries again.
+        await uploadPendingPictures()
         let stored = messages.filter { $0.status != .streaming }
         guard !stored.isEmpty else { return }
-        // Text only: a photo or PDF is not saved (a question that was only a file is saved as the note naming it).
+        // A picture is saved as a REFERENCE to the copy the server holds; a PDF or other document is not saved (a question that was only a
+        // file is saved as the note naming it).
         let payloads = MessagePayload.saved(from: stored)
         let title = payloads.first(where: { $0.role == MessageRole.user.rawValue })?.content.prefix(50).description ?? "Chat"
 
@@ -1172,6 +1164,21 @@ final class ChatViewModel: AppObservableObject {
             if let id = conversationId { sessionIdStore.put(id, chatSessionId) }
         } catch {
             log.error("persist failed: \(error.diagnosticTag)")
+        }
+    }
+
+    /// Uploads every picture of the person's questions that the server does not hold yet (`POST /api/chat-media`, at most 4 per question, one by
+    /// one: the server allows 20 uploads a minute) and remembers each one's path on its message.
+    private func uploadPendingPictures() async {
+        for message in messages where message.role == .user {
+            let pending = message.attachments.filter { $0.kind == .image && $0.remotePath == nil && !$0.data.isEmpty && $0.mime != "image/gif" }
+            let held = message.attachments.filter { $0.remotePath != nil }.count
+            for attachment in pending.prefix(max(0, 4 - held)) {
+                guard let path = await service.uploadChatPicture(attachment),
+                      let m = messages.firstIndex(where: { $0.id == message.id }),
+                      let a = messages[m].attachments.firstIndex(where: { $0.id == attachment.id }) else { continue }
+                messages[m].attachments[a].remotePath = path
+            }
         }
     }
 

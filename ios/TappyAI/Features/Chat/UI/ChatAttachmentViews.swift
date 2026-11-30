@@ -12,7 +12,9 @@ struct AttachmentPhotoView: View {
 
     var body: some View {
         Group {
-            if let image {
+            if attachment.data.isEmpty {
+                remotePicture
+            } else if let image {
                 if let side {
                     Image(uiImage: image)
                         .resizable()
@@ -36,6 +38,40 @@ struct AttachmentPhotoView: View {
         .task(id: attachment.id) { image = UIImage(data: attachment.data) }
         .accessibilityLabel(Text("chat.attach.imageA11y"))
         .accessibilityAddTraits(.isImage)
+    }
+
+    /// A picture of a reopened conversation: it has no bytes here, only the server's signed link (new at every read). One the server no longer
+    /// has shows a quiet note, never an empty hole.
+    @ViewBuilder
+    private var remotePicture: some View {
+        if let url = attachment.remoteURL, !attachment.isGone {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let loaded):
+                    if let side {
+                        loaded.resizable().scaledToFill().frame(width: side, height: side).clipped()
+                    } else {
+                        loaded.resizable().scaledToFit().frame(maxWidth: maxWidth, maxHeight: maxHeight)
+                    }
+                case .failure:
+                    gonePlaceholder
+                default:
+                    Rectangle().fill(TappyColor.surface).frame(width: side ?? 120, height: side ?? 120).overlay(ProgressView())
+                }
+            }
+        } else {
+            gonePlaceholder
+        }
+    }
+
+    private var gonePlaceholder: some View {
+        VStack(spacing: 4) {
+            Image(systemName: "photo").font(.system(size: 18))
+            Text("chat.attach.gone").font(.system(size: 11)).multilineTextAlignment(.center)
+        }
+        .foregroundStyle(TappyColor.textSecondary)
+        .frame(width: side ?? 120, height: side ?? 120)
+        .background(TappyColor.surface)
     }
 }
 

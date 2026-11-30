@@ -519,6 +519,29 @@ struct Conversation: Decodable, Sendable, Identifiable {
     struct ConversationMessage: Decodable, Sendable {
         let role: String
         let content: String
+        /// The pictures of a question, with their signed links. Empty for every older message and for every reply.
+        var attachments: [StoredAttachment] = []
+    }
+}
+
+extension Conversation.ConversationMessage {
+    enum CodingKeys: String, CodingKey { case role, content, attachments }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        role = try c.decode(String.self, forKey: .role)
+        content = try c.decode(String.self, forKey: .content)
+        attachments = c.lossyArray(StoredAttachment.self, forKey: .attachments)
+    }
+
+    /// The message as the chat draws it: text, and its pictures (bytes absent, drawn from the signed link; a picture without a link is gone).
+    func chatMessage(id: String) -> ChatMessage {
+        let pictures = attachments.map { stored in
+            ChatAttachment(kind: .image, name: stored.name ?? "photo.jpg", mime: stored.contentType ?? "image/jpeg", data: Data(),
+                           remotePath: stored.path, remoteURL: stored.url.flatMap { URL(string: $0) }, isGone: stored.url == nil)
+        }
+        let shown = !pictures.isEmpty && MessagePayload.isAttachmentNote(content) ? "" : content
+        return ChatMessage(id: id, role: MessageRole(rawValue: role) ?? .user, content: shown, attachments: pictures)
     }
 }
 
@@ -592,8 +615,40 @@ struct MessagePayload: Encodable, Sendable {
     /// What the question carries beside its text. Only the chat request sends it (`ChatService.wireMessages`, as
     /// `experimental_attachments`); it is not a coding key, so a saved conversation holds the text alone.
     var attachments: [ChatAttachment] = []
+    /// The pictures of this question the server holds (`attachments: [{path, contentType, name}]` in `PUT /api/conversations`): REFERENCES from
+    /// `POST /api/chat-media`, never bytes or links. Omitted when there are none.
+    var refs: [StoredAttachmentRef] = []
 
-    private enum CodingKeys: String, CodingKey { case role, content }
+    private enum CodingKeys: String, CodingKey { case role, content, attachments }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(role, forKey: .role)
+        try c.encode(content, forKey: .content)
+        if !refs.isEmpty { try c.encode(Array(refs.prefix(4)), forKey: .attachments) }
+    }
+}
+
+/// A picture the server keeps for a saved question (the web release fd146e1): its place in the person's own folder, not its bytes.
+struct StoredAttachmentRef: Encodable, Sendable, Equatable {
+    let path: String
+    let contentType: String
+    let name: String
+}
+
+/// `POST /api/chat-media` answer: `{media: {path, type, contentType, width, height}}`. Only the path is used.
+struct ChatMediaResponse: Decodable, Sendable {
+    struct Media: Decodable, Sendable { let path: String }
+    let media: Media
+}
+
+/// A picture of a saved question as `GET /api/conversations` returns it: the path, and a signed link (6 hours, new at every read) when the
+/// picture still exists.
+struct StoredAttachment: Decodable, Sendable {
+    let path: String
+    let contentType: String?
+    let name: String?
+    let url: String?
 }
 
 // MARK: - Tool hint mapping (matches Web TOOL_HINTS)

@@ -86,6 +86,26 @@ final class ChatService: Sendable {
         _ = try await api.send(endpoint)
     }
 
+    /// `POST /api/chat-media` (multipart, field `file`; JPEG / PNG / WebP up to 5 MB, the server checks the real type and strips EXIF): the picture's
+    /// place in the person's own folder, or nil when the upload fails (the conversation is then saved as text and tried again at the next save).
+    func uploadChatPicture(_ attachment: ChatAttachment) async -> String? {
+        let boundary = "tappy-\(UUID().uuidString)"
+        var body = Data()
+        func add(_ text: String) { body.append(Data(text.utf8)) }
+        add("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"photo.jpg\"\r\nContent-Type: \(attachment.mime)\r\n\r\n")
+        body.append(attachment.data)
+        add("\r\n--\(boundary)--\r\n")
+        let endpoint = Endpoint(path: "/api/chat-media", method: .post, body: body, requiresAuth: true,
+                                contentType: "multipart/form-data; boundary=\(boundary)")
+        do {
+            let response = try await api.send(endpoint, as: ChatMediaResponse.self)
+            return response.media.path
+        } catch {
+            AppLogger.chat.error("chat picture upload failed: \(error.diagnosticTag)")
+            return nil
+        }
+    }
+
     func deleteConversation(id: String) async throws {
         let endpoint = Endpoint(
             path: "/api/conversations",

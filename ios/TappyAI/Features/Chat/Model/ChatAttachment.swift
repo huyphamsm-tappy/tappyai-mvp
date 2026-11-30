@@ -100,9 +100,20 @@ struct ChatAttachment: Equatable, Sendable, Identifiable {
     /// The type the data URL declares: a document's type or one of the four picture types.
     let mime: String
     let data: Data
+    /// Where the server keeps this picture once it was uploaded for the saved conversation (`POST /api/chat-media` → `media.path`). Nil until then.
+    /// A picture that came back with a reopened conversation has a path and NO bytes.
+    var remotePath: String?
+    /// The signed link the server gave for a picture of a reopened conversation (valid about 6 hours, new at every read). Never saved.
+    var remoteURL: URL?
+    /// A picture the server no longer has (a reopened conversation whose picture is gone): drawn as a quiet placeholder.
+    var isGone: Bool = false
 
-    init(id: String = UUID().uuidString, kind: ChatAttachmentKind, name: String, mime: String, data: Data) {
+    init(id: String = UUID().uuidString, kind: ChatAttachmentKind, name: String, mime: String, data: Data,
+         remotePath: String? = nil, remoteURL: URL? = nil, isGone: Bool = false) {
         self.id = id
+        self.remotePath = remotePath
+        self.remoteURL = remoteURL
+        self.isGone = isGone
         self.kind = kind
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         // The server's own fallback for a nameless document (clientInput.ts); a nameless picture is just a photo.
@@ -129,6 +140,7 @@ struct ChatAttachment: Equatable, Sendable, Identifiable {
     /// Compared without the bytes: a message list diffed on every streamed character must not compare megabytes.
     static func == (lhs: ChatAttachment, rhs: ChatAttachment) -> Bool {
         lhs.id == rhs.id && lhs.kind == rhs.kind && lhs.name == rhs.name && lhs.mime == rhs.mime && lhs.data.count == rhs.data.count
+            && lhs.remotePath == rhs.remotePath && lhs.remoteURL == rhs.remoteURL && lhs.isGone == rhs.isGone
     }
 }
 
@@ -147,12 +159,24 @@ extension MessagePayload {
     /// What a saved conversation holds: the text alone. A question that was only files is saved as the note naming them, so it is not an empty message.
     static func saved(from messages: [ChatMessage]) -> [MessagePayload] {
         messages.map { message in
+            // The pictures the server already holds (uploaded for this save, or brought back by a reopened conversation) go as REFERENCES: the
+            // server keeps only the ones it is sent again, so every save repeats them for the old messages too.
+            let refs = message.attachments.compactMap { attachment -> StoredAttachmentRef? in
+                guard attachment.kind == .image, let path = attachment.remotePath else { return nil }
+                return StoredAttachmentRef(path: path, contentType: attachment.mime, name: attachment.name)
+            }
             guard !message.attachments.isEmpty,
                   message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                return MessagePayload(role: message.role.rawValue, content: message.content)
+                return MessagePayload(role: message.role.rawValue, content: message.content, refs: refs)
             }
-            return MessagePayload(role: message.role.rawValue, content: attachmentNote(message.attachments))
+            return MessagePayload(role: message.role.rawValue, content: attachmentNote(message.attachments), refs: refs)
         }
+    }
+
+    /// A saved question that was only files reads back as the note naming them; with its pictures on screen the note is redundant.
+    static func isAttachmentNote(_ text: String) -> Bool {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return t.hasPrefix("[Attached with this message:") && t.hasSuffix("]")
     }
 
     /// The history one request sends. The latest question carries its files; an earlier one is NOT sent again (it would resend
@@ -163,7 +187,8 @@ extension MessagePayload {
             guard !message.attachments.isEmpty else {
                 return MessagePayload(role: message.role.rawValue, content: message.content)
             }
-            if index == lastUser {
+            // A picture of a reopened conversation has no bytes on the phone: it goes as its note, never as an empty data URL.
+            if index == lastUser, message.attachments.allSatisfy({ !$0.data.isEmpty }) {
                 return MessagePayload(role: message.role.rawValue, content: message.content, attachments: message.attachments)
             }
             let note = attachmentNote(message.attachments)
