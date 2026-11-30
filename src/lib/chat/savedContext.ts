@@ -20,19 +20,22 @@ import { readExploreClipContext, type ExploreClipRef } from '@/lib/ai/security/c
 // with the same validator the request body goes through (`readExploreClipContext`): the kind
 // must be `explore_clip` and the id must be a UUID, or there is no context at all.
 
-export type SavedMessage = { role: string; content: string; context?: ExploreClipRef }
+export type SavedAttachmentRef = { path: string; contentType: string; name?: string; width?: number; height?: number }
+export type SavedMessage = { role: string; content: string; context?: ExploreClipRef; attachments?: SavedAttachmentRef[] }
 
 /**
  * The messages to persist: the same list, with the clip reference on the first entry when
  * this thread has one. Pure — returns new objects, never mutates the input.
  */
-export function attachSavedContext<M extends { role: string; content: string }>(
+export function attachSavedContext<M extends { role: string; content: string; attachments?: SavedAttachmentRef[] }>(
   messages: readonly M[],
   context: ExploreClipRef | undefined,
-): Array<{ role: string; content: string; context?: ExploreClipRef }> {
+): Array<{ role: string; content: string; attachments?: SavedAttachmentRef[]; context?: ExploreClipRef }> {
   return messages.map((m, i) => ({
     role: m.role,
     content: m.content,
+    // the pictures the person sent travel as REFERENCES (lib/chat/savedAttachments.ts), never as data
+    ...(m.attachments?.length ? { attachments: m.attachments } : {}),
     ...(i === 0 && context ? { context } : {}),
   }))
 }

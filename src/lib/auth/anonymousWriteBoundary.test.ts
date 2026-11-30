@@ -77,6 +77,7 @@ const EXEMPT: Record<string, string> = {
   // ── The product deliberately offers these to a visitor (see socialWriteAccess.ts). ──
   'chat': 'the anonymous tier IS chat — capped at ANON_LIFETIME_LIMIT per identity (five, once), server-side, from the shared AI question pool',
   'conversations': "the visitor's own chat history; claimed into the account on sign-in",
+  'chat-media': "the pictures of the visitor's own chat history (same owner as 'conversations'): private bucket, own folder ai/<user>/, 5 MB, 20 per minute; never shown to another user",
   'memory': "the visitor's own chat memory; private, never shown to another user",
   'preferences': "the visitor's own preferences; private",
   'preferences/profile': "the visitor's own preference profile; private",

@@ -6,6 +6,7 @@ import { processAccountDeletionJobs } from '@/lib/account/deletionJobs'
 import { isAuthorizedCronRequest } from '@/lib/security/cronAuth'
 import { accountDeletionSchemaReady } from '@/lib/account/deletionReady'
 import { createChatMediaDeleter } from '@/lib/messaging/mediaDeletion'
+import { removeAllAiMediaForUser } from '@/lib/chat/aiMedia'
 import { getVideoSourceProvider } from '@/lib/media/video/sourceStorage'
 import { createVideoSourceDeleter } from '@/lib/media/video/sourceDeletion'
 import { getVideoDeliveryProvider } from '@/lib/media/video/deliveryStorage'
@@ -45,7 +46,8 @@ export async function GET(req: Request) {
       db,
       media: { listObjects: media.listObjects.bind(media), deleteObject: media.deleteObject.bind(media) },
       // the user's pictures in the private chat-media bucket (Supabase Storage), which the public-bucket listing cannot see
-      chatMedia: createChatMediaDeleter(db),
+      // + the pictures of the person's chats WITH TAPPY ("ai/<user>/..." in the same bucket, lib/chat/aiMedia.ts); either failing throws and keeps the job pending
+      chatMedia: { deleteForUser: async (userId: string) => (await createChatMediaDeleter(db).deleteForUser(userId)) + (await removeAllAiMediaForUser(userId, db)) },
       // the original videos in the PRIVATE source bucket (Explore video); 0 when that bucket is not configured, which is the case until the feature is switched on
       videoSource: createVideoSourceDeleter(getVideoSourceProvider(process.env, req)?.provider ?? null),
       // the approved HLS copies in the DELIVERY bucket (Explore video) and their CDN cache; 0 when that bucket is not configured, the case until the feature is switched on

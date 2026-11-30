@@ -3,6 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import type { Metadata } from 'next'
 import { buildPrivateMetadata } from '@/lib/share/openGraph'
 import ChatConversation from './ChatConversation'
+import { attachSignedUrlsToRows } from '@/lib/chat/aiMedia'
 
 // A conversation is private. Its metadata is therefore built from the brand
 // alone — `buildPrivateMetadata` accepts no content argument, so there is no
@@ -24,5 +25,7 @@ export default async function ConversationPage({ params }: { params: { id: strin
   if (!user) redirect(`/login?returnTo=/chat/${params.id}`)
   const { data: conversation } = await supabase.from('conversations').select('*').eq('id', params.id).eq('user_id', user.id).single()
   if (!conversation) notFound()
-  return <ChatConversation conversation={conversation} />
+  // the pictures the person sent are kept as references; fresh short-lived links are made on every load (lib/chat/aiMedia.ts)
+  const [withLinks] = await attachSignedUrlsToRows([conversation])
+  return <ChatConversation conversation={withLinks} />
 }
