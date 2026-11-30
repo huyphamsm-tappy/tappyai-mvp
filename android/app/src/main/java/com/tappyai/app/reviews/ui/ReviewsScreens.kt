@@ -105,10 +105,6 @@ private val ScreenIconColor = Color(0xFFFFFFFF)
 internal fun ReviewsFeedScreen(
     onAuthorClick: (String) -> Unit,
     onCompose: () -> Unit,
-    onNotifications: () -> Unit,
-    onSearch: () -> Unit,
-    /** Opens the signed-in user's own profile (`ReviewsRoute.SelfProfile`). */
-    onProfile: () -> Unit = {},
     onBack: (() -> Unit)? = null,
     /** Set when another screen asks the feed to switch tab — web parity: the Inbox digest banner
      *  hands off to the Following feed. Applied once, then cleared by the nav host. */
@@ -119,15 +115,13 @@ internal fun ReviewsFeedScreen(
      */
     onAskTappy: ((Review) -> Unit)? = null,
     viewModel: ReviewsFeedViewModel = hiltViewModel(),
-    inboxBadge: InboxBadgeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val reviews = uiState.reviews
-    // The bell's unread count, re-read whenever the feed comes back to the front — and the rail's
-    // follow badges are reconciled with the server's Following list, because this ViewModel
-    // outlives the screen and a follow made elsewhere would otherwise leave "+" / ✓ contradicting it.
+    // The rail's follow badges are reconciled with the server's Following list whenever the feed comes back to the front,
+    // because this ViewModel outlives the screen and a follow made elsewhere would otherwise leave "+" / ✓ contradicting it.
+    // (The bell is not on this header any more - the shell's bar owns it on the other tabs.)
     LifecycleResumeEffect(Unit) {
-        inboxBadge.refresh()
         viewModel.syncFollowState()
         onPauseOrDispose { }
     }
@@ -220,15 +214,8 @@ internal fun ReviewsFeedScreen(
             FeedTopBar(
                 onBack = onBack,
                 onCompose = onCompose,
-                onSearch = onSearch,
-                onNotifications = onNotifications,
-                unreadCount = inboxBadge.unreadCount,
-                onProfile = onProfile,
-            )
-            FeedTabs(
                 selected = uiState.feedType,
                 onSelect = viewModel::onFeedTypeChange,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
             )
         }
     }
@@ -440,63 +427,34 @@ private fun FeedEmptyState(
 private fun FeedTopBar(
     onBack: (() -> Unit)?,
     onCompose: () -> Unit,
-    onSearch: () -> Unit,
-    onNotifications: () -> Unit,
-    onProfile: () -> Unit,
+    selected: ReviewFeedType,
+    onSelect: (ReviewFeedType) -> Unit,
     modifier: Modifier = Modifier,
-    /** The Inbox's unread count for the bell's badge (web `V3Shell` bell); 0 draws nothing. */
-    unreadCount: Int = 0,
 ) {
-    Row(
+    // iOS `ReviewsFeedView` (feedTabs + createButton): ONE row - the three text tabs centred, the 38dp "+" at the end,
+    // level with them. No logo, no search, no bell, no profile button (owner 30/11).
+    Box(
         modifier = modifier
             .fillMaxWidth()
-            .padding(start = TappySpacing.xl, end = TappySpacing.xl, top = 24.dp, bottom = TappySpacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = TappySpacing.lg, end = TappySpacing.lg, top = 8.dp),
     ) {
         if (onBack != null) {
-            IconButton(onClick = onBack) {
+            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
                 Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = ScreenIconColor)
             }
         }
-        Column {
-            // The approved brand lockup: "Tappy" white + "AI" brand blue, with a little depth, and
-            // the official mascot (the "searching" pose from the owner's pose library,
-            // public/tappy/searching.png → drawable tappy_searching) beside it as one element.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BrandWordmark3D()
-                Image(
-                    painter = painterResource(R.drawable.tappy_searching),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier
-                        .padding(start = 4.dp)
-                        .size(40.dp),
-                )
-            }
-            Text(
-                text = stringResource(R.string.reviews_feed_tagline),
-                color = ExploreV3.OnVideoMuted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-        Spacer(modifier = Modifier.weight(1f))
-        // Create Post — the header's own "+", separate from the rail avatar's follow badge.
-        ExploreHeaderAction(onClick = onCompose, contentDescription = stringResource(R.string.reviews_tab_compose)) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = ExploreV3.OnSurface, modifier = Modifier.size(22.dp))
-        }
-        ExploreHeaderAction(onClick = onSearch, contentDescription = stringResource(R.string.reviews_search_label)) {
-            Icon(Icons.Filled.Search, contentDescription = null, tint = ExploreV3.OnSurface, modifier = Modifier.size(22.dp))
-        }
-        ExploreHeaderAction(onClick = onNotifications, contentDescription = stringResource(R.string.reviews_notifications_label)) {
-            Box {
-                Icon(Icons.Filled.NotificationsNone, contentDescription = null, tint = ExploreV3.OnSurface, modifier = Modifier.size(22.dp))
-                UnreadBadge(count = unreadCount)
-            }
-        }
-        ExploreHeaderAction(onClick = onProfile, contentDescription = stringResource(R.string.reviews_self_profile_open)) {
-            Icon(Icons.Filled.PersonOutline, contentDescription = null, tint = ExploreV3.OnSurface, modifier = Modifier.size(22.dp))
+        FeedTabs(selected = selected, onSelect = onSelect, modifier = Modifier.align(Alignment.Center))
+        // Create Post - opens the composer, as before.
+        Box(
+            modifier = Modifier
+                .align(Alignment.CenterEnd)
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(ExploreV3.Purple)
+                .clickable(onClickLabel = stringResource(R.string.reviews_tab_compose), onClick = onCompose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
     }
 }

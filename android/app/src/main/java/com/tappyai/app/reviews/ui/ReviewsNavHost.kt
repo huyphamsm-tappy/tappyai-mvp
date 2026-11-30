@@ -77,10 +77,6 @@ fun ReviewsNavHost(
                     navController.navigate(ReviewsRoute.AuthorProfile(userId = userId))
                 },
                 onCompose = { navController.navigate(ReviewsRoute.Composer) },
-                onNotifications = { navController.navigate(ReviewsRoute.Notifications) },
-                onSearch = { navController.navigate(ReviewsRoute.Search) },
-                // Explore → My Profile (V3): the feed header's person button.
-                onProfile = { navController.navigate(ReviewsRoute.SelfProfile) },
                 onBack = onBack,
                 requestedFeedType = requested?.let { ReviewFeedType.Following },
                 onAskTappy = askTappy,

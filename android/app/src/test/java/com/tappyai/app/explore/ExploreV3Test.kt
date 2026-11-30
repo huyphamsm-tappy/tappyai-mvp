@@ -67,7 +67,8 @@ class ExploreV3Test {
         val pager = feed.indexOf("ReviewClipPager(")
         val header = feed.indexOf("FeedTopBar(")
         val tabs = feed.indexOf("FeedTabs(")
-        assertTrue("the pager first, the chrome drawn after it (over it)", pager in 1 until header && header < tabs)
+        // 2026-11-30: the tabs are drawn INSIDE the header row now (FeedTopBar composes FeedTabs), so the screen calls FeedTopBar only.
+        assertTrue("the pager first, the chrome drawn after it (over it)", pager in 1 until header && tabs < 0)
         assertTrue("the chrome floats at the top, below the status bar", feed.contains(".align(Alignment.TopCenter)") && feed.contains(".statusBarsPadding()"))
         assertTrue("the feed keeps the dock's height free under each card", feed.contains("bottomClearance = ExploreV3.DockClearance,"))
         assertFalse("no opaque header band above the clip", feed.contains(".weight(1f)"))
@@ -77,30 +78,23 @@ class ExploreV3Test {
     }
 
     @Test
-    fun `the header is the TappyAI brand lockup - white Tappy, blue AI, the official mascot - plus the tagline and glass search, bell and profile circles`() {
-        val bar = screens.substring(screens.indexOf("private fun FeedTopBar("), screens.indexOf("private fun ExploreHeaderAction("))
-        val mark = screens.substring(screens.indexOf("private fun BrandWordmark3D("), screens.indexOf("private val WordmarkTappySideNear"))
-        assertTrue("the header composes the dimensional wordmark", bar.contains("BrandWordmark3D()"))
-        assertTrue("the brand's own two words, Tappy white and AI brand blue on the top face",
-            mark.contains("withStyle(SpanStyle(brush = Brush.verticalGradient(listOf(Color.White, WordmarkTappyFaceBase)))) { append(tappy) }") && mark.contains("withStyle(SpanStyle(brush = Brush.verticalGradient(listOf(WordmarkAiFaceTop, WordmarkAiFaceBase)))) { append(ai) }")
-                && mark.contains("stringResource(R.string.home_v3_brand_tappy)") && mark.contains("stringResource(R.string.home_v3_brand_ai)"))
-        assertTrue("a layered extrusion behind the face, not a single drop shadow", mark.contains("for (i in layers downTo 1)") && mark.contains("modifier = Modifier.offset(x = (i * 0.45f).dp, y = (i * 0.85f).dp)") && mark.contains("val layers = 7") && mark.contains("lerp(WordmarkTappySideNear, WordmarkTappySideFar, t)"))
-        assertTrue("the official mascot (owner's pose library, searching pose) beside it, small, part of the lockup", bar.contains("painterResource(R.drawable.tappy_searching)") && bar.contains(".size(40.dp)"))
+    // 2026-11-30 (owner, iOS ReviewsFeedView): the Explore header is ONLY the three text tabs and the "+" at the end of the same row.
+    // The brand lockup, tagline, search, bell and profile circles are GONE from it (search moved to Tôi > Tìm người dùng, the bell and
+    // the person to the shared bar of the other tabs). The old assertions about those parts were replaced by their absence, not dropped.
+    fun `the header is the three tabs and a plus - no logo, no tagline, no search, no bell, no profile`() {
+        val bar = screens.substring(screens.indexOf("private fun FeedTopBar("), screens.indexOf("private fun BrandWordmark3D("))
+        assertTrue("tabs centred, + at the end of the same row", bar.contains("FeedTabs(selected = selected, onSelect = onSelect, modifier = Modifier.align(Alignment.Center))") && bar.contains(".align(Alignment.CenterEnd)"))
+        assertTrue("38dp round + opening the composer", bar.contains(".size(38.dp)") && bar.contains("onClick = onCompose") && bar.contains("Icons.Filled.Add") && bar.contains("stringResource(R.string.reviews_tab_compose)"))
+        for (gone in listOf("BrandWordmark3D()", "tappy_searching", "reviews_feed_tagline", "onSearch", "Icons.Filled.Search", "onNotifications", "NotificationsNone", "UnreadBadge", "onProfile", "PersonOutline", "painterResource")) {
+            assertFalse("the Explore header has no $gone", bar.contains(gone))
+        }
+        val feed = screens.substring(screens.indexOf("internal fun ReviewsFeedScreen("), screens.indexOf("internal fun ProfileClipsScreen("))
+        assertFalse("the feed screen takes no search / bell / profile callbacks", feed.contains("onSearch") || feed.contains("onNotifications") || feed.contains("onProfile"))
+        // The old wordmark composable is kept only for a later clean-up and is composed nowhere (its declaration is the single match).
+        assertEquals(1, Regex("""BrandWordmark3D\(\)""").findAll(screens).count())
         assertFalse("no sparkle glyph, no all-caps text wordmark any more", bar.contains("""\u2726""") || bar.contains("reviews_feed_brand"))
-        assertTrue("the tagline is unchanged", bar.contains("stringResource(R.string.reviews_feed_tagline)"))
-        assertTrue("large bold wordmark, same size as before", mark.contains("fontSize = 26.sp") && mark.contains("FontWeight.ExtraBold"))
-        assertEquals("the drawable is the byte-identical pose file (public/tappy/searching.png)", 68892L, res("drawable-nodpi/tappy_searching.png").length())
-        assertTrue(bar.contains("onClick = onSearch") && bar.contains("Icons.Filled.Search"))
-        assertTrue(bar.contains("onClick = onNotifications") && bar.contains("Icons.Filled.NotificationsNone"))
-        assertTrue(bar.contains("onClick = onProfile") && bar.contains("Icons.Filled.PersonOutline"))
-        assertTrue("the header's own Create Post + (owner ruling 2026-09-13)", bar.contains("onClick = onCompose") && bar.contains("Icons.Filled.Add"))
-        assertTrue(bar.contains("stringResource(R.string.reviews_search_label)") && bar.contains("stringResource(R.string.reviews_notifications_label)") && bar.contains("stringResource(R.string.reviews_self_profile_open)") && bar.contains("stringResource(R.string.reviews_tab_compose)"))
-        // 2026-09-17: the bell carries the REAL unread count (GET /api/notifications → unread_count, see
-        // InboxBadgeTest) — drawn only above zero, never a decorative dot.
-        assertTrue("the bell's badge is the real count, not a decoration", bar.contains("UnreadBadge(count = unreadCount)"))
-        assertFalse("no faked dot", bar.contains("Badge(") && !bar.contains("UnreadBadge("))
-        val action = screens.substring(screens.indexOf("private fun ExploreHeaderAction("), screens.indexOf("internal fun ReviewDetailScreen("))
-        assertTrue("48dp glass circle with a thin light border", action.contains(".size(48.dp)") && action.contains(".clip(CircleShape)") && action.contains(".background(ExploreV3.Glass)") && action.contains("ExploreV3.GlassBorder"))
+        // The "+" keeps the one Create Post flow (the composer).
+        assertTrue("the existing composer flow", src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsNavHost.kt").contains("onCompose = { navController.navigate(ReviewsRoute.Composer) },"))
     }
 
     @Test
