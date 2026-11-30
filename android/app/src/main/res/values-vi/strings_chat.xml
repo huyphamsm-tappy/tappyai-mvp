@@ -387,4 +387,5 @@
     <string name="chat_attach_text_truncated">Tệp dài nên chỉ thêm phần đầu.</string>
     <string name="chat_attach_read_failed">Không đọc được tệp này. Bạn thử chọn lại.</string>
     <string name="chat_attach_image_a11y">Ảnh đính kèm</string>
+    <string name="chat_saved_picture_gone">Ảnh không còn</string>
 </resources>

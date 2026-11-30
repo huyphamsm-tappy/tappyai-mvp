@@ -33,6 +33,9 @@ import com.tappyai.app.chat.data.SharedResultRepository
 import com.tappyai.app.chat.data.MessageLanguage
 import com.tappyai.app.chat.data.SuggestedPromptsRepository
 import com.tappyai.app.chat.data.VoiceLanguageRepository
+import com.tappyai.app.history.MediaUploadFailure
+import com.tappyai.app.history.MediaUploadOutcome
+import com.tappyai.app.history.SavedAttachments
 import com.tappyai.app.history.StoredChatMessage
 import com.tappyai.app.history.data.ChatHistoryRepository
 import com.tappyai.app.maps.data.MapsRepository
@@ -62,6 +65,7 @@ class ChatViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val chatRepository: ChatRepository,
     private val chatHistoryRepository: ChatHistoryRepository,
+    private val chatMediaRepository: com.tappyai.app.history.data.ChatMediaRepository,
     private val messageFeedbackRepository: MessageFeedbackRepository,
     private val sharedResultRepository: SharedResultRepository,
     private val suggestedPromptsRepository: SuggestedPromptsRepository,
@@ -371,6 +375,8 @@ class ChatViewModel @Inject constructor(
                                 places = parsed?.places ?: emptyList(),
                                 segments = parsed?.segments ?: emptyList(),
                                 raw = if (isUser) "" else stored.content,
+                                // the kept pictures of a user turn (fresh signed urls; the paths go back on the next save)
+                                savedAttachments = if (isUser) stored.attachments else emptyList(),
                             )
                         }
                         // the history goes first; a question sent while it was loading stays after it (it used to be overwritten)
@@ -1146,20 +1152,48 @@ class ChatViewModel @Inject constructor(
     // answered would create a duplicate. The messages are read inside the lock, so a save always writes the latest list.
     private val persistLock = Mutex()
 
+    /** 30/11: the reference of each live picture already uploaded, by [ChatAttachment.id] (so a later save uploads nothing again), and those the server refused for good (never retried). */
+    private val uploadedPictures = mutableMapOf<String, com.tappyai.app.history.SavedAttachment>()
+    private val refusedPictures = mutableSetOf<String>()
+
     private suspend fun persistConversation() = persistLock.withLock {
         persistLocked()
     }
 
     private suspend fun persistLocked() {
-        val stored = _messages.value
-            .filterNot { it.isError }
+        val live = _messages.value.filterNot { it.isError }
+        // 30/11: every picture of a user turn that has no path yet goes up ONCE (a failure is not fatal: the text is saved as before and the
+        // picture is tried again on the next save); a turn reopened from the history sends its old paths again, or the server would drop them.
+        for (message in live) {
+            if (message.role != TappyChatRole.User) continue
+            for (file in message.attachments) {
+                if (!SavedAttachments.needsUpload(file, uploadedPictures, refusedPictures)) continue
+                when (val outcome = chatMediaRepository.upload(file.bytes, file.name)) {
+                    is MediaUploadOutcome.Uploaded -> uploadedPictures[file.id] = outcome.ref
+                    is MediaUploadOutcome.Failed -> {
+                        logger.w(TAG, "Picture upload failed: ${outcome.failure}")
+                        if (SavedAttachments.refusedForGood(outcome.failure)) refusedPictures += file.id
+                        // a rate limit: the rest of this save would meet the same, so the pictures wait for the next save
+                        if (outcome.failure == MediaUploadFailure.RateLimit) break
+                    }
+                }
+            }
+        }
+        val stored = live
             // 🚨 `raw`, NOT `text`. `text` has had every structured block decoded and REMOVED, so
             // saving it threw away the plan, the CTA buttons and the shopping decision — the
             // reopened conversation could never show them again because the data was gone from
             // storage, not merely undecoded. Web and iOS both save the unstripped content for this
             // exact reason. `ifBlank` covers user turns, which have no raw form and need none.
             // A question that was only files is saved as the words naming them (29/11, iOS `saved(from:)`), so it is not an empty message.
-            .map { StoredChatMessage(role = if (it.role == TappyChatRole.User) "user" else "assistant", content = it.raw.ifBlank { it.text.ifBlank { if (it.attachments.isNotEmpty()) attachmentNote(it.attachments) else "" } }) }
+            .map {
+                StoredChatMessage(
+                    role = if (it.role == TappyChatRole.User) "user" else "assistant",
+                    content = it.raw.ifBlank { it.text.ifBlank { if (it.attachments.isNotEmpty()) attachmentNote(it.attachments) else "" } },
+                    // 30/11: a user turn's pictures as references (path only). Every turn that has pictures sends them, the reopened ones too.
+                    attachments = if (it.role == TappyChatRole.User) SavedAttachments.refsForTurn(it.savedAttachments, it.attachments, uploadedPictures) else emptyList(),
+                )
+            }
         if (stored.isEmpty()) return
 
         // Same title rule as the web: first message's text, capped at 50 chars.

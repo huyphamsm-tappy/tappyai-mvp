@@ -57,6 +57,12 @@ data class ChatMessage(
      */
     val attachments: List<ChatAttachment> = emptyList(),
     /**
+     * 30/11 (web `savedAttachments.ts`): the pictures a REOPENED user turn carries from the history, as references ([com.tappyai.app.history.SavedAttachment]).
+     * Drawn from their signed `url` (none = "picture no longer available"); a save sends their `path` again so the server does not drop them.
+     * Empty on a live turn (its pictures are in [attachments], and their uploaded paths are kept by the ViewModel).
+     */
+    val savedAttachments: List<com.tappyai.app.history.SavedAttachment> = emptyList(),
+    /**
      * The assistant's reply EXACTLY as it arrived, markers included.
      *
      * [text] is what the user reads: structured blocks decoded and stripped out. That makes it the

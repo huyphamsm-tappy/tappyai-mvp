@@ -32,7 +32,7 @@ class RealChatHistoryRepository @Inject constructor(
     override suspend fun getConversationMessages(id: String): NetworkResult<List<StoredChatMessage>> =
         safeApiCall {
             val match = api.getConversations().firstOrNull { it.id == id }
-            match?.decodeMessages(json)?.map { StoredChatMessage(role = it.role, content = it.content) }
+            match?.decodeMessages(json)?.map { it.toDomain() }
                 ?: emptyList()
         }
 
@@ -41,7 +41,7 @@ class RealChatHistoryRepository @Inject constructor(
             api.getConversations().map { dto ->
                 ConversationWithMessages(
                     conversation = dto.toDomain(),
-                    messages = dto.decodeMessages(json).map { StoredChatMessage(role = it.role, content = it.content) },
+                    messages = dto.decodeMessages(json).map { it.toDomain() },
                 )
             }
         }
@@ -72,5 +72,5 @@ class RealChatHistoryRepository @Inject constructor(
     }
 
     private fun List<StoredChatMessage>.toDtos(): List<StoredMessageDto> =
-        map { StoredMessageDto(role = it.role, content = it.content) }
+        map { it.toDto() }
 }

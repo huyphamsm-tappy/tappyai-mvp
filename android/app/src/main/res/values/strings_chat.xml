@@ -390,4 +390,5 @@
     <string name="chat_attach_text_truncated">The file is long: only its beginning was added.</string>
     <string name="chat_attach_read_failed">Could not read this file. Please try again.</string>
     <string name="chat_attach_image_a11y">Attached photo</string>
+    <string name="chat_saved_picture_gone">Picture no longer available</string>
 </resources>

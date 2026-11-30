@@ -293,6 +293,7 @@ fun ChatScreen(
                             Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xs)) {
                                 // 29/11: every file of the question, in the order chosen — a picture as itself, a document as its icon and name
                                 UserAttachments(message.attachments)
+                                SavedPictures(message.savedAttachments)
                                 if (message.text.isNotBlank()) Text(message.text)
                             }
                             }
@@ -959,6 +960,40 @@ private fun UserAttachments(files: List<ChatAttachment>) {
     }
     files.filter { it.kind.isDocument }.forEach { file ->
         Text("${file.kind.docIcon} ${file.name}", style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/**
+ * The pictures a reopened question kept (30/11, web saved attachments): each drawn from its fresh signed link (made on every read, never cached
+ * beyond the open chat); a picture the server no longer has (no link) is a small "Picture no longer available" tile, as on the web.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SavedPictures(refs: List<com.tappyai.app.history.SavedAttachment>) {
+    if (refs.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(TappySpacing.md), verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
+        refs.forEach { ref ->
+            val size = if (refs.size == 1) 200.dp else 110.dp
+            val gone = ref.url.isNullOrBlank()
+            if (gone) {
+                Box(
+                    modifier = Modifier.size(size).clip(TappyShapes.card).background(MaterialTheme.colorScheme.surfaceVariant).padding(TappySpacing.md),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.chat_saved_picture_gone),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                TappyImage(
+                    url = ref.url,
+                    contentDescription = stringResource(R.string.chat_attach_image_a11y),
+                    modifier = Modifier.size(size).clip(TappyShapes.card),
+                )
+            }
+        }
     }
 }
 

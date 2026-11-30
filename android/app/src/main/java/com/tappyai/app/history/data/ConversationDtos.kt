@@ -1,6 +1,9 @@
 package com.tappyai.app.history.data
 
 import com.tappyai.app.history.Conversation
+import com.tappyai.app.history.SavedAttachment
+import com.tappyai.app.history.SavedAttachments
+import com.tappyai.app.history.StoredChatMessage
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -63,6 +66,45 @@ data class UpdateConversationRequestDto(
 data class StoredMessageDto(
     val role: String = "",
     val content: String = "",
+    /** Pictures of a user turn, as references (30/11, web `lib/chat/aiMedia.ts`). Omitted from the body when empty (encodeDefaults=false). */
+    val attachments: List<SavedAttachmentDto> = emptyList(),
+)
+
+/** A kept picture's reference. On a save only [path], [contentType], [name], [width], [height] are sent ([url] stays null, so it is not in the body); on a read [url] is the signed link. */
+@Serializable
+data class SavedAttachmentDto(
+    val path: String = "",
+    val contentType: String = "",
+    val name: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    val url: String? = null,
+)
+
+fun SavedAttachmentDto.toDomain(): SavedAttachment =
+    SavedAttachment(path = path, contentType = contentType, name = name, width = width, height = height, url = url?.takeIf { it.isNotBlank() })
+
+/** For a save: the references only, never a link (see [SavedAttachments.forSave]). */
+fun SavedAttachment.toWriteDto(): SavedAttachmentDto =
+    SavedAttachmentDto(path = path, contentType = contentType, name = name, width = width, height = height)
+
+fun StoredMessageDto.toDomain(): StoredChatMessage =
+    StoredChatMessage(role = role, content = content, attachments = attachments.map { it.toDomain() }.filter { it.path.isNotBlank() })
+
+fun StoredChatMessage.toDto(): StoredMessageDto =
+    StoredMessageDto(role = role, content = content, attachments = SavedAttachments.forSave(attachments).map { it.toWriteDto() })
+
+/** `POST /api/chat-media` answer: `{ media: { path, type, contentType, width, height } }`. */
+@Serializable
+data class ChatMediaResponseDto(val media: ChatMediaDto? = null)
+
+@Serializable
+data class ChatMediaDto(
+    val path: String = "",
+    val type: String = "image",
+    val contentType: String = "",
+    val width: Int? = null,
+    val height: Int? = null,
 )
 
 /** Decodes [ConversationDto.messages] into typed rows; a malformed/absent payload degrades to an
