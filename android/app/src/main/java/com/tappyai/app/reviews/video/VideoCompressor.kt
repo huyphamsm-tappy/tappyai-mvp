@@ -5,6 +5,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
@@ -54,6 +55,8 @@ class VideoCompressor @Inject constructor(@ApplicationContext private val contex
     suspend fun compress(input: Uri, sizeBytes: Long, onProgress: (Int) -> Unit = {}): File? {
         if (!ClipCompression.shouldCompress(sizeBytes)) return null
         val (w, h, rot) = withContext(Dispatchers.IO) { readSize(input) }
+        val startedMs = System.currentTimeMillis()
+        Log.i(TAG, "start sizeBytes=$sizeBytes src=${w}x$h rot=$rot target=${ClipCompression.targetSize(w, h, rot)}")
         sweepStale()
         val out = withContext(Dispatchers.IO) { dir.mkdirs(); File(dir, "clip-${System.currentTimeMillis()}.mp4") }
         val effects = mutableListOf<Effect>()
@@ -74,6 +77,7 @@ class VideoCompressor @Inject constructor(@ApplicationContext private val contex
                         }
 
                         override fun onError(composition: Composition, exportResult: ExportResult, exportException: ExportException) {
+                            Log.w(TAG, "export failed: ${exportException.errorCodeName}")
                             if (cont.isActive) cont.resume(false)
                         }
                     }
@@ -96,6 +100,7 @@ class VideoCompressor @Inject constructor(@ApplicationContext private val contex
                     }
                     handler.post(tick)
                 }
+                Log.i(TAG, "done ok=$ok fromBytes=$sizeBytes toBytes=${out.length()} seconds=${(System.currentTimeMillis() - startedMs) / 1000.0}")
                 if (ok && out.length() > 0) out else { out.delete(); null }
             } catch (e: CancellationException) {
                 out.delete()
@@ -128,5 +133,6 @@ class VideoCompressor @Inject constructor(@ApplicationContext private val contex
     companion object {
         const val DIR = "clip-compress"
         private const val PROGRESS_POLL_MS = 300L
+        private const val TAG = "ClipCompress"
     }
 }
