@@ -219,7 +219,10 @@ final class ChatService: Sendable {
         }
         // The one-brain server reads the mode from here; without it a request runs as plain Chat.
         bodyDict["mode"] = mode.wire
-        guard let bodyData = try? JSONSerialization.data(withJSONObject: bodyDict) else {
+        // Slashes stay as they are: Foundation writes "image/jpeg" as "image\/jpeg" by default, and the server's pre-parse size check
+        // (exceedsTextCeiling) looks for the literal `"contentType":"image/jpeg"`, so every picture whose body passed 256 KB was refused
+        // 413 `body_too_large` (owner UAT 29/11, build 328 diagnostics); a PDF under 256 KB passed only because it was small.
+        guard let bodyData = try? JSONSerialization.data(withJSONObject: bodyDict, options: [.withoutEscapingSlashes]) else {
             return AsyncThrowingStream { $0.finish(throwing: AppError.validation(message: "Failed to encode chat request")) }
         }
         // Sizes only, never content: a question refused before any byte (owner UAT 29/11, a photo) can then be told from a body over the server's
