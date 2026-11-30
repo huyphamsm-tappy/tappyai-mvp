@@ -35,6 +35,18 @@ import androidx.media3.common.Player
 import androidx.media3.common.VideoSize
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import com.tappyai.app.reviews.video.ClipStatus
+import com.tappyai.app.reviews.video.clipStatusFor
+import com.tappyai.app.reviews.video.clipStatusOffersRetry
+import com.tappyai.app.reviews.video.shouldReaskAfterPlayerError
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.ui.res.stringResource
 import androidx.media3.datasource.DefaultHttpDataSource
@@ -113,9 +125,12 @@ private fun ReviewHlsVideoSurface(
     }
     var access by remember(url) { mutableStateOf<PlaybackAccess>(PlaybackAccess.Loading) }
     val httpFactory = remember(url) { DefaultHttpDataSource.Factory() }
+    // Bumped to ask the server again (a fatal player error, or the viewer's "Try again"); `recoveries` counts the automatic re-asks.
+    var attempt by remember(url) { mutableIntStateOf(0) }
+    var recoveries by remember(url) { mutableIntStateOf(0) }
 
     // Ask while this page is the active one; renew at 80 % of the TTL. Leaving the page cancels the loop.
-    LaunchedEffect(assetId, active) {
+    LaunchedEffect(assetId, active, attempt) {
         if (!active) return@LaunchedEffect
         if (assetId == null) { access = PlaybackAccess.NotAvailable; return@LaunchedEffect }
         while (true) {
@@ -142,18 +157,16 @@ private fun ReviewHlsVideoSurface(
 
     val granted = access as? PlaybackAccess.Granted
     if (granted == null) {
-        Box(modifier = modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-            if (thumbnail != null) TappyImage(url = thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            when (access) {
-                is PlaybackAccess.NotAvailable -> Text(stringResource(R.string.explore_video_playback_unavailable), color = Color.White)
-                is PlaybackAccess.Failed -> Text(stringResource(R.string.explore_video_playback_failed), color = Color.White)
-                else -> Unit
-            }
-        }
+        ClipStatusBox(
+            status = clipStatusFor(access),
+            thumbnail = thumbnail,
+            onRetry = { recoveries = 0; access = PlaybackAccess.Loading; attempt++ },
+            modifier = modifier,
+        )
         return
     }
     val manifestUrl = granted.grant.manifestUrl
-    val player = remember(manifestUrl) {
+    val player = remember(manifestUrl, attempt) {
         ExoPlayer.Builder(context).build().apply {
             repeatMode = Player.REPEAT_MODE_ONE
             volume = 1f
@@ -161,7 +174,66 @@ private fun ReviewHlsVideoSurface(
             prepare()
         }
     }
-    ReviewExoSurface(player, thumbnail, active, audioUnlocked, paused, onDuration, granted.grant.overlay, modifier)
+    ReviewExoSurface(
+        player, thumbnail, active, audioUnlocked, paused, onDuration, granted.grant.overlay,
+        onFatalError = {
+            // A fatal source error is most often a lapsed or revoked cookie (403): drop the player, ask again, and only after
+            // three tries show the error with "Try again" (web parity, useVideoPlayback).
+            if (shouldReaskAfterPlayerError(recoveries)) {
+                recoveries++
+                access = PlaybackAccess.Loading
+                attempt++
+            } else {
+                access = PlaybackAccess.Failed
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+/**
+ * What stands in for a clip that is not playing: the cover image (when the post has one) on a dark ground, a spinner while the
+ * server is being asked, or a short sentence — with "Try again" when the failure may be temporary. Never a bare black frame.
+ */
+@Composable
+private fun ClipStatusBox(
+    status: ClipStatus,
+    thumbnail: String?,
+    onRetry: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+        if (thumbnail != null) TappyImage(url = thumbnail, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        when (status) {
+            ClipStatus.Loading -> CircularProgressIndicator(color = Color.White, strokeWidth = 3.dp, modifier = Modifier.size(36.dp))
+            ClipStatus.Unavailable, ClipStatus.Failed -> Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                // Clear of the feed's action rail on the right.
+                modifier = Modifier.padding(start = 24.dp, end = 104.dp)
+                    .background(Color(0x99000000), RoundedCornerShape(16.dp)).padding(horizontal = 20.dp, vertical = 16.dp),
+            ) {
+                Text(
+                    stringResource(
+                        if (status == ClipStatus.Unavailable) R.string.explore_video_playback_unavailable else R.string.explore_video_playback_failed,
+                    ),
+                    color = Color.White,
+                    textAlign = TextAlign.Center,
+                )
+                if (onRetry != null && clipStatusOffersRetry(status)) {
+                    Box(
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(Color(0x33FFFFFF))
+                            .clickable(onClick = onRetry)
+                            .padding(horizontal = 18.dp, vertical = 8.dp),
+                    ) {
+                        Text(stringResource(R.string.explore_video_playback_retry), color = Color.White)
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**
@@ -188,7 +260,13 @@ private fun ReviewUploadVideoSurface(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    val player = remember(url) {
+    var attempt by remember(url) { mutableIntStateOf(0) }
+    var failed by remember(url) { mutableStateOf(false) }
+    if (failed) {
+        ClipStatusBox(ClipStatus.Failed, thumbnail, onRetry = { failed = false; attempt++ }, modifier = modifier)
+        return
+    }
+    val player = remember(url, attempt) {
         ExoPlayer.Builder(context).build().apply {
             repeatMode = Player.REPEAT_MODE_ONE
             volume = 1f
@@ -196,7 +274,7 @@ private fun ReviewUploadVideoSurface(
             prepare()
         }
     }
-    ReviewExoSurface(player, thumbnail, active, audioUnlocked, paused, onDuration, null, modifier)
+    ReviewExoSurface(player, thumbnail, active, audioUnlocked, paused, onDuration, null, onFatalError = { failed = true }, modifier = modifier)
 }
 
 /**
@@ -213,9 +291,11 @@ private fun ReviewExoSurface(
     paused: Boolean,
     onDuration: (Float) -> Unit,
     overlay: OverlayDoc?,
+    onFatalError: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val url = player
+    val latestOnFatalError by rememberUpdatedState(onFatalError)
     // U08 — the poster frame, shown until ExoPlayer produces its first frame.
     //
     // This surface used to render the TextureView alone. A TextureView has nothing in it until the
@@ -252,6 +332,11 @@ private fun ReviewExoSurface(
             override fun onVideoSizeChanged(size: VideoSize) {
                 videoSize = size
             }
+
+            // A source/decoder error used to leave the surface black forever; hand it to the caller, which re-asks or shows "Try again".
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                latestOnFatalError()
+            }
         }
         player.addListener(listener)
         onDispose {
@@ -274,6 +359,14 @@ private fun ReviewExoSurface(
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
+            )
+        }
+        // Buffering/first-frame wait: a spinner over the poster (or the dark ground) so the wait never reads as a dead black clip.
+        if (!firstFrameRendered && active) {
+            CircularProgressIndicator(
+                color = Color.White,
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(36.dp).align(Alignment.Center),
             )
         }
         AndroidView(

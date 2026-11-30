@@ -45,7 +45,8 @@
 
     <!-- Phát -->
     <string name="explore_video_playback_unavailable">Video này hiện không xem được</string>
-    <string name="explore_video_playback_failed">Không phát được video. Vuốt để xem clip khác.</string>
+    <string name="explore_video_playback_failed">Không phát được video. Kiểm tra kết nối rồi thử lại nhé.</string>
+    <string name="explore_video_playback_retry">Thử lại</string>
 
     <!-- Chữ trên video -->
     <string name="explore_video_overlay_open">Thêm chữ</string>

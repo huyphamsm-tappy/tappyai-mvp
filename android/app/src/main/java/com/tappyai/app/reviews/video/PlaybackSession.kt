@@ -49,6 +49,23 @@ sealed interface PlaybackAccess {
     data object Failed : PlaybackAccess
 }
 
+/** Web parity (useVideoPlayback): a fatal player error is first treated as a lapsed/revoked cookie — ask again and restart, up to three times — before it becomes an error state with a retry. */
+const val MAX_PLAYER_RECOVERIES = 3
+
+fun shouldReaskAfterPlayerError(recoveriesSoFar: Int): Boolean = recoveriesSoFar < MAX_PLAYER_RECOVERIES
+
+/** What a viewer sees in place of a clip that is not playing (never a bare black frame). */
+enum class ClipStatus { Loading, Unavailable, Failed }
+
+fun clipStatusFor(access: PlaybackAccess): ClipStatus = when (access) {
+    PlaybackAccess.NotAvailable -> ClipStatus.Unavailable
+    PlaybackAccess.Failed -> ClipStatus.Failed
+    else -> ClipStatus.Loading
+}
+
+/** Only a failure that may be transient offers "Try again"; "not available" (404: unpublished/hidden/not for this viewer) does not, like the web. */
+fun clipStatusOffersRetry(status: ClipStatus): Boolean = status == ClipStatus.Failed
+
 fun playbackAccessFor(r: VideoHttp): PlaybackAccess = when {
     r.status == 404 -> PlaybackAccess.NotAvailable
     r.ok -> parsePlaybackGrant(r)?.let { PlaybackAccess.Granted(it) } ?: PlaybackAccess.Failed

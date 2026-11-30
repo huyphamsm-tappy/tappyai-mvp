@@ -45,7 +45,8 @@
 
     <!-- Playback -->
     <string name="explore_video_playback_unavailable">This video isn\'t available right now</string>
-    <string name="explore_video_playback_failed">Couldn\'t play the video. Swipe to watch another clip.</string>
+    <string name="explore_video_playback_failed">Couldn\'t play the video. Check your connection and try again.</string>
+    <string name="explore_video_playback_retry">Try again</string>
 
     <!-- Text on video -->
     <string name="explore_video_overlay_open">Add text</string>
