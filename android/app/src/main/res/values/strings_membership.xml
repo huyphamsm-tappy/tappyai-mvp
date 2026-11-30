@@ -37,4 +37,9 @@
     <string name="membership_renewal_note">Coco and Tappy renew automatically at the end of each period (1 or 3 months, depending on the plan you choose) unless you cancel in Google Play at least 24 hours before it ends.</string>
     <string name="membership_sign_in_to_buy">Sign in to choose a plan.</string>
     <string name="membership_not_on_sale">Plans are not on sale right now.</string>
+    <!-- The plan card on the Tôi tab (web sub.row.upgrade / sub.row.upgrade.desc / sub.manage.state.ACTIVE / sub.manage.until) -->
+    <string name="membership_card_upgrade_title">Upgrade Tappy</string>
+    <string name="membership_card_upgrade_desc">Unlock more experiences</string>
+    <string name="membership_card_active">Active</string>
+    <string name="membership_card_until">Valid until %1$s</string>
 </resources>

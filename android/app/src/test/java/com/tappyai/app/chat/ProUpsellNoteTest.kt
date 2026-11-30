@@ -72,7 +72,9 @@ class ProUpsellNoteTest {
         val shell = File("src/main/java/com/tappyai/app/home/HomeShellScreen.kt").readText()
         assertTrue(shell.contains("onOpenMembership = { navController.navigate(HomeRoute.Membership) }"))
         assertTrue(shell.contains("composable<HomeRoute.Membership>"))
-        // the Profile menu entry stays hidden
-        assertTrue(File("src/main/java/com/tappyai/app/profile/ProfileScreen.kt").readText().contains("private const val SHOW_PRO_UPGRADE = false"))
+        // 30/11/2026: the Profile entry is no longer a hidden constant; it is the plan card, which draws only while `flags.subscriptions` is on
+        val profile = File("src/main/java/com/tappyai/app/profile/ProfileScreen.kt").readText()
+        assertTrue(!profile.contains("SHOW_PRO_UPGRADE ="))
+        assertTrue(profile.contains("ProfilePlanCard(state = planViewModel.card, onOpen = onOpenMembership)"))
     }
 }

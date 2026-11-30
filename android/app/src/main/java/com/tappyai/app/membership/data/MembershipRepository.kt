@@ -17,6 +17,9 @@ interface MembershipRepository {
     /** Reads GET /api/payments/me. Null = unknown (plans not on sale: 404, offline, any failure): the caller must not take anything away. */
     suspend fun getPlanAccess(): PlanAccess?
 
+    /** Reads GET /api/payments/me for the profile's plan card (web `AccountPlanCard`). Null = unknown (404 while plans are off, offline, any failure): the card then draws nothing. */
+    suspend fun getMyPlanSummary(): MyPlanSummary? = null
+
     /** The `plan` word of GET /api/subscription ("free" for Free and for an anonymous visitor); null = unknown (any failure). */
     suspend fun getPlanName(): String? = null
 }

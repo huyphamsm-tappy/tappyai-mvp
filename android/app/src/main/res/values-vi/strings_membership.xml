@@ -37,4 +37,8 @@
     <string name="membership_renewal_note">Coco và Tappy tự gia hạn khi hết mỗi chu kỳ (1 hoặc 3 tháng, tùy gói bạn chọn) trừ khi bạn hủy trong Google Play ít nhất 24 giờ trước khi chu kỳ kết thúc.</string>
     <string name="membership_sign_in_to_buy">Đăng nhập để chọn gói.</string>
     <string name="membership_not_on_sale">Hiện chưa mở bán các gói.</string>
+    <string name="membership_card_upgrade_title">Nâng cấp Tappy</string>
+    <string name="membership_card_upgrade_desc">Mở khóa nhiều trải nghiệm hơn</string>
+    <string name="membership_card_active">Đang hoạt động</string>
+    <string name="membership_card_until">Hạn: %1$s</string>
 </resources>

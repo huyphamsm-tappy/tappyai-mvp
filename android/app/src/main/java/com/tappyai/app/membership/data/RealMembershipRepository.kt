@@ -24,6 +24,14 @@ class RealMembershipRepository @Inject constructor(
             is NetworkResult.Error -> null
         }
 
+    override suspend fun getMyPlanSummary(): MyPlanSummary? =
+        when (val result = safeApiCall { api.getMyPlan() }) {
+            is NetworkResult.Success -> result.data.subscription?.let {
+                MyPlanSummary(state = it.state, planName = it.plan?.name?.takeIf { n -> n.isNotBlank() }, periodEnd = it.periodEnd)
+            }
+            is NetworkResult.Error -> null
+        }
+
     override suspend fun getPlanAccess(): PlanAccess? =
         when (val result = safeApiCall { api.getMyPlan() }) {
             is NetworkResult.Success -> PlanAccess(

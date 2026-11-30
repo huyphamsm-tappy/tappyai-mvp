@@ -28,10 +28,12 @@ class ProfileV3Test {
         val order = Regex("""add\(ProfileMenuItem\.(\w+)\)""").findAll(items).map { it.groupValues[1] }.toList()
         // 2026-09-28 parity: exactly the web `accountRows()` (Social / My reviews gone, App
         // connections gated like the web) — see ProfileHubParityTest.
-        assertEquals(listOf("Account", "ChatHistory", "Bookings", "Preferences", "Saved", "PriceTracking", "Planner", "TappyKnows", "AppConnections", "GroupDining", "UpgradeToPro"), order)
-        assertTrue("Pro stays gated exactly as before", items.contains("if (SHOW_PRO_UPGRADE) add(ProfileMenuItem.UpgradeToPro)") && screen.contains("private const val SHOW_PRO_UPGRADE = false"))
+        assertEquals(listOf("Account", "ChatHistory", "Bookings", "Preferences", "Saved", "PriceTracking", "Planner", "TappyKnows", "AppConnections", "GroupDining"), order)
+        // 30/11/2026: the "Upgrade to Pro" row and its compile-time gate SHOW_PRO_UPGRADE are gone (they hid the Plans
+        // screen for good). The entry is now the plan card, shown only while `flags.subscriptions` is on (ProfilePlanCardTest).
+        assertTrue("the plan card replaces the gated row", !screen.contains("SHOW_PRO_UPGRADE =") && !screen.contains("UpgradeToPro") && screen.contains("ProfilePlanCard(state = planViewModel.card, onOpen = onOpenMembership)"))
         val wiring = mapOf(
-            "UpgradeToPro" to "onOpenMembership", "TappyKnows" to "onOpenTappyKnows", "ChatHistory" to "onOpenChatHistory",
+            "TappyKnows" to "onOpenTappyKnows", "ChatHistory" to "onOpenChatHistory",
             "Saved" to "onOpenSaved", "Bookings" to "onOpenBookings", "Preferences" to "onOpenPreferences",
             "PriceTracking" to "onOpenPriceTracking", "GroupDining" to "onOpenGroupDining", "Account" to "onOpenAccount", "AppConnections" to "onOpenAppConnections",
             "Planner" to "onOpenPlanner",
