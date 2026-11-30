@@ -193,6 +193,9 @@
     <string name="reviews_composer_video_remove">Remove</string>
     <string name="reviews_composer_video_unsupported">This video format isn\'t supported. Please record or export it as MP4 or MOV and try again.</string>
     <string name="reviews_composer_video_too_large">Video is too large. Please choose a video up to %1$dMB.</string>
+    <string name="reviews_composer_video_too_large_compressed">The clip is still larger than %1$dMB after compression. Please choose a shorter clip.</string>
+    <string name="reviews_composer_video_compressing">Compressing clip… %1$d%%</string>
+    <string name="reviews_composer_video_compress_cancel">Cancel</string>
     <string name="reviews_composer_video_read_error">Couldn\'t read video info</string>
     <string name="reviews_composer_video_too_long">Video is too long. Please choose a video up to %1$d minutes %2$d seconds.</string>
     <string name="reviews_composer_video_upload_error">Upload failed. Please try again.</string>

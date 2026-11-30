@@ -9,6 +9,7 @@ import com.tappyai.app.R
 import com.tappyai.app.reviews.data.LinkAttachment
 import com.tappyai.app.reviews.data.ReviewErrorMessages
 import com.tappyai.app.reviews.data.ReviewsRepository
+import com.tappyai.app.reviews.video.ClipCompression
 import com.tappyai.app.reviews.video.ExploreVideoRemote
 import com.tappyai.app.reviews.video.ExploreVideoState
 import com.tappyai.app.reviews.video.ExploreVideoUploader
@@ -81,6 +82,10 @@ data class ReviewComposerUiState(
     /** The poster shown while / after uploading (local file uri until the server one exists). */
     val videoPreview: String? = null,
     val isUploadingVideo: Boolean = false,
+    /** True while a heavy clip (> 50 MB) is being shrunk on the phone, before any byte is sent. */
+    val isCompressingVideo: Boolean = false,
+    /** 0..100 while [isCompressingVideo]. */
+    val compressProgress: Int = 0,
     /** 0..100 while the clip's bytes are being sent. */
     val videoProgress: Int = 0,
     /** The Explore-video pipeline's view of the picked clip (empty on the legacy path). */
@@ -132,6 +137,7 @@ class ReviewComposerViewModel @Inject constructor(
     private val videoUploader: com.tappyai.app.reviews.data.VideoUploader,
     private val exploreUploader: ExploreVideoUploader,
     private val exploreRemote: ExploreVideoRemote,
+    private val videoCompressor: com.tappyai.app.reviews.video.VideoCompressor,
     private val productFlags: com.tappyai.app.config.ProductFlagsRepository,
 ) : ViewModel() {
 
@@ -310,7 +316,7 @@ class ReviewComposerViewModel @Inject constructor(
      */
     fun onVideoPicked(uri: Uri) {
         if (_uiState.value.isUploadingVideo) return
-        viewModelScope.launch {
+        videoPrepJob = viewModelScope.launch {
             val fail: suspend (Int) -> Unit = { res ->
                 _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
                 _events.send(ComposerEvent.Failed(context.getString(res)))
@@ -327,11 +333,6 @@ class ReviewComposerViewModel @Inject constructor(
             } ?: return@launch fail(R.string.reviews_composer_video_read_error)
             // The ceilings come from the server (`/api/config` → upload.*), so a server change needs no app update; the web's numbers are the fallback.
             val limits = productFlags.videoLimits.value
-            if (local.length() > limits.maxSizeMb * 1024L * 1024L) {
-                local.delete()
-                _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
-                return@launch _events.send(ComposerEvent.Failed(context.getString(R.string.reviews_composer_video_too_large, limits.maxSizeMb)))
-            }
             val (durationSec, poster) = withContext(Dispatchers.IO) {
                 val r = android.media.MediaMetadataRetriever()
                 try {
@@ -351,16 +352,52 @@ class ReviewComposerViewModel @Inject constructor(
                 }
             }
             if (durationSec == null) { local.delete(); return@launch fail(R.string.reviews_composer_video_read_error) }
-            if (durationSec > limits.maxDurationSec) {
+            if (ClipCompression.durationVerdict(durationSec, limits) == ClipCompression.Verdict.TooLong) {
                 local.delete()
                 _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
                 return@launch _events.send(ComposerEvent.Failed(context.getString(R.string.reviews_composer_video_too_long, limits.maxDurationSec / 60, limits.maxDurationSec % 60)))
             }
             _uiState.update { it.copy(videoPreview = poster?.let { f -> Uri.fromFile(f).toString() }) }
+            // A heavy clip (> 50 MB) is shrunk on the phone first (720p H.264/AAC); a failure or a copy that is not smaller keeps
+            // the original. The server's size ceiling is then checked on the file that will actually be sent.
+            val originalBytes = local.length()
+            var clipFile = local
+            var clipMime = mime!!
+            var compressionTried = false
+            if (ClipCompression.shouldCompress(originalBytes)) {
+                compressionTried = true
+                preparingFile = local
+                _uiState.update { it.copy(isCompressingVideo = true, compressProgress = 0) }
+                val squeezed = try {
+                    videoCompressor.compress(Uri.fromFile(local), originalBytes) { pct -> _uiState.update { it.copy(compressProgress = pct) } }
+                } catch (e: kotlinx.coroutines.CancellationException) {
+                    local.delete()
+                    preparingFile = null
+                    _uiState.update { it.copy(isCompressingVideo = false, compressProgress = 0, isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
+                    throw e
+                }
+                preparingFile = null
+                _uiState.update { it.copy(isCompressingVideo = false, compressProgress = 100) }
+                if (squeezed != null && ClipCompression.pickUpload(originalBytes, squeezed.length()) == ClipCompression.Pick.Compressed) {
+                    logger.i(TAG, "clip compressed fromBytes=$originalBytes toBytes=${squeezed.length()}")
+                    local.delete()
+                    clipFile = squeezed
+                    clipMime = "video/mp4"
+                } else {
+                    logger.i(TAG, "clip compression skipped, original kept (bytes=$originalBytes)")
+                    squeezed?.delete()
+                }
+            }
+            if (ClipCompression.sizeVerdict(clipFile.length(), limits) == ClipCompression.Verdict.TooLarge) {
+                clipFile.delete()
+                _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
+                val msg = if (compressionTried) R.string.reviews_composer_video_too_large_compressed else R.string.reviews_composer_video_too_large
+                return@launch _events.send(ComposerEvent.Failed(context.getString(msg, limits.maxSizeMb)))
+            }
             // The Explore-video pipeline first. A 404 on its first call means the server flag is off: fall through to the
             // legacy clip upload below, byte for byte what it was before.
             if (!exploreUploader.knownUnavailable()) {
-                pendingClip = PendingClip(local, mime!!, durationSec)
+                pendingClip = PendingClip(clipFile, clipMime, durationSec)
                 if (runExploreUpload()) return@launch
                 pendingClip = null
             }
@@ -368,9 +405,9 @@ class ReviewComposerViewModel @Inject constructor(
             val thumbUrl = poster?.let { f -> runCatching { videoUploader.upload("videoThumbnail", f, "image/jpeg") }.getOrNull() }
             // 2. The clip, with progress.
             val result = runCatching {
-                videoUploader.upload("video", local, mime!!) { pct -> _uiState.update { it.copy(videoProgress = pct) } }
+                videoUploader.upload("video", clipFile, clipMime) { pct -> _uiState.update { it.copy(videoProgress = pct) } }
             }
-            local.delete()
+            clipFile.delete()
             result.fold(
                 onSuccess = { url ->
                     _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 100, video = com.tappyai.app.reviews.data.UploadedVideo(url, thumbUrl, durationSec)) }
@@ -382,6 +419,18 @@ class ReviewComposerViewModel @Inject constructor(
                 },
             )
         }
+    }
+
+    /** The picked clip's local copy while it is being compressed (deleted if the author cancels). */
+    private var preparingFile: java.io.File? = null
+    private var videoPrepJob: Job? = null
+
+    /** "Hủy" during "Đang nén clip…": stops the export, deletes the partial copy and the local copy, and returns to the empty picker. */
+    fun onCancelCompress() {
+        if (!_uiState.value.isCompressingVideo) return
+        videoPrepJob?.cancel(); videoPrepJob = null
+        preparingFile?.delete(); preparingFile = null
+        _uiState.update { it.copy(isCompressingVideo = false, compressProgress = 0, isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
     }
 
     fun onRemoveVideo() {
@@ -444,6 +493,8 @@ class ReviewComposerViewModel @Inject constructor(
 
     override fun onCleared() {
         pollJob?.cancel()
+        videoPrepJob?.cancel()
+        preparingFile?.delete()
         pendingClip?.file?.delete()
         super.onCleared()
     }

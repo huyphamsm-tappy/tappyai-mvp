@@ -499,6 +499,9 @@ dependencies {
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.common)
     implementation(libs.media3.exoplayer.hls)
+    // On-device clip compression before upload (Explore video); same media3 version as above.
+    implementation(libs.media3.transformer)
+    implementation(libs.media3.effects)
     // Google Play Billing: store prices and the purchase flow of the Plans screen.
     implementation(libs.play.billing.ktx)
 

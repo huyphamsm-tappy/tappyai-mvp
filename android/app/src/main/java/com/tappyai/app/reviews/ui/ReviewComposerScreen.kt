@@ -104,6 +104,10 @@ fun ReviewComposerScreen(
     hasVideo: Boolean = false,
     isUploadingVideo: Boolean = false,
     videoProgress: Int = 0,
+    /** A heavy clip is being shrunk on the phone before upload ("Đang nén clip…"). */
+    isCompressingVideo: Boolean = false,
+    compressProgress: Int = 0,
+    onCancelCompress: () -> Unit = {},
     onPickVideo: () -> Unit = {},
     onRemoveVideo: () -> Unit = {},
     /** Explore-video pipeline state of the picked clip (processing / waiting for review / ready / refused). */
@@ -147,6 +151,9 @@ fun ReviewComposerScreen(
                     uploaded = hasVideo,
                     isUploading = isUploadingVideo,
                     progress = videoProgress,
+                    isCompressing = isCompressingVideo,
+                    compressProgress = compressProgress,
+                    onCancelCompress = onCancelCompress,
                     onPick = onPickVideo,
                     onRemove = onRemoveVideo,
                     explore = explore,
@@ -634,6 +641,9 @@ private fun ComposerVideoSection(
     uploaded: Boolean,
     isUploading: Boolean,
     progress: Int,
+    isCompressing: Boolean = false,
+    compressProgress: Int = 0,
+    onCancelCompress: () -> Unit = {},
     onPick: () -> Unit,
     onRemove: () -> Unit,
     explore: ExploreVideoUi = ExploreVideoUi(),
@@ -662,6 +672,10 @@ private fun ComposerVideoSection(
         }
         Text(stringResource(R.string.reviews_composer_video_hint), color = androidx.compose.ui.graphics.Color(0xFF9CA3AF), fontSize = 12.sp)
         when {
+            isCompressing -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.reviews_composer_video_compressing, compressProgress), color = androidx.compose.ui.graphics.Color(0xFF93C5FD), fontSize = 13.sp, modifier = Modifier.weight(1f).testTag("composer-video-compressing"))
+                Text(stringResource(R.string.reviews_composer_video_compress_cancel), color = androidx.compose.ui.graphics.Color(0xFFFCA5A5), fontSize = 13.sp, modifier = Modifier.clickable(onClick = onCancelCompress).testTag("composer-video-compress-cancel"))
+            }
             explore.failure != null -> ExploreFailureRow(explore.failure, onRetryExplore, onPick)
             explore.active -> ExploreStatusRow(explore, onRemove, onOpenOverlayEditor, onRetryExplore)
             isUploading && explore.durationMs != null -> Text(stringResource(R.string.explore_video_sending, progress), color = androidx.compose.ui.graphics.Color(0xFF93C5FD), fontSize = 13.sp)

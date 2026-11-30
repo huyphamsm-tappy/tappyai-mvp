@@ -187,6 +187,10 @@ media3-exoplayer = { group = "androidx.media3", name = "media3-exoplayer", versi
 media3-common = { group = "androidx.media3", name = "media3-common", version.ref = "media3" }
 # HLS (.m3u8) playback for Explore video (the server-side transcode pipeline); SAME version as the other media3 artifacts.
 media3-exoplayer-hls = { group = "androidx.media3", name = "media3-exoplayer-hls", version.ref = "media3" }
+# On-device clip compression before upload (Transformer re-encodes; effects give the 720p resize); SAME version as the other media3 artifacts.
+media3-transformer = { group = "androidx.media3", name = "media3-transformer", version.ref = "media3" }
+# (the artifact is named `media3-effect`, singular)
+media3-effects = { group = "androidx.media3", name = "media3-effect", version.ref = "media3" }
 play-billing-ktx = { group = "com.android.billingclient", name = "billing-ktx", version.ref = "playBilling" }
 media3-ui = { group = "androidx.media3", name = "media3-ui", version.ref = "media3" }
 
