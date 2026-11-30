@@ -155,4 +155,7 @@ fun countBytesUpTo(input: java.io.InputStream, cap: Long): Long {
 val ATTACHABLE_TYPES: Array<String> = arrayOf(
     "image/*", AttachLimits.PDF_MIME, AttachLimits.DOCX_MIME, AttachLimits.XLSX_MIME,
     "text/plain", "text/markdown", "text/csv", "text/tab-separated-values", "application/json", "application/octet-stream",
+    // 30/11 on a Samsung SM-A127F: the system files app lists a .csv as `text/comma-separated-values` (or `application/csv` / `application/vnd.ms-excel`),
+    // none of which was offered, so the picker GREYED OUT every CSV. Any text/* type is a text file the phone can read (ChatTextFile, by extension).
+    "text/*", "text/comma-separated-values", "application/csv", "application/vnd.ms-excel",
 )
