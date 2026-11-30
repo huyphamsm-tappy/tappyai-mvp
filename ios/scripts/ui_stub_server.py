@@ -498,7 +498,18 @@ class Handler(BaseHTTPRequestHandler):
                                       "mapsSearchUrl": "https://maps.example/q", "shown": 3}], ensure_ascii=False))
         time.sleep(1.0)
         kind = MODE.get("kind", "alt")
-        if kind == "plain" or (kind == "alt" and turn % 2 == 1):
+        if kind == "wide":
+            # Content that asks for more room than a phone column has: a 6-column table, a long unbreakable string, a long code line, a wide
+            # picture and a long link. The layout test checks none of it moves the answer off the screen.
+            body = ("# Báo cáo thị trường\n\nTóm tắt: " + "tăng trưởng mạnh " * 12 + "\n\n"
+                    "Chuỗi không ngắt dòng: " + "A" * 140 + "\n\n"
+                    "| Hãng | Quý 1 | Quý 2 | Quý 3 | Thị phần | Ghi chú dài |\n|---|---|---|---|---|---|\n" +
+                    "".join("| Hãng số %d | 1.%d00 | 2.%d00 | 3.%d00 | %d%% | Ghi chú khá dài để cột rộng ra hơn màn hình |\n" % (i, i, i, i, i + 5) for i in range(1, 6)) +
+                    "\n```\n" + "x = " + "0123456789" * 15 + "\n```\n\n"
+                    "![Ảnh rộng](http://127.0.0.1:3000/img/a.png)\n\n"
+                    "Liên kết dài: https://example.com/" + "duong-dan-rat-dai/" * 8 + "\n\n"
+                    "[FOLLOWUPS]Hỏi thêm một câu rất dài để chip rộng hơn cả chiều ngang màn hình điện thoại|Câu ngắn\n")
+        elif kind == "plain" or (kind == "alt" and turn % 2 == 1):
             body = ("Có, **Bánh canh Bình Định trong hẻm 54 Đào Duy Anh, Phú Nhuận** là lựa chọn khớp nhất mình tìm được: bài tổng hợp cập nhật "
                     "tháng 3/2026 ghi quán bán **06:00–10:00**, tô nhiều chả cá, nước dùng thanh ngọt. [HCMtoplist](https://hcmtoplist.example/banh-canh)\n\n"
                     "Mình cũng thấy **Bánh Canh Chả Tôm Quy Nhơn ở 1B Lê Quý Đôn**, nhưng trang ShopeeFood hiện ghi quán **đã đóng**, nên chưa dám đề xuất.\n\n"

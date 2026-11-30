@@ -170,7 +170,9 @@ final class ExternalPurchaseGuardTests: XCTestCase {
                 for word in ["unlimited", "no limits", "không giới hạn", "priority", "ưu tiên"] {
                     XCTAssertFalse(lower.contains(word), "\(key) [\(language)]: \(value)")
                 }
-                XCTAssertTrue(value.contains("30"), "\(key) [\(language)] must state the real allowance: \(value)")
+                // Owner 28/11: no daily count is stated anywhere (the real cap sits behind the scenes): the line says what the plan unlocks.
+                XCTAssertFalse(value.contains("30"), "\(key) [\(language)] must not state a daily count: \(value)")
+                XCTAssertFalse(value.contains("1000"), "\(key) [\(language)]: \(value)")
             }
         }
         let view = try String(contentsOf: iosRoot.appendingPathComponent("TappyAI/Features/Profile/UI/SubscriptionView.swift"), encoding: .utf8)

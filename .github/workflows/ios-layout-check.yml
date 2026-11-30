@@ -1,0 +1,104 @@
+# Layout check: drives the real chat screen on the iOS Simulator against the fixture backend in several reply shapes
+# (ios/TappyAIUITests/ChatLayoutUITests.swift) and fails when an answer is wider than the screen or cut off at its left edge.
+# A separate workflow on purpose (like the freeze hunt): it never shares ios.yml's concurrency group, so it cannot cancel a TestFlight run.
+name: iOS layout check
+
+on:
+  push:
+    branches: ["ios/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: layout-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  layout:
+    name: Chat layout (simulator)
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[layout]')
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: |
+          xcodegen generate
+          mkdir -p build
+
+      - name: Pick iOS Simulator
+        id: sim
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          data = json.load(sys.stdin)["devices"]
+          ios = sorted((k for k in data if "iOS" in k), reverse=True)
+          for runtime in ios:
+              for d in data[runtime]:
+                  if d["name"].startswith("iPhone"):
+                      print(d["udid"]); sys.exit(0)
+          sys.exit(1)
+          ')
+          echo "Using simulator $UDID"
+          echo "udid=$UDID" >> "$GITHUB_OUTPUT"
+
+      - name: Start fixture backend
+        run: |
+          nohup python3 scripts/ui_stub_server.py 3000 > build/stub.log 2>&1 &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:3000/api/config > /dev/null && break; sleep 1; done
+
+      - name: Boot simulator
+        run: |
+          xcrun simctl boot "${{ steps.sim.outputs.udid }}" || true
+          xcrun simctl bootstatus "${{ steps.sim.outputs.udid }}" -b
+
+      - name: Layout UI tests
+        id: test
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -project TappyAI.xcodeproj \
+            -scheme TappyAI \
+            -configuration Debug \
+            -destination "id=${{ steps.sim.outputs.udid }}" \
+            -derivedDataPath build/DerivedData \
+            -skipPackagePluginValidation \
+            -only-testing:TappyAIUITests/ChatLayoutUITests \
+            -resultBundlePath build/layout.xcresult \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            2>&1 | tee build/xcodebuild-layout.log | grep -E "ChatLayoutUITests.*(error|failed|passed)|Test Case .* (passed|failed)|cut off|wider than" | cut -c1-600
+
+      - name: Export screenshots
+        if: always()
+        run: |
+          [ -d build/layout.xcresult ] || exit 0
+          rm -rf build/layout-attachments
+          xcrun xcresulttool export attachments --path build/layout.xcresult --output-path build/layout-attachments || true
+
+      - name: Upload evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: ios-layout-check
+          path: |
+            ios/build/layout-attachments
+            ios/build/xcodebuild-layout.log
+            ios/build/stub.log
+
+      - name: Fail when the layout check failed
+        if: steps.test.outcome == 'failure'
+        run: |
+          echo "::error::the chat layout check failed: see the lines above (what was cut off or too wide) and the screenshots"
+          exit 1
