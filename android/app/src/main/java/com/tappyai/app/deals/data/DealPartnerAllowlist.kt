@@ -11,7 +11,10 @@ import com.tappyai.app.deals.Deal
  * A partner name matches when its letters and digits (lower-cased, everything else removed) BEGIN
  * with one of the four, so "Lazada", "lazada.vn" and "Accesstrade VN" match but "notagoda" does not.
  */
-internal val ALLOWED_DEAL_PARTNERS: List<String> = listOf("accesstrade", "lazada", "agoda", "vexere")
+// 30/11/2026: "shopee" joins the list, in step with the web (`partnerAllowlist.ts`, owner 29/11/2026: the
+// Accesstrade account receives Shopee's offers). Traveloka is NOT on the list on the web either, so its
+// partner card (which the server still returns) is dropped here exactly as it is there.
+internal val ALLOWED_DEAL_PARTNERS: List<String> = listOf("accesstrade", "lazada", "agoda", "vexere", "shopee")
 
 internal fun isAllowedDealPartner(name: String?): Boolean {
     val n = name?.trim()?.lowercase()?.replace(Regex("[^a-z0-9]+"), "").orEmpty()

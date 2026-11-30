@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -133,6 +135,12 @@ fun DealsScreen(
         }
     }
 
+    // A partner card opens its tracked link in the external browser; the link was already held to
+    // https (resolvePartnerLink), a card without a usable one opens nothing.
+    val openPartner: (DealPartnerCard) -> Unit = { card ->
+        card.url?.let { uriHandler.openUri(it) }
+    }
+
     Column(modifier = Modifier.fillMaxSize()) {
         DealsHeader(onBack = onBack)
 
@@ -146,15 +154,24 @@ fun DealsScreen(
             )
             // The web keeps the ask-Tappy card above its one-line empty text ("Chưa có ưu đãi nào.
             // Quay lại sau nhé!") — the card is how an empty Deals page is still useful.
+            // iOS/web: with no managed deal the page still shows the booking-partner cards (the
+            // empty text only when there is not even a partner), so it is never an empty shell.
             is UiState.Empty -> Column(
-                modifier = Modifier.fillMaxSize().padding(horizontal = TappySpacing.lg),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = TappySpacing.lg, end = TappySpacing.lg, bottom = TappySpacing.xxxl),
                 verticalArrangement = Arrangement.spacedBy(TappySpacing.xl),
             ) {
                 if (onOpenChat != null) AskTappyHero(partners = emptyList(), onAsk = onOpenChat)
-                TappyEmptyState(
-                    icon = Icons.Filled.LocalOffer,
-                    title = stringResource(R.string.deals_empty_title),
-                )
+                if (viewModel.partners.isEmpty()) {
+                    TappyEmptyState(
+                        icon = Icons.Filled.LocalOffer,
+                        title = stringResource(R.string.deals_empty_title),
+                    )
+                } else {
+                    PartnerSection(viewModel.partners, onOpen = openPartner)
+                }
             }
             is UiState.Success -> {
                 val deals = viewModel.visibleDeals
@@ -175,6 +192,10 @@ fun DealsScreen(
                                 onAsk = onOpenChat,
                             )
                         }
+                    }
+                    // iOS: the partners first (their links carry the server's tracking), then the deals.
+                    if (viewModel.partners.isNotEmpty()) {
+                        item(key = "partners") { PartnerSection(viewModel.partners, onOpen = openPartner) }
                     }
                     item(key = "daily") { DailyUpdateStrip() }
                     item(key = "categories") {
@@ -439,6 +460,98 @@ private fun CategoryPill(label: String, isSelected: Boolean, onClick: () -> Unit
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
             color = if (isSelected) Color.White else MaterialTheme.colorScheme.onSurface,
         )
+    }
+}
+
+/**
+ * "Đặt chỗ qua đối tác của Tappy" — the booking partners that really have a tracked link (iOS
+ * `partnerSection`, web `deal-partners`). No price, discount or availability is claimed; the hint
+ * says Tappy has not verified them.
+ */
+@Composable
+private fun PartnerSection(partners: List<DealPartnerCard>, onOpen: (DealPartnerCard) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
+        Column {
+            Text(
+                text = stringResource(R.string.deals_partners_title),
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.deals_partners_hint),
+                fontSize = 11.5.sp,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 2.dp),
+            )
+        }
+        partners.forEach { card -> PartnerCardRow(card, onOpen = { onOpen(card) }) }
+    }
+}
+
+@Composable
+private fun PartnerCardRow(card: DealPartnerCard, onOpen: () -> Unit) {
+    val description = partnerDescriptionRes(card.descriptionKey)?.let { stringResource(it) }
+    val shape = RoundedCornerShape(18.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)
+            .background(MaterialTheme.colorScheme.surface)
+            .clickable(enabled = card.url != null, onClick = onOpen)
+            .padding(TappySpacing.md),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
+    ) {
+        if (hasBrandLogo(card.partnerName)) {
+            BrandLogo(partnerName = card.partnerName, size = 40.dp, decorative = true)
+        } else {
+            // No registered logo (never a borrowed one): the partner's initial.
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = card.partnerName.trim().take(1).uppercase(),
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                text = card.partnerName,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            if (description != null) {
+                Text(
+                    text = description,
+                    fontSize = 11.5.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                text = stringResource(R.string.deals_partner_cta, card.partnerName),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = MaterialTheme.colorScheme.primary,
+            )
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(12.dp),
+            )
+        }
     }
 }
 

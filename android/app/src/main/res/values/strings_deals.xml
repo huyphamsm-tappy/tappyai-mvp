@@ -37,4 +37,12 @@
     <string name="deals_platforms_title">Explore deals by platform</string>
     <string name="deals_v3_subtitle">Offers from the e-commerce platforms Tappy follows</string>
     <string name="deals_v3_title">Today\'s deals</string>
+    <!-- Booking-partner cards (web deals.partnersTitle/partnersHint/partner.*/partnerCta, GET /api/deals/partners) -->
+    <string name="deals_partners_title">Book through Tappy partners</string>
+    <string name="deals_partners_hint">No new deals today. You can still book through the partners below; Tappy hasn\'t verified live prices or offers.</string>
+    <string name="deals_partner_traveloka">Book hotels and flights on Traveloka.</string>
+    <string name="deals_partner_vexere">Book coach tickets on Vexere.</string>
+    <string name="deals_partner_agoda">Book hotels on Agoda.</string>
+    <string name="deals_partner_lazada">Shop on Lazada.</string>
+    <string name="deals_partner_cta">Open %1$s</string>
 </resources>

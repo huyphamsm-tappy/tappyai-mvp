@@ -4,7 +4,10 @@ import com.tappyai.app.deals.Deal
 import com.tappyai.app.language.LanguageManager
 import com.tappyai.core.network.NetworkResult
 import com.tappyai.core.network.safeApiCall
+import com.tappyai.app.deals.DealPartnerCard
+import kotlinx.coroutines.CancellationException
 import javax.inject.Inject
+import javax.inject.Named
 import javax.inject.Singleton
 
 /** Backend-backed [DealsRepository]. Goes through core:network's [safeApiCall] for uniform
@@ -13,6 +16,7 @@ import javax.inject.Singleton
 class RealDealsRepository @Inject constructor(
     private val api: DealsApi,
     private val languageManager: LanguageManager,
+    @Named("baseUrl") private val baseUrl: String,
 ) : DealsRepository {
 
     /**
@@ -29,6 +33,15 @@ class RealDealsRepository @Inject constructor(
     override suspend fun getDeals(): NetworkResult<List<Deal>> =
         // Web parity (owner 2026-11-20): only Accesstrade, Lazada, Agoda and Vexere cards are shown.
         safeApiCall { onlyAllowedPartners(api.getDeals(languageTag()).deals.map { it.toDomain() }) }
+
+    override suspend fun getPartnerCards(): List<DealPartnerCard> =
+        try {
+            partnerCardsFrom(api.getPartners(languageTag()).partners, baseUrl)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            emptyList()
+        }
 
     // Deliberately NOT safeApiCall: that maps failures into a NetworkResult the caller is expected
     // to react to, and there is nothing to react to here. The counter is best-effort and must never

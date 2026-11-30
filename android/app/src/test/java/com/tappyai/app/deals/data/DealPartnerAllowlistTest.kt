@@ -16,15 +16,17 @@ class DealPartnerAllowlistTest {
     )
 
     @Test
-    fun `the four partners match, by prefix and ignoring case and punctuation`() {
-        for (n in listOf("Accesstrade", "Accesstrade VN", "Lazada", "lazada.vn", "Agoda", "AGODA", "Vexere", "VeXeRe")) {
+    fun `the allowed partners match, by prefix and ignoring case and punctuation`() {
+        // Shopee / ShopeeFood: on the web list since 29/11/2026 (partnerAllowlist.ts), added here 30/11/2026.
+        for (n in listOf("Accesstrade", "Accesstrade VN", "Lazada", "lazada.vn", "Agoda", "AGODA", "Vexere", "VeXeRe", "Shopee", "ShopeeFood")) {
             assertTrue(n, isAllowedDealPartner(n))
         }
     }
 
     @Test
     fun `everything else is dropped, including a name that only contains one of the four`() {
-        for (n in listOf("Shopee", "ShopeeFood", "TikTok Shop", "Grab", "Be", "Booking.com", "notagoda", "", "   ")) {
+        // Traveloka is not on the web list either (its server partner card is dropped there too).
+        for (n in listOf("Traveloka", "TikTok Shop", "Grab", "Be", "Booking.com", "notagoda", "notshopee", "", "   ")) {
             assertFalse(n, isAllowedDealPartner(n))
         }
         assertFalse(isAllowedDealPartner(null))
@@ -33,7 +35,7 @@ class DealPartnerAllowlistTest {
     @Test
     fun `the list is filtered in feed order`() {
         val out = onlyAllowedPartners(listOf(deal("Shopee"), deal("Agoda"), deal("Grab"), deal("Lazada"), deal("Accesstrade")))
-        assertEquals(listOf("Agoda", "Lazada", "Accesstrade"), out.map { it.partnerName })
+        assertEquals(listOf("Shopee", "Agoda", "Lazada", "Accesstrade"), out.map { it.partnerName })
     }
 
     @Test
