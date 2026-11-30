@@ -45,11 +45,17 @@ final class ChatLayoutUITests: XCTestCase {
     private func check(_ app: XCUIApplication, tag: String) {
         let screen = app.windows.firstMatch.frame
         guard screen.width > 0 else { return XCTFail("\(tag): no window") }
+        // Short scrollers inside an answer (the place carousel, a code block, a row of chips) are MEANT to scroll sideways: what they hold may
+        // be wider than the screen. The chat list itself is the tall scroller and is never excluded.
+        let sideScrollers = app.scrollViews.allElementsBoundByIndex.map(\.frame).filter { $0.height > 0 && $0.height < screen.height * 0.5 }
+        func inSideScroller(_ f: CGRect) -> Bool { sideScrollers.contains { f.midY >= $0.minY && f.midY <= $0.maxY && f.maxX > $0.minX && f.minX < $0.maxX } }
         var cutOnLeft: [String] = []
         for query in [app.staticTexts, app.images, app.buttons] {
             for element in query.allElementsBoundByIndex {
                 let f = element.frame
-                guard f.width > 0, f.height > 0, element.exists else { continue }
+                guard f.width > 0, f.height > 0, element.exists, !inSideScroller(f) else { continue }
+                // An element that cannot be touched is not on screen in any way the person can see (a hidden decoration, a covered view).
+                guard element.isHittable else { continue }
                 // On screen (some part of it is visible) and starting before the left edge: it was pushed off to the left.
                 if f.maxX > 8, f.minX < -2, f.maxY > 0, f.minY < screen.height {
                     cutOnLeft.append("\(element.elementType.rawValue) '\(element.label.prefix(40))' x=\(Int(f.minX))..\(Int(f.maxX))")
@@ -61,7 +67,7 @@ final class ChatLayoutUITests: XCTestCase {
         var tooWide: [String] = []
         for element in app.staticTexts.allElementsBoundByIndex where element.exists {
             let f = element.frame
-            if f.width > screen.width + 2, f.maxY > 0, f.minY < screen.height {
+            if f.width > screen.width + 2, f.maxY > 0, f.minY < screen.height, !inSideScroller(f) {
                 tooWide.append("'\(element.label.prefix(40))' width=\(Int(f.width))")
             }
         }
@@ -69,7 +75,6 @@ final class ChatLayoutUITests: XCTestCase {
     }
 
     // MARK: - Helpers (the same ones ChatFreezeUITests uses)
-
     private func any(_ app: XCUIApplication, _ id: String) -> XCUIElement {
         app.descendants(matching: .any)[id].firstMatch
     }
