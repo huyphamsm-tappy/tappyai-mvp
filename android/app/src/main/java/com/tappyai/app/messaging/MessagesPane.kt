@@ -1,7 +1,6 @@
 package com.tappyai.app.messaging
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
@@ -18,12 +17,15 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Circle
+import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
@@ -49,15 +51,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.tappyai.app.R
-import com.tappyai.app.history.formatRelativeTime
+import com.tappyai.app.messaging.data.bubbleTimeLabel
 import com.tappyai.app.home.HomeV3
 import com.tappyai.app.home.V3HomeTheme
 import com.tappyai.app.messaging.data.ChatThreadSummary
 import com.tappyai.app.messaging.data.ThreadKind
-import com.tappyai.app.messaging.data.showRequestTabs
 import com.tappyai.app.personal.V3ErrorLine
 import com.tappyai.app.personal.V3Loading
-import com.tappyai.app.personal.V3PanelShape
 import com.tappyai.app.personal.V3Tone
 import com.tappyai.app.personal.v3AccentSoft
 import com.tappyai.app.reviews.data.UserSearchResult
@@ -97,28 +97,24 @@ internal fun MessagesPane(
     val fallbackUser = stringResource(R.string.msg_v3_unknown_user)
     val fallbackGroup = stringResource(R.string.msg_v3_unnamed_group)
 
+    // iOS `MessagesListView`: a flat column (no panel) - the new-message button, the filter, the segment, then the list; 12dp between blocks.
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(V3PanelShape)
-            .background(HomeV3.Surface)
-            .border(1.dp, HomeV3.Outline, V3PanelShape)
-            .padding(12.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 38.dp)
+                .heightIn(min = 46.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .background(HomeV3.Purple)
                 .clickable(role = Role.Button, onClick = { composing = true })
-                .padding(horizontal = 14.dp, vertical = 8.dp),
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
         ) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-            Text(text = stringResource(R.string.msg_v3_new), color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+            Text(text = stringResource(R.string.msg_v3_new), color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
 
         // Filters what is ALREADY LOADED — not message search (there is no index for one).
@@ -127,46 +123,47 @@ internal fun MessagesPane(
             onValueChange = viewModel::onQueryChange,
             placeholder = stringResource(R.string.msg_v3_search),
             leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(16.dp)) },
-            textSize = 13.sp,
+            textSize = 14.sp,
         )
 
-        // "Tin nhắn | Tin nhắn chờ": the strip appears only when a request is waiting (or its tab is open); a dot says "something is waiting" - no number, and no push exists.
-        if (showRequestTabs(viewModel.requests.size, viewModel.showRequests)) {
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                RequestTab(label = stringResource(R.string.msg_v3_tab_all), selected = !viewModel.showRequests, dot = false, modifier = Modifier.weight(1f)) { viewModel.openRequests(false) }
-                RequestTab(label = stringResource(R.string.msg_v3_tab_requests), selected = viewModel.showRequests, dot = viewModel.requests.isNotEmpty(), modifier = Modifier.weight(1f)) { viewModel.openRequests(true) }
-            }
-        }
+        // iOS: "Tin nhắn | Tin nhắn chờ (n)" is ALWAYS there (the web hides it until a request waits); zero renders no count.
+        val waitingCount = viewModel.requests.size
+        InboxSegments(
+            labels = listOf(
+                stringResource(R.string.msg_v3_tab_all),
+                if (waitingCount > 0) "${stringResource(R.string.msg_v3_tab_requests)} ($waitingCount)" else stringResource(R.string.msg_v3_tab_requests),
+            ),
+            selected = if (viewModel.showRequests) 1 else 0,
+            onSelect = { viewModel.openRequests(it == 1) },
+        )
 
         val visible = viewModel.visible(fallbackUser, fallbackGroup)
         when {
             viewModel.showRequests -> {
-                Text(text = stringResource(R.string.msg_v3_requests_hint), color = HomeV3.OnSurfaceVariant, fontSize = 11.5.sp, lineHeight = 15.sp, modifier = Modifier.padding(horizontal = 4.dp))
                 val waiting = viewModel.visibleRequests(fallbackUser)
                 if (waiting.isEmpty()) {
-                    Text(text = stringResource(R.string.msg_v3_requests_empty), color = HomeV3.OnSurfaceVariant, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 32.dp))
-                } else Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    EmptyBlock(icon = Icons.Outlined.Inbox, title = stringResource(R.string.msg_v3_requests_empty), hint = stringResource(R.string.msg_v3_requests_empty_hint))
+                } else {
+                    // iOS: the explaining line sits above the rows, only when there are rows.
+                    Text(text = stringResource(R.string.msg_v3_requests_hint), color = HomeV3.OnSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
                     val now = System.currentTimeMillis()
-                    waiting.forEach { thread -> ThreadRow(thread = thread, meId = viewModel.meId, nowMillis = now, onClick = { onOpenThread(thread.id) }) }
+                    Column {
+                        waiting.forEachIndexed { index, thread ->
+                            if (index > 0) HorizontalDivider(color = HomeV3.Outline, modifier = Modifier.padding(start = 56.dp))
+                            ThreadRow(thread = thread, meId = viewModel.meId, nowMillis = now, onClick = { onOpenThread(thread.id) })
+                        }
+                    }
                 }
             }
             viewModel.error != null && viewModel.threads == null ->
                 V3ErrorLine(message = viewModel.error!!, retryText = stringResource(R.string.common_try_again), onRetry = viewModel::refetch)
             visible == null -> V3Loading(height = 120.dp)
-            visible.isEmpty() -> Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(modifier = Modifier.size(56.dp).clip(CircleShape).background(HomeV3.SurfaceVariant), contentAlignment = Alignment.Center) {
-                    Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(26.dp))
-                }
-                Text(text = stringResource(R.string.msg_v3_empty), color = HomeV3.OnSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text(text = stringResource(R.string.msg_v3_empty_hint), color = HomeV3.OnSurfaceVariant, fontSize = 12.5.sp, lineHeight = 17.sp, textAlign = TextAlign.Center)
-            }
-            else -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            // iOS: the empty state shows only when there is NO conversation at all; a filter with no match leaves an empty list.
+            viewModel.threads.isNullOrEmpty() -> EmptyBlock(icon = Icons.Outlined.ChatBubbleOutline, title = stringResource(R.string.msg_v3_empty), hint = stringResource(R.string.msg_v3_empty_hint))
+            else -> Column {
                 val now = System.currentTimeMillis()
-                visible.forEach { thread ->
+                visible.forEachIndexed { index, thread ->
+                    if (index > 0) HorizontalDivider(color = HomeV3.Outline, modifier = Modifier.padding(start = 56.dp))
                     ThreadRow(thread = thread, meId = viewModel.meId, nowMillis = now, onClick = { onOpenThread(thread.id) })
                 }
             }
@@ -182,20 +179,46 @@ internal fun MessagesPane(
     }
 }
 
+/** iOS's segmented picker (two equal segments in one rounded track) - used for "Tin nhắn | Thông báo" and "Tin nhắn | Tin nhắn chờ". */
 @Composable
-private fun RequestTab(label: String, selected: Boolean, dot: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun InboxSegments(labels: List<String>, selected: Int, onSelect: (Int) -> Unit, modifier: Modifier = Modifier) {
     Row(
         modifier = modifier
-            .heightIn(min = 32.dp)
+            .fillMaxWidth()
             .clip(RoundedCornerShape(10.dp))
-            .background(if (selected) v3AccentSoft() else Color.Transparent)
-            .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+            .background(HomeV3.SurfaceVariant)
+            .padding(2.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(text = label, color = if (selected) HomeV3.Purple else HomeV3.OnSurfaceVariant, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (dot) Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(HomeV3.Purple))
+        labels.forEachIndexed { index, label ->
+            val active = index == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 32.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (active) v3AccentSoft() else Color.Transparent)
+                    .clickable(role = Role.Tab, onClickLabel = label) { onSelect(index) }
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(text = label, color = if (active) HomeV3.Purple else HomeV3.OnSurfaceVariant, fontSize = 13.sp, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+/** iOS `TappyEmptyState`: a glyph, a headline and one explaining line, centred. */
+@Composable
+private fun EmptyBlock(icon: androidx.compose.ui.graphics.vector.ImageVector, title: String, hint: String) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 40.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(44.dp))
+        Text(text = title, color = HomeV3.OnSurface, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        Text(text = hint, color = HomeV3.OnSurfaceVariant, fontSize = 14.sp, lineHeight = 19.sp, textAlign = TextAlign.Center)
     }
 }
 
@@ -207,36 +230,36 @@ private fun ThreadRow(thread: ChatThreadSummary, meId: String?, nowMillis: Long,
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        ThreadAvatar(url = if (thread.kind == ThreadKind.Group) null else other?.avatarUrl, name = title, group = thread.kind == ThreadKind.Group, size = 40.dp)
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ThreadAvatar(url = if (thread.kind == ThreadKind.Group) null else other?.avatarUrl, name = title, group = thread.kind == ThreadKind.Group, size = 44.dp)
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     text = title,
                     color = HomeV3.OnSurface,
-                    fontSize = 13.5.sp,
-                    fontWeight = if (unread) FontWeight.Bold else FontWeight.SemiBold,
+                    fontSize = 14.5.sp,
+                    fontWeight = if (unread) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
+                // iOS `ChatBubbles.timeLabel`: "HH:mm" today, "dd/MM HH:mm" on another day (Vietnam time) - not "2 giờ trước".
                 Text(
-                    text = formatRelativeTime(isoMillis(thread.lastMessage?.createdAt ?: thread.lastMessageAt), nowMillis),
+                    text = bubbleTimeLabel(thread.lastMessage?.createdAt ?: thread.lastMessageAt, nowMillis),
                     color = HomeV3.OnSurfaceVariant,
                     fontSize = 11.sp,
                 )
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 2.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(
                     // A picture-only last message has an empty body: the web shows "Đã gửi một ảnh" there.
                     text = thread.lastMessage?.let { it.body.ifBlank { stringResource(R.string.msg_v3_photo_preview) } } ?: stringResource(R.string.msg_v3_no_messages),
                     color = HomeV3.OnSurfaceVariant,
-                    fontSize = 12.sp,
+                    fontSize = 12.5.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -245,9 +268,9 @@ private fun ThreadRow(thread: ChatThreadSummary, meId: String?, nowMillis: Long,
                     Text(
                         text = thread.unreadCount.toString(),
                         color = Color.White,
-                        fontSize = 10.5.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.clip(CircleShape).background(HomeV3.Purple).padding(horizontal = 6.dp, vertical = 2.dp),
+                        modifier = Modifier.clip(CircleShape).background(HomeV3.Purple).padding(horizontal = 7.dp, vertical = 2.dp),
                     )
                 }
             }
@@ -340,7 +363,8 @@ private fun NewMessageSheet(viewModel: MessagesViewModel, onDismiss: () -> Unit,
 
 @Composable
 private fun SheetHint(text: String) {
-    Text(text = text, color = HomeV3.OnSurfaceVariant, fontSize = 12.5.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(vertical = 24.dp))
+    // iOS: a left-aligned footnote under the field, not a centred block.
+    Text(text = text, color = HomeV3.OnSurfaceVariant, fontSize = 13.sp, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp))
 }
 
 @Composable
@@ -349,15 +373,19 @@ private fun PersonRow(person: UserSearchResult, picked: Boolean, onToggle: () ->
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (picked) v3AccentSoft() else Color.Transparent)
             .clickable(role = Role.Checkbox, onClick = onToggle)
-            .padding(horizontal = 10.dp, vertical = 10.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         ThreadAvatar(url = person.avatarUrl, name = name, group = false, size = 36.dp)
-        Text(text = name, color = HomeV3.OnSurface, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-        if (picked) Icon(Icons.Filled.Check, contentDescription = null, tint = HomeV3.Purple, modifier = Modifier.size(17.dp))
+        Text(text = name, color = HomeV3.OnSurface, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        // iOS: an empty circle, filled with a check once picked.
+        Icon(
+            if (picked) Icons.Filled.CheckCircle else Icons.Outlined.Circle,
+            contentDescription = null,
+            tint = if (picked) HomeV3.Purple else HomeV3.OnSurfaceVariant,
+            modifier = Modifier.size(22.dp),
+        )
     }
 }

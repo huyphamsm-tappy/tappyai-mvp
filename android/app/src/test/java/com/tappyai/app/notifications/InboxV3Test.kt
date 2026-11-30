@@ -101,6 +101,14 @@ class InboxV3Test {
     }
 
     @Test
+    fun `the Inbox opens on notifications only when ONLY notifications are unread - iOS defaultTab`() {
+        assertEquals(1, defaultInboxTab(notificationUnread = 2, messageUnread = 0))
+        assertEquals(0, defaultInboxTab(notificationUnread = 2, messageUnread = 1))
+        assertEquals(0, defaultInboxTab(notificationUnread = 0, messageUnread = 0))
+        assertEquals(0, defaultInboxTab(notificationUnread = 0, messageUnread = 3))
+    }
+
+    @Test
     fun `the filter is the four real categories plus All, and All is no filter`() {
         assertEquals(listOf(null, "social", "deal", "explore", "system"), InboxCategory.entries.map { it.apiValue })
     }
@@ -115,7 +123,8 @@ class InboxV3Test {
     @Test
     fun `the screen is the V3 page - chips, unread pill, mark-all-read, settings, sectioned panels, dashed empties, sign-in gate`() {
         val s = src("app/src/main/java/com/tappyai/app/notifications/InboxScreen.kt")
-        assertTrue(s.contains("V3PersonalPage(") && s.contains("R.string.inbox_v3_title") && s.contains("R.string.inbox_v3_subtitle"))
+        // 2026-11-30 (owner: inbox in step with iOS): the title stands alone like iOS's inline navigation title - the web's "Thông báo và hoạt động của bạn" subtitle is no longer passed.
+        assertTrue(s.contains("V3PersonalPage(") && s.contains("R.string.inbox_v3_title") && s.contains("subtitle = null"))
         assertTrue(s.contains("InboxCategory.entries.forEach") && s.contains("V3Chip("))
         assertTrue("the count, only when there is one", s.contains("if (viewModel.unreadCount > 0)") && s.contains("R.string.inbox_v3_unread"))
         assertTrue(s.contains("R.string.inbox_v3_mark_all_read") && s.contains("onClick = viewModel::markAllRead"))

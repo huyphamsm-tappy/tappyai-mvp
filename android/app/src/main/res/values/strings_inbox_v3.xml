@@ -16,7 +16,7 @@
     <string name="inbox_v3_count_more">+%1$d</string>
     <string name="inbox_v3_sign_in">Sign in to see your notifications</string>
     <string name="inbox_v3_messages">Messages</string>
-    <string name="inbox_v3_announcements">Announcements</string>
+    <string name="inbox_v3_announcements">Notifications</string>
     <string name="msg_v3_new">New message</string>
     <string name="msg_v3_search">Search messages, names or groups...</string>
     <string name="msg_v3_empty">No conversations yet</string>
@@ -55,7 +55,8 @@
     <string name="msg_v3_tab_all">Messages</string>
     <string name="msg_v3_tab_requests">Message requests</string>
     <string name="msg_v3_requests_hint">People you don\'t follow each other with. They can send at most 3 messages until you reply.</string>
-    <string name="msg_v3_requests_empty">No message requests.</string>
+    <string name="msg_v3_requests_empty">No message requests</string>
+    <string name="msg_v3_requests_empty_hint">Messages from people you don\'t follow appear here.</string>
     <string name="msg_v3_request_banner">This person doesn\'t follow each other with you. Reply to start chatting, or ignore.</string>
     <string name="msg_v3_request_ignore">Ignore</string>
     <string name="msg_v3_request_daily_limit">You\'ve reached today\'s limit of 10 new message requests. Please try again tomorrow.</string>

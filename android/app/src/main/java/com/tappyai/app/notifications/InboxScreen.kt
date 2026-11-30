@@ -31,6 +31,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +50,7 @@ import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tappyai.app.R
 import com.tappyai.app.home.HomeV3
+import com.tappyai.app.messaging.InboxSegments
 import com.tappyai.app.messaging.MessagesPane
 import com.tappyai.app.messaging.MessagesViewModel
 import com.tappyai.app.personal.V3AccentPill
@@ -108,11 +110,20 @@ fun InboxScreen(
     viewModel: InboxViewModel = hiltViewModel(),
     messagesViewModel: MessagesViewModel = hiltViewModel(),
 ) {
-    // The web's default tab is Messages.
+    // Messages first - but iOS `defaultTab`: opened with ONLY notifications unread (the red badge), land on the notifications tab. Decided once, as soon as the message list has loaded,
+    // and never again after the reader touched a tab.
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tabDecided by rememberSaveable { mutableStateOf(false) }
+    androidx.compose.runtime.LaunchedEffect(messagesViewModel.threads != null, viewModel.unreadCount) {
+        if (!tabDecided && messagesViewModel.threads != null) {
+            if (defaultInboxTab(notificationUnread = viewModel.unreadCount, messageUnread = messagesViewModel.unreadTotal) == 1) tab = 1
+            tabDecided = true
+        }
+    }
     V3PersonalPage(
         title = stringResource(R.string.inbox_v3_title),
-        subtitle = stringResource(R.string.inbox_v3_subtitle),
+        // iOS shows the title alone (inline navigation title) - no subtitle line.
+        subtitle = null,
         onBack = onBack,
     ) {
         when (viewModel.isSignedIn) {
@@ -124,7 +135,7 @@ fun InboxScreen(
                     tab = tab,
                     messageUnread = messagesViewModel.unreadTotal,
                     notificationUnread = viewModel.unreadCount,
-                    onChange = { tab = it },
+                    onChange = { tab = it; tabDecided = true },
                 )
                 if (tab == 0) MessagesPane(viewModel = messagesViewModel, onOpenThread = onOpenThread)
                 else InboxContent(viewModel = viewModel, onOpenNotification = onOpenNotification, onOpenSettings = onOpenSettings)
@@ -133,37 +144,22 @@ fun InboxScreen(
     }
 }
 
-/** `InboxTabs`: the underline tabs, each with its real count as an accent pill; zero renders nothing. */
+/** iOS `InboxContainerView.defaultTab`: only unread notifications -> the notifications tab (1); otherwise messages (0). Pure. */
+internal fun defaultInboxTab(notificationUnread: Int, messageUnread: Int): Int =
+    if (notificationUnread > 0 && messageUnread == 0) 1 else 0
+
+/** iOS `InboxContainerView`: a two-segment picker "Tin nhắn (3) | Thông báo (2)" - each tab's own count in its label; zero renders no count. */
 @Composable
 private fun InboxTabs(tab: Int, messageUnread: Int, notificationUnread: Int, onChange: (Int) -> Unit) {
-    val entries = listOf(R.string.inbox_v3_messages to messageUnread, R.string.inbox_v3_announcements to notificationUnread)
-    Column {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            entries.forEachIndexed { i, (labelRes, count) ->
-                val active = i == tab
-                val label = stringResource(labelRes)
-                Column(
-                    modifier = Modifier.clickable(role = Role.Tab, onClickLabel = label) { onChange(i) }.padding(horizontal = 12.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(top = 4.dp, bottom = 10.dp)) {
-                        Text(text = label, color = if (active) HomeV3.Purple else HomeV3.OnSurfaceVariant, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-                        if (count > 0) {
-                            Text(
-                                text = count.toString(),
-                                color = Color.White,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.clip(CircleShape).background(HomeV3.Purple).padding(horizontal = 6.dp, vertical = 2.dp),
-                            )
-                        }
-                    }
-                    Box(modifier = Modifier.width(if (active) 40.dp else 0.dp).height(2.dp).background(HomeV3.Purple))
-                }
-            }
-        }
-        HorizontalDivider(color = HomeV3.Outline, thickness = 1.dp)
-    }
+    fun withCount(label: String, count: Int) = if (count > 0) "$label ($count)" else label
+    InboxSegments(
+        labels = listOf(
+            withCount(stringResource(R.string.inbox_v3_messages), messageUnread),
+            withCount(stringResource(R.string.inbox_v3_announcements), notificationUnread),
+        ),
+        selected = tab,
+        onSelect = onChange,
+    )
 }
 
 @Composable

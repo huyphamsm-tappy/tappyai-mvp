@@ -56,7 +56,8 @@
     <string name="msg_v3_tab_all">Tin nhắn</string>
     <string name="msg_v3_tab_requests">Tin nhắn chờ</string>
     <string name="msg_v3_requests_hint">Những người bạn chưa theo dõi lẫn nhau. Họ chỉ nhắn được tối đa 3 tin cho đến khi bạn trả lời.</string>
-    <string name="msg_v3_requests_empty">Chưa có tin nhắn chờ.</string>
+    <string name="msg_v3_requests_empty">Chưa có tin nhắn chờ</string>
+    <string name="msg_v3_requests_empty_hint">Tin nhắn từ người bạn chưa theo dõi sẽ hiện ở đây.</string>
     <string name="msg_v3_request_banner">Người này chưa theo dõi lẫn nhau với bạn. Trả lời để bắt đầu trò chuyện, hoặc bỏ qua.</string>
     <string name="msg_v3_request_ignore">Bỏ qua</string>
     <string name="msg_v3_request_daily_limit">Hôm nay bạn đã gửi đủ 10 lời nhắn tới người chưa theo dõi nhau. Thử lại vào ngày mai nhé.</string>
