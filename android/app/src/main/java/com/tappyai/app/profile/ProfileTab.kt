@@ -33,6 +33,7 @@ import com.tappyai.app.reviews.ui.ReviewComposerHost
 import com.tappyai.app.reviews.ui.askTappySubject
 import com.tappyai.app.reviews.ui.ReviewDetailScreen
 import com.tappyai.app.reviews.ui.ReviewProfileScreen
+import com.tappyai.app.reviews.ui.ReviewSearchScreen
 import com.tappyai.app.saved.SavedScreen
 import com.tappyai.app.servicedetail.ServiceDetailScreen
 import com.tappyai.app.social.SocialScreen
@@ -105,6 +106,7 @@ fun ProfileTab(
                 onSignIn = onSignIn,
                 onOpenPlanner = { navController.navigate(ProfileRoute.Planner) },
                 onOpenSocial = { navController.navigate(ProfileRoute.Social) },
+                onOpenUserSearch = { navController.navigate(ProfileRoute.Search) },
                 // The Account graph's edit screen — navigating to the nested destination builds
                 // the graph (and its start) underneath, so Back lands on Account as it always has.
                 onEditProfile = { navController.navigate(ProfileRoute.AccountEdit) },
@@ -276,6 +278,14 @@ fun ProfileTab(
                 // The screen now hands up the review id (Explore's author profile went V3 on
                 // 2026-09-13 and shares this composable); this graph still opens its own detail.
                 onReviewClick = { reviewId -> navController.navigate(ProfileRoute.ReviewDetail(reviewId)) },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        // The search the Explore header used to open (and Home's magnifier): same screen, entered from the "Tìm người dùng" row.
+        composable<ProfileRoute.Search> {
+            ReviewSearchScreen(
+                onResultClick = { review -> navController.navigate(ProfileRoute.ReviewDetail(review.id)) },
+                onUserClick = { userId -> navController.navigate(ProfileRoute.AuthorProfile(userId)) },
                 onBack = { navController.popBackStack() },
             )
         }

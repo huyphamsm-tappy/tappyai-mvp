@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
@@ -179,6 +180,8 @@ fun ProfileScreen(
     /** AI Planner (web `/planner`) and Following / Followers (web `/social`). */
     onOpenPlanner: () -> Unit = {},
     onOpenSocial: () -> Unit = {},
+    /** The "Tìm người dùng" row (iOS ProfileMainView `.userSearch`) -> the people/post search screen, which no longer has a button in a header. */
+    onOpenUserSearch: () -> Unit = {},
     /** The hero's "Chỉnh sửa hồ sơ" — the existing Account edit screen (web `/profile/edit`). */
     onEditProfile: () -> Unit = onOpenAccount,
     /** A tile in a collection → that clip in the collection's own pager / detail; a Following row → that creator. */
@@ -288,6 +291,15 @@ fun ProfileScreen(
                                 },
                             )
                         }
+                        // iOS: the search lives here, not in a top bar. Open to a visitor too (the search needs no account).
+                        HorizontalDivider(color = HomeV3.Outline, modifier = Modifier.padding(start = 72.dp))
+                        ProfileV3Row(
+                            icon = Icons.Filled.Search,
+                            tint = Color(0xFF3B82F6),
+                            title = stringResource(R.string.profile_menu_user_search),
+                            subtitle = stringResource(R.string.profile_menu_user_search_desc),
+                            onClick = onOpenUserSearch,
+                        )
                     }
                 }
 

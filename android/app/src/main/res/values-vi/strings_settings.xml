@@ -43,6 +43,8 @@
     <string name="profile_qr_feature_name">Hồ sơ QR</string>
     <string name="profile_section_account">Tài khoản</string>
     <string name="profile_menu_account">Tài khoản</string>
+    <string name="profile_menu_user_search">Tìm người dùng</string>
+    <string name="profile_menu_user_search_desc">Tìm và theo dõi người khác</string>
     <string name="profile_menu_chat_history">Lịch sử chat</string>
     <string name="profile_menu_bookings">Lịch đặt chỗ</string>
     <string name="profile_menu_preferences">Sở thích của tôi</string>

@@ -204,6 +204,10 @@ internal fun V3HomeTheme(content: @Composable () -> Unit) {
 }
 
 /**
+ * SUPERSEDED 30/11 (owner, iOS parity): the shell no longer draws this - Home, Chat, Deals and Tôi share
+ * [ShellTabTopBar] (person at the start, bell at the end; theme switch in Settings, search in the Tôi tab). Kept only until a
+ * later clean-up removes it.
+ *
  * The V3 Home header: the approved TappyAI lockup on the left, a search and a notification
  * button on the right.
  *

@@ -150,7 +150,7 @@ class InboxV3Test {
         assertTrue(profileTab.contains("onOpenSettings = { navController.navigate(ProfileRoute.Notifications) }"))
         assertTrue(profileTab.contains("navController.navigate(ProfileRoute.Inbox) { launchSingleTop = true }"))
         val shell = src("app/src/main/java/com/tappyai/app/home/HomeShellScreen.kt")
-        assertTrue("Home's bell opens the Inbox, not merely the Tôi tab", shell.contains("onOpenNotifications = { inboxRequested = true; navController.selectTab(HomeTab.Profile) }"))
+        assertTrue("the shared bell opens the Inbox, not merely the Tôi tab", shell.contains("onNotifications = { inboxRequested = true; navController.selectTab(HomeTab.Profile) }"))
         assertTrue(shell.contains("openInboxRequest = inboxRequested"))
         assertFalse("the old black list and its static digest banner are gone", File(root(), "app/src/main/java/com/tappyai/app/reviews/ui/ReviewNotificationList.kt").exists())
         for (f in listOf("app/src/main/res/values/strings_reviews.xml", "app/src/main/res/values-vi/strings_reviews.xml")) {

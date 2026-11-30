@@ -70,6 +70,10 @@ sealed interface ProfileRoute {
     @Serializable
     data object Planner : ProfileRoute
 
+    /** Tìm người dùng (iOS `.userSearch`): the people / post search screen, entered from the Tôi hub's row. */
+    @Serializable
+    data object Search : ProfileRoute
+
     /** Following / Followers — the web `/social`. */
     @Serializable
     data object Social : ProfileRoute

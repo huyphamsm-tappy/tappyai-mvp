@@ -40,16 +40,18 @@ class InboxBadgeTest {
     }
 
     @Test
-    fun `both bells carry the badge and refresh it on resume - Home and Explore`() {
-        val home = src("app/src/main/java/com/tappyai/app/home/HomeV3.kt")
-        assertTrue(home.contains("unreadCount: Int = 0,") && home.contains("UnreadBadge(count = unreadCount)"))
+    // 2026-11-30 (owner, iOS parity): the bell moved from Home's logo header and Explore's glass header to ONE shared bar on
+    // Home / Chat / Deals / Tôi (ShellTabTopBar); Explore has no bell any more. The badge is still the real count and the
+    // shell still refreshes it on resume, so the assertions follow the bell to its new home instead of being dropped.
+    fun `the one shared bell carries the badge and the shell refreshes it on resume - and Explore has none`() {
+        val bar = src("app/src/main/java/com/tappyai/app/home/ShellTabTopBar.kt")
+        assertTrue(bar.contains("unreadCount: Int,") && bar.contains("UnreadBadge(count = unreadCount)"))
         val shell = src("app/src/main/java/com/tappyai/app/home/HomeShellScreen.kt")
         assertTrue(shell.contains("val inboxBadge: InboxBadgeViewModel = hiltViewModel()") && shell.contains("inboxBadge.refresh()") && shell.contains("unreadCount = inboxBadge.unreadCount,"))
+        assertTrue("the bell is drawn only for a signed-in person, from the badge model's own gate", shell.contains("signedIn = inboxBadge.signedIn,"))
         val feed = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsScreens.kt")
         val feedScreen = feed.substringAfter("internal fun ReviewsFeedScreen(").substringBefore("internal fun ProfileClipsScreen(")
-        assertTrue(feedScreen.contains("inboxBadge: InboxBadgeViewModel = hiltViewModel()") && feedScreen.contains("inboxBadge.refresh()") && feedScreen.contains("unreadCount = inboxBadge.unreadCount,"))
-        val bar = feed.substringAfter("private fun FeedTopBar(").substringBefore("private fun ExploreHeaderAction(")
-        assertTrue(bar.contains("UnreadBadge(count = unreadCount)"))
+        assertFalse("Explore draws no bell", feedScreen.contains("InboxBadgeViewModel") || feedScreen.contains("UnreadBadge"))
         assertTrue("the Inbox's own unread count is the same field", src("app/src/main/java/com/tappyai/app/notifications/InboxViewModel.kt").contains("unreadCount = result.data.unreadCount"))
     }
 }

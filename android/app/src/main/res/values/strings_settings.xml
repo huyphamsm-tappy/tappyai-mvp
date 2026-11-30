@@ -46,6 +46,8 @@
     <string name="profile_qr_feature_name">QR profile</string>
     <string name="profile_section_account">Account</string>
     <string name="profile_menu_account">Account</string>
+    <string name="profile_menu_user_search">Find people</string>
+    <string name="profile_menu_user_search_desc">Find and follow other people</string>
     <string name="profile_menu_chat_history">Chat history</string>
     <string name="profile_menu_bookings">Bookings</string>
     <string name="profile_menu_preferences">My preferences</string>

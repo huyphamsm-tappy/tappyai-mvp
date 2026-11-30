@@ -194,23 +194,33 @@ fun HomeShellScreen(
                 // The conversation screen draws its own header (back, avatar, title), so the shell steps out of the way on it.
                 if (chatImmersive || backStackEntry?.destination?.hasRoute(HomeRoute.MessageThread::class) == true ||
                     backStackEntry?.destination?.hasRoute(HomeRoute.Membership::class) == true) Unit
-                else if (isHomeTab) {
-                    V3HomeTheme {
-                        HomeV3TopBar(
-                            isDarkTheme = isDarkTheme,
-                            onToggleDarkTheme = onToggleDarkTheme,
-                            unreadCount = inboxBadge.unreadCount,
-                            // Explore owns `ReviewsRoute.Search`, Profile hosts the Inbox; both
-                            // sit in another tab's nested NavHost that this NavController cannot
-                            // address directly, so each button selects the owning tab (and the
-                            // bell asks that tab to open the Inbox — web: the Inbox tab).
-                            onOpenSearch = { navController.selectTab(HomeTab.Explore) },
-                            onOpenNotifications = { inboxRequested = true; navController.selectTab(HomeTab.Profile) },
-                        )
+                else {
+                    // 30/11 (owner, iOS): ONE bar for Home, Chat, Deals and Tôi - person at the start, the bell
+                    // (signed in only) at the end. Explore draws its own three tabs and "+". The bell asks the
+                    // Tôi tab to open the Inbox (the Inbox lives in that tab's nested NavHost); a visitor's person
+                    // opens sign-in, a signed-in person's opens Tôi. Tôi reports "nested" even at its landing
+                    // (it draws its own big heading), so its landing is told by the raw past-the-landing report.
+                    val atLanding = if (currentTab == HomeTab.Profile) pastLandingByTab[HomeTab.Profile] != true else !showsOwnHeader
+                    if (shellTopBarApplies(currentTab) && atLanding) {
+                        val barTitle = when (currentTab) {
+                            // Deals reads "Deal hôm nay" in its bar, like the web page title; the tab keeps "Deals".
+                            HomeTab.Deals -> stringResource(R.string.deals_v3_title)
+                            // Tôi's landing already says "Tôi" in its own heading; a second one would stack.
+                            HomeTab.Profile -> ""
+                            else -> currentTab.title()
+                        }
+                        val bar: @Composable () -> Unit = {
+                            ShellTabTopBar(
+                                title = barTitle,
+                                tab = currentTab,
+                                signedIn = inboxBadge.signedIn,
+                                unreadCount = inboxBadge.unreadCount,
+                                onAccount = { if (inboxBadge.signedIn) navController.selectTab(HomeTab.Profile) else onSignIn() },
+                                onNotifications = { inboxRequested = true; navController.selectTab(HomeTab.Profile) },
+                            )
+                        }
+                        if (isHomeTab) V3HomeTheme { bar() } else bar()
                     }
-                } else if (!showsOwnHeader) {
-                    // Deals reads "Deal hôm nay" in its bar, like the web page title; the tab keeps "Deals".
-                    TappyAppBar(title = if (currentTab == HomeTab.Deals) stringResource(R.string.deals_v3_title) else currentTab.title())
                 }
             },
             bottomBar = {

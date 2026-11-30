@@ -55,6 +55,10 @@ class InboxBadgeViewModel @Inject constructor(
     var unreadCount by mutableStateOf(0)
         private set
 
+    /** Whether a verified non-anonymous account is signed in (the shared top bar draws the bell only then; iOS `isAuthenticated`). Set by [refresh]. */
+    var signedIn by mutableStateOf(false)
+        private set
+
     private var job: Job? = null
 
     /** Re-read the count; called on every resume of a screen that draws the bell. */
@@ -65,8 +69,10 @@ class InboxBadgeViewModel @Inject constructor(
             val anonymous = withContext(Dispatchers.IO) { authRepository.isAnonymous() }
             if (userId == null || !selfProfileAccess(userId, anonymous)) {
                 unreadCount = 0
+                signedIn = false
                 return@launch
             }
+            signedIn = true
             when (val result = repository.getNotifications()) {
                 is NetworkResult.Success -> {
                     // The badge counts the unread MESSAGES too (web release 2026-11-04: `useMessageUnread` + `badgeTotal`), once each — a message notification already inside the
