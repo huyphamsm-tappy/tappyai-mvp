@@ -349,28 +349,32 @@ struct SubscriptionView: View {
                                     .clipShape(RoundedRectangle(cornerRadius: Radius.lg))
                             }
                             .buttonStyle(.plain)
-                            // A subscriber can move to another plan (upgrade or downgrade): the plans are all in one App Store group,
-                            // so Apple switches them and prorates; the mascots show here too.
-                            if purchaseUI, !visiblePlans.isEmpty {
-                                Text("sub.change.title")
-                                    .font(.system(size: 13, weight: .bold))
-                                    .foregroundStyle(.white)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
-                                    .padding(.top, Spacing.xs)
-                                ForEach(visiblePlans, id: \.id) { p in planRow(p) }
-                                if let err = purchaseError {
-                                    Text(err)
-                                        .font(.system(size: 11))
-                                        .foregroundStyle(.white.opacity(0.85))
-                                        .multilineTextAlignment(.center)
-                                }
-                            }
                         } else {
                             Text("sub.external.note")
                                 .font(.system(size: 11))
                                 .foregroundStyle(.white.opacity(0.8))
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: .infinity)
+                        }
+                        // Any subscriber, whoever granted the plan, can move to another plan (upgrade or downgrade) from here; the plans
+                        // are in one App Store group, so Apple switches and prorates an App Store plan. The mascots show here too.
+                        if purchaseUI {
+                            if visiblePlans.isEmpty && productLoading {
+                                ProgressView().tint(.white)
+                            } else if !visiblePlans.isEmpty {
+                                Text("sub.change.title")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.top, Spacing.xs)
+                                ForEach(visiblePlans, id: \.id) { p in planRow(p) }
+                            }
+                            if let err = purchaseError ?? productError {
+                                Text(err)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .multilineTextAlignment(.center)
+                            }
                         }
                     }
                 } else if !purchaseUI {

@@ -64,6 +64,7 @@ struct ChatMessageList: View {
     @State private var atTop = true
     @State private var atBottom = true
     @State private var viewportHeight: CGFloat = 10_000
+    @State private var viewportWidth: CGFloat = 0
     /// When the person last swiped the list and when it last followed the streaming text. A reference, so writing it draws nothing again.
     @State private var scrollClock = ScrollClock()
 
@@ -242,6 +243,12 @@ struct ChatMessageList: View {
                             Color.clear.preference(key: ChatBottomMarkKey.self, value: g.frame(in: .named("chatScroll")).maxY)
                         })
                 }
+                // The rows are held to the phone's width, whatever any one of them asks for. A row that wants more than it is offered (a
+                // chip row, a carousel, a table, a long unbreakable line) used to widen the whole non-lazy stack, so every answer was laid
+                // out wider than the screen and cut off on both sides (owner UAT 30/11, a reopened chat). One rule here covers every kind of
+                // answer; what is still wider than the column is clipped at the column's edge, never allowed to move the rest.
+                .frame(width: viewportWidth > 0 ? max(0, viewportWidth - Spacing.md * 2) : nil, alignment: .leading)
+                .clipped()
                 .padding(.horizontal, Spacing.md)
                 .padding(.vertical, Spacing.md)
             }
@@ -251,8 +258,9 @@ struct ChatMessageList: View {
             .coordinateSpace(name: "chatScroll")
             .background(GeometryReader { g in
                 Color.clear
-                    .onAppear { viewportHeight = g.size.height }
+                    .onAppear { viewportHeight = g.size.height; viewportWidth = g.size.width }
                     .onChange(of: g.size.height) { viewportHeight = $0 }
+                    .onChange(of: g.size.width) { viewportWidth = $0 }
             })
             .onPreferenceChange(ChatTopMarkKey.self) { y in
                 let value = y.map { $0 > -40 } ?? false
