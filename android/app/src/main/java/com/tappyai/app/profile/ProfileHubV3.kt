@@ -216,21 +216,25 @@ internal fun ProfileContentV3(
             .background(HomeV3.Surface)
             .border(1.dp, HomeV3.Outline, V3PanelShape),
     ) {
+        // iOS parity (ProfileHubContent): the chips are ONE full-width horizontally scrolling row on
+        // their own — nothing shares the row, so no chip is squeezed or clipped by a neighbour. The
+        // "Đăng bài mới" pill sits on its own line below, only on the posts tab.
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // The web's `ChipRow`: one scrolling row, never a cramped five-way split.
-            Row(
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                HUB_CONTENT_TABS.forEach { t ->
-                    V3Chip(stringResource(t.labelRes), tab == t, { onSelectTab(t) })
-                }
+            HUB_CONTENT_TABS.forEach { t ->
+                V3Chip(stringResource(t.labelRes), tab == t, { onSelectTab(t) })
             }
-            V3AccentPill(text = stringResource(R.string.profile_v3_post_action), onClick = onCompose, minHeight = 32.dp)
+        }
+        if (tab == ProfileContentTab.Posts) {
+            Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
+                V3AccentPill(text = stringResource(R.string.profile_v3_post_action), onClick = onCompose, minHeight = 32.dp)
+            }
         }
         HorizontalDivider(color = HomeV3.Outline)
         Box(modifier = Modifier.padding(16.dp)) {
