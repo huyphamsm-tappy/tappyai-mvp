@@ -38,6 +38,9 @@ private struct MediaPicture: View {
                 Rectangle().fill(TappyColor.textSecondary.opacity(0.15))
             }
         }
+        // Width is bounded first: a picture drawn to fill with only a height takes its own natural width (height x aspect), wider than the
+        // phone, and the whole answer then spills over both sides.
+        .frame(maxWidth: .infinity)
         .frame(height: height)
         .clipped()
     }
