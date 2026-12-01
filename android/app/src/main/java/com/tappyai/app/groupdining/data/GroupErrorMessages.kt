@@ -10,7 +10,7 @@ import javax.inject.Inject
  * 400 for both "invalid input" and "group is full (max 10)", and 403 only occurs on suggest
  * (creator-only).
  */
-enum class GroupAction { Create, Load, Join, Suggest }
+enum class GroupAction { Create, Load, Join, Suggest, Manage, Leave, Delete, Vote, Bill }
 
 /**
  * Maps a [NetworkError] to a short user-facing message for the Group Dining screens, resolved via
@@ -20,6 +20,9 @@ enum class GroupAction { Create, Load, Join, Suggest }
 class GroupErrorMessages @Inject constructor(
     private val stringProvider: StringProvider,
 ) {
+    /** The one sentence for any failure of the group picture (too big, unreadable, refused). */
+    fun avatarFailure(): String = stringProvider.get(R.string.groupdining_avatar_error)
+
     fun toUserMessage(error: NetworkError, action: GroupAction): String = when (error) {
         is NetworkError.NoConnectivity -> stringProvider.get(R.string.groupdining_error_no_connectivity)
         is NetworkError.ServerUnreachable -> stringProvider.get(R.string.network_error_server_unreachable)
@@ -32,6 +35,10 @@ class GroupErrorMessages @Inject constructor(
             400 -> when (action) {
                 GroupAction.Join -> stringProvider.get(R.string.groupdining_error_join_400)
                 GroupAction.Create -> stringProvider.get(R.string.groupdining_error_create_400)
+                // The only 400s the server sends here: `group_full` (accepting) and `creator_cannot_leave`; a bill the server refuses.
+                GroupAction.Manage -> stringProvider.get(R.string.groupdining_error_full)
+                GroupAction.Leave -> stringProvider.get(R.string.groupdining_error_leader_cannot_leave)
+                GroupAction.Bill -> stringProvider.get(R.string.groupdining_bill_invalid)
                 else -> stringProvider.get(R.string.groupdining_error_generic)
             }
             in 500..599 -> stringProvider.get(R.string.groupdining_error_server)
