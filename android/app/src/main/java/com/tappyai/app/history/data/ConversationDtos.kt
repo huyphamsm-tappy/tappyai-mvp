@@ -4,6 +4,7 @@ import com.tappyai.app.history.Conversation
 import com.tappyai.app.history.SavedAttachment
 import com.tappyai.app.history.SavedAttachments
 import com.tappyai.app.history.StoredChatMessage
+import com.tappyai.app.history.StoredDocument
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -68,7 +69,15 @@ data class StoredMessageDto(
     val content: String = "",
     /** Pictures of a user turn, as references (30/11, web `lib/chat/aiMedia.ts`). Omitted from the body when empty (encodeDefaults=false). */
     val attachments: List<SavedAttachmentDto> = emptyList(),
+    /**
+     * READ only (web 01/12, `lib/chat/documentMeta.ts`): the server marks a reply that is a finished report. It is computed from [content] on every read,
+     * so a save never needs to send it back (the whole report text is what is saved); [toDto] leaves it null, which keeps it out of the body.
+     */
+    val document: DocumentMetaDto? = null,
 )
+
+@Serializable
+data class DocumentMetaDto(val kind: String = "", val title: String = "", val sourceCount: Int = 0)
 
 /** A kept picture's reference. On a save only [path], [contentType], [name], [width], [height] are sent ([url] stays null, so it is not in the body); on a read [url] is the signed link. */
 @Serializable
@@ -89,7 +98,10 @@ fun SavedAttachment.toWriteDto(): SavedAttachmentDto =
     SavedAttachmentDto(path = path, contentType = contentType, name = name, width = width, height = height)
 
 fun StoredMessageDto.toDomain(): StoredChatMessage =
-    StoredChatMessage(role = role, content = content, attachments = attachments.map { it.toDomain() }.filter { it.path.isNotBlank() })
+    StoredChatMessage(
+        role = role, content = content, attachments = attachments.map { it.toDomain() }.filter { it.path.isNotBlank() },
+        document = document?.takeIf { it.kind.isNotBlank() }?.let { StoredDocument(it.kind, it.title, it.sourceCount.coerceAtLeast(0)) },
+    )
 
 fun StoredChatMessage.toDto(): StoredMessageDto =
     StoredMessageDto(role = role, content = content, attachments = SavedAttachments.forSave(attachments).map { it.toWriteDto() })

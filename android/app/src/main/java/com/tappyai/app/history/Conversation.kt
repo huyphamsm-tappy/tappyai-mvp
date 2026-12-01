@@ -17,7 +17,16 @@ data class Conversation(
 )
 
 /** One stored turn, used only when resuming a conversation into Chat (see `ChatHistoryRepository.getConversationMessages`). */
-data class StoredChatMessage(val role: String, val content: String, val attachments: List<SavedAttachment> = emptyList())
+data class StoredChatMessage(
+    val role: String,
+    val content: String,
+    val attachments: List<SavedAttachment> = emptyList(),
+    /** 01/12: set by the server on a READ when this reply is a finished report. Never sent back (the server derives it from [content]). */
+    val document: StoredDocument? = null,
+)
+
+/** `document: { kind: 'report', title, sourceCount }` of GET /api/conversations (web `lib/chat/documentMeta.ts`). */
+data class StoredDocument(val kind: String, val title: String, val sourceCount: Int)
 
 /** One conversation row together with its stored turns — what the AI Planner derives plans from. */
 data class ConversationWithMessages(val conversation: Conversation, val messages: List<StoredChatMessage>)

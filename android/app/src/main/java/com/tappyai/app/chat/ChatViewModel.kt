@@ -374,6 +374,8 @@ class ChatViewModel @Inject constructor(
                                 shopping = parsed?.shopping,
                                 places = parsed?.places ?: emptyList(),
                                 segments = parsed?.segments ?: emptyList(),
+                                // 01/12: a stored deep-research report comes back as the finished research card with its downloads
+                                research = if (isUser) null else RestoredReport.statusFor(stored.document, parsed?.text ?: stored.content),
                                 raw = if (isUser) "" else stored.content,
                                 // the kept pictures of a user turn (fresh signed urls; the paths go back on the next save)
                                 savedAttachments = if (isUser) stored.attachments else emptyList(),
