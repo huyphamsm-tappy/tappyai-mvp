@@ -11,6 +11,7 @@ struct ReviewsFeedView: View {
     /// Not `@State` of a dictionary: `playerFor` runs while a page is being built, and writing state there is a mutation during a view update.
     @State private var players: FeedPlayerPool
     @State private var showCreateReview = false
+    @State private var showSearch = false
     @State private var soundPageTrackId: String?
     @ObservedObject private var safety: SafetyStore
     @State private var safetyTarget: SafetyTarget?
@@ -118,6 +119,17 @@ struct ReviewsFeedView: View {
         }
         .fullScreenCover(isPresented: $showCreateReview) {
             CreateReviewView(deps: deps)
+        }
+        .fullScreenCover(isPresented: $showSearch) {
+            NavigationStack {
+                UserSearchView(deps: deps, autoFocus: true)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button { showSearch = false } label: { Image(systemName: "xmark") }
+                                .accessibilityLabel(Text("common.close"))
+                        }
+                    }
+            }
         }
         .sheet(item: $safetyTarget) { target in
             SafetySheet(target: target, safety: safety) { safetyTarget = nil }
@@ -232,6 +244,24 @@ struct ReviewsFeedView: View {
                 tabButton(NSLocalizedString("feed.tab.latest", comment: ""), tab: .latest)
             }
             .padding(.top, Spacing.xxl)
+
+            // The search bar sits on the screen itself (posts and people), not behind a profile menu: a tap opens the search with the keyboard up.
+            Button { showSearch = true } label: {
+                HStack(spacing: Spacing.xs) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold))
+                    Text("feed.search.placeholder").font(.system(size: 14)).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.white.opacity(0.9))
+                .padding(.horizontal, Spacing.sm + 2)
+                .frame(height: 36)
+                .background(Capsule().fill(Color.black.opacity(0.35)))
+                .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, Spacing.md)
+            .padding(.top, Spacing.xs)
+            .accessibilityIdentifier("feed-search")
 
             Spacer()
         }

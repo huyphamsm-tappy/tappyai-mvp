@@ -90,7 +90,12 @@ struct UserSearchView: View {
     @AppEnvironmentState private var router: AppRouter
     @ObservedObject private var safety: SafetyStore
 
-    init(deps: AppDependencies) {
+    /// Opened from the search bar of Explore: the keyboard is already up on the field.
+    private let autoFocus: Bool
+    @FocusState private var fieldFocused: Bool
+
+    init(deps: AppDependencies, autoFocus: Bool = false) {
+        self.autoFocus = autoFocus
         _vm = AppStateObject(wrappedValue: UserSearchViewModel(service: ReviewsService(api: deps.api)))
         _safety = ObservedObject(wrappedValue: deps.safety)
     }
@@ -120,10 +125,12 @@ struct UserSearchView: View {
             .textFieldStyle(.roundedBorder)
             .autocorrectionDisabled()
             .textInputAutocapitalization(.never)
+            .focused($fieldFocused)
             .padding(Spacing.md)
 
             content
         }
+        .onAppear { if autoFocus { fieldFocused = true } }
         .background(TappyColor.background)
         .navigationTitle(Text("search.title"))
         .navigationBarTitleDisplayMode(.inline)
