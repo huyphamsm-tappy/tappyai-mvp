@@ -116,6 +116,7 @@ import { nextMonthStartVn, DEEP_RESET_HEADER } from '@/lib/plans/deepResearchNot
 import { fileExportNoteFor } from '@/lib/chat/fileRequest'
 import { appGuideNoteFor } from '@/lib/chat/appGuide'
 import { sovereigntyNoteFor } from '@/lib/chat/sovereigntyNote'
+import { askedAboutUnreturnedVenue } from '@/lib/ai/placeLookupGuard'
 import { tierOf, modeForTier, TIER_HAS_TOOLS, deepResearchMonthlyLimit } from '@/lib/plans/tiers'
 import { costGateOn, reserveTurnCost, type CostTurn } from '@/lib/ai/cost/costGate'
 import { withinGlobalDeepCeiling } from '@/lib/ai/quota/globalCeiling'
@@ -3008,8 +3009,12 @@ Nguoi dung muon duoc GOI Y PHIM/SHOW de xem, KHONG phai tim rap hay lich chieu.
           // filter has photos to fold in.
           if (ownsPlaceState) turnPlaceLocation = location
           const builtRecs = placeRecommendations(result, location, pickContext(pick))
+          // 1/12/2026 (owner, measured on production): a question that looks up ONE named venue ("Quán 5Ku Station còn hoạt động không, địa chỉ ở đâu?") whose name is in none of the returned rows must not show
+          // those rows as venue cards above the reply (three Hà Nội cards over a right answer about Sài Gòn). The model still reads the rows; only the cards are withheld (lib/ai/placeLookupGuard.ts).
+          const withholdCards = askedAboutUnreturnedVenue(lastText, (result as { results?: Array<{ name?: unknown }> }).results)
+          if (withholdCards) console.log(JSON.stringify({ type: 'tappyai_cards', step: 'lookup_venue_not_in_rows', rows: builtRecs?.length ?? 0 }))
           enrichment.setPlacesRecommendations(
-            builtRecs,
+            withholdCards ? [] : builtRecs,
             producerSubject('search_places', (result as Record<string, unknown>)._tappy_place_domain),
           )
           // The map destination the provider itself returned for this search.
