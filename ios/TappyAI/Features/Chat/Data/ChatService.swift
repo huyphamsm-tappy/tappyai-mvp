@@ -68,7 +68,7 @@ final class ChatService: Sendable {
         let endpoint = Endpoint(
             path: "/api/conversations",
             method: .post,
-            body: try encoder.encode(request),
+            body: try Self.plainEncoder.encode(request),
             requiresAuth: true
         )
         return try await api.send(endpoint, as: Conversation.self)
@@ -80,11 +80,15 @@ final class ChatService: Sendable {
         let endpoint = Endpoint(
             path: "/api/conversations",
             method: .put,
-            body: try encoder.encode(request),
+            body: try Self.plainEncoder.encode(request),
             requiresAuth: true
         )
         _ = try await api.send(endpoint)
     }
+
+    /// The encoder of a saved conversation: keys exactly as written. The app's shared encoder turns `contentType` into `content_type`
+    /// (`convertToSnakeCase`), the server reads `contentType`, and it then dropped every picture reference (owner UAT 1/12, build 340).
+    static let plainEncoder = JSONEncoder()
 
     /// `POST /api/chat-media` (multipart, field `file`; JPEG / PNG / WebP up to 5 MB, the server checks the real type and strips EXIF): the picture's
     /// place in the person's own folder, or nil when the upload fails (the conversation is then saved as text and tried again at the next save).
@@ -99,8 +103,10 @@ final class ChatService: Sendable {
                                 contentType: "multipart/form-data; boundary=\(boundary)")
         do {
             let response = try await api.send(endpoint, as: ChatMediaResponse.self)
+            DiagnosticSnapshot.shared.record("chat picture uploaded bytes=\(attachment.data.count)")
             return response.media.path
         } catch {
+            DiagnosticSnapshot.shared.record("chat picture upload failed \(error.diagnosticTag)")
             AppLogger.chat.error("chat picture upload failed: \(error.diagnosticTag)")
             return nil
         }

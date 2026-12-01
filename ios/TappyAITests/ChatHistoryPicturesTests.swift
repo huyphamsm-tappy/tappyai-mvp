@@ -45,6 +45,19 @@ final class ChatHistoryPicturesTests: XCTestCase {
         XCTAssertFalse(reply.contains("attachments"), reply)
     }
 
+    /// Owner UAT 1/12 (build 340): the pictures were gone from the history because the app's shared encoder writes `content_type`, and the
+    /// server reads `contentType`. The encoder a saved conversation goes through must keep the key as written.
+    func testTheSavedConversationKeepsContentTypeAsWritten() throws {
+        let uploaded = ChatAttachment(kind: .image, name: "p.jpg", mime: "image/jpeg", data: Data([1]), remotePath: "u1/p.jpg")
+        let payloads = MessagePayload.saved(from: [ChatMessage(role: .user, content: "see", attachments: [uploaded])])
+        let save = String(decoding: try ChatService.plainEncoder.encode(SaveConversationRequest(title: "t", category: "general", messages: payloads)), as: UTF8.self)
+        XCTAssertTrue(save.contains("\"contentType\""), save)
+        XCTAssertFalse(save.contains("content_type"), save)
+        let update = String(decoding: try ChatService.plainEncoder.encode(UpdateConversationRequest(id: "1", messages: payloads)), as: UTF8.self)
+        XCTAssertTrue(update.contains("\"contentType\""), update)
+        XCTAssertFalse(update.contains("content_type"), update)
+    }
+
     func testAnOldMessageIsSentAgainWithItsPictures() throws {
         // A reopened conversation is saved again: the old question's picture (path, no bytes) must go again or the server drops it.
         let m = try decode(#"{"role":"user","content":"old","attachments":[{"path":"u1/a.jpg","contentType":"image/jpeg","url":"https://x.example/a"}]}"#)

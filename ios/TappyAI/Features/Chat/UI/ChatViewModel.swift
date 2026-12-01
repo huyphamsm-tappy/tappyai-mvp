@@ -433,6 +433,7 @@ final class ChatViewModel: AppObservableObject {
         do {
             let conversation = try await service.loadConversation(id: id)
             let history = conversation.messages.enumerated().map { idx, m in m.chatMessage(id: String(idx)) }
+            DiagnosticSnapshot.shared.record("chat history loaded messages=\(history.count) pictures=\(history.reduce(0) { $0 + $1.attachments.count }) withLink=\(history.reduce(0) { $0 + $1.attachments.filter { !$0.isGone }.count }) reports=\(history.filter { $0.reportDocument != nil }.count)")
             // The stored history goes IN FRONT of whatever is already on screen: a question sent while it
             // was loading must not be overwritten when it arrives.
             messages = history + messages
@@ -1148,6 +1149,7 @@ final class ChatViewModel: AppObservableObject {
         // A picture is saved as a REFERENCE to the copy the server holds; a PDF or other document is not saved (a question that was only a
         // file is saved as the note naming it).
         let payloads = MessagePayload.saved(from: stored)
+        DiagnosticSnapshot.shared.record("chat save messages=\(payloads.count) pictureRefs=\(payloads.reduce(0) { $0 + $1.refs.count })")
         let title = payloads.first(where: { $0.role == MessageRole.user.rawValue })?.content.prefix(50).description ?? "Chat"
 
         do {
