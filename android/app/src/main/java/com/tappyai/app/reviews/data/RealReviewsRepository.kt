@@ -36,6 +36,11 @@ class RealReviewsRepository @Inject constructor(
         },
     )
 
+    /** The account changed (iOS c662e4a): the retained reviews carry the previous person's "liked / saved by me" marks, so they go. */
+    fun clearAccountData() {
+        reviewCache.clear()
+    }
+
     override suspend fun getFeed(
         page: Int,
         limit: Int,

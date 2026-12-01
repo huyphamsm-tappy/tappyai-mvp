@@ -50,6 +50,7 @@ class AppNavHostViewModel @Inject constructor(
     private val stringProvider: StringProvider,
     private val pushRegistration: PushRegistration,
     accountRequiredSignal: AccountRequiredSignal,
+    sessionDataResetter: com.tappyai.app.session.SessionDataResetter,
 ) : ViewModel() {
     /** The server said "this needs an account" (login_required / account_required); the host opens sign-in over the current screen. */
     val accountRequired: Flow<Unit> = accountRequiredSignal.events
@@ -58,6 +59,8 @@ class AppNavHostViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AuthSessionState.Loading)
 
     init {
+        // iOS c662e4a: another account (or a sign-out) clears what the app kept in memory about the previous person.
+        sessionDataResetter.start(viewModelScope)
         // UAT3: register this device for push each time an ACCOUNT session starts (see PushRegistration).
         viewModelScope.launch {
             authRepository.sessionState.distinctUntilChanged().collect { if (it == AuthSessionState.Authenticated) pushRegistration.onSignedIn() }

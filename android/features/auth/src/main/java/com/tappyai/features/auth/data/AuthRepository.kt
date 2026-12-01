@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.emitAll
 import javax.inject.Named
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -165,6 +166,22 @@ class AuthRepository @Inject constructor(
             }
         )
     }
+
+    /**
+     * The id (`sub`) of the identity behind the session, `null` once signed out - one value per settled session change, nothing while the SDK is
+     * (re)initialising or a refresh failed (neither is a different person). Read from the SESSION the SDK announces, not from the stored token, so
+     * it never lags the change by the token-store write. The app clears what it keeps in memory about the previous person when it changes
+     * (iOS c662e4a; [com.tappyai.app.session.SessionIdentityGuard]).
+     */
+    val sessionUserId: Flow<String?> = supabaseClient.auth.sessionStatus.mapNotNull { status ->
+        when (status) {
+            is SessionStatus.Authenticated -> JwtDecoder.decode(status.session.accessToken)?.subject?.let { Optional(it) }
+            is SessionStatus.NotAuthenticated -> Optional(null)
+            else -> null
+        }
+    }.map { it.value }
+
+    private class Optional(val value: String?)
 
     init {
         // Keep EncryptedTokenStorage in sync when the Supabase SDK silently refreshes the

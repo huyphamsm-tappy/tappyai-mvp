@@ -59,6 +59,12 @@ class AiConsentRepository @Inject constructor(
     var serverVersion: Int? = null
         private set
 
+    /** The account changed (iOS c662e4a): what the server said about the PREVIOUS account is dropped (the device's own answer stays). */
+    fun clearAccountData() {
+        _server.value = null
+        serverVersion = null
+    }
+
     /** Reads the account's state; any failure keeps what was known (the Settings row then shows the device's answer). */
     suspend fun refresh() {
         try {

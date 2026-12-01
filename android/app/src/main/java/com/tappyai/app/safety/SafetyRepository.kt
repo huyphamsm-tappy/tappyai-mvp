@@ -97,6 +97,11 @@ class SafetyRepository @Inject constructor(
     /** Signed in with a real (non-guest) account — what reporting, blocking and messaging need. */
     val isMember: Boolean get() = canAct
 
+    /** The account changed (iOS c662e4a): the previous account's block list goes (the flags are the server's, not the account's; reports are the device's). */
+    fun clearAccountData() {
+        _blocked.value = emptySet()
+    }
+
     /** Re-reads the server's flags (a failure keeps the last known values, initially closed) and the block list. */
     suspend fun refresh() {
         try {
