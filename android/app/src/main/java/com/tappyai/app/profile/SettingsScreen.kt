@@ -309,7 +309,7 @@ fun SettingsScreen(
                                 accent = AccentBlue,
                                 titleFontWeight = FontWeight.SemiBold,
                                 onClick = {
-                                    if (aiConsentState == com.tappyai.app.consent.AiConsentState.Granted) confirmAiWithdraw = true
+                                    if (com.tappyai.app.consent.aiConsentRowOffersWithdraw(aiConsentState)) confirmAiWithdraw = true
                                     else showAiConsentSheet = true
                                 },
                             )

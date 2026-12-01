@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
@@ -20,7 +21,13 @@ import javax.inject.Inject
 @HiltViewModel
 class AiConsentSettingsViewModel @Inject constructor(private val repository: AiConsentRepository) : ViewModel() {
 
-    val state: StateFlow<AiConsentState> = repository.state.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AiConsentState.Undecided)
+    /** The server's own state when it could be read, otherwise the answer kept on this device. */
+    val state: StateFlow<AiConsentState> = combine(repository.serverState, repository.state, ::effectiveAiConsentState)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AiConsentState.Undecided)
+
+    init {
+        viewModelScope.launch { repository.refresh() }
+    }
 
     /** The withdrawal could not be recorded (the answer on the device is unchanged). */
     var withdrawFailed by mutableStateOf(false)
@@ -47,4 +54,5 @@ fun aiConsentValueRes(state: AiConsentState): Int = when (state) {
     AiConsentState.Granted -> com.tappyai.app.R.string.ai_consent_settings_on
     AiConsentState.Refused, AiConsentState.Withdrawn -> com.tappyai.app.R.string.ai_consent_settings_off
     AiConsentState.Undecided -> com.tappyai.app.R.string.ai_consent_settings_unset
+    AiConsentState.Stale -> com.tappyai.app.R.string.ai_consent_settings_stale
 }

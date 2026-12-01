@@ -16,6 +16,7 @@
     <string name="ai_consent_settings_on">Allowed</string>
     <string name="ai_consent_settings_off">Not allowed</string>
     <string name="ai_consent_settings_unset">Not asked yet</string>
+    <string name="ai_consent_settings_stale">Needs confirming again</string>
     <string name="ai_consent_withdraw_title">Stop sharing with OpenAI?</string>
     <string name="ai_consent_withdraw_body">AI features that need your content (chat answers, photo checks, translation) will ask for your agreement again. You can turn this back on at any time.</string>
     <string name="ai_consent_withdraw_confirm">Stop sharing</string>

@@ -16,6 +16,7 @@
     <string name="ai_consent_settings_on">Đã cho phép</string>
     <string name="ai_consent_settings_off">Không cho phép</string>
     <string name="ai_consent_settings_unset">Chưa hỏi</string>
+    <string name="ai_consent_settings_stale">Cần xác nhận lại</string>
     <string name="ai_consent_withdraw_title">Ngừng chia sẻ với OpenAI?</string>
     <string name="ai_consent_withdraw_body">Các tính năng AI cần nội dung của bạn (trả lời trò chuyện, kiểm tra ảnh, dịch) sẽ hỏi lại ý kiến của bạn. Bạn có thể bật lại bất cứ lúc nào.</string>
     <string name="ai_consent_withdraw_confirm">Ngừng chia sẻ</string>

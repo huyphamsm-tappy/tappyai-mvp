@@ -86,9 +86,32 @@ class AiConsentTest {
     }
 
     @Test fun `each state has its own word in Settings`() {
-        // granted / not allowed (refused and withdrawn read the same) / not asked yet
-        assertEquals(3, AiConsentState.values().map(::aiConsentValueRes).toSet().size)
+        // granted / not allowed (refused and withdrawn read the same) / not asked yet / needs confirming again (new 01/12: server `stale`)
+        assertEquals(4, AiConsentState.values().map(::aiConsentValueRes).toSet().size)
         assertEquals(aiConsentValueRes(AiConsentState.Refused), aiConsentValueRes(AiConsentState.Withdrawn))
+    }
+
+    @Test fun `server state maps to the row, the tap and falls back to the device`() {
+        fun s(state: String, v: String = "2") = parseServerAiConsent("""{"state":"$state","granted":null,"decision":null,"version":null,"currentVersion":$v}""")
+        assertEquals(AiConsentState.Granted, s("agreed")?.state)
+        assertEquals(AiConsentState.Refused, s("refused")?.state)
+        assertEquals(AiConsentState.Withdrawn, s("withdrawn")?.state)
+        assertEquals(AiConsentState.Undecided, s("ios_unasked")?.state)
+        assertEquals(AiConsentState.Undecided, s("web_only")?.state)
+        assertEquals(AiConsentState.Stale, s("stale")?.state)
+        assertEquals(3, s("agreed", "3")?.currentVersion)
+        assertNull(parseServerAiConsent(null))
+        assertNull(parseServerAiConsent(""))
+        assertNull(parseServerAiConsent("not json"))
+        assertNull(parseServerAiConsent("""{"state":"brand_new"}"""))
+        assertNull(parseServerAiConsent("""{"error":"unauthorized"}"""))
+        // the server's word wins; no server word = the device's answer
+        assertEquals(AiConsentState.Stale, effectiveAiConsentState(AiConsentState.Stale, AiConsentState.Granted))
+        assertEquals(AiConsentState.Granted, effectiveAiConsentState(null, AiConsentState.Granted))
+        // only "allowed" offers taking it back; stale and the rest open the sheet
+        assertTrue(aiConsentRowOffersWithdraw(AiConsentState.Granted))
+        assertFalse(aiConsentRowOffersWithdraw(AiConsentState.Stale))
+        assertFalse(aiConsentRowOffersWithdraw(AiConsentState.Undecided))
     }
 
     // ── what is stored on the device ───────────────────────────────────────────────────────────────────────────────────────

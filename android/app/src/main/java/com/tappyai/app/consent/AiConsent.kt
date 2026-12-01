@@ -11,7 +11,8 @@ import kotlinx.serialization.json.jsonPrimitive
 // The server refuses an account's AI request with 403 `{"error":"ai_consent_required"}` (chat, translate, Messenger photos,
 // clip upload) when the account used the iOS app and has not agreed to the CURRENT disclosure (or refused / withdrew).
 // An account with no such record is not gated. There is no GET: the server never tells a client its state, so the app keeps
-// the person's last answer on the device (for the Settings row) and the server's 403 stays the only authority.
+// the person's last answer on the device. (Since web 30/11 there IS a `GET /api/ai-consent`: Settings reads the server's own
+// state and falls back to the device answer when it cannot; the server's 403 stays the authority for what is allowed.)
 //
 // Rules this file keeps:
 //  - the version is the web's `AI_DATA_CONSENT_VERSION` (and iOS `AIDataConsent.currentVersion`): a different number is a 400;
@@ -36,7 +37,41 @@ fun NetworkError.isAiConsentRequired(): Boolean = (this as? NetworkError.Http)?.
 data class AiConsentRecord(val version: Int, val granted: Boolean, val decision: String, val decidedAtMs: Long)
 
 /** [Undecided]: nothing stored, or an answer to an older disclosure (it does not carry over - same as the server's `stale`). */
-enum class AiConsentState { Undecided, Granted, Refused, Withdrawn }
+enum class AiConsentState {
+    Undecided, Granted, Refused, Withdrawn,
+
+    /** The server's `stale`: the person agreed to an OLDER disclosure; the app asks again when an AI feature is used. */
+    Stale,
+}
+
+/** What `GET /api/ai-consent` said: the mapped [state] and the disclosure version the server enforces now. */
+data class ServerAiConsent(val state: AiConsentState, val currentVersion: Int?)
+
+/**
+ * `GET /api/ai-consent` body -> [ServerAiConsent]; null when the body is unreadable or the state is a word this app does not know
+ * (the caller then keeps the answer stored on the device). `web_only` (a native app never used) and `ios_unasked` both read as
+ * "not asked yet" - the same word the web/iOS row shows. Pure.
+ */
+fun parseServerAiConsent(body: String?): ServerAiConsent? {
+    if (body.isNullOrBlank()) return null
+    val obj = try { consentJson.parseToJsonElement(body) as? JsonObject } catch (_: Exception) { null } ?: return null
+    val state = when (obj["state"]?.jsonPrimitive?.contentOrNull) {
+        "agreed" -> AiConsentState.Granted
+        "refused" -> AiConsentState.Refused
+        "withdrawn" -> AiConsentState.Withdrawn
+        "stale" -> AiConsentState.Stale
+        "web_only", "ios_unasked" -> AiConsentState.Undecided
+        else -> return null
+    }
+    val version = obj["currentVersion"]?.jsonPrimitive?.contentOrNull?.toIntOrNull()?.takeIf { it > 0 }
+    return ServerAiConsent(state, version)
+}
+
+/** What the row shows: the server's word when it was read, otherwise the answer kept on the device. Pure. */
+fun effectiveAiConsentState(server: AiConsentState?, local: AiConsentState): AiConsentState = server ?: local
+
+/** The row's tap: a granted state offers "take it back"; every other one (incl. stale) opens the agreement sheet. */
+fun aiConsentRowOffersWithdraw(state: AiConsentState): Boolean = state == AiConsentState.Granted
 
 fun aiConsentStateOf(record: AiConsentRecord?, version: Int = AI_CONSENT_VERSION): AiConsentState = when {
     record == null || record.version != version -> AiConsentState.Undecided
@@ -44,6 +79,8 @@ fun aiConsentStateOf(record: AiConsentRecord?, version: Int = AI_CONSENT_VERSION
     record.decision == DECISION_REFUSED -> AiConsentState.Refused
     else -> AiConsentState.Withdrawn
 }
+
+private val consentJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 const val DECISION_AGREED = "agreed"
 const val DECISION_REFUSED = "refused"
@@ -64,8 +101,6 @@ fun decisionFor(granted: Boolean, withdrawing: Boolean): String = when {
     withdrawing -> DECISION_WITHDRAWN
     else -> DECISION_REFUSED
 }
-
-private val consentJson = Json { ignoreUnknownKeys = true; isLenient = true }
 
 /** The `error` field of a failed body, or null (empty / not JSON / none). Pure. */
 fun errorCodeOf(body: String?): String? {

@@ -12,7 +12,11 @@ import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.Retrofit
 import retrofit2.http.Body
+import retrofit2.http.GET
 import retrofit2.http.POST
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,6 +24,10 @@ internal interface AiConsentApi {
     /** `{granted, version, decision?}` -> `{ok:true, version}`; 400 on a version other than the current one, 401/403 without an account. */
     @POST("api/ai-consent")
     suspend fun record(@Body body: RequestBody): Response<ResponseBody>
+
+    /** `{state, granted, decision, version, currentVersion}`; 401/403 for a visitor, 404 on a server without the route. */
+    @GET("api/ai-consent")
+    suspend fun read(): Response<ResponseBody>
 }
 
 /**
@@ -38,6 +46,33 @@ class AiConsentRepository @Inject constructor(
 
     suspend fun currentState(): AiConsentState = state.first()
 
+    private val _server = MutableStateFlow<AiConsentState?>(null)
+
+    /** The server's own state (`GET /api/ai-consent`), or null until it was read / when it cannot be (visitor 401/403, offline, old server). */
+    val serverState: StateFlow<AiConsentState?> = _server.asStateFlow()
+
+    /**
+     * The disclosure version the server enforces now (`currentVersion`), or null until read. Informational only: the answer the app
+     * POSTs is always for [AI_CONSENT_VERSION], the text this build shows - never a version whose text the person has not seen.
+     */
+    @Volatile
+    var serverVersion: Int? = null
+        private set
+
+    /** Reads the account's state; any failure keeps what was known (the Settings row then shows the device's answer). */
+    suspend fun refresh() {
+        try {
+            val r = api.read()
+            if (!r.isSuccessful) { if (r.code() == 401 || r.code() == 403) _server.value = null; return }
+            val parsed = parseServerAiConsent(r.body()?.string()) ?: return
+            _server.value = parsed.state
+            serverVersion = parsed.currentVersion
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Exception) {
+        }
+    }
+
     /** @return true when the server accepted [granted] (and it is now stored); false on any failure (nothing stored). */
     suspend fun submit(granted: Boolean, withdrawing: Boolean = false, nowMs: Long = System.currentTimeMillis()): Boolean {
         val ok = try {
@@ -47,7 +82,11 @@ class AiConsentRepository @Inject constructor(
         } catch (_: Exception) {
             false
         }
-        if (ok) preferences.setString(KEY, AiConsentRecord(AI_CONSENT_VERSION, granted, decisionFor(granted, withdrawing), nowMs).encode())
+        if (ok) {
+            preferences.setString(KEY, AiConsentRecord(AI_CONSENT_VERSION, granted, decisionFor(granted, withdrawing), nowMs).encode())
+            // The server now holds this answer (and marks the account as having used a native app): the row follows it.
+            _server.value = if (granted) AiConsentState.Granted else if (withdrawing) AiConsentState.Withdrawn else AiConsentState.Refused
+        }
         return ok
     }
 
