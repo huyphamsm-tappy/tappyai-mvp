@@ -23,8 +23,11 @@ class WebVisualParityTest {
     fun `the user bubble is the Web interactive blue with white text and the Web corners`() {
         val bubble = file("core/designsystem/src/main/java/com/tappyai/core/designsystem/component/TappyChatBubble.kt")
         assertTrue("#0062CC", bubble.contains("Color(0xFF0062CC)"))
-        assertTrue("rounded-2xl rounded-br-md", bubble.contains("RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 6.dp, bottomStart = 16.dp)"))
-        assertTrue("px-4 py-2.5", bubble.contains(".padding(horizontal = 16.dp, vertical = 10.dp)"))
+        // 01/12: the layout follows iOS (owner: one design, not two) - iOS `ChatTheme.userBubbleRadius` 18 / `userBubbleSquareCorner` 4 (web
+        // `rounded-br-[4px]`), 16/12 dp padding, 24 dp free on the left, the bubble hugs its text. Was 16/6 dp, 16/10 dp padding, 85% wide.
+        assertTrue("iOS corners 18 / 4", bubble.contains("RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 4.dp, bottomStart = 18.dp)"))
+        assertTrue("iOS padding 16 / 12", bubble.contains(".padding(horizontal = 16.dp, vertical = 12.dp)"))
+        assertTrue("iOS Spacer(minLength: 24)", bubble.contains(".padding(start = 24.dp)"))
         assertTrue("white text", bubble.contains("StyledMessageContent(color = Color.White, content = content)"))
         assertTrue("no Material primary on the user bubble", !bubble.substringAfter("TappyChatRole.User ->").substringBefore("TappyChatRole.Assistant ->").contains("colorScheme.primary"))
     }

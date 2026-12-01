@@ -28,8 +28,8 @@ enum class TappyChatRole { User, Assistant }
 /** Web `--interactive` (src/app/globals.css): #0062CC, primary-600. */
 private val WebInteractive = Color(0xFF0062CC)
 
-/** Web `rounded-2xl rounded-br-md`: 16dp corners, the bottom-right one 6dp. */
-private val WebUserBubbleShape = RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp, bottomEnd = 6.dp, bottomStart = 16.dp)
+/** iOS `ChatTheme.userBubbleRadius/userBubbleSquareCorner` (web `rounded-br-[4px]`): 18dp corners, the bottom-right one 4dp. */
+private val WebUserBubbleShape = RoundedCornerShape(topStart = 18.dp, topEnd = 18.dp, bottomEnd = 4.dp, bottomStart = 18.dp)
 
 /**
  * Chat message bubble (docs/UI_GUIDELINES.md §14) — **layout and styling only**. User messages
@@ -48,21 +48,19 @@ fun TappyChatBubble(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val isExpanded = currentWindowWidthClass() != TappyWindowWidthClass.Compact
-    val maxWidthFraction = if (isExpanded) 0.75f else 0.85f
-
     Box(modifier = modifier.fillMaxWidth()) {
         when (role) {
             TappyChatRole.User -> Box(
                 modifier = Modifier
                     .align(Alignment.CenterEnd)
                     .widthIn(max = TappyContainers.content)
-                    .fillMaxWidth(maxWidthFraction)
-                    // Web final `ChatInterface.tsx` user message: `bg-interactive text-white rounded-2xl rounded-br-md px-4 py-2.5`
-                    // (`--interactive` = #0062CC, white text 5.80:1, the same in light and dark). The Material `primary` of the dark scheme is a
-                    // pale periwinkle, which made the Android bubble a different colour from the Web one.
+                    // iOS `UserBubble`: `Spacer(minLength: Spacing.lg)` = 24 dp kept free on the left; the bubble hugs its text and is never wider
+                    // than the rest of the column (a short question is a short bubble).
+                    .padding(start = 24.dp)
+                    // iOS `UserBubble`: 16 dp / 12 dp padding on #0062CC (web `--interactive`, white text 5.80:1, the same in light and dark;
+                    // the Material `primary` of the dark scheme is a pale periwinkle).
                     .background(WebInteractive, WebUserBubbleShape)
-                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
             ) {
                 StyledMessageContent(color = Color.White, content = content)
             }
@@ -71,8 +69,8 @@ fun TappyChatBubble(
                 modifier = Modifier
                     .align(Alignment.CenterStart)
                     .widthIn(max = TappyContainers.content)
-                    .fillMaxWidth()
-                    .padding(vertical = TappySpacing.md),
+                    .fillMaxWidth(),
+                    // iOS AssistantBubble: no vertical padding of its own (the list's 24 dp row gap is the only space between answers)
             ) {
                 StyledMessageContent(color = MaterialTheme.colorScheme.onSurface, content = content)
             }
