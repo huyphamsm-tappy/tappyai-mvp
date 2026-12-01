@@ -27,6 +27,12 @@ struct SubscriptionStatusResponse: Decodable, Sendable {
     /// Whether this account already had its one 7-day pack. The server's own answer (any source: App Store, web, hand-granted). Absent from a server
     /// that does not send it yet; the screen then does NOT offer the pack (a purchase the server would refuse after Apple took the money).
     let pipUsed: Bool?
+    /// The id of the plan the account holds (`pip`, `momo`, `coco`, `promax1m`, `promax3m`, the old `pro`; `free` / `guest` without a paid plan).
+    /// Additive: absent from a server that does not send it yet.
+    let plan: String?
+
+    /// The plan's name as the screen says it («Coco · 3 tháng»), nil for no paid plan or one this build has no name for.
+    var planDisplayName: String? { isPro ? ProductCatalog.planName(forPlanId: plan) : nil }
 
     /// The 7-day pack is offered only when the server said the account has not used it.
     var offersPipPack: Bool { pipUsed == false }
@@ -49,7 +55,7 @@ struct SubscriptionStatusResponse: Decodable, Sendable {
     // screen shows, so a response without them fails and the caller falls back to `.free` —
     // inventing "0 / 0" would state a quota the server never sent. `isPro` absent = not Pro,
     // the most restrictive reading.
-    enum CodingKeys: String, CodingKey { case isPro, status, currentPeriodEnd, freeDailyLimit, todayMessageCount, remaining, source, pipUsed }
+    enum CodingKeys: String, CodingKey { case isPro, status, currentPeriodEnd, freeDailyLimit, todayMessageCount, remaining, source, pipUsed, plan }
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         func number(_ key: CodingKeys) throws -> Int {
@@ -66,6 +72,7 @@ struct SubscriptionStatusResponse: Decodable, Sendable {
         remaining = try number(.remaining)
         source = c.lenient(String.self, forKey: .source)
         pipUsed = c.lenient(Bool.self, forKey: .pipUsed)
+        plan = c.lenient(String.self, forKey: .plan)
     }
 }
 

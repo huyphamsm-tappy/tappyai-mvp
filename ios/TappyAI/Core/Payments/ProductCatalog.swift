@@ -36,6 +36,22 @@ enum ProductCatalog {
 
     static func salePlan(for productId: String) -> SalePlan? { salePlans.first { $0.productId == productId } }
 
+    /// The name of a plan by the server's plan id (`GET /api/subscription` → `plan`): the same names and lengths as `salePlans`. Nil for `free`,
+    /// `guest`, an unknown id, or the old `pro` (no name the app can state).
+    static func planName(forPlanId plan: String?) -> String? {
+        let productId: String
+        switch plan {
+        case "pip": productId = pipId
+        case "momo": productId = momoMonthlyId
+        case "promax1m": productId = "tappy_promax_1m"
+        case "coco": productId = "tappy_coco_3m"
+        case "promax3m": productId = "tappy_promax_3m"
+        default: return nil
+        }
+        guard let sale = salePlan(for: productId) else { return nil }
+        return "\(sale.name) · \(sale.periodLabel)"
+    }
+
     /// All product IDs recognized by TappyAI In-App Purchases (Restore and transaction updates accept these). `proMonthlyId` stays first and the
     /// two plans that are no longer sold stay in the list so an older purchase is still recognized.
     static let allProductIds: [String] = [

@@ -201,6 +201,12 @@ struct SubscriptionView: View {
                     Text(LocalizedStringKey(s.isAppleSubscription ? "sub.onPro" : "sub.external.title"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Color(red: 146/255, green: 64/255, blue: 14/255))
+                    // The plan's own name (the server's `plan`), as the web's plan card: «Coco · 3 tháng».
+                    if let name = s.planDisplayName {
+                        Text(String(format: NSLocalizedString("sub.currentPlan", comment: ""), name))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Color(red: 146/255, green: 64/255, blue: 14/255))
+                    }
                     if s.isAppleSubscription, let end = s.currentPeriodEnd {
                         Text(String(format: NSLocalizedString("sub.renewalDate", comment: ""), formatDate(end)))
                             .font(.system(size: 11))
