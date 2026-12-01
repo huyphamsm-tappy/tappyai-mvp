@@ -391,4 +391,5 @@
     <string name="chat_attach_read_failed">Could not read this file. Please try again.</string>
     <string name="chat_attach_image_a11y">Attached photo</string>
     <string name="chat_saved_picture_gone">Picture no longer available</string>
+    <string name="chat_new_conversation">New conversation</string>
 </resources>

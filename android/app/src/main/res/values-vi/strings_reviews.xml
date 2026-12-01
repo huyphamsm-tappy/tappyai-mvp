@@ -86,6 +86,7 @@
 
     <!-- Search -->
     <string name="reviews_search_placeholder">Tìm bài viết, địa điểm...</string>
+    <string name="reviews_feed_search_hint">Tìm bài đăng, bạn bè</string>
     <string name="reviews_search_mode_reviews">Đánh giá</string>
     <string name="reviews_search_mode_users">Người dùng</string>
     <string name="reviews_follow">Theo dõi</string>

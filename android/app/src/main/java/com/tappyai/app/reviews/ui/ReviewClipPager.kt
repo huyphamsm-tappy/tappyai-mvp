@@ -59,6 +59,7 @@ internal fun ReviewClipPager(
     onAskTappy: ((Review) -> Unit)? = null,
     /** Kept free under each card's overlays — the floating dock on the feed, nothing elsewhere. */
     bottomClearance: Dp = 0.dp,
+    soundTopOffset: Dp = 16.dp,
 ) {
     val context = LocalContext.current
     // The share fetches the clip before the chooser opens; leaving the pager cancels it.
@@ -147,6 +148,7 @@ internal fun ReviewClipPager(
                 onBlockAuthor = if (review.userId != currentUserId && currentUserId != null && safetyFlags.userBlocks) ({ blockFor = review }) else null,
                 onAskTappy = onAskTappy?.let { ask -> { ask(review) } },
                 bottomClearance = bottomClearance,
+                soundTopOffset = soundTopOffset,
             )
         }
         likesFor?.let { reviewId ->

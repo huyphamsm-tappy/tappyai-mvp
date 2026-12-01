@@ -3,6 +3,8 @@ package com.tappyai.app.home
 import androidx.compose.foundation.layout.Box
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material3.CenterAlignedTopAppBar
@@ -46,6 +48,9 @@ internal fun ShellTabTopBar(
     onAccount: () -> Unit,
     onNotifications: () -> Unit,
     modifier: Modifier = Modifier,
+    /** iOS Chat toolbar (trailing, before the bell): «Cuộc trò chuyện mới» (square.and.pencil) and «Lịch sử trò chuyện» (clock.arrow.circlepath). Null = not drawn. */
+    onNewChat: (() -> Unit)? = null,
+    onHistory: (() -> Unit)? = null,
 ) {
     CenterAlignedTopAppBar(
         modifier = modifier,
@@ -59,6 +64,16 @@ internal fun ShellTabTopBar(
             }
         },
         actions = {
+            if (tab == HomeTab.Chat && onNewChat != null) {
+                IconButton(onClick = onNewChat) {
+                    Icon(Icons.Filled.Edit, contentDescription = stringResource(R.string.chat_new_conversation))
+                }
+            }
+            if (tab == HomeTab.Chat && onHistory != null) {
+                IconButton(onClick = onHistory) {
+                    Icon(Icons.Filled.History, contentDescription = stringResource(R.string.history_title))
+                }
+            }
             if (shellTopBarShowsBell(tab, signedIn)) {
                 IconButton(onClick = onNotifications) {
                     Box {

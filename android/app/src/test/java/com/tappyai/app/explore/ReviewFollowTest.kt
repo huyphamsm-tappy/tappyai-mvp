@@ -70,14 +70,14 @@ class ReviewFollowTest {
 
     @Test
     fun `the avatar opens the profile, the badge follows, and the badge is absent on the viewer's own post`() {
-        val avatar = card.substring(card.indexOf("private fun RailAvatar("), card.indexOf("private fun RailAction("))
-        val avatarTap = avatar.indexOf("onClick = onClick,")
+        // 01/12 (iOS creator row): the follow control is the "Theo dõi" capsule after the name (not a "+" badge on a rail avatar); same two callbacks.
+        val avatar = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewFeedOverlay.kt")
+        val avatarTap = avatar.indexOf("onClick = onAuthorClick")
         val badge = avatar.indexOf("if (!isMe && onFollow != null) {")
-        val badgeTap = avatar.indexOf("onClick = onFollow,")
-        assertTrue("avatar tap → profile callback; badge tap → follow callback, in that order", avatarTap in 1 until badge && badge < badgeTap)
-        assertTrue("+ before following, a check once followed", avatar.contains("if (following) Icons.Filled.Check else Icons.Filled.Add"))
-        assertTrue("the badge stays attached to the avatar's lower edge, small, accent", avatar.contains(".align(Alignment.BottomCenter)") && avatar.contains(".size(22.dp)") && avatar.contains("ExploreV3.Purple"))
-        assertTrue("spoken as Follow / Following", avatar.contains("R.string.reviews_profile_following") && avatar.contains("R.string.reviews_profile_follow"))
+        val badgeTap = avatar.indexOf(".clickable(onClick = onFollow)")
+        assertTrue("avatar tap → profile callback; follow tap → follow callback, in that order", avatarTap in 1 until badge && badge < badgeTap)
+        assertTrue("Follow / Following by the author's state", avatar.contains("if (review.isFollowingAuthor) R.string.reviews_profile_following else R.string.reviews_profile_follow"))
+        assertTrue("the capsule is the iOS one: 12 sp semibold on white 20 %", avatar.contains("fontSize = 12.sp") && avatar.contains("Color.White.copy(alpha = 0.2f)"))
         val pager = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewClipPager.kt")
         assertTrue(pager.contains("onFollow = { viewModel.toggleFollow(review) },") && pager.contains("onAvatarClick = { onAuthorClick(review.userId) },"))
     }
@@ -88,7 +88,7 @@ class ReviewFollowTest {
         val bar = screens.substring(screens.indexOf("private fun FeedTopBar("), screens.indexOf("private fun BrandWordmark3D("))
         assertTrue(bar.contains("onClick = onCompose") && bar.contains("Icons.Filled.Add") && bar.contains("stringResource(R.string.reviews_tab_compose)"))
         // 2026-11-30 (owner, iOS): search, bell and profile left this header; the "+" is the only action, at the end of the tabs' row.
-        assertTrue("+ is the header's only action, at the end", bar.contains(".align(Alignment.CenterEnd)") && !bar.contains("onClick = onSearch") && !bar.contains("onClick = onNotifications") && !bar.contains("onClick = onProfile"))
+        assertTrue("+ is the header's only action, at the end", bar.contains(".align(Alignment.CenterEnd)") && !bar.contains("onClick = onNotifications") && !bar.contains("onClick = onProfile"))
         val nav = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsNavHost.kt")
         assertTrue("the existing composer flow", nav.contains("onCompose = { navController.navigate(ReviewsRoute.Composer) },"))
     }

@@ -35,9 +35,10 @@ class LikeListV3Test {
 
     @Test
     fun `the count opens the sheet and the heart stays the toggle, on the pager and the detail`() {
-        val card = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewCard.kt")
-        assertTrue(card.contains("onClick = onLike,\n            onLabelClick = onOpenLikes,"))
-        assertTrue("the label alone is the second control", card.contains("if (onLabelClick != null) Modifier"))
+        // 01/12 (iOS ReviewActionRail): the heart toggles, the number under it is its own tap target that opens the list.
+        val card = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewFeedOverlay.kt")
+        assertTrue(card.contains("onClick = onLike,"))
+        assertTrue("the number alone is the second control", card.contains("onClick = onOpenLikes)") && card.contains("below = if (onOpenLikes != null && review.likeCount > 0)"))
         val pager = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewClipPager.kt")
         assertTrue(pager.contains("onOpenLikes = { likesFor = review.id }") && pager.contains("ReviewLikeListSheet(reviewId = reviewId, onDismiss = { likesFor = null })"))
         val detail = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsScreens.kt")

@@ -150,6 +150,21 @@ fun HomeShellScreen(
     // Home's bell → the Inbox, which lives in the Tôi tab's nested graph this controller cannot
     // address directly: select the tab and hand it a one-shot request (consumed once opened).
     var inboxRequested by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    if (showHistory) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showHistory = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize()) {
+                com.tappyai.app.history.ChatHistoryScreen(
+                    onBack = { showHistory = false },
+                    onStartChat = { showHistory = false; navController.navigateToChatDeep() },
+                    onResumeConversation = { id -> showHistory = false; navController.navigateToConversation(id) },
+                )
+            }
+        }
+    }
 
     val isExpanded = currentWindowWidthClass() == TappyWindowWidthClass.Expanded
     // Read as a raw inset rather than the experimental WindowInsets.isImeVisible, so this does
@@ -217,6 +232,9 @@ fun HomeShellScreen(
                                 unreadCount = inboxBadge.unreadCount,
                                 onAccount = { if (inboxBadge.signedIn) navController.selectTab(HomeTab.Profile) else onSignIn() },
                                 onNotifications = { inboxRequested = true; navController.selectTab(HomeTab.Profile) },
+                                // iOS Chat toolbar: a fresh conversation and the history (a full-screen sheet over the shell).
+                                onNewChat = { navController.navigateToChatDeep() },
+                                onHistory = { showHistory = true },
                             )
                         }
                         if (isHomeTab) V3HomeTheme { bar() } else bar()
@@ -245,11 +263,6 @@ fun HomeShellScreen(
                         )
                     }
                     when {
-                        currentTab == HomeTab.Explore -> ExploreFloatingDock(
-                            items = navItems,
-                            selectedIndex = currentTab.ordinal,
-                            onSelect = { index -> navController.selectTab(HomeTab.entries[index]) },
-                        )
                         // Home wears the V3 palette and the mockup's hairline where the bar meets the
                         // page; the bar itself (items, indices, onSelect) is the same component.
                         isHomeTab -> V3HomeTheme {
@@ -280,7 +293,9 @@ fun HomeShellScreen(
                     startDestination = HomeRoute.Home,
                     // The immersive feed takes the whole surface and keeps its own clearance for
                     // the dock (ExploreV3.DockClearance); every other screen is padded above it.
-                    modifier = if (isExploreImmersive) Modifier else Modifier.padding(innerPadding),
+                    // 01/12 (owner, iOS parity): Explore has the same system-style bottom bar as the other tabs (iOS keeps its tab bar there),
+                    // and the feed sits ABOVE it; only the top stays edge to edge under the status bar.
+                    modifier = if (isExploreImmersive) Modifier.padding(bottom = innerPadding.calculateBottomPadding()) else Modifier.padding(innerPadding),
                 ) {
                     composable<HomeRoute.Home> {
                         HomeTabHost(

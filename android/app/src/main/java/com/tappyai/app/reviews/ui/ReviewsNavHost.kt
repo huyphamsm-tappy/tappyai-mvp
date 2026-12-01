@@ -78,6 +78,7 @@ fun ReviewsNavHost(
                 },
                 onCompose = { navController.navigate(ReviewsRoute.Composer) },
                 onBack = onBack,
+                onSearch = { navController.navigate(ReviewsRoute.Search) },
                 requestedFeedType = requested?.let { ReviewFeedType.Following },
                 onAskTappy = askTappy,
             )

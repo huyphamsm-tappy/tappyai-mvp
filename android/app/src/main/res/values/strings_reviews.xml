@@ -92,6 +92,7 @@
 
     <!-- Search -->
     <string name="reviews_search_placeholder">Search posts, places...</string>
+    <string name="reviews_feed_search_hint">Search posts and people</string>
     <string name="reviews_search_mode_reviews">Reviews</string>
     <string name="reviews_search_mode_users">Users</string>
     <string name="reviews_follow">Follow</string>

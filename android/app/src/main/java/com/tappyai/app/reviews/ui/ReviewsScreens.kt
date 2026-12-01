@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -106,6 +109,8 @@ internal fun ReviewsFeedScreen(
     onAuthorClick: (String) -> Unit,
     onCompose: () -> Unit,
     onBack: (() -> Unit)? = null,
+    /** The search capsule under the tabs (iOS d48c5ff). Null hides it. */
+    onSearch: (() -> Unit)? = null,
     /** Set when another screen asks the feed to switch tab — web parity: the Inbox digest banner
      *  hands off to the Following feed. Applied once, then cleared by the nav host. */
     requestedFeedType: ReviewFeedType? = null,
@@ -197,7 +202,8 @@ internal fun ReviewsFeedScreen(
                         viewModel = viewModel,
                         onAuthorClick = onAuthorClick,
                         onAskTappy = onAskTappy,
-                        bottomClearance = ExploreV3.DockClearance,
+                        // iOS: the page sits above the system tab bar, so nothing extra is kept free; the clip's speaker goes under the tabs and search bar.
+                        soundTopOffset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 100.dp,
                         modifier = Modifier.fillMaxSize(),
                     )
                 }
@@ -216,6 +222,7 @@ internal fun ReviewsFeedScreen(
                 onCompose = onCompose,
                 selected = uiState.feedType,
                 onSelect = viewModel::onFeedTypeChange,
+                onSearch = onSearch,
             )
         }
     }
@@ -323,7 +330,7 @@ private fun FeedTabs(
     // white with a 30x2 underline, the others muted; the pager below moves with a sideways swipe.
     Row(
         modifier = modifier.padding(top = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(20.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         FeedTabOrder.forEach { type ->
@@ -361,7 +368,7 @@ private fun FeedTab(label: String, selected: Boolean, onClick: () -> Unit) {
         Text(
             text = label,
             color = color,
-            fontSize = 16.sp,
+            fontSize = 17.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             style = LocalTextStyle.current.copy(shadow = Shadow(color = Color(0x99000000), offset = Offset(0f, 1f), blurRadius = 6f)),
@@ -429,14 +436,16 @@ private fun FeedTopBar(
     onCompose: () -> Unit,
     selected: ReviewFeedType,
     onSelect: (ReviewFeedType) -> Unit,
+    onSearch: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     // iOS `ReviewsFeedView` (feedTabs + createButton): ONE row - the three text tabs centred, the 38dp "+" at the end,
     // level with them. No logo, no search, no bell, no profile button (owner 30/11).
+    Column(modifier = modifier.fillMaxWidth()) {
     Box(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(start = TappySpacing.lg, end = TappySpacing.lg, top = 8.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
     ) {
         if (onBack != null) {
             IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
@@ -456,6 +465,26 @@ private fun FeedTopBar(
         ) {
             Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
+    }
+    // iOS (d48c5ff): the search bar sits on the screen itself - a 36 dp capsule, black 35 % with a white 25 % hairline, 16 dp from the sides.
+    if (onSearch != null) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+                .height(36.dp)
+                .clip(RoundedCornerShape(50))
+                .background(Color.Black.copy(alpha = 0.35f))
+                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
+                .clickable(onClickLabel = stringResource(R.string.reviews_search_label), onClick = onSearch)
+                .padding(horizontal = 14.dp),
+        ) {
+            Icon(Icons.Filled.Search, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
+            Text(stringResource(R.string.reviews_feed_search_hint), color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 1)
+        }
+    }
     }
 }
 

@@ -70,7 +70,8 @@ class ExploreV3Test {
         // 2026-11-30: the tabs are drawn INSIDE the header row now (FeedTopBar composes FeedTabs), so the screen calls FeedTopBar only.
         assertTrue("the pager first, the chrome drawn after it (over it)", pager in 1 until header && tabs < 0)
         assertTrue("the chrome floats at the top, below the status bar", feed.contains(".align(Alignment.TopCenter)") && feed.contains(".statusBarsPadding()"))
-        assertTrue("the feed keeps the dock's height free under each card", feed.contains("bottomClearance = ExploreV3.DockClearance,"))
+        // 01/12 (iOS): no floating dock any more - the feed sits above the standard bar, so no clearance is kept; the speaker is pushed below the header.
+        assertTrue("no dock clearance, speaker below the header", !feed.contains("ExploreV3.DockClearance") && feed.contains("soundTopOffset ="))
         assertFalse("no opaque header band above the clip", feed.contains(".weight(1f)"))
         assertTrue("the pager block itself lives in ReviewClipPager.kt, shared with the profile clip pager",
             src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewClipPager.kt").contains("VerticalPager("))
@@ -85,11 +86,13 @@ class ExploreV3Test {
         val bar = screens.substring(screens.indexOf("private fun FeedTopBar("), screens.indexOf("private fun BrandWordmark3D("))
         assertTrue("tabs centred, + at the end of the same row", bar.contains("FeedTabs(selected = selected, onSelect = onSelect, modifier = Modifier.align(Alignment.Center))") && bar.contains(".align(Alignment.CenterEnd)"))
         assertTrue("38dp round + opening the composer", bar.contains(".size(38.dp)") && bar.contains("onClick = onCompose") && bar.contains("Icons.Filled.Add") && bar.contains("stringResource(R.string.reviews_tab_compose)"))
-        for (gone in listOf("BrandWordmark3D()", "tappy_searching", "reviews_feed_tagline", "onSearch", "Icons.Filled.Search", "onNotifications", "NotificationsNone", "UnreadBadge", "onProfile", "PersonOutline", "painterResource")) {
+        // 01/12 (iOS d48c5ff): a search capsule sits under the tabs (opens the search screen); search is no longer in the "gone" list.
+        assertTrue("search capsule under the tabs", bar.contains("onClick = onSearch") && bar.contains(".height(36.dp)") && bar.contains("R.string.reviews_feed_search_hint"))
+        for (gone in listOf("BrandWordmark3D()", "tappy_searching", "reviews_feed_tagline", "onNotifications", "NotificationsNone", "UnreadBadge", "onProfile", "PersonOutline", "painterResource")) {
             assertFalse("the Explore header has no $gone", bar.contains(gone))
         }
         val feed = screens.substring(screens.indexOf("internal fun ReviewsFeedScreen("), screens.indexOf("internal fun ProfileClipsScreen("))
-        assertFalse("the feed screen takes no search / bell / profile callbacks", feed.contains("onSearch") || feed.contains("onNotifications") || feed.contains("onProfile"))
+        assertFalse("the feed screen takes no bell / profile callbacks", feed.contains("onNotifications") || feed.contains("onProfile"))
         // The old wordmark composable is kept only for a later clean-up and is composed nowhere (its declaration is the single match).
         assertEquals(1, Regex("""BrandWordmark3D\(\)""").findAll(screens).count())
         assertFalse("no sparkle glyph, no all-caps text wordmark any more", bar.contains("""\u2726""") || bar.contains("reviews_feed_brand"))
@@ -121,43 +124,44 @@ class ExploreV3Test {
 
     @Test
     fun `the lower-left block is place pill, creator, a two-line caption - no headline over the clip`() {
-        val pill = card.substring(card.indexOf("private fun ReviewPlacePill("), card.indexOf("private fun ReviewCreatorBlock("))
-        assertTrue("pill = address, else the place name, never for a share-only post", pill.contains("if (isShareOnlyName(review.placeName)) return") && pill.contains("if (!review.placeAddress.isNullOrBlank()) review.placeAddress else review.placeName"))
-        assertFalse("no city/district field is invented", pill.contains("review.city") || pill.contains("district"))
-        val creator = card.substring(card.indexOf("private fun ReviewCreatorBlock("), card.indexOf("private fun ReviewCardSinglePhotoPreview("))
-        val place = creator.indexOf("ReviewPlacePill(review = review)")
+        // 01/12 (iOS ReviewPostView.contentOverlay): the order is creator row -> place chip -> stars -> caption (3 lines, 16 sp) -> ⋯, in ReviewFeedOverlay.kt.
+        val creator = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewFeedOverlay.kt")
+        val place = creator.indexOf("!isShareOnlyName(review.placeName)")
         val identity = creator.indexOf("TappyAvatar(")
+        val stars = creator.indexOf("Icons.Filled.StarBorder")
         val caption = creator.indexOf("text = review.body.trim(),")
-        assertTrue("place → avatar+handle → caption", place in 1 until identity && identity < caption)
-        assertTrue("both open the author's profile", creator.contains("onClick = onAuthorClick"))
-        assertTrue("the caption is compact, two lines, not a headline", creator.contains("fontSize = 15.sp") && creator.contains("maxLines = 2") && !creator.contains("fontSize = 30.sp"))
+        assertTrue("avatar+name → place → stars → caption", identity in 1 until place && place < stars && stars < caption)
+        assertTrue("avatar and name open the author's profile", creator.contains("onClick = onAuthorClick"))
+        assertTrue("the place chip is never drawn for a share-only post, and no city field is invented", !creator.contains("review.city") && !creator.contains("district"))
+        assertTrue("the caption is 16 sp on three lines, not a headline", creator.contains("fontSize = 16.sp, maxLines = 3") && !creator.contains("fontSize = 30.sp"))
         // Music reuse retired: the sound pill and its SoundSheet tap are gone from the creator block.
         assertFalse("no sound-reuse pill remains", creator.contains("reviews_sound_original") || creator.contains("onSoundClick"))
         assertFalse("no verified badge without verification data", creator.contains("Verified"))
         val body = card.substring(card.indexOf("fun ReviewCard("), card.indexOf("private fun ReviewMediaBackground("))
         assertFalse("the mid-screen content block is gone: the clip's centre stays clear", body.contains("ReviewContentBlock(") || body.contains("fillMaxHeight("))
-        assertTrue("the block sits bottom-left", body.contains(".align(Alignment.BottomStart)"))
+        assertTrue("one bottom row: info column left, rail right", body.contains(".align(Alignment.BottomCenter)") && body.contains("ReviewInfoColumn(") && body.contains("ReviewActionRail("))
         assertEquals("the caption is drawn once (the isNotBlank guard and the Text)", 2, Regex("""review\.body""").findAll(creator).count() + Regex("""review\.body""").findAll(body).count())
     }
 
     @Test
     fun `the rail is avatar, like, comment, Hoi Tappy, share, more - glass circles, only Hoi Tappy accented`() {
-        val rail = card.substring(card.indexOf("private fun ReviewActionRail("), card.indexOf("private fun RailAvatar("))
-        val avatar = rail.indexOf("RailAvatar(")
-        val like = rail.indexOf("compactCount(review.likeCount)")
+        // 01/12 (iOS ReviewActionRail): bare 26 dp icons 24 dp apart: like, comment, save ("Lưu"), share (no label), plus Hỏi Tappy (web function); the ⋯ menu
+        // moved to the info column. The old glass-circle assertions were replaced by the iOS ones, not dropped.
+        val overlay = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewFeedOverlay.kt")
+        val rail = overlay.substring(overlay.indexOf("internal fun ReviewActionRail("), overlay.indexOf("private fun RailButton("))
+        val like = rail.indexOf("Icons.Filled.Favorite")
         val comment = rail.indexOf("compactCount(review.commentCount)")
+        val save = rail.indexOf("R.string.reviews_action_save")
+        val share = rail.indexOf("Icons.AutoMirrored.Filled.Reply")
         val ask = rail.indexOf("R.string.reviews_ask_tappy")
-        val share = rail.indexOf("R.string.reviews_action_share")
-        val more = rail.indexOf("RailMore(")
-        assertTrue("order avatar → like → comment → Hỏi Tappy → share → more", avatar in 1 until like && like < comment && comment < ask && ask < share && share < more)
-        assertTrue("Hỏi Tappy is the accented one, drawn only when the bridge exists", rail.contains("if (onAskTappy != null) {") && rail.contains("accent = true,"))
+        assertTrue("order like → comment → save → share → Hỏi Tappy", like in 0 until comment && comment < save && save < share && share < ask)
+        assertTrue("Hỏi Tappy drawn only when the bridge exists", rail.contains("if (onAskTappy != null) {"))
+        assertTrue("24 dp between rail items", rail.contains("Arrangement.spacedBy(24.dp)"))
         assertFalse("no share count is invented", rail.contains("shareCount"))
-        val action = card.substring(card.indexOf("private fun RailAction("), card.indexOf("private fun RailMore("))
-        assertTrue("48dp glass circle", action.contains(".size(48.dp)") && action.contains(".clip(CircleShape)") && action.contains(".background(ExploreV3.Glass)"))
-        assertTrue("the accent ring + halo only for accent", action.contains("if (accent) Modifier.drawBehind") && action.contains("if (accent) ExploreV3.Purple else ExploreV3.GlassBorder"))
-        assertTrue("48dp tap floor kept", action.contains("defaultMinSize(minWidth = TappyMinTouchTarget, minHeight = TappyMinTouchTarget)"))
-        val more2 = card.substring(card.indexOf("private fun RailMore("), card.indexOf("private fun ReviewPlacePill("))
-        assertTrue("More holds Save/Unsave, and Hide/Delete on an own post", more2.contains("R.string.reviews_action_unsave") && more2.contains("R.string.reviews_action_save") && more2.contains("if (isMe) {") && more2.contains("R.string.reviews_overflow_delete_post"))
+        val action = overlay.substring(overlay.indexOf("private fun RailButton("))
+        assertTrue("26 dp bare icon, 11 sp semibold label, no glass circle", action.contains(".size(26.dp)") && action.contains("fontSize = 11.sp") && !action.contains("ExploreV3.Glass") && !action.contains("CircleShape"))
+        assertTrue("48 dp tap floor kept", action.contains("defaultMinSize(minWidth = TappyMinTouchTarget, minHeight = TappyMinTouchTarget)"))
+        assertTrue("the ⋯ holds Hide/Delete on an own post", overlay.contains("if (isMe) {") && overlay.contains("R.string.reviews_overflow_delete_post"))
     }
 
     // ── shell integration ─────────────────────────────────────────────────
@@ -167,8 +171,10 @@ class ExploreV3Test {
         assertTrue(shell.contains("containerColor = if (currentTab == HomeTab.Explore) ExploreV3.Background else MaterialTheme.colorScheme.background"))
         assertTrue("the landing, not nested Explore screens", shell.contains("val isExploreImmersive = currentTab == HomeTab.Explore && pastLandingByTab[HomeTab.Explore] != true"))
         assertTrue("no top inset on the landing", shell.contains("if (chatImmersive || isExploreImmersive) WindowInsets(0, 0, 0, 0)"))
-        assertTrue("the feed takes the whole surface", shell.contains("modifier = if (isExploreImmersive) Modifier else Modifier.padding(innerPadding),"))
-        assertTrue("the dock on the Explore tab, the same items and onSelect", shell.contains("currentTab == HomeTab.Explore -> ExploreFloatingDock(") && shell.contains("onSelect = { index -> navController.selectTab(HomeTab.entries[index]) },"))
+        // 01/12 (iOS keeps its tab bar on Explore): the feed runs under the status bar but sits ABOVE the standard bottom bar; the floating dock is no longer used.
+        assertTrue("the feed fills the top, padded only at the bottom", shell.contains("Modifier.padding(bottom = innerPadding.calculateBottomPadding())"))
+        assertFalse("no floating dock in the shell", shell.contains("ExploreFloatingDock("))
+        assertTrue("the same items and onSelect", shell.contains("onSelect = { index -> navController.selectTab(HomeTab.entries[index]) },"))
         assertTrue("Hỏi Tappy rides the existing Chat-with-prefill bridge", shell.contains("onAskTappy = { prefill -> navController.navigateToChatWithPrefill(prefill) },"))
         val tabs = src("app/src/main/java/com/tappyai/app/home/HomeTab.kt")
         assertTrue("the five-tab shell is untouched", tabs.contains("Explore(HomeRoute.Explore, R.string.home_tab_explore, Icons.Filled.Explore),"))
