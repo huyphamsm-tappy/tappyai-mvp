@@ -74,6 +74,26 @@ describe('reading: fresh links on every read', () => {
   })
 })
 
+describe('the pictures inside an answer (`media`, 1/12/2026)', () => {
+  const docMedia = { kind: 'tappy.doc_media.v1', v: 1, items: [{ title: 'Phở', src: 'https://upload.wikimedia.org/pho.jpg', source: 'wikipedia' }] }
+  const places = { kind: 'tappy.places.v1', v: 1, items: [{ name: 'Quán X' }] }
+  it.each([['POST', POST], ['PUT', PUT]] as const)('%s stores the answer\'s picture references, re-validated: an unsafe URL and a place card never reach the row', async (_m, handler) => {
+    const bad = { kind: 'tappy.doc_media.v1', v: 1, items: [{ title: 'x', src: 'http://insecure.example/a.jpg' }] }
+    const res = await handler(json(_m, { id: 'c1', messages: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', media: [docMedia, places, bad] }] }))
+    expect(res.status).toBe(200)
+    const stored = h.written[0]!.messages as Array<{ media?: unknown[] }>
+    expect(stored[1]!.media).toEqual([docMedia])
+    expect(JSON.stringify(stored)).not.toContain('insecure.example')
+    expect(JSON.stringify(stored)).not.toContain('Quán X')
+  })
+  it('GET returns the saved media as it is, for iOS and Android, and an old row with no media is returned exactly as before', async () => {
+    h.rows = [{ id: 'c1', title: 't', messages: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', media: [docMedia] }] }, { id: 'c2', title: 'u', messages: [{ role: 'assistant', content: 'old' }] }]
+    const body = await (await GET(new Request('https://www.tappyai.com/api/conversations'))).json() as Array<{ messages: Array<Record<string, unknown>> }>
+    expect(body[0]!.messages[1]!.media).toEqual([docMedia])
+    expect(body[1]!.messages[0]).toEqual({ role: 'assistant', content: 'old' })
+  })
+})
+
 describe('DELETE removes the conversation\'s pictures FIRST', () => {
   it('removes the own objects its messages reference, then the row', async () => {
     h.rows = [{ id: 'c1', messages: [{ role: 'user', content: 'x', attachments: [ref('a.jpg'), ref('b.jpg', U2)] }] }]

@@ -3,6 +3,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { CHAT_MEDIA_BUCKET, signChatMedia } from '@/lib/messaging/media'
 import { randomMediaSuffix } from '@/lib/media/key'
 import { imageExt, type SniffedImage } from '@/lib/security/imageType'
+import { sanitizeAnswerMedia, applyMediaBudget } from '@/lib/chat/answerMedia'
 
 // ── Pictures in a chat WITH TAPPY, kept with the conversation (owner 30/11/2026) ───────────────────────────────────────────────────────────────────────
 //
@@ -68,18 +69,29 @@ function cleanAttachment(raw: unknown, userId: string): SavedAttachment | null {
 /**
  * What a client may store in `conversations.messages`: everything stays as sent, except `attachments`, which is rebuilt from the valid references of the caller's own folder only
  * (a `url`, an extra field, somebody else's path, a non-picture type are dropped), at most four per message; a message left with none has no `attachments` field.
+ * `media` (the pictures INSIDE an answer, lib/chat/answerMedia.ts) is kept only on an ASSISTANT message, rebuilt from the valid picture annotations (https URLs checked by the same sanitizers the live
+ * renderers use; place cards and anything else dropped), and the total is held to a budget so media can never make the row too big to save. A message left with none has no `media` field.
  * A value that is not a list of objects is returned as it came (the route has its own shape checks).
  */
 export function sanitizeSavedMessages(messages: unknown, userId: string): unknown {
   if (!Array.isArray(messages)) return messages
-  return messages.map((m) => {
-    if (!isRecord(m) || !('attachments' in m)) return m
-    const { attachments, ...rest } = m
-    const clean = Array.isArray(attachments)
-      ? attachments.flatMap((a) => { const c = cleanAttachment(a, userId); return c ? [c] : [] }).slice(0, AI_MEDIA_MAX_PER_MESSAGE)
-      : []
-    return clean.length ? { ...rest, attachments: clean } : rest
+  const cleaned = messages.map((m) => {
+    if (!isRecord(m) || (!('attachments' in m) && !('media' in m))) return m
+    const { attachments, media, ...rest } = m
+    const out: Record<string, unknown> = { ...rest }
+    if ('attachments' in m) {
+      const clean = Array.isArray(attachments)
+        ? attachments.flatMap((a) => { const c = cleanAttachment(a, userId); return c ? [c] : [] }).slice(0, AI_MEDIA_MAX_PER_MESSAGE)
+        : []
+      if (clean.length) out.attachments = clean
+    }
+    if ('media' in m && m.role === 'assistant') {
+      const clean = sanitizeAnswerMedia(media)
+      if (clean.length) out.media = clean
+    }
+    return out
   })
+  return applyMediaBudget(cleaned)
 }
 
 /** Every referenced object path of a message list, once. */
