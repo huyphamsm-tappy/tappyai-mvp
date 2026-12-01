@@ -54,7 +54,7 @@ final class ChatHistoryPicturesTests: XCTestCase {
     }
 
     func testAStoredReportKeepsItsDocumentMark() throws {
-        let m = try decode(#"{"role":"assistant","content":"# Báo cáo\n## A","document":{"kind":"report","title":"Thị trường xe","sourceCount":7}}"#)
+        let m = try decode(##"{"role":"assistant","content":"# Báo cáo\n## A","document":{"kind":"report","title":"Thị trường xe","sourceCount":7}}"##)
         let shown = m.chatMessage(id: "1")
         XCTAssertEqual(shown.reportDocument?.title, "Thị trường xe")
         XCTAssertEqual(shown.reportDocument?.sourceCount, 7)
