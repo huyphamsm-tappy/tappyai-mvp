@@ -54,7 +54,27 @@ data class FlagsDto(
      * (it has `iosMinVersion` only); read when present, fail-open when absent. See [MinimumVersion].
      */
     val androidMinVersion: JsonElement? = null,
+    /**
+     * Web `flags.exploreVideoPipeline` (EXPLORE_VIDEO_PIPELINE_ENABLED): the server-side clip pipeline
+     * (`/api/video/uploads`) is on. null = the field is absent: the app keeps probing with the 404 on the first call.
+     */
+    val exploreVideoPipeline: Boolean? = null,
 )
+
+/** Which clip path the composer takes, decided from the server flag and the "404 a moment ago" memory. Pure. */
+enum class ClipPath { Pipeline, Legacy }
+
+object ExploreVideoRoute {
+    /**
+     * @param flag `flags.exploreVideoPipeline`: true = pipeline, false = legacy straight away (no call to `/api/video/uploads`),
+     *   null (absent / config unreadable) = the old probe: pipeline unless a 404 was seen recently ([knownOff]).
+     */
+    fun decide(flag: Boolean?, knownOff: Boolean): ClipPath = when (flag) {
+        false -> ClipPath.Legacy
+        true -> ClipPath.Pipeline
+        null -> if (knownOff) ClipPath.Legacy else ClipPath.Pipeline
+    }
+}
 
 interface ProductFlagsApi {
     @GET("api/config")
@@ -81,6 +101,11 @@ class ProductFlagsRepository @Inject constructor(retrofit: Retrofit) {
     /** The server's minimum app version, or null while it is absent/unreadable (nobody is blocked). */
     val androidMinVersion: StateFlow<String?> = _androidMinVersion.asStateFlow()
 
+    private val _exploreVideoPipeline = MutableStateFlow<Boolean?>(null)
+
+    /** `flags.exploreVideoPipeline`; null while absent/unreadable (the composer then probes with the 404 as before). */
+    val exploreVideoPipeline: StateFlow<Boolean?> = _exploreVideoPipeline.asStateFlow()
+
     /** Re-reads the flags; a failure keeps the last known (initially closed) values. */
     suspend fun refresh() {
         runCatching { api.getConfig() }.onSuccess {
@@ -89,6 +114,7 @@ class ProductFlagsRepository @Inject constructor(retrofit: Retrofit) {
             _subscriptions.value = it.flags.subscriptions
             _googlePlayPurchases.value = it.flags.googlePlayPurchases
             _androidMinVersion.value = MinimumVersion.readRaw(it.flags.androidMinVersion)
+            _exploreVideoPipeline.value = it.flags.exploreVideoPipeline
         }
     }
 }

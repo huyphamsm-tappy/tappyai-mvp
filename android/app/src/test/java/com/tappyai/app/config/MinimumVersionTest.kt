@@ -58,6 +58,34 @@ class MinimumVersionTest {
     }
 
     @Test
+    fun `server samples 14, 1-1-0, empty, abc and padded 14`() {
+        assertEquals("14", MinimumVersion.readRaw(JsonPrimitive("14")))
+        assertEquals("1.1.0", MinimumVersion.readRaw(JsonPrimitive("1.1.0")))
+        assertNull(MinimumVersion.readRaw(JsonPrimitive("")))
+        assertNull(MinimumVersion.readRaw(JsonPrimitive("abc")))
+        assertEquals("14", MinimumVersion.readRaw(JsonPrimitive(" 14 ")))
+        assertTrue(blocked(MinimumVersion.readRaw(JsonPrimitive(" 14 "))))
+        assertTrue(blocked(MinimumVersion.readRaw(JsonPrimitive("1.1.0"))))
+        assertFalse(blocked(MinimumVersion.readRaw(JsonPrimitive(""))))
+        assertFalse(blocked(MinimumVersion.readRaw(JsonPrimitive("abc"))))
+    }
+
+    @Test
+    fun `exploreVideoPipeline flag maps to the clip path, absent keeps the 404 probe`() {
+        val json = Json { ignoreUnknownKeys = true }
+        fun flag(s: String) = json.decodeFromString<ProductFlagsDto>(s).flags.exploreVideoPipeline
+        assertNull(flag("""{"flags":{}}"""))
+        assertEquals(true, flag("""{"flags":{"exploreVideoPipeline":true}}"""))
+        assertEquals(false, flag("""{"flags":{"exploreVideoPipeline":false}}"""))
+        assertEquals(ClipPath.Legacy, ExploreVideoRoute.decide(false, knownOff = false))
+        assertEquals(ClipPath.Legacy, ExploreVideoRoute.decide(false, knownOff = true))
+        assertEquals(ClipPath.Pipeline, ExploreVideoRoute.decide(true, knownOff = false))
+        assertEquals(ClipPath.Pipeline, ExploreVideoRoute.decide(true, knownOff = true))
+        assertEquals(ClipPath.Pipeline, ExploreVideoRoute.decide(null, knownOff = false))
+        assertEquals(ClipPath.Legacy, ExploreVideoRoute.decide(null, knownOff = true))
+    }
+
+    @Test
     fun `the config DTO decodes with the field absent, present as a string, and present as a number`() {
         val json = Json { ignoreUnknownKeys = true }
         assertNull(json.decodeFromString<ProductFlagsDto>("""{"flags":{"publicShare":true,"iosMinVersion":"1.1.0"}}""").flags.androidMinVersion)

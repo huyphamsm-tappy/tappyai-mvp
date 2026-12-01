@@ -396,7 +396,7 @@ class ReviewComposerViewModel @Inject constructor(
             }
             // The Explore-video pipeline first. A 404 on its first call means the server flag is off: fall through to the
             // legacy clip upload below, byte for byte what it was before.
-            if (!exploreUploader.knownUnavailable()) {
+            if (com.tappyai.app.config.ExploreVideoRoute.decide(productFlags.exploreVideoPipeline.value, exploreUploader.knownUnavailable()) == com.tappyai.app.config.ClipPath.Pipeline) {
                 pendingClip = PendingClip(clipFile, clipMime, durationSec)
                 if (runExploreUpload()) return@launch
                 pendingClip = null
