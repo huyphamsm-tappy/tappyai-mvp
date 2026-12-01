@@ -19,12 +19,15 @@ const live = (id: string, role: string, content: string, annotations?: unknown[]
 const deps = { upload: vi.fn(async () => null), toBlob: async () => new Blob() }
 
 describe('saving: withSavedAttachments carries the picture annotations of an assistant message as `media`', () => {
-  it('an assistant message with doc media and subject images saves them as media; the place card and the status annotation are left out', async () => {
+  it('an assistant message with doc media, subject images and a place card saves them as media (pictures first, then the card); the status annotation is left out', async () => {
     const out = await withSavedAttachments([live('a', 'assistant', 'đây', [doc, places, { kind: 'tappy.turn_status.v1', v: 1 }, subj])], new Map(), deps)
-    expect(out[0]).toEqual({ role: 'assistant', content: 'đây', media: [doc, subj] })
+    expect(out[0]).toMatchObject({ role: 'assistant', content: 'đây' })
+    const media = (out[0] as { media: Array<{ kind: string }> }).media
+    expect(media.map(a => a.kind)).toEqual([DOC_MEDIA_KIND, SUBJECT_IMAGES_KIND, 'tappy.places.v1'])
+    expect(JSON.stringify(media)).not.toContain('turn_status')
   })
-  it('a user message and an assistant message with no picture annotation get no media field', async () => {
-    const out = await withSavedAttachments([live('u', 'user', 'hi', [doc]), live('a', 'assistant', 'x', [places])], new Map(), deps)
+  it('a user message and an assistant message with no picture or card annotation get no media field', async () => {
+    const out = await withSavedAttachments([live('u', 'user', 'hi', [doc]), live('a', 'assistant', 'x', [{ kind: 'tappy.turn_status.v1', v: 1 }])], new Map(), deps)
     expect(out).toEqual([{ role: 'user', content: 'hi' }, { role: 'assistant', content: 'x' }])
   })
   it('after the save navigation the annotations are gone, but media remembered by message id is sent again (a save replaces the whole row)', async () => {
@@ -49,9 +52,9 @@ describe('server: sanitizeSavedMessages re-validates `media`', () => {
     const out = sanitizeSavedMessages([{ role: 'assistant', content: 'x', media: [doc, subj] }], U) as Array<Record<string, unknown>>
     expect(out[0]!.media).toEqual([doc, subj])
   })
-  it('drops everything that is not a valid picture annotation: place cards, unsafe URLs, extra kinds; a message left with nothing has no media field', () => {
+  it('drops everything that is not a valid picture or card annotation: unsafe URLs, extra kinds; a message left with nothing has no media field', () => {
     const bad = { kind: DOC_MEDIA_KIND, v: 1, items: [{ title: 'x', src: 'http://insecure.example/a.jpg' }] }
-    const out = sanitizeSavedMessages([{ role: 'assistant', content: 'x', media: [places, bad, { kind: 'evil', v: 1 }] }, { role: 'assistant', content: 'y', media: 'junk' }], U) as Array<Record<string, unknown>>
+    const out = sanitizeSavedMessages([{ role: 'assistant', content: 'x', media: [bad, { kind: 'evil', v: 1 }] }, { role: 'assistant', content: 'y', media: 'junk' }], U) as Array<Record<string, unknown>>
     expect('media' in out[0]!).toBe(false)
     expect('media' in out[1]!).toBe(false)
   })
@@ -83,7 +86,7 @@ describe('reopening: restoredAttachments turns media into the live annotations t
     expect(known.size).toBe(0)
   })
   it('invalid media in a saved row is ignored on the way back too (a saved row is data, not trusted)', () => {
-    const { messages, knownMedia } = restoredAttachments([{ role: 'assistant', content: 'a', media: [{ kind: DOC_MEDIA_KIND, v: 1, items: [{ title: 'x', src: 'javascript:alert(1)' }] }, places] }] as never)
+    const { messages, knownMedia } = restoredAttachments([{ role: 'assistant', content: 'a', media: [{ kind: DOC_MEDIA_KIND, v: 1, items: [{ title: 'x', src: 'javascript:alert(1)' }] }, { kind: 'evil', v: 1 }] }] as never)
     expect('annotations' in messages[0]!).toBe(false)
     expect(knownMedia.size).toBe(0)
   })

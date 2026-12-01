@@ -12,11 +12,15 @@ const places = { kind: 'tappy.places.v1', v: 1, items: [{ name: 'Quán X', photo
 const status = { kind: 'tappy.turn_status.v1', v: 1 }
 
 describe('sanitizeAnswerMedia', () => {
-  it('keeps only the two picture annotations among a message\'s annotations, re-validated; place cards, status and anything else are never kept', () => {
+  it('keeps the picture annotations and the place card among a message\'s annotations, re-validated; status and anything else are never kept; the place card is reduced to the fields the card renders', () => {
     const out = sanitizeAnswerMedia([status, doc(), places, subj(), 'x', null, 7])
-    expect(out.map(a => a.kind)).toEqual([DOC_MEDIA_KIND, SUBJECT_IMAGES_KIND])
-    expect(JSON.stringify(out)).not.toContain('photo.example')
-    expect(JSON.stringify(out)).not.toContain('Quán X')
+    expect(out.map(a => a.kind)).toEqual([DOC_MEDIA_KIND, SUBJECT_IMAGES_KIND, 'tappy.places.v1'])
+    expect(JSON.stringify(out)).not.toContain('photo.example')   // `photos` is not a field of a card
+    expect(JSON.stringify(out)).toContain('Quán X')
+    expect(JSON.stringify(out)).not.toContain('turn_status')
+  })
+  it('with the place switch off the same input keeps only the pictures', () => {
+    expect(sanitizeAnswerMedia([status, doc(), places, subj()], { places: false }).map(a => a.kind)).toEqual([DOC_MEDIA_KIND, SUBJECT_IMAGES_KIND])
   })
   it('an unsafe or invalid picture URL is dropped by the existing validators (http, javascript:, data:, too long); a message left with nothing has no media', () => {
     const bad = { kind: DOC_MEDIA_KIND, v: 1, items: [{ title: 'a', src: 'http://insecure.example/a.jpg' }, { title: 'b', src: 'javascript:alert(1)' }, { title: 'c', src: 'data:image/png;base64,AAAA' }, { title: 'd', src: `https://x.example/${'a'.repeat(3000)}` }] }
