@@ -1,4 +1,9 @@
 ﻿<resources>
+    <string name="chat_jump_top">Jump to the start of the chat</string>
+    <string name="chat_jump_bottom">Jump to the latest message</string>
+    <string name="safety_emergency_title">Emergency numbers</string>
+    <string name="safety_emergency_hours">Open %1$s</string>
+    <string name="safety_emergency_free">Free</string>
     <string name="chat_category_general">TappyAI</string>
     <string name="chat_category_food">Food</string>
     <string name="chat_category_shopping">Shopping</string>

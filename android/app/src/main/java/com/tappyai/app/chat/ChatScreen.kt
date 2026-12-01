@@ -117,6 +117,7 @@ import com.tappyai.core.designsystem.theme.TappyContainers
 import com.tappyai.core.designsystem.theme.TappyShapes
 import com.tappyai.core.designsystem.theme.TappySpacing
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import java.util.Locale
 import kotlin.math.ceil
@@ -242,6 +243,7 @@ fun ChatScreen(
     }
 
     val listState = rememberLazyListState()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     LaunchedEffect(messages.size, isResponding, streamCut) {
         // the "stream cut" card is the last item when the stream ended cut (it used to be left below the screen)
         val itemCount = messages.size + (if (isResponding) 1 else 0) + (if (streamCut && !isResponding) 1 else 0)
@@ -273,11 +275,11 @@ fun ChatScreen(
                 modifier = Modifier.weight(1f).fillMaxWidth(),
             )
         } else {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                // The rows are held to the screen's width: nothing in the list may ask for more (iOS ChatLayoutUITests; see ChatListWidthTest)
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(TappySpacing.xl),
                 // Web parity: message list vertical rhythm is space-y-6 = 24px.
                 verticalArrangement = Arrangement.spacedBy(TappySpacing.xxxl),
@@ -302,16 +304,19 @@ fun ChatScreen(
                         }
                         TappyChatRole.Assistant -> Row(
                             modifier = Modifier.fillMaxWidth(),
-                            // Web parity: avatar↔text gap is gap-3 = 12px.
-                            horizontalArrangement = Arrangement.spacedBy(TappySpacing.lg),
+                            // iOS AssistantBubble: HStack(spacing: Spacing.xs) = 8 dp between the avatar and the answer.
+                            horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
                         ) {
-                          // Per-message mascot avatar (web parity: <TappyAvatar> beside each reply).
+                          // Per-message mascot avatar (iOS TappyAvatar: the mascot cropped to the top in a round badge, primary at 12 %).
                           Image(
                               painter = painterResource(ChatCategory.General.mascot), // A7: the general Tappy
                               contentDescription = null,
+                              contentScale = ContentScale.Crop,
+                              alignment = Alignment.TopCenter,
                               modifier = Modifier
-                                  .padding(top = 2.dp)
-                                  .size(32.dp),
+                                  .size(32.dp)
+                                  .clip(CircleShape)
+                                  .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                           )
                           Column(modifier = Modifier.weight(1f)) {
                             // ONE bubble whose content interleaves markdown and inline photo
@@ -445,6 +450,10 @@ fun ChatScreen(
                                 if (!isResponding && !message.isError) {
                                     PresentationBlocksView(frame = frame, enabled = isLast, onSend = viewModel::onFollowupSelected, modifier = Modifier.padding(top = 4.dp))
                                 }
+                            }
+                            // The emergency hotlines, one tap each (web: the safety card under the reply; iOS EmergencyCardView)
+                            if (message.safetyCards.isNotEmpty() && !isResponding && !message.isError) {
+                                EmergencyCardView(message.safetyCards, modifier = Modifier.padding(top = 4.dp))
                             }
                             if (!isResponding && !message.isError) {
                                 Box(modifier = Modifier.fadeIn()) {
@@ -621,6 +630,15 @@ fun ChatScreen(
                         }
                     }
                 }
+            }
+            // iOS ChatScrollMarks / jumpButtons: the up arrow while the first row is off screen, the down arrow while the last one is
+            ChatJumpButtons(
+                canScrollUp = listState.canScrollBackward,
+                canScrollDown = listState.canScrollForward,
+                onTop = { scope.launch { listState.animateScrollToItem(0) } },
+                onBottom = { scope.launch { listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) } },
+                modifier = Modifier.align(Alignment.BottomEnd),
+            )
             }
         }
 

@@ -1,4 +1,9 @@
 ﻿<resources>
+    <string name="chat_jump_top">Lên đầu cuộc trò chuyện</string>
+    <string name="chat_jump_bottom">Xuống tin mới nhất</string>
+    <string name="safety_emergency_title">Số điện thoại khẩn cấp</string>
+    <string name="safety_emergency_hours">Trực %1$s</string>
+    <string name="safety_emergency_free">Miễn phí</string>
     <string name="chat_category_general">TappyAI</string>
     <string name="chat_category_food">Ăn Uống</string>
     <string name="chat_category_shopping">Mua Sắm</string>

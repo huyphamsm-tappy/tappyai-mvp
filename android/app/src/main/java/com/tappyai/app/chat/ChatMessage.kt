@@ -88,4 +88,6 @@ data class ChatMessage(
     val turnStatus: String? = null,
     /** The blocks the model declared (tappy.presentation.v1): live-only like [livePlaces], null on a reopened chat. */
     val presentation: com.tappyai.app.chat.data.PresentationFrame? = null,
+    /** The emergency hotlines of this reply (tappy.safety.v1), drawn as a card with call buttons. In memory only; empty on every other reply. */
+    val safetyCards: List<com.tappyai.app.chat.data.EmergencyCardItem> = emptyList(),
 )

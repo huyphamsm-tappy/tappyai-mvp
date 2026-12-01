@@ -841,6 +841,7 @@ class ChatViewModel @Inject constructor(
                 var docMedia: List<DocMediaItem> = emptyList()
                 var turnStatus: String? = null
                 var presentation: com.tappyai.app.chat.data.PresentationFrame? = null
+                var safetyCards: List<com.tappyai.app.chat.data.EmergencyCardItem> = emptyList()
                 var serverSaidProgress = false
                 var lastParseAt = 0L
                 val turnMode = _mode.value
@@ -866,6 +867,8 @@ class ChatViewModel @Inject constructor(
                         is ChatStreamEvent.TurnStatus -> { turnStatus = event.status; return@collect }
                         // the last presentation frame is the turn's declared blocks (the web reads the last one too)
                         is ChatStreamEvent.Presentation -> { presentation = event.frame; return@collect }
+                        // the emergency hotlines: held on the reply (never in its text), drawn as a card with dial buttons
+                        is ChatStreamEvent.Safety -> { safetyCards = event.cards; return@collect }
                         // Web parity (TOOL_HINTS): say which tool runs; the server's own progress line, when it sent one, wins.
                         is ChatStreamEvent.ToolCall -> { toolHint(event.name)?.takeIf { !serverSaidProgress }?.let { _streamingHint.value = it }; return@collect }
                         is ChatStreamEvent.ToolResult -> return@collect
@@ -920,6 +923,7 @@ class ChatViewModel @Inject constructor(
                         docMedia = docMedia,
                         turnStatus = turnStatus,
                         presentation = presentation,
+                        safetyCards = safetyCards,
                     )
                 }
                 // The reply is final: the live bubble, its research card and the Stop button go now. Saving is a network call that must

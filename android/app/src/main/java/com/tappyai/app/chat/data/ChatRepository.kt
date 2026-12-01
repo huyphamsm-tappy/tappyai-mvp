@@ -63,6 +63,8 @@ sealed interface ChatStreamEvent {
     data class DocMedia(val items: List<DocMediaItem>) : ChatStreamEvent
     /** The server says the answer is `incomplete` or was `interrupted` (`8:` tappy.turn_status.v1): a line under it, not part of it. */
     data class TurnStatus(val status: String) : ChatStreamEvent
+    /** The emergency hotlines (`8:` tappy.safety.v1): drawn as a card with a one-tap dial button each. Live-only. */
+    data class Safety(val cards: List<EmergencyCardItem>) : ChatStreamEvent
     /** A tool the model called (`9:`): what Tappy is doing right now (the web's tool hint). */
     data class ToolCall(val id: String, val name: String) : ChatStreamEvent
     /** That tool's result arrived (`a:`). */
