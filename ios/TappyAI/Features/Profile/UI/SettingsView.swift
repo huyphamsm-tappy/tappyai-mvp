@@ -180,7 +180,7 @@ struct ProfileSettingsView: View {
                 }
                 // App Review 5.1.2(i): the consent given before the first AI request can be withdrawn here.
                 divider
-                AIConsentSettingsRow(consent: deps.aiConsent)
+                AIConsentSettingsRow(consent: deps.aiConsent, api: deps.api, signedIn: isSignedIn)
                 // App Store 1.2: the person can review and undo their blocks. Shown only while the server
                 // has blocking on (`p8.userBlocks`, default off) and someone is signed in.
                 if safety.flags.userBlocks && isSignedIn {
@@ -335,6 +335,10 @@ struct ProfileSettingsView: View {
 
     private struct AIConsentSettingsRow: View {
         @ObservedObject var consent: AIConsentCoordinator
+        let api: APIClient
+        let signedIn: Bool
+        /// What the SERVER holds for this account (`GET /api/ai-consent`), not only the answer kept on the phone. Nil until read, or when it cannot be.
+        @State private var serverState: AIConsentServerState?
         var body: some View {
             HStack(spacing: 14) {
                 RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x3391FF, alpha: 0.16)).frame(width: 40, height: 40)
@@ -343,6 +347,11 @@ struct ProfileSettingsView: View {
                     Text("ai.settings.title").font(.system(size: 15, weight: .semibold)).foregroundStyle(HomeV3.onSurface)
                     Text("ai.settings.desc").font(.system(size: 12.5)).foregroundStyle(HomeV3.onSurfaceVariant)
                         .multilineTextAlignment(.leading)
+                    if let serverState {
+                        Text(LocalizedStringKey(serverState.labelKey)).font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(HomeV3.onSurfaceVariant).multilineTextAlignment(.leading)
+                            .accessibilityIdentifier("settings-ai-consent-server")
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Toggle("", isOn: Binding(
@@ -353,6 +362,12 @@ struct ProfileSettingsView: View {
                 .accessibilityIdentifier("settings-ai-consent")
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
+            // Read again whenever the answer on the phone changes: the decision is sent to the server, then shown as the server holds it.
+            .task(id: consent.granted) {
+                guard signedIn else { serverState = nil; return }
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                serverState = await AIConsentSync.fetchState(api: api)
+            }
         }
     }
 

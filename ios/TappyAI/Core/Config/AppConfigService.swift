@@ -82,6 +82,10 @@ struct AppConfig: Decodable, Sendable {
         /// The lowest iOS version the server still supports, e.g. `1.1.0` (`flags.iosMinVersion`). A build below it is
         /// shown a full-screen «update» notice. Not sent yet: absent = nothing is ever required (see `AppUpdate`).
         let iosMinVersion: String?
+        /// Explore clips through the transcoding and moderation pipeline (`flags.exploreVideoPipeline`, web EXPLORE_VIDEO_PIPELINE_ENABLED):
+        /// true = the pipeline (`/api/video/uploads`...), false = the older clip path with no call to the pipeline routes (they answer 404),
+        /// absent = a server that predates the flag (the app tries the pipeline and falls back on a 404, as before).
+        let exploreVideoPipeline: Bool?
     }
 
     struct Upload: Decodable, Sendable {
@@ -170,6 +174,12 @@ final class AppConfigService: Sendable {
     func supportedLinkProviders() async throws -> [String] {
         let providers = try await config().video?.linkProviders ?? []
         return providers.isEmpty ? ["youtube"] : providers
+    }
+
+    /// `flags.exploreVideoPipeline`: true / false as the server says; nil when the server does not send it or the config cannot be read.
+    func exploreVideoPipelineFlag() async -> Bool? {
+        guard let cfg = try? await config() else { return nil }
+        return cfg.flags.exploreVideoPipeline
     }
 
     func onboardingInterests(locale: String) async throws -> [(id: String, label: String)] {

@@ -12,6 +12,8 @@ struct ProfileMainView: View {
     @State private var loading = true
     @State private var didLoadOnce = false
     @State private var showProUpgrade = false
+    /// The plan this account holds (`GET /api/subscription`), for the plan card; nil until read or when it cannot be.
+    @State private var planStatus: SubscriptionStatusResponse?
     @State private var showAppConnections = false
     @State private var showQR = false
     @State private var showCompose = false
@@ -51,7 +53,7 @@ struct ProfileMainView: View {
                         onOpenPlace: { _ in router.push(ProfileDestination.favorites, on: .profile) },
                         onCompose: { showCompose = true })
                     accountSection
-                    if showProUpgrade { proSection }
+                    if showProUpgrade || planStatus?.isPro == true { proSection }
                     settingsSection
                     ProfileInfoCard(profile: profile,
                                     onEdit: { router.push(ProfileDestination.editProfile, on: .profile) })
@@ -209,7 +211,11 @@ struct ProfileMainView: View {
                 .padding(.horizontal, 2)
 
             VStack(spacing: 0) {
-                menuRow(icon: "crown", label: "profile.row.pro", desc: "profile.row.pro.desc", dest: .subscription)
+                if let plan = planStatus, plan.isPro {
+                    planCard(plan)
+                } else {
+                    menuRow(icon: "crown", label: "profile.row.pro", desc: "profile.row.pro.desc", dest: .subscription)
+                }
             }
             .background(TappyColor.cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: Radius.xl))
@@ -218,6 +224,48 @@ struct ProfileMainView: View {
                     .stroke(TappyColor.border, lineWidth: 1)
             )
         }
+    }
+
+    /// The plan card of the web's account page: the plan's name, «Đang hoạt động» and the end date. A tap opens the plans screen.
+    private func planCard(_ plan: SubscriptionStatusResponse) -> some View {
+        Button { router.push(ProfileDestination.subscription, on: .profile) } label: {
+            HStack(spacing: Spacing.sm) {
+                Image(systemName: "crown.fill")
+                    .font(.system(size: 16))
+                    .foregroundStyle(Color(red: 217/255, green: 119/255, blue: 6/255))
+                    .frame(width: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    if let name = plan.planDisplayName {
+                        Text(String(format: NSLocalizedString("sub.currentPlan", comment: ""), name))
+                            .font(.system(size: 14, weight: .semibold)).foregroundStyle(TappyColor.textPrimary)
+                    } else {
+                        Text("sub.external.title").font(.system(size: 14, weight: .semibold)).foregroundStyle(TappyColor.textPrimary)
+                    }
+                    HStack(spacing: 6) {
+                        Text("profile.plan.active").font(.system(size: 12, weight: .medium)).foregroundStyle(Color.green)
+                        if let until = Self.planEndText(plan.currentPeriodEnd) {
+                            Text(String(format: NSLocalizedString("profile.plan.until", comment: ""), until))
+                                .font(.system(size: 12)).foregroundStyle(TappyColor.textSecondary)
+                        }
+                    }
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(TappyColor.textSecondary)
+            }
+            .padding(Spacing.md)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("profile-plan-card")
+    }
+
+    /// `dd/MM/yyyy` of the plan's end (the web's «Hạn»); nil when the server sent none or it cannot be read.
+    static func planEndText(_ iso: String?) -> String? {
+        guard let iso, let date = ISO8601Timestamp.date(from: iso) else { return nil }
+        let df = DateFormatter()
+        df.locale = Locale(identifier: "vi_VN")
+        df.dateFormat = "dd/MM/yyyy"
+        return df.string(from: date)
     }
 
     // MARK: - Settings Section
@@ -306,6 +354,9 @@ struct ProfileMainView: View {
             if let cfg = try? await deps.configService.config() {
                 showProUpgrade = cfg.flags.showProUpgrade
                 showAppConnections = cfg.flags.showAppConnections ?? false
+            }
+            if let data = try? await deps.api.send(Endpoint(path: "/api/subscription", method: .get, requiresAuth: true)) {
+                planStatus = try? ResponseDecoder.json.decode(SubscriptionStatusResponse.self, from: data)
             }
         } catch {
             // A failed refresh keeps what is already on screen (the bio just saved included) instead of blanking it.

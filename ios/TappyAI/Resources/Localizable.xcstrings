@@ -2,6 +2,62 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "profile.plan.active": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Active" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đang hoạt động" } }
+      }
+    },
+    "profile.plan.until": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Until %@" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Hạn %@" } }
+      }
+    },
+    "ai.settings.server.webOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Server: no answer recorded from the app yet" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Máy chủ: chưa ghi nhận câu trả lời từ ứng dụng" } }
+      }
+    },
+    "ai.settings.server.unasked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Server: you have not answered yet" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Máy chủ: bạn chưa trả lời" } }
+      }
+    },
+    "ai.settings.server.agreed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Server: agreed" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Máy chủ: đã đồng ý" } }
+      }
+    },
+    "ai.settings.server.refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Server: declined" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Máy chủ: đã từ chối" } }
+      }
+    },
+    "ai.settings.server.withdrawn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Server: consent withdrawn" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Máy chủ: đã rút đồng ý" } }
+      }
+    },
+    "ai.settings.server.stale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Server: please agree again (the terms changed)" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Máy chủ: cần đồng ý lại (điều khoản đã đổi)" } }
+      }
+    },
     "sub.currentPlan": {
       "extractionState": "manual",
       "localizations": {

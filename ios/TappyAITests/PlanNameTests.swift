@@ -21,6 +21,12 @@ final class PlanNameTests: XCTestCase {
         XCTAssertNil(ProductCatalog.planName(forPlanId: nil))
     }
 
+    func testThePlanCardsEndDateIsDayMonthYear() {
+        XCTAssertEqual(ProfileMainView.planEndText("2026-12-31T12:00:00Z"), "31/12/2026")
+        XCTAssertNil(ProfileMainView.planEndText(nil))
+        XCTAssertNil(ProfileMainView.planEndText("not a date"))
+    }
+
     func testTheStatusReadsThePlanAndNamesItOnlyWhenPaid() throws {
         XCTAssertEqual(try status(",\"plan\":\"coco\"").planDisplayName, "Coco · 3 tháng")
         XCTAssertNil(try status("").planDisplayName, "a server that sends no plan: no name")

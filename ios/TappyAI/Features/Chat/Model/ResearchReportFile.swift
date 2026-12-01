@@ -7,6 +7,8 @@ enum ResearchExportFormat: CaseIterable, Sendable {
     case markdown
     case pdf
     case word
+    /// One standalone page (web «Tải HTML», Android's HTML): the same blocks with the brand look, opened in any browser.
+    case html
 
     /// The name on the button (a file format's own name, the same in every language).
     var label: String {
@@ -14,6 +16,7 @@ enum ResearchExportFormat: CaseIterable, Sendable {
         case .markdown: return "Markdown"
         case .pdf: return "PDF"
         case .word: return "Word"
+        case .html: return "HTML"
         }
     }
 
@@ -22,6 +25,7 @@ enum ResearchExportFormat: CaseIterable, Sendable {
         case .markdown: return "md"
         case .pdf: return "pdf"
         case .word: return "docx"
+        case .html: return "html"
         }
     }
 
@@ -34,6 +38,8 @@ enum ResearchExportFormat: CaseIterable, Sendable {
             return .pdf
         case .word:
             return UTType("org.openxmlformats.wordprocessingml.document") ?? UTType(filenameExtension: "docx", conformingTo: .data) ?? .data
+        case .html:
+            return .html
         }
     }
 }
@@ -73,6 +79,12 @@ enum ResearchReportFile {
             return writeReportPdf(title: title, blocks: pdfBlocks(text))
         case .word:
             return writeReportDocx(title: title, markdown: markdown(report: report, charts: charts, links: links, lang: lang))
+        case .html:
+            let df = DateFormatter()
+            df.locale = Locale(identifier: lang == "vi" ? "vi_VN" : "en_US")
+            df.dateFormat = "dd/MM/yyyy"
+            return writeReportHtml(title: title, markdown: markdown(report: report, charts: charts, links: links, lang: lang), lang: lang,
+                                   date: df.string(from: Date()), sources: ResearchReportModel.sourceCount(report: report, links: links.count))
         }
     }
 

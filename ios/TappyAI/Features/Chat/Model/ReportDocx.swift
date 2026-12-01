@@ -67,7 +67,8 @@ func inlineRuns(_ s: String) -> [DocxRun] {
 
 // MARK: - Blocks
 
-private enum DocxBlock {
+/// The report's blocks, shared by the Word file and the HTML page.
+enum DocxBlock {
     case heading(Int, String)
     case para(String)
     case bullet(String, Int)
@@ -89,7 +90,7 @@ private func docxCells(_ line: String) -> [String] {
         .map { docxTrim($0).replacingOccurrences(of: "\u{E000}", with: "|") }
 }
 
-private func docxParseBlocks(_ markdown: String) -> [DocxBlock] {
+func docxParseBlocks(_ markdown: String) -> [DocxBlock] {
     let normalised = markdown.replacingOccurrences(of: "\r\n", with: "\n").replacingOccurrences(of: "\r", with: "\n")
     let lines = normalised.components(separatedBy: "\n")
     var out: [DocxBlock] = []

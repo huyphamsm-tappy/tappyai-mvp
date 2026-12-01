@@ -281,7 +281,10 @@ final class CreateReviewViewModel: AppObservableObject {
 
         // 2a. Explore video pipeline (server-owned upload, processing and review). A 404 from the server = the feature is off:
         // `runExploreUpload` answers false and the legacy upload below runs exactly as before.
-        if let explore, try await runExploreUpload(explore, sourceURL: url, thumbnailURL: thumbnailURL) { return }
+        // The server's own switch decides (flags.exploreVideoPipeline): false = the older path, no call to the pipeline routes at all;
+        // true or not sent = the pipeline, which still falls back on a 404.
+        let pipelineOn = await config.exploreVideoPipelineFlag()
+        if pipelineOn != false, let explore, try await runExploreUpload(explore, sourceURL: url, thumbnailURL: thumbnailURL) { return }
 
         // 2. Upload video
         uploadStep = .uploading(progress: 0)
