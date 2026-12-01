@@ -11,8 +11,14 @@ import com.tappyai.core.network.NetworkResult
  */
 interface ChatHistoryRepository {
 
-    /** The current user's conversations (newest first, capped at 20 by the backend), or a typed error. */
-    suspend fun getConversations(): NetworkResult<List<Conversation>>
+    /**
+     * The current user's conversations, newest first, one page of 40 (web `HISTORY_PAGE_SIZE`), or a typed error.
+     * [before] = the `updated_at` of the last row already held: returns the next, older page.
+     */
+    suspend fun getConversations(before: String? = null): NetworkResult<List<Conversation>>
+
+    /** Pin / unpin and archive / restore (web `applyChange`): only the flags that are not null are sent. */
+    suspend fun setConversationFlags(id: String, pinned: Boolean? = null, archived: Boolean? = null): NetworkResult<Unit>
 
     /** Deletes a conversation by id. Returns Unit on success (`{ok:true}`). */
     suspend fun deleteConversation(id: String): NetworkResult<Unit>

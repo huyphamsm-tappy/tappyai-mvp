@@ -14,6 +14,11 @@ data class Conversation(
     val category: String,
     val updatedAtMillis: Long,
     val messageCount: Int,
+    /** Web chat workspace (`is_pinned` / `is_archived`). A missing or null value (an older server) reads as false. */
+    val isPinned: Boolean = false,
+    val isArchived: Boolean = false,
+    /** `updated_at` exactly as the server wrote it: the cursor of the next, older page (`?before=`) must not lose its microseconds. */
+    val updatedAtRaw: String = "",
 )
 
 /** One stored turn, used only when resuming a conversation into Chat (see `ChatHistoryRepository.getConversationMessages`). */

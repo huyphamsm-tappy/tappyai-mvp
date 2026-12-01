@@ -20,8 +20,14 @@ class RealChatHistoryRepository @Inject constructor(
     private val json: Json,
 ) : ChatHistoryRepository {
 
-    override suspend fun getConversations(): NetworkResult<List<Conversation>> =
-        safeApiCall { api.getConversations().map { it.toDomain() } }
+    override suspend fun getConversations(before: String?): NetworkResult<List<Conversation>> =
+        safeApiCall { api.getConversations(before).map { it.toDomain() } }
+
+    override suspend fun setConversationFlags(id: String, pinned: Boolean?, archived: Boolean?): NetworkResult<Unit> =
+        safeApiCall {
+            api.setConversationFlags(ConversationFlagsRequestDto(id = id, pinned = pinned, archived = archived))
+            Unit
+        }
 
     override suspend fun deleteConversation(id: String): NetworkResult<Unit> =
         safeApiCall {
@@ -31,7 +37,17 @@ class RealChatHistoryRepository @Inject constructor(
 
     override suspend fun getConversationMessages(id: String): NetworkResult<List<StoredChatMessage>> =
         safeApiCall {
-            val match = api.getConversations().firstOrNull { it.id == id }
+            // The list is paged (40 per page): a conversation opened from "load more" is not on the first page, so older pages are asked for until it turns up.
+            var before: String? = null
+            var match: ConversationDto? = null
+            var pages = 0
+            while (match == null && pages < MAX_PAGES_TO_FIND) {
+                val page = api.getConversations(before)
+                match = page.firstOrNull { it.id == id }
+                before = com.tappyai.app.history.HistoryFilter.nextCursorRaw(page.size, page.lastOrNull()?.updatedAt)
+                if (before == null) break
+                pages++
+            }
             match?.decodeMessages(json)?.map { it.toDomain() }
                 ?: emptyList()
         }
@@ -73,4 +89,8 @@ class RealChatHistoryRepository @Inject constructor(
 
     private fun List<StoredChatMessage>.toDtos(): List<StoredMessageDto> =
         map { it.toDto() }
+
+    private companion object {
+        const val MAX_PAGES_TO_FIND = 12
+    }
 }

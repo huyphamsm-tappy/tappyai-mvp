@@ -75,9 +75,10 @@ class PersonalSurfacesV3Test {
 
     @Test
     fun `History - the same repository and delete, the categories this client can read, the Planner link`() {
-        assertTrue(history.contains("viewModel.delete(conv.id)") && history.contains("onResumeConversation(conv.id)"))
-        assertTrue(history.contains("R.string.history_v3_plans_open") && history.contains("onOpenPlanner"))
-        assertTrue("period filter is client-side over real rows", history.contains("private val PERIODS = listOf(7, 30, 0)"))
+        assertTrue(history.contains("viewModel.delete(conv.id)") && history.contains("onOpen = onResumeConversation") && history.contains("onOpen(conv.id)"))
+        assertTrue(history.contains("R.string.history_v3_plans") && history.contains("onOpenPlanner"))
+        // 01/12: the layout follows iOS ChatHistoryView (search, All/Pinned/Archived tabs, day groups, load more) instead of the web profile page with the period selector.
+        assertTrue("search, tabs, groups and load more are real controls", history.contains("SearchField(") && history.contains("Tabs(") && history.contains("HistoryFilter.groups(") && history.contains("viewModel.loadMore()"))
         assertFalse("no faked video / link rows", history.contains("history_v3_video") || history.contains("history_v3_links"))
         assertTrue("the ViewModel is unchanged", screen("history", "ChatHistoryViewModel").contains("repository.getConversations()"))
     }

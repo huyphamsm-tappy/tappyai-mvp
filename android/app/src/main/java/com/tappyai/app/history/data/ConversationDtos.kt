@@ -29,6 +29,16 @@ data class ConversationDto(
     val category: String? = null,
     @SerialName("updated_at") val updatedAt: String? = null,
     val messages: JsonElement? = null,
+    @SerialName("is_pinned") val isPinned: Boolean? = null,
+    @SerialName("is_archived") val isArchived: Boolean? = null,
+)
+
+/** `PUT /api/conversations` that only flips the pin / archive flag (web `applyChange`): no title, no messages, so nothing else is rewritten. A null flag is left out of the body. */
+@Serializable
+data class ConversationFlagsRequestDto(
+    val id: String,
+    val pinned: Boolean? = null,
+    val archived: Boolean? = null,
 )
 
 @Serializable
@@ -136,6 +146,9 @@ fun ConversationDto.toDomain(): Conversation = Conversation(
     category = category ?: "general",
     updatedAtMillis = parseTimestampMillis(updatedAt) ?: 0L,
     messageCount = (messages as? JsonArray)?.size ?: 0,
+    isPinned = isPinned == true,
+    isArchived = isArchived == true,
+    updatedAtRaw = updatedAt.orEmpty(),
 )
 
 /** Parses a Postgres/ISO-8601 timestamp to epoch millis; null/unparseable → null. */

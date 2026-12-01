@@ -1,38 +1,53 @@
 package com.tappyai.app.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Message
+import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.PushPin
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Unarchive
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -46,31 +61,18 @@ import com.tappyai.app.personal.V3EmptyPanel
 import com.tappyai.app.personal.V3ErrorLine
 import com.tappyai.app.personal.V3GlyphTile
 import com.tappyai.app.personal.V3Loading
+import com.tappyai.app.personal.V3OutlinePill
 import com.tappyai.app.personal.V3Panel
 import com.tappyai.app.personal.V3PersonalPage
 import com.tappyai.app.personal.V3Tone
 import com.tappyai.core.common.UiState
 import com.tappyai.core.designsystem.component.TappyDialog
-import com.tappyai.core.designsystem.theme.TappySpacing
-
-/** The web's three period filters: 7 days, 30 days, everything (`Period = 7 | 30 | 0`). */
-private val PERIODS = listOf(7, 30, 0)
-private const val DAY_MILLIS = 86_400_000L
 
 /**
- * History — the web `/profile/history` (design/v3-phase4 `src/app/profile/history/HistoryView.tsx`),
- * native: the header panel (glyph tile + uppercase HISTORY + tagline), the category chips, the
- * "Đã hỏi AI" section card (count badge, description, conversation rows with the per-row
- * delete), the "Kế hoạch của bạn" card that links to the AI Planner, then — stacked under the
- * list at phone width, as the web does below `lg` — the period selector and the quick stats.
- *
- * 🚨 ONLY THE CATEGORIES THIS CLIENT CAN READ. The web also lists watched videos (read
- * server-side from `review_interactions` — no HTTP route exposes it, so Android cannot) and
- * Scam Shield link checks (the web's own `localStorage`; Android's Scam Shield keeps no local
- * history). Neither is drawn empty or faked; the chips are built from what exists, as on the web.
- *
- * Behaviour is exactly what it was: rows from `GET /api/conversations`, a confirmed optimistic
- * `DELETE`, tap → resume that conversation in Chat, the period filter is client-side.
+ * Chat history, laid out like iOS `ChatHistoryView` and the web workspace sidebar: a search field (title, no accents), the pill tabs
+ * All / Pinned / Archived, day groups (pinned first on All, then today, the last 7 days, older) that fold shut, rows with the category
+ * tile, title, a "when" line and a menu (pin, archive / restore, delete), and "Load more history" at the end while the server still has
+ * older pages. The AI Planner link stays under the list. Pictures and reports of a conversation are drawn by Chat when it is reopened.
  */
 @Composable
 fun ChatHistoryScreen(
@@ -82,29 +84,14 @@ fun ChatHistoryScreen(
     viewModel: ChatHistoryViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val segment by viewModel.segment.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val collapsed by viewModel.collapsed.collectAsStateWithLifecycle()
+    val nextCursor by viewModel.nextCursor.collectAsStateWithLifecycle()
+    val loadingMore by viewModel.loadingMore.collectAsStateWithLifecycle()
     var pendingDelete by remember { mutableStateOf<Conversation?>(null) }
-    var period by remember { mutableIntStateOf(0) }
-    var showAll by remember { mutableStateOf(false) }
 
-    // The tagline lives in the header panel below, as on the web; the page row keeps just the title.
     V3PersonalPage(title = stringResource(R.string.history_title), subtitle = null, onBack = onBack) {
-        // ── Header ──
-        V3Panel(padding = 20.dp) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                V3GlyphTile(Icons.Filled.History, HomeV3.Purple, size = 48.dp, radius = 16.dp, iconSize = 24.dp)
-                Column {
-                    Text(
-                        text = stringResource(R.string.history_v3_title),
-                        color = HomeV3.OnSurface,
-                        fontSize = 19.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 1.1.sp,
-                    )
-                    Text(text = stringResource(R.string.history_v3_tagline), color = HomeV3.OnSurfaceVariant, fontSize = 12.5.sp, modifier = Modifier.padding(top = 2.dp))
-                }
-            }
-        }
-
         when (val current = state) {
             UiState.Loading, UiState.Idle -> V3Loading(height = 160.dp)
             is UiState.Error -> V3Panel {
@@ -112,79 +99,56 @@ fun ChatHistoryScreen(
             }
             UiState.Empty -> HistoryEmpty(onStartChat, onOpenExplore)
             is UiState.Success -> {
-                val shown = remember(current.data, period, viewModel.now) {
-                    if (period == 0) current.data else current.data.filter { viewModel.now - it.updatedAtMillis <= period * DAY_MILLIS }
-                }
-                // The chips are built from what exists: one real category plus "all" would offer a
-                // control that changes nothing, so — as on the web — the row renders only with 2+ tabs.
-                if (shown.isEmpty()) {
-                    HistoryEmpty(onStartChat, onOpenExplore)
-                } else {
-                    val visibleRows = if (showAll) shown.take(20) else shown.take(3)
-                    SectionCard(
-                        icon = Icons.AutoMirrored.Filled.Message,
-                        tone = HomeV3.Purple,
-                        title = stringResource(R.string.history_v3_ai),
-                        description = stringResource(R.string.history_v3_ai_desc),
-                        count = shown.size,
-                        action = if (shown.size > 3) stringResource(if (showAll) R.string.planner_collapse else R.string.history_v3_all) else null,
-                        onAction = { showAll = !showAll },
-                    ) {
-                        visibleRows.forEach { conv ->
-                            ConversationRow(
-                                conversation = conv,
-                                now = viewModel.now,
-                                onOpen = { onResumeConversation(conv.id) },
-                                onDelete = { pendingDelete = conv },
-                            )
-                        }
-                    }
-                }
-                // ── Plans: a link, not a list — the Planner owns that derivation ──
-                if (onOpenPlanner != null) {
-                    SectionCard(
-                        icon = Icons.Filled.CalendarMonth,
-                        tone = V3Tone.Amber,
-                        title = stringResource(R.string.history_v3_plans),
-                        description = stringResource(R.string.history_v3_plans_desc),
-                        action = stringResource(R.string.history_v3_plans_open),
-                        onAction = onOpenPlanner,
+                SearchField(query = query, onChange = viewModel::setQuery)
+                Tabs(segment = segment, onSelect = viewModel::setSegment)
+
+                val tabItems = remember(current.data, segment) { HistoryFilter.visible(current.data, segment, "") }
+                val shown = remember(current.data, segment, query) { HistoryFilter.visible(current.data, segment, query) }
+                when {
+                    tabItems.isEmpty() -> TabEmpty(segment, onStartChat) { viewModel.setSegment(HistorySegment.ALL) }
+                    shown.isEmpty() -> V3EmptyPanel(
+                        icon = Icons.Filled.Search,
+                        title = stringResource(R.string.history_empty_search_title),
+                        text = stringResource(R.string.history_empty_search_desc, query.trim()),
+                        action = { V3AccentPill(text = stringResource(R.string.history_search_clear), onClick = { viewModel.setQuery("") }, minHeight = 40.dp) },
                     )
-                }
-
-                // ── Period: a selector, not a chart ──
-                V3Panel {
-                    Text(text = stringResource(R.string.history_v3_period_title), color = HomeV3.OnSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Row(modifier = Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        PERIODS.forEach { p ->
-                            V3Chip(
-                                text = stringResource(
-                                    when (p) {
-                                        7 -> R.string.history_v3_period_7
-                                        30 -> R.string.history_v3_period_30
-                                        else -> R.string.history_v3_period_all
-                                    },
-                                ),
-                                selected = period == p,
-                                onClick = { period = p },
-                            )
-                        }
+                    else -> HistoryFilter.groups(shown, segment, viewModel.now).forEach { group ->
+                        GroupSection(
+                            group = group,
+                            folded = group.key in collapsed,
+                            now = viewModel.now,
+                            onToggle = { viewModel.toggleGroup(group.key) },
+                            onOpen = onResumeConversation,
+                            onPin = { c -> viewModel.setFlags(c.id, pinned = !c.isPinned) },
+                            onArchive = { c -> viewModel.setFlags(c.id, archived = !c.isArchived) },
+                            onDelete = { pendingDelete = it },
+                        )
                     }
                 }
 
-                // ── Quick stats: the real count over the rows the server returned ──
-                V3Panel {
-                    Text(text = stringResource(R.string.history_v3_stats_title), color = HomeV3.OnSurface, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Row(
-                        modifier = Modifier.padding(top = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Box(modifier = Modifier.size(32.dp).clip(RoundedCornerShape(10.dp)).background(HomeV3.SurfaceVariant), contentAlignment = Alignment.Center) {
-                            Icon(Icons.AutoMirrored.Filled.Message, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(15.dp))
+                if (nextCursor != null) {
+                    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                        V3OutlinePill(
+                            text = stringResource(if (loadingMore) R.string.history_more_loading else R.string.history_more_load),
+                            onClick = { if (!loadingMore) viewModel.loadMore() },
+                        )
+                    }
+                }
+
+                if (onOpenPlanner != null) {
+                    V3Panel {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable(onClick = onOpenPlanner),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp),
+                        ) {
+                            V3GlyphTile(Icons.Filled.CalendarMonth, V3Tone.Amber, size = 44.dp, radius = 16.dp, iconSize = 22.dp)
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(text = stringResource(R.string.history_v3_plans), color = HomeV3.OnSurface, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
+                                Text(text = stringResource(R.string.history_v3_plans_desc), color = HomeV3.OnSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
+                            }
+                            Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = HomeV3.Purple, modifier = Modifier.size(18.dp))
                         }
-                        Text(text = stringResource(R.string.history_v3_ai), color = HomeV3.OnSurface, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
-                        Text(text = shown.size.toString(), color = HomeV3.OnSurface, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -194,7 +158,7 @@ fun ChatHistoryScreen(
     pendingDelete?.let { conv ->
         TappyDialog(
             title = stringResource(R.string.history_delete_dialog_title),
-            message = stringResource(R.string.history_delete_dialog_message, conv.title),
+            message = stringResource(R.string.history_delete_dialog_message, displayTitle(conv)),
             confirmText = stringResource(R.string.history_delete_confirm),
             onConfirm = {
                 viewModel.delete(conv.id)
@@ -204,6 +168,10 @@ fun ChatHistoryScreen(
         )
     }
 }
+
+@Composable
+private fun displayTitle(conv: Conversation): String =
+    conv.title.trim().takeIf { it.isNotEmpty() && it != "Untitled" } ?: stringResource(R.string.history_untitled)
 
 /** Calm and compact; the action goes to a real destination — Explore when wired, else Chat. */
 @Composable
@@ -219,89 +187,209 @@ private fun HistoryEmpty(onStartChat: () -> Unit, onOpenExplore: (() -> Unit)?) 
     )
 }
 
-/** `SectionCard`: the 44dp toned glyph tile, the title with its count badge, the description, an optional link action, then the rows. */
 @Composable
-private fun SectionCard(
-    icon: ImageVector,
-    tone: Color,
-    title: String,
-    description: String,
-    count: Int? = null,
-    action: String? = null,
-    onAction: (() -> Unit)? = null,
-    content: (@Composable () -> Unit)? = null,
-) {
-    V3Panel {
-        Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            V3GlyphTile(icon, tone, size = 44.dp, radius = 16.dp, iconSize = 22.dp)
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(text = title, color = HomeV3.OnSurface, fontSize = 14.5.sp, fontWeight = FontWeight.Bold)
-                    if (count != null) {
-                        Text(
-                            text = count.toString(),
-                            color = HomeV3.OnSurfaceVariant,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.clip(CircleShape).background(HomeV3.SurfaceVariant).padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
-                }
-                Text(text = description, color = HomeV3.OnSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 2.dp))
-            }
-            if (action != null && onAction != null) {
-                Row(
-                    modifier = Modifier.clip(CircleShape).clickable(onClickLabel = action, onClick = onAction).padding(horizontal = 4.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(text = action, color = HomeV3.Purple, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                    Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = HomeV3.Purple, modifier = Modifier.size(14.dp))
-                }
-            }
+private fun TabEmpty(segment: HistorySegment, onStartChat: () -> Unit, onToAll: () -> Unit) {
+    when (segment) {
+        HistorySegment.PINNED -> V3EmptyPanel(
+            icon = Icons.Outlined.PushPin,
+            title = stringResource(R.string.history_empty_pinned_title),
+            text = stringResource(R.string.history_empty_pinned_desc),
+            action = { V3AccentPill(text = stringResource(R.string.history_empty_to_all), onClick = onToAll, minHeight = 40.dp) },
+        )
+        HistorySegment.ARCHIVED -> V3EmptyPanel(
+            icon = Icons.Filled.Archive,
+            title = stringResource(R.string.history_empty_archived_title),
+            text = stringResource(R.string.history_empty_archived_desc),
+            action = { V3AccentPill(text = stringResource(R.string.history_empty_to_all), onClick = onToAll, minHeight = 40.dp) },
+        )
+        HistorySegment.ALL -> V3EmptyPanel(
+            icon = Icons.Filled.History,
+            title = stringResource(R.string.history_empty_title),
+            text = stringResource(R.string.history_empty_message),
+            action = { V3AccentPill(text = stringResource(R.string.history_start_chat), onClick = onStartChat, minHeight = 40.dp) },
+        )
+    }
+}
+
+@Composable
+private fun SearchField(query: String, onChange: (String) -> Unit) {
+    val shape = RoundedCornerShape(14.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).clip(shape).background(HomeV3.SurfaceVariant).border(1.dp, HomeV3.Outline, shape).padding(start = 12.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Icon(Icons.Filled.Search, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(18.dp))
+        Box(modifier = Modifier.weight(1f)) {
+            if (query.isEmpty()) Text(text = stringResource(R.string.history_search_hint), color = HomeV3.OnSurfaceVariant, fontSize = 14.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            BasicTextField(
+                value = query,
+                onValueChange = onChange,
+                singleLine = true,
+                textStyle = TextStyle(color = HomeV3.OnSurface, fontSize = 14.sp),
+                cursorBrush = SolidColor(HomeV3.Purple),
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-        if (content != null) {
-            Column(modifier = Modifier.padding(top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) { content() }
+        if (query.isNotEmpty()) {
+            IconButton(onClick = { onChange("") }) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(R.string.history_search_clear), tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(18.dp))
+            }
         }
     }
 }
 
-/** One conversation row (`rounded-xl p-2.5 bg-panel-elevated`): glyph tile, title, "N tin nhắn · when", the delete. */
+@Composable
+private fun Tabs(segment: HistorySegment, onSelect: (HistorySegment) -> Unit) {
+    Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        V3Chip(text = stringResource(R.string.history_segment_all), selected = segment == HistorySegment.ALL, onClick = { onSelect(HistorySegment.ALL) })
+        V3Chip(text = stringResource(R.string.history_segment_pinned), selected = segment == HistorySegment.PINNED, onClick = { onSelect(HistorySegment.PINNED) })
+        V3Chip(text = stringResource(R.string.history_segment_archived), selected = segment == HistorySegment.ARCHIVED, onClick = { onSelect(HistorySegment.ARCHIVED) })
+    }
+}
+
+@Composable
+private fun groupTitle(key: HistoryGroupKey): String = stringResource(
+    when (key) {
+        HistoryGroupKey.PINNED -> R.string.history_group_pinned
+        HistoryGroupKey.TODAY -> R.string.history_group_today
+        HistoryGroupKey.SEVEN_DAYS -> R.string.history_group_seven_days
+        HistoryGroupKey.OLDER -> R.string.history_group_older
+    },
+)
+
+/** A day group: its heading (only the pinned group shows its count, as the web sidebar) that folds the rows shut, then the rows. */
+@Composable
+private fun GroupSection(
+    group: HistoryGroup,
+    folded: Boolean,
+    now: Long,
+    onToggle: () -> Unit,
+    onOpen: (String) -> Unit,
+    onPin: (Conversation) -> Unit,
+    onArchive: (Conversation) -> Unit,
+    onDelete: (Conversation) -> Unit,
+) {
+    V3Panel(padding = 12.dp) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = stringResource(if (folded) R.string.history_group_expand else R.string.history_group_collapse), onClick = onToggle).padding(horizontal = 4.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val title = groupTitle(group.key)
+            Text(
+                text = if (group.key == HistoryGroupKey.PINNED) "$title (${group.items.size})" else title,
+                color = HomeV3.OnSurfaceVariant,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.6.sp,
+                modifier = Modifier.weight(1f),
+            )
+            Icon(if (folded) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(18.dp))
+        }
+        if (!folded) {
+            Column(modifier = Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                group.items.forEach { conv ->
+                    ConversationRow(
+                        conversation = conv,
+                        group = group.key,
+                        now = now,
+                        onOpen = { onOpen(conv.id) },
+                        onPin = { onPin(conv) },
+                        onArchive = { onArchive(conv) },
+                        onDelete = { onDelete(conv) },
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The "when" half of a row's second line: the clock time in the today group, "Updated {ago}" in the pinned group, "{ago}" elsewhere, the date from a week on. */
+@Composable
+private fun whenText(conv: Conversation, group: HistoryGroupKey, now: Long): String {
+    if (conv.updatedAtMillis <= 0L) return ""
+    val minutes = ((now - conv.updatedAtMillis).coerceAtLeast(0)) / 60_000L
+    val ago = when {
+        minutes < 1 -> stringResource(R.string.history_time_just_now)
+        minutes < 60 -> stringResource(R.string.history_time_minutes_ago, minutes)
+        minutes < 1_440 -> stringResource(R.string.history_time_hours_ago, minutes / 60)
+        minutes < 7 * 1_440 -> {
+            val days = minutes / 1_440
+            stringResource(if (days == 1L) R.string.history_time_day_ago else R.string.history_time_days_ago, days)
+        }
+        else -> HistoryFilter.dateLabel(conv.updatedAtMillis)
+    }
+    return when (group) {
+        HistoryGroupKey.TODAY -> HistoryFilter.timeOfDay(conv.updatedAtMillis)
+        HistoryGroupKey.PINNED -> stringResource(R.string.history_row_updated, ago)
+        else -> ago
+    }
+}
+
+/** One conversation row: category tile, title (a pin mark when pinned), "N messages · when", and the ⋯ menu. */
 @Composable
 private fun ConversationRow(
     conversation: Conversation,
+    group: HistoryGroupKey,
     now: Long,
     onOpen: () -> Unit,
+    onPin: () -> Unit,
+    onArchive: () -> Unit,
     onDelete: () -> Unit,
 ) {
     val shape = RoundedCornerShape(12.dp)
+    var menu by remember { mutableStateOf(false) }
+    val title = displayTitle(conversation)
+    val whenLine = whenText(conversation, group, now)
+    val subtitle = listOfNotNull(
+        if (conversation.messageCount > 0) stringResource(R.string.history_v3_message_count, conversation.messageCount) else null,
+        whenLine.takeIf { it.isNotEmpty() },
+    ).joinToString(" · ")
     Row(
         modifier = Modifier.fillMaxWidth().clip(shape).background(HomeV3.SurfaceVariant).padding(start = 10.dp, top = 4.dp, bottom = 4.dp, end = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Row(
             modifier = Modifier.weight(1f).clip(RoundedCornerShape(10.dp)).clickable(onClick = onOpen).padding(vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            V3GlyphTile(Icons.AutoMirrored.Filled.Message, HomeV3.Purple, size = 36.dp, radius = 10.dp, iconSize = 16.dp)
+            Box(modifier = Modifier.size(36.dp).clip(RoundedCornerShape(10.dp)).background(HomeV3.Surface), contentAlignment = Alignment.Center) {
+                Text(text = emojiForCategory(conversation.category), fontSize = 17.sp)
+            }
             Column(modifier = Modifier.weight(1f)) {
-                Text(text = conversation.title, color = HomeV3.OnSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(
-                    text = stringResource(R.string.history_messages_count_time, conversation.messageCount, formatRelativeTime(conversation.updatedAtMillis, now)),
-                    color = HomeV3.OnSurfaceVariant,
-                    fontSize = 11.5.sp,
-                )
+                Text(text = title, color = HomeV3.OnSurface, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (subtitle.isNotEmpty()) Text(text = subtitle, color = HomeV3.OnSurfaceVariant, fontSize = 11.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            if (conversation.isPinned) {
+                Icon(Icons.Filled.PushPin, contentDescription = stringResource(R.string.history_pinned_badge), tint = V3Tone.Amber, modifier = Modifier.size(14.dp))
             }
         }
-        IconButton(onClick = onDelete) {
-            Icon(
-                imageVector = Icons.Filled.Delete,
-                contentDescription = stringResource(R.string.history_delete_conversation_cd, conversation.title),
-                tint = HomeV3.OnSurfaceVariant,
-                modifier = Modifier.size(18.dp),
-            )
+        Box {
+            IconButton(onClick = { menu = true }) {
+                Icon(Icons.Filled.MoreVert, contentDescription = stringResource(R.string.history_menu_cd, title), tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(18.dp))
+            }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                if (!conversation.isArchived) {
+                    DropdownMenuItem(
+                        text = { Text(stringResource(if (conversation.isPinned) R.string.history_unpin else R.string.history_pin)) },
+                        leadingIcon = { Icon(if (conversation.isPinned) Icons.Outlined.PushPin else Icons.Filled.PushPin, contentDescription = null) },
+                        onClick = { menu = false; onPin() },
+                    )
+                }
+                DropdownMenuItem(
+                    text = { Text(stringResource(if (conversation.isArchived) R.string.history_restore else R.string.history_archive)) },
+                    leadingIcon = { Icon(if (conversation.isArchived) Icons.Filled.Unarchive else Icons.Filled.Archive, contentDescription = null) },
+                    onClick = { menu = false; onArchive() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.history_menu_delete)) },
+                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
+                    onClick = { menu = false; onDelete() },
+                )
+            }
         }
     }
 }
