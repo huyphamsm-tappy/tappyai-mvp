@@ -53,6 +53,18 @@ final class ChatHistoryPicturesTests: XCTestCase {
         XCTAssertTrue(json.contains("u1") && json.contains("a.jpg"), json)
     }
 
+    func testAStoredReportKeepsItsDocumentMark() throws {
+        let m = try decode(#"{"role":"assistant","content":"# Báo cáo\n## A","document":{"kind":"report","title":"Thị trường xe","sourceCount":7}}"#)
+        let shown = m.chatMessage(id: "1")
+        XCTAssertEqual(shown.reportDocument?.title, "Thị trường xe")
+        XCTAssertEqual(shown.reportDocument?.sourceCount, 7)
+        XCTAssertEqual(shown.content, "# Báo cáo\n## A", "the stored text is unchanged")
+        let plain = try decode(#"{"role":"assistant","content":"hi"}"#)
+        XCTAssertNil(plain.chatMessage(id: "2").reportDocument)
+        let other = try decode(#"{"role":"assistant","content":"x","document":{"kind":"other","title":"t","sourceCount":0}}"#)
+        XCTAssertNil(other.chatMessage(id: "3").reportDocument, "only kind report is a report")
+    }
+
     func testAPictureWithoutBytesIsNotSentToTheModelAgain() {
         let gone = ChatAttachment(kind: .image, name: "p.jpg", mime: "image/jpeg", data: Data(), remotePath: "u1/p.jpg", remoteURL: nil)
         let history = MessagePayload.history(from: [ChatMessage(role: .user, content: "q", attachments: [gone])])

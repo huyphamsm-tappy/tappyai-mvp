@@ -36,6 +36,9 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     var presentation: PresentationFrame? = nil
     /// The pictures the server found for this reply's subject cards and gallery (`tappy.subject_images.v1`). In memory only.
     var subjectImages: SubjectImagesFrame? = nil
+    /// A reply the server says is a REPORT (a reopened conversation: `document: {kind: "report", title, sourceCount}`), drawn as the report's
+    /// summary card with the full page, like the one the same report had while it was written. Nil on every other reply.
+    var reportDocument: ReportDocumentInfo? = nil
 
     init(id: String = UUID().uuidString, role: MessageRole, content: String,
          status: MessageStatus = .complete, toolInvocations: [ToolInvocation] = [],
@@ -521,17 +524,20 @@ struct Conversation: Decodable, Sendable, Identifiable {
         let content: String
         /// The pictures of a question, with their signed links. Empty for every older message and for every reply.
         var attachments: [StoredAttachment] = []
+        /// Set by the server on a reply that is a report (kind "report"); nil on every other message.
+        var document: ReportDocumentInfo? = nil
     }
 }
 
 extension Conversation.ConversationMessage {
-    enum CodingKeys: String, CodingKey { case role, content, attachments }
+    enum CodingKeys: String, CodingKey { case role, content, attachments, document }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         role = try c.decode(String.self, forKey: .role)
         content = try c.decode(String.self, forKey: .content)
         attachments = c.lossyArray(StoredAttachment.self, forKey: .attachments)
+        document = c.lenient(ReportDocumentInfo.self, forKey: .document)
     }
 
     /// The message as the chat draws it: text, and its pictures (bytes absent, drawn from the signed link; a picture without a link is gone).
@@ -541,7 +547,9 @@ extension Conversation.ConversationMessage {
                            remotePath: stored.path, remoteURL: stored.url.flatMap { URL(string: $0) }, isGone: stored.url == nil)
         }
         let shown = !pictures.isEmpty && MessagePayload.isAttachmentNote(content) ? "" : content
-        return ChatMessage(id: id, role: MessageRole(rawValue: role) ?? .user, content: shown, attachments: pictures)
+        var message = ChatMessage(id: id, role: MessageRole(rawValue: role) ?? .user, content: shown, attachments: pictures)
+        if let document, document.isReport, message.role == .assistant { message.reportDocument = document }
+        return message
     }
 }
 
@@ -634,6 +642,22 @@ struct StoredAttachmentRef: Encodable, Sendable, Equatable {
     let path: String
     let contentType: String
     let name: String
+}
+
+/// What the server tells about a stored reply that is a report (`GET /api/conversations`, web 76d6024): the text itself is unchanged.
+struct ReportDocumentInfo: Decodable, Sendable, Equatable {
+    let kind: String
+    let title: String
+    let sourceCount: Int
+
+    private enum CodingKeys: String, CodingKey { case kind, title, sourceCount }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(String.self, forKey: .kind)
+        title = c.lenient(String.self, forKey: .title) ?? ""
+        sourceCount = c.lenientInt(forKey: .sourceCount) ?? 0
+    }
+    var isReport: Bool { kind == "report" }
 }
 
 /// `POST /api/chat-media` answer: `{media: {path, type, contentType, width, height}}`. Only the path is used.

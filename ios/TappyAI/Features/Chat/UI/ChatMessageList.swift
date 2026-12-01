@@ -134,6 +134,7 @@ struct ChatMessageList: View {
                                 images: parsed.images,
                                 // the Deep Research card: the reply's own, or the running turn's while this is the reply being built
                                 research: msg.research ?? (isLast && isStreaming ? liveResearch : nil),
+                                reportDocument: msg.reportDocument,
                                 charts: msg.charts.isEmpty && isLast && isStreaming ? liveCharts : msg.charts,
                                 docMedia: msg.docMedia,
                                 safetyCards: msg.safetyCards,
@@ -417,6 +418,8 @@ private struct AssistantBubble: View {
     let images: [ParsedImage]
     /// The Deep Research card of this reply; drawn above its text (nil on every other reply).
     var research: ResearchStatus? = nil
+    /// A stored reply the server calls a report (a reopened conversation): drawn as the report's summary card and full page, as when it was written.
+    var reportDocument: ReportDocumentInfo? = nil
     /// The report's charts (empty on every other reply): each drawn under the section it names, the rest after the text (`ArticleLayout`).
     var charts: [ResearchChart] = []
     /// The pictures that go under the answer's headings / list items (`tappy.doc_media.v1`; empty on every other reply).
@@ -493,9 +496,10 @@ private struct AssistantBubble: View {
 
                 if isUnreadable {
                     UnreadableMessageView(onRetry: onRegenerate, onCopy: onCopy)
-                } else if research != nil, !isStreaming, !content.isEmpty {
-                    // web: a finished research report shows as a summary card; the full text opens from it
-                    ReportSummaryCard(report: content, title: research?.title ?? "", links: research?.links ?? [],
+                } else if research != nil || reportDocument != nil, !isStreaming, !content.isEmpty {
+                    // web: a finished research report shows as a summary card; the full text opens from it. A reopened conversation draws
+                    // the same card for a reply the server marked as a report.
+                    ReportSummaryCard(report: content, title: research?.title ?? reportDocument?.title ?? "", links: research?.links ?? [],
                                       charts: charts, lang: chartLang)
                 } else if let parts = articleParts {
                     // An answer with structure (heading, list, table, ...), charts or section pictures, or a picture in the middle of its text:
@@ -526,7 +530,7 @@ private struct AssistantBubble: View {
                 }
 
                 // "Nguồn · N": the pages the finished answer links to (web SourcesFooter). A research report lists its own sources on its card.
-                if research == nil, !isStreaming, status == .complete {
+                if research == nil, reportDocument == nil, !isStreaming, status == .complete {
                     SourcesFooterView(sources: AnswerSources.of(content))
                         .readerLinks { readerLink = $0 }
                 }
