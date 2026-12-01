@@ -93,6 +93,19 @@ class InboxViewModel @Inject constructor(
         }
     }
 
+    /** Opening one notification marks ONLY it (its rows) read - `{ids:[...]}`, never the no-body "all" (iOS d48c5ff). */
+    fun markRead(group: com.tappyai.app.reviews.data.ReviewGroupedNotification) {
+        if (!group.unread || group.memberIds.isEmpty()) return
+        val before = groups; val beforeCount = unreadCount
+        groups = groups?.map { if (it.id == group.id) it.copy(unread = false) else it }
+        unreadCount = (unreadCount - group.count).coerceAtLeast(0)
+        viewModelScope.launch {
+            if (repository.markNotificationsRead(group.memberIds) is NetworkResult.Error) {
+                groups = before; unreadCount = beforeCount
+            }
+        }
+    }
+
     fun markAllRead() {
         if (unreadCount == 0 && groups?.none { it.unread } != false) return
         val before = groups; val beforeCount = unreadCount

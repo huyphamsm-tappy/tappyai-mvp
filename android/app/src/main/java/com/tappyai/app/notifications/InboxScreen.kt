@@ -246,7 +246,7 @@ private fun InboxContent(
                     ) {
                         rows.forEachIndexed { index, group ->
                             if (index > 0) HorizontalDivider(color = HomeV3.Outline)
-                            InboxRow(group = group, onOpen = onOpenNotification)
+                            InboxRow(group = group, onOpen = { viewModel.markRead(it); onOpenNotification(it) })
                         }
                     }
                 }

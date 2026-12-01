@@ -255,6 +255,10 @@ fun LikerDto.toDomain(): Liker = Liker(id = id, fullName = fullName, avatarUrl =
 @Serializable
 data class MarkReadResponseDto(val ok: Boolean = false)
 
+/** The body that marks specific notifications read: the key is `ids` (a list), nothing else. */
+@Serializable
+data class MarkReadRequestDto(val ids: List<String>)
+
 @Serializable
 data class NotificationActorDto(
     val id: String = "",

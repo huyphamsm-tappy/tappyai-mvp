@@ -39,6 +39,8 @@ data class ReviewGroupedNotification(
     val count: Int,
     /** ANY member of the collapsed stack unread — the web's rule, for the same reason. */
     val unread: Boolean,
+    /** The server ids of every row this group stands for (a "like" stack has several): opening it marks exactly these read. */
+    val memberIds: List<String> = emptyList(),
 ) {
     /** `isSocialGroup`: like / follow / comment WITH an actor renders the avatar stack; all else the category glyph. */
     val isSocial: Boolean get() = (type == "like" || type == "follow" || type == "comment") && actors.isNotEmpty()

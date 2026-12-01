@@ -61,6 +61,7 @@ fun groupNotifications(
                 count = existing.count + 1,
                 createdAt = newerTimestamp,
                 unread = existing.unread || n.readAt == null,
+                memberIds = existing.memberIds + n.id,
             )
         } else {
             map[key] = ReviewGroupedNotification(
@@ -76,6 +77,7 @@ fun groupNotifications(
                 // a collapsed message row stands for `count` unread messages (the web's D4); every other row starts as one notification
                 count = if (n.type == "message" && n.count != null) n.count else 1,
                 unread = n.readAt == null,
+                memberIds = listOf(n.id),
             )
         }
     }

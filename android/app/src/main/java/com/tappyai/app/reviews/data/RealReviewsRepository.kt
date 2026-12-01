@@ -110,6 +110,9 @@ class RealReviewsRepository @Inject constructor(
     override suspend fun markAllNotificationsRead(): NetworkResult<Unit> =
         safeApiCall { api.markAllNotificationsRead(); Unit }
 
+    override suspend fun markNotificationsRead(ids: List<String>): NetworkResult<Unit> =
+        if (ids.isEmpty()) NetworkResult.Success(Unit) else safeApiCall { api.markNotificationsRead(MarkReadRequestDto(ids)); Unit }
+
     override suspend fun getLikers(reviewId: String, before: String?): NetworkResult<LikersPage> =
         safeApiCall { api.getLikers(reviewId, before).let { LikersPage(it.likers.map { l -> l.toDomain() }, it.nextCursor) } }
 

@@ -83,6 +83,9 @@ interface ReviewsRepository {
     /** Marks every unread notification of the caller read (`POST /api/notifications/read`, no body). */
     suspend fun markAllNotificationsRead(): NetworkResult<Unit>
 
+    /** Marks just [ids] read (`POST /api/notifications/read` `{ids}`); an empty list sends nothing (it would mean "all"). */
+    suspend fun markNotificationsRead(ids: List<String>): NetworkResult<Unit>
+
     /** The people who like [reviewId] right now, newest first; [before] pages further back. */
     suspend fun getLikers(reviewId: String, before: String?): NetworkResult<LikersPage>
 

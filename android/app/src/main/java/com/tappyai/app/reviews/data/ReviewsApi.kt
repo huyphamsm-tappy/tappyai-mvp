@@ -116,6 +116,10 @@ interface ReviewsApi {
     @POST("api/notifications/read")
     suspend fun markAllNotificationsRead(): MarkReadResponseDto
 
+    /** `POST /api/notifications/read` with `{ "ids": [...] }` marks ONLY those rows read (iOS d48c5ff: `{id}` is an unknown key and the server reads it as mark-ALL). */
+    @POST("api/notifications/read")
+    suspend fun markNotificationsRead(@Body body: MarkReadRequestDto): MarkReadResponseDto
+
     @POST("api/reviews")
     suspend fun createReview(@Body body: CreateReviewRequestDto): CreateReviewResponseDto
 
