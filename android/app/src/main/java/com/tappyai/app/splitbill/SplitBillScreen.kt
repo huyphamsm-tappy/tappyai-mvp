@@ -125,16 +125,16 @@ fun SplitBillScreen(onBack: () -> Unit) {
         )
     }
 
-    val fmt = remember { NumberFormat.getNumberInstance(Locale("vi", "VN")).apply { maximumFractionDigits = 0 } }
+    // Whole dong, a half rounded UP (JS toLocaleString), not the JVM's half-even — see SplitBillMath.
+    val fmt = remember { SplitBillMath.dongFormat() }
 
-    // Derived values (recomputed every recomposition — same as the web's inline consts).
-    val activeTip: Double = if (customTip.isNotBlank()) customTip.toDoubleOrNull() ?: 0.0
-    else if (tip >= 0) tip.toDouble() else 0.0
-    val totalNum: Double = total.filter { it.isDigit() || it == '.' }.toDoubleOrNull() ?: 0.0
-    val grandTotal = totalNum * (1 + activeTip / 100)
+    // Derived values (recomputed every recomposition — same as the web's inline consts). The tip is never negative.
+    val activeTip: Double = SplitBillMath.activeTip(customTip, tip)
+    val totalNum: Double = SplitBillMath.total(total)
+    val grandTotal = SplitBillMath.withTip(totalNum, activeTip)
     val perPerson = if (people > 0) grandTotal / people else 0.0
-    val customTotal = persons.sumOf { it.amount.toDoubleOrNull() ?: 0.0 }
-    val customGrand = customTotal * (1 + activeTip / 100)
+    val customTotal = persons.sumOf { SplitBillMath.amount(it.amount) }
+    val customGrand = SplitBillMath.withTip(customTotal, activeTip)
 
     fun syncPeople(n: Int) {
         people = n
@@ -208,10 +208,11 @@ fun SplitBillScreen(onBack: () -> Unit) {
             }
             ToolTextField(
                 value = customTip,
+                // A non-empty custom field already wins over the presets (SplitBillMath.activeTip, and the highlight above tests customTip.isBlank()).
                 onValueChange = { customTip = it; tip = -1 },
                 placeholder = stringResource(R.string.split_tip_custom_placeholder),
                 singleLine = true,
-                keyboardType = KeyboardType.Number,
+                keyboardType = KeyboardType.Decimal,
                 trailingIcon = { Text(text = "%", color = HomeV3.OnSurfaceVariant, fontSize = 16.sp, fontWeight = FontWeight.Bold) },
             )
         }
@@ -402,8 +403,7 @@ private fun CustomResult(
             ) {
                 val onColor = MaterialTheme.colorScheme.onPrimaryContainer
                 persons.forEach { person ->
-                    val pAmt = person.amount.toDoubleOrNull() ?: 0.0
-                    val pShare = pAmt * (1 + activeTip / 100)
+                    val pShare = SplitBillMath.withTip(SplitBillMath.amount(person.amount), activeTip)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
