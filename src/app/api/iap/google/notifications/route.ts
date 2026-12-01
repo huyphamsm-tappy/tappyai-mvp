@@ -10,6 +10,8 @@
 
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { requestLocale } from '@/lib/i18n/requestLocale'
+import { serverMessage } from '@/lib/i18n/serverMessages'
 import { applyEntitlement } from '@/lib/payments/grantPlan'
 import { verifyPubSubPush } from '@/lib/google-play/rtdnAuth'
 import { playClientFromEnv, GooglePlayError, type PlayClient } from '@/lib/google-play/api'
@@ -29,8 +31,8 @@ interface Rtdn {
 
 export async function POST(req: Request) {
   const auth = await verifyPubSubPush(req)
-  if (auth === 'not_configured') return NextResponse.json({ error: 'not_configured' }, { status: 503 })
-  if (auth !== 'ok') return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+  if (auth === 'not_configured') return NextResponse.json({ error: 'not_configured', message: serverMessage('subscription.verifyUnavailable', requestLocale(req)) }, { status: 503 })
+  if (auth !== 'ok') return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', requestLocale(req)) }, { status: 401 })
 
   let note: Rtdn
   try {
@@ -49,14 +51,14 @@ export async function POST(req: Request) {
   if (!sub?.purchaseToken && !voided?.purchaseToken) return ok({ ignored: 'unhandled' })
 
   const client = playClientFromEnv(req)
-  if (!client) return NextResponse.json({ error: 'not_configured' }, { status: 503 })
+  if (!client) return NextResponse.json({ error: 'not_configured', message: serverMessage('subscription.verifyUnavailable', requestLocale(req)) }, { status: 503 })
   const admin = createAdminClient()
   try {
     if (voided?.purchaseToken) return await handleVoided(admin, voided.purchaseToken, voided.orderId)
     return await handleSubscription(admin, client, sub!.purchaseToken!, note.eventTimeMillis, sub!.notificationType)
   } catch (err) {
     console.error('[iap/google/notifications] handler error:', err instanceof GooglePlayError ? `${err.kind} ${err.status ?? ''}` : err instanceof Error ? err.message : 'unexpected')
-    return NextResponse.json({ error: 'server_error' }, { status: 500 })
+    return NextResponse.json({ error: 'server_error', message: serverMessage('server.error', requestLocale(req)) }, { status: 500 })
   }
 }
 
