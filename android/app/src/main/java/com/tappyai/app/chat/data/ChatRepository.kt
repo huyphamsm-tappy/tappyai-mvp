@@ -65,6 +65,8 @@ sealed interface ChatStreamEvent {
     data class TurnStatus(val status: String) : ChatStreamEvent
     /** The emergency hotlines (`8:` tappy.safety.v1): drawn as a card with a one-tap dial button each. Live-only. */
     data class Safety(val cards: List<EmergencyCardItem>) : ChatStreamEvent
+    /** The day (`yyyy-MM-dd`) the Deep Research reports come back, from the `x-tappy-deep-reset` header of a turn the server ran as Thinking. */
+    data class DeepReset(val date: String) : ChatStreamEvent
     /** A tool the model called (`9:`): what Tappy is doing right now (the web's tool hint). */
     data class ToolCall(val id: String, val name: String) : ChatStreamEvent
     /** That tool's result arrived (`a:`). */

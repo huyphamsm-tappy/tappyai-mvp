@@ -70,7 +70,11 @@ class RealChatRepository @Inject constructor(
         }
         // The device's last known position rides along when the user granted it (see
         // ChatLocationSource); a guest's 18+ declaration rides as a header (see GuestAgeStore).
-        val body = json.encodeToString(ChatRequest(dtoMessages, userLocation = location.lastKnown(), chatSessionId = chatSessionId?.takeIf(ChatSessionId::isValid), mode = mode.wire))
+        // iOS `freshLocation`: a "near me" question asks the phone for a NEW fix (one request, up to 10 s, the last known one when it cannot);
+        // any other question keeps sending the last known position.
+        val asked = messages.lastOrNull { it.role == com.tappyai.core.designsystem.component.TappyChatRole.User }?.text.orEmpty()
+        val userLocation = if (NearMeRequest.matches(asked)) location.fresh() else location.lastKnown()
+        val body = json.encodeToString(ChatRequest(dtoMessages, userLocation = userLocation, chatSessionId = chatSessionId?.takeIf(ChatSessionId::isValid), mode = mode.wire))
             .toRequestBody("application/json".toMediaType())
 
         val request = chatRequest(baseUrl, body, ageDeclared = if (isGuest()) guestAge.declared() else null)
@@ -102,6 +106,9 @@ class RealChatRepository @Inject constructor(
                     close()
                     return@launch
                 }
+
+                // The day the monthly Deep Research reports come back, when the server ran a report question as Thinking (a header, before the body)
+                DeepResetHeader.date(response.header(DeepResetHeader.NAME))?.let { trySend(ChatStreamEvent.DeepReset(it)) }
 
                 val end = ChatStreamEnd()
                 while (!source.exhausted()) {

@@ -116,6 +116,7 @@ import com.tappyai.core.designsystem.component.TappyTextField
 import com.tappyai.core.designsystem.theme.TappyContainers
 import com.tappyai.core.designsystem.theme.TappyShapes
 import com.tappyai.core.designsystem.theme.TappySpacing
+import com.tappyai.app.chat.data.DeepResetHeader
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
@@ -173,6 +174,7 @@ fun ChatScreen(
     val chatMode by viewModel.mode.collectAsStateWithLifecycle()
     val menuModes by viewModel.menuModes.collectAsStateWithLifecycle()
     val streamCut by viewModel.streamCut.collectAsStateWithLifecycle()
+    val deepResetOn by viewModel.deepResetOn.collectAsStateWithLifecycle()
     val streamingText by viewModel.streamingText.collectAsStateWithLifecycle()
     val streamingHint by viewModel.streamingHint.collectAsStateWithLifecycle()
     val streamingResearch by viewModel.streamingResearch.collectAsStateWithLifecycle()
@@ -605,6 +607,18 @@ fun ChatScreen(
                 }
                 // A reply whose stream closed without its finish frame is half an answer: say so and offer to answer
                 // again (web ChatInterface `data-testid="stream-cut"`, same words as `chat.streamCut`/`chat.streamCutRetry`).
+                // Web `chat.deepExhausted` (iOS `deep-exhausted-note`): a report asked for with none left ran as Thinking - one fixed sentence with the
+                // day the server named, under the reply; never the model's words, no count.
+                deepResetOn?.takeIf { !isResponding }?.let { day ->
+                    item(key = "deep-exhausted-note") {
+                        Text(
+                            text = stringResource(R.string.chat_deep_exhausted, DeepResetHeader.displayDate(day)),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 44.dp).testTag("deep-exhausted-note"),
+                        )
+                    }
+                }
                 if (streamCut && !isResponding) {
                     item(key = "stream-cut") {
                         Column(

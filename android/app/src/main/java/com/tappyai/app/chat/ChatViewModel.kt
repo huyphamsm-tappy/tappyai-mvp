@@ -170,6 +170,11 @@ class ChatViewModel @Inject constructor(
     private val _streamCut = MutableStateFlow(false)
     val streamCut: StateFlow<Boolean> = _streamCut.asStateFlow()
 
+    // The day (yyyy-MM-dd) the Deep Research reports come back, when the server ran the last question as Thinking because none were left
+    // (header x-tappy-deep-reset, web `deepResetOn`, iOS `deepResetOn`). One fixed note under the reply; cleared when a new turn starts.
+    private val _deepResetOn = MutableStateFlow<String?>(null)
+    val deepResetOn: StateFlow<String?> = _deepResetOn.asStateFlow()
+
     // The reply text revealed AS IT STREAMS (structured blocks stripped, image markdown KEPT — the
     // UI segments it live so photo galleries appear inline mid-stream, matching the committed
     // message's segments). Empty until the first token arrives — the UI shows the thinking dots +
@@ -821,6 +826,7 @@ class ChatViewModel @Inject constructor(
         respondingJob = viewModelScope.launch {
             _isAssistantResponding.value = true
             _streamCut.value = false
+            _deepResetOn.value = null
             _streamingText.value = ""
             _streamingHint.value = null
             _streamingPlaces.value = null
@@ -869,6 +875,7 @@ class ChatViewModel @Inject constructor(
                         is ChatStreamEvent.Presentation -> { presentation = event.frame; return@collect }
                         // the emergency hotlines: held on the reply (never in its text), drawn as a card with dial buttons
                         is ChatStreamEvent.Safety -> { safetyCards = event.cards; return@collect }
+                        is ChatStreamEvent.DeepReset -> { _deepResetOn.value = event.date; return@collect }
                         // Web parity (TOOL_HINTS): say which tool runs; the server's own progress line, when it sent one, wins.
                         is ChatStreamEvent.ToolCall -> { toolHint(event.name)?.takeIf { !serverSaidProgress }?.let { _streamingHint.value = it }; return@collect }
                         is ChatStreamEvent.ToolResult -> return@collect
