@@ -21,7 +21,15 @@ export async function uploadChatPicture(blob: Blob, name: string): Promise<Saved
   }
 }
 
-/** A data URL read into a Blob (the browser's own fetch of a data: URL; no network). */
+/**
+ * A base64 data URL decoded into a Blob, in code. NOT with `fetch(dataUrl)`: the page's Content-Security-Policy (connect-src) does not allow fetching a data: URL, so that call failed before the
+ * upload started and no picture was ever kept (measured on production 30/11/2026: a csp-report, and no request to /api/chat-media). Throws on anything that is not `data:<type>[;params];base64,<data>`.
+ */
 export async function dataUrlToBlob(dataUrl: string): Promise<Blob> {
-  return (await fetch(dataUrl)).blob()
+  const m = /^data:([^,;]+)((?:;[^,;]*)*);base64,([A-Za-z0-9+/_-]*={0,2})$/.exec(dataUrl)
+  if (!m) throw new Error('not a base64 data URL')
+  const bin = atob(m[3]!.replace(/-/g, '+').replace(/_/g, '/'))
+  const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes], { type: m[1]! })
 }
