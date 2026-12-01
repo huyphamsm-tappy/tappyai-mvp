@@ -218,6 +218,15 @@ export function iosMinVersion(env: Record<string, string | undefined> = process.
   const raw = env.IOS_MIN_VERSION?.trim()
   return raw && /^\d{1,4}\.\d{1,4}(\.\d{1,4})?$/.test(raw) ? raw : IOS_MIN_VERSION_DEFAULT
 }
+/**
+ * The oldest Android app the server still wants people on (published as `flags.androidMinVersion` in /api/config; Android request 30/11/2026). Either a versionCode (digits only,
+ * e.g. "14") or `major.minor[.patch]`. EMPTY by default = no nudge. Env ANDROID_MIN_VERSION; anything else is ignored so a typo never publishes a string the app cannot compare.
+ * Display/nudge only: nothing server-side refuses an older app.
+ */
+export function androidMinVersion(env: Record<string, string | undefined> = process.env): string {
+  const raw = env.ANDROID_MIN_VERSION?.trim()
+  return raw && (/^\d{1,6}$/.test(raw) || /^\d{1,4}\.\d{1,4}(\.\d{1,4})?$/.test(raw)) ? raw : ''
+}
 export const SCAM_SHIELD_DAILY_LIMIT_AUTH = 30
 export const SCAM_SHIELD_DAILY_LIMIT_ANON = 10
 
