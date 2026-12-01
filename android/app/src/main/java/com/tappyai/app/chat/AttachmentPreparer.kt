@@ -20,6 +20,13 @@ internal object AttachmentPreparer {
     /** A photo is drawn no bigger than this on its longer side before it goes. */
     const val MAX_PHOTO_SIDE = 1600
     private val JPEG_QUALITIES = intArrayOf(80, 60, 40)
+    /** Longer sides tried in turn (iOS: 1600, then 1200, then 900). */
+    val PHOTO_SIDES = intArrayOf(MAX_PHOTO_SIDE, 1200, 900)
+    /** The longest data URL a picture may have so a whole request stays under the platform's 4.5 MB body (iOS `maxDataURLChars`). */
+    const val MAX_SEND_DATA_URL_CHARS = 4_000_000
+
+    /** Whether a JPEG of [byteCount] bytes makes a data URL short enough to send. Pure. */
+    fun fitsRequestBody(byteCount: Int): Boolean = dataUrlLength(byteCount, "image/jpeg") <= MAX_SEND_DATA_URL_CHARS
 
     /** The length of `data:<mime>;base64,<bytes>` for [byteCount] bytes. Pure. */
     fun dataUrlLength(byteCount: Int, mime: String): Int = "data:$mime;base64,".length + 4 * ((byteCount + 2) / 3)
@@ -61,17 +68,21 @@ internal object AttachmentPreparer {
         while (maxOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= MAX_PHOTO_SIDE) sample *= 2
         val decoded = BitmapFactory.decodeByteArray(raw, 0, raw.size, BitmapFactory.Options().apply { inSampleSize = sample }) ?: return null
         val turned = applyOrientation(decoded, raw)
-        val (w, h) = fittedSize(turned.width, turned.height, MAX_PHOTO_SIDE)
-        val scaled = if (w != turned.width || h != turned.height) Bitmap.createScaledBitmap(turned, w, h, true) else turned
-        // A JPEG has no transparency: a transparent PNG (a screenshot, a logo) would come out black without a white ground.
-        val flat = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888).also {
-            Canvas(it).apply { drawColor(Color.WHITE); drawBitmap(scaled, 0f, 0f, null) }
-        }
-        for (quality in JPEG_QUALITIES) {
-            val out = ByteArrayOutputStream()
-            flat.compress(Bitmap.CompressFormat.JPEG, quality, out)
-            val bytes = out.toByteArray()
-            if (dataUrlLength(bytes.size, "image/jpeg") <= AttachLimits.MAX_IMAGE_DATA_URL_CHARS) return bytes
+        // iOS 4697761: the request body must fit the platform's 4.5 MB, so the data URL is held to 4.0M chars; when no quality fits at
+        // 1600 px the smaller side is tried (1200, then 900) before giving up.
+        for (side in PHOTO_SIDES) {
+            val (w, h) = fittedSize(turned.width, turned.height, side)
+            val scaled = if (w != turned.width || h != turned.height) Bitmap.createScaledBitmap(turned, w, h, true) else turned
+            // A JPEG has no transparency: a transparent PNG (a screenshot, a logo) would come out black without a white ground.
+            val flat = Bitmap.createBitmap(scaled.width, scaled.height, Bitmap.Config.ARGB_8888).also {
+                Canvas(it).apply { drawColor(Color.WHITE); drawBitmap(scaled, 0f, 0f, null) }
+            }
+            for (quality in JPEG_QUALITIES) {
+                val out = ByteArrayOutputStream()
+                flat.compress(Bitmap.CompressFormat.JPEG, quality, out)
+                val bytes = out.toByteArray()
+                if (fitsRequestBody(bytes.size)) return bytes
+            }
         }
         return null
     }
