@@ -19688,6 +19688,22 @@
         }
       }
     },
+    "review.video.tooLargeCompressed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The clip was compressed but is still over 150MB. Please choose a shorter clip."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clip đã được nén nhưng vẫn lớn hơn 150MB. Vui lòng chọn clip ngắn hơn."
+          }
+        }
+      }
+    },
     "review.video.tooLong": {
       "localizations": {
         "en": {

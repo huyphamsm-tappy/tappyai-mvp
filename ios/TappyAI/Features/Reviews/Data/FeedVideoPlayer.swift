@@ -81,9 +81,12 @@ final class FeedVideoPlayer: AppObservableObject {
         userPaused = false
         watchStart = nil
         cancelExplore()
+        recoveries = 0
+        recoveryAsset = nil
 
         // Explore HLS clip (private CDN): the playback grant and its cookie come first. Old MP4 / other links go straight on.
         if let assetId = ExploreVideoPlayback.assetId(fromManifestURL: url), let service = ExploreVideoRuntime.service {
+            recoveryAsset = (assetId, service)
             beginExploreLoad(assetId: assetId, service: service)
             return
         }
@@ -140,6 +143,44 @@ final class FeedVideoPlayer: AppObservableObject {
                 self.isBuffering = false
             }
         }
+    }
+
+    /// How many times a failed Explore clip is re-requested before the error shows (contract §2.9). Reset when a clip plays or the person retries.
+    static let maxRecoveries = 3
+    private var recoveries = 0
+    private var recoveryAsset: (id: String, service: ExploreVideoService)?
+
+    /// Starts a recovery of the current Explore clip when one is left; false when there is none to start (an old MP4, no recoveries left).
+    private func recoverExploreClip() -> Bool {
+        guard let recovery = recoveryAsset, recoveries < Self.maxRecoveries else { return false }
+        recoveries += 1
+        DiagnosticSnapshot.shared.record("clip playback recovery \(recoveries)/\(Self.maxRecoveries) asset=\(recovery.id.prefix(8))")
+        exploreTask?.cancel()
+        let position = player.currentTime()
+        exploreTask = Task { [weak self] in
+            do {
+                let grant = try await recovery.service.playback(assetId: recovery.id)
+                try Task.checkCancellation()
+                guard let self else { return }
+                guard let prepared = ExploreVideoPlayback.prepare(grant) else {
+                    self.failed = true
+                    self.isBuffering = false
+                    return
+                }
+                self.install(item: AVPlayerItem(asset: ExploreVideoPlayback.makeAsset(prepared)))
+                if position.isValid, position.seconds > 0 { self.player.seek(to: position, completionHandler: { _ in }) }
+                self.applyOverlay(prepared.overlay)
+                self.scheduleRefresh(assetId: recovery.id, service: recovery.service, after: prepared.refreshAfter)
+                if !self.userPaused { self.player.play() }
+            } catch is CancellationError {
+            } catch {
+                guard let self else { return }
+                DiagnosticSnapshot.shared.record("clip playback recovery failed asset=\(recovery.id.prefix(8)) \(error.diagnosticTag)", isError: true)
+                self.failed = true
+                self.isBuffering = false
+            }
+        }
+        return true
     }
 
     private func applyOverlay(_ doc: OverlayDocument?) {
@@ -205,6 +246,9 @@ final class FeedVideoPlayer: AppObservableObject {
                         let ns = item.error as NSError?
                         let http = item.errorLog()?.events.last?.errorStatusCode ?? 0
                         DiagnosticSnapshot.shared.record("clip player failed \(ns?.domain ?? "?")#\(ns?.code ?? 0) http=\(http)", isError: true)
+                        // An Explore clip whose cookie the CDN refused (403) or whose connection dropped: ask the server for a fresh playback
+                        // grant and start again, up to three times (web MAX_NETWORK_RECOVERIES = 3), before the error and «Thử lại» show.
+                        if let self, self.recoverExploreClip() { return }
                         self?.failed = true
                         self?.isBuffering = false
                     }
@@ -215,6 +259,7 @@ final class FeedVideoPlayer: AppObservableObject {
             .sink { [weak self] status in
                 Task { @MainActor in
                     guard let self, !self.failed else { return }
+                    if status == .playing { self.recoveries = 0 }
                     self.isBuffering = status != .playing && !self.userPaused
                 }
             }

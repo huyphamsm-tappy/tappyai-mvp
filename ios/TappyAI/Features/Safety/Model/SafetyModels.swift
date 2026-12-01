@@ -11,17 +11,24 @@ struct SafetyFlags: Equatable, Sendable {
     var reports = false
     var userBlocks = false
     var commentModeration = false
+    /// `p8.moderationNotices`: nil when the server does not send it (an older server).
+    var moderationNotices: Bool?
 
     static let off = SafetyFlags()
 
-    init(reports: Bool = false, userBlocks: Bool = false, commentModeration: Bool = false) {
+    init(reports: Bool = false, userBlocks: Bool = false, commentModeration: Bool = false, moderationNotices: Bool? = nil) {
         self.reports = reports; self.userBlocks = userBlocks; self.commentModeration = commentModeration
+        self.moderationNotices = moderationNotices
     }
 
     init(_ p8: AppConfig.P8?) {
         self.init(reports: p8?.reports ?? false, userBlocks: p8?.userBlocks ?? false,
-                  commentModeration: p8?.commentModeration ?? false)
+                  commentModeration: p8?.commentModeration ?? false, moderationNotices: p8?.moderationNotices)
     }
+
+    /// Whether Settings shows «Thông báo kiểm duyệt»: the server's own switch when it sends one (the route answers 404 while it is off), else
+    /// whatever the older rule was.
+    var showsNotices: Bool { moderationNotices ?? anyEnabled }
 
     /// Whether the ⋯ button on someone else's content should open the safety sheet at all.
     var anyEnabled: Bool { reports || userBlocks }

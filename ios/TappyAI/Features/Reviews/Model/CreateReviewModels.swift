@@ -320,6 +320,20 @@ enum UploadLimits {
         return seconds <= Double(maxVideoDurationAcceptSec)
     }
     static let maxVideoSizeBytes = maxVideoSizeMB * 1024 * 1024
+
+    /// The same rule with the ceiling the server advertises (`upload.maxVideoDurationAcceptSec`). Pure.
+    static func isAcceptableVideoDuration(_ seconds: Double, acceptSec: Int) -> Bool {
+        guard seconds.isFinite, seconds > 0 else { return false }
+        return seconds <= Double(acceptSec)
+    }
+
+    /// The clip ceilings in force: what `/api/config` `upload.*` says, else the defaults above (a missing, zero or negative number falls back,
+    /// as Android does). Pure.
+    static func resolved(sizeMb: Int?, acceptSec: Int?) -> (maxBytes: Int, acceptSec: Int) {
+        let mb = (sizeMb ?? 0) > 0 ? sizeMb! : maxVideoSizeMB
+        let sec = (acceptSec ?? 0) > 0 ? acceptSec! : maxVideoDurationAcceptSec
+        return (mb * 1024 * 1024, sec)
+    }
     /// Binary megabytes, matching Web `MAX_PHOTO_SIZE_MB` and now served as
     /// `upload.maxPhotoSizeMb` by /api/config — this is the fallback for an older deployment.
     static let maxPhotoSizeMB = 5

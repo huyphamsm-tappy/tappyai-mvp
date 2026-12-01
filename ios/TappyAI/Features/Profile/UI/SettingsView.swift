@@ -246,7 +246,7 @@ struct ProfileSettingsView: View {
                 row(id: "guidelines", icon: "checkmark.shield.fill", accent: 0x34D399, labelKey: "settings.guidelines", desc: "settings.guidelines.desc") {
                     if let url = URL(string: TappyShare.canonicalOrigin + "/community-guidelines") { UIApplication.shared.open(url) }
                 }
-                if safety.flags.anyEnabled {
+                if safety.flags.showsNotices {
                     if isSignedIn {
                         divider
                         row(id: "notices", icon: "bell.badge.fill", accent: 0xF59E0B, labelKey: "settings.notices", desc: "settings.notices.desc") {

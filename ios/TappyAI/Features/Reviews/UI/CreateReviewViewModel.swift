@@ -72,6 +72,8 @@ final class CreateReviewViewModel: AppObservableObject {
     private var searchDebounceTask: Task<Void, Never>?
     /// nil = the Explore video pipeline is not wired (tests, previews): the legacy upload is used.
     private let explore: ExploreVideoUploader?
+    /// The ceiling on the file that is sent, set from `/api/config` `upload.maxVideoSizeMb` when a clip is picked (the app's default until then).
+    private var maxUploadBytes = UploadLimits.maxVideoSizeBytes
     /// True while the composer follows a server-owned clip; the view leaving the screen stops this and nothing else.
     private var isPollingExplore = false
 
@@ -243,16 +245,25 @@ final class CreateReviewViewModel: AppObservableObject {
 
         // Same rule as Web `isAcceptableVideoDuration`: rejects past the 305s ceiling, and also
         // rejects 0/NaN, which mean "AVFoundation could not read this", not "this clip is short".
-        guard UploadLimits.isAcceptableVideoDuration(durationSec) else {
+        // The ceilings the server advertises (`upload.*`), with the app's defaults when it does not say.
+        let limits = await config.videoLimits()
+        let pipelineOn = await config.exploreVideoPipelineFlag()
+        let usesPipeline = pipelineOn != false && explore != nil
+        guard UploadLimits.isAcceptableVideoDuration(durationSec, acceptSec: limits.acceptSec) else {
             error = String(localized: "review.video.tooLong")
             return
         }
 
+        // Through the pipeline the size is checked AFTER the clip is made smaller, on the file that is really sent (`runExploreUpload`): an
+        // original of 200 MB that comes down to 90 MB is accepted. The older path sends the original as it is, so it is checked here.
         let fileSize = try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int ?? 0
-        guard fileSize <= UploadLimits.maxVideoSizeBytes else {
-            error = String(localized: "review.video.tooLarge")
-            return
+        if !usesPipeline {
+            guard fileSize <= limits.maxBytes else {
+                error = String(localized: "review.video.tooLarge")
+                return
+            }
         }
+        maxUploadBytes = limits.maxBytes
 
         resetVideoState()
         videoDuration = durationSec
@@ -283,8 +294,7 @@ final class CreateReviewViewModel: AppObservableObject {
         // `runExploreUpload` answers false and the legacy upload below runs exactly as before.
         // The server's own switch decides (flags.exploreVideoPipeline): false = the older path, no call to the pipeline routes at all;
         // true or not sent = the pipeline, which still falls back on a 404.
-        let pipelineOn = await config.exploreVideoPipelineFlag()
-        if pipelineOn != false, let explore, try await runExploreUpload(explore, sourceURL: url, thumbnailURL: thumbnailURL) { return }
+        if usesPipeline, let explore, try await runExploreUpload(explore, sourceURL: url, thumbnailURL: thumbnailURL) { return }
 
         // 2. Upload video
         uploadStep = .uploading(progress: 0)
@@ -346,6 +356,11 @@ final class CreateReviewViewModel: AppObservableObject {
         // Location, device and creation times are removed before the bytes leave the phone (the server refuses a clip that keeps them),
         // then the neutral copy is a temporary FILE that the PUT streams from.
         let neutral = ClipMetadata.neutralize(try Data(contentsOf: source, options: .mappedIfSafe))
+        // The file that will really go up (after the smaller copy): over the server's ceiling it is refused HERE, not by a 413 after the wait.
+        if neutral.count > maxUploadBytes {
+            failExplore(smaller != nil ? "review.video.tooLargeCompressed" : "review.video.tooLarge")
+            return true
+        }
         let prepared = FileManager.default.temporaryDirectory.appendingPathComponent("explore-\(UUID().uuidString).\(ext)")
         try neutral.write(to: prepared, options: .atomic)
         defer { try? FileManager.default.removeItem(at: prepared) }

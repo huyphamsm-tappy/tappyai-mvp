@@ -26,6 +26,8 @@ struct AppConfig: Decodable, Sendable {
         let reports: Bool?
         let commentModeration: Bool?
         let accountDeletion: Bool?
+        /// The violation notices and appeals (`GET /api/moderation/decisions`), on with the server's MODERATION_ADMIN_ENABLED. Absent = an older server.
+        let moderationNotices: Bool?
     }
 
     struct Video: Decodable, Sendable {
@@ -174,6 +176,13 @@ final class AppConfigService: Sendable {
     func supportedLinkProviders() async throws -> [String] {
         let providers = try await config().video?.linkProviders ?? []
         return providers.isEmpty ? ["youtube"] : providers
+    }
+
+    /// The clip ceilings the server advertises (`upload.maxVideoSizeMb`, `maxVideoDurationAcceptSec`), with the app's defaults when the config
+    /// cannot be read or a number is missing.
+    func videoLimits() async -> (maxBytes: Int, acceptSec: Int) {
+        let upload = (try? await config())?.upload
+        return UploadLimits.resolved(sizeMb: upload?.maxVideoSizeMb, acceptSec: upload?.maxVideoDurationAcceptSec)
     }
 
     /// `flags.exploreVideoPipeline`: true / false as the server says; nil when the server does not send it or the config cannot be read.
