@@ -27,13 +27,16 @@ vi.mock('@/lib/share/shareRequest', async (orig) => {
   return { ...real, resolveShareSource: async () => ({ ok: true, payload: { v: 1, title: 'T', query: 'q', domain: 'food', locale: 'vi', body: 'b', buttons: [], images: [], suggestedQuestions: [], createdAt: '2026-09-13T00:00:00.000Z' }, domain: 'food' }) }
 })
 
+const moderation = { refusal: null as null | Response }
+vi.mock('@/lib/safety/autoModeration/http', () => ({ refuseUnsafeText: vi.fn(async () => moderation.refusal) }))
+
 import { GET, DELETE } from './[slug]/route'
 import { POST as CREATE } from './route'
 
 const req = (url: string, init?: RequestInit & { ip?: string }) => new NextRequest(new Request(`https://www.tappyai.com${url}`, init), {})
 const row = { id: 'id1', slug: 'AbCdEfGh12', query: 'q', payload: { v: 1, title: 'T' }, domain: 'food', locale: 'vi', og_version: 1, view_count: 3, ask_count: 0, created_at: '2026-09-13T00:00:00.000Z', parent_id: null, owner_is_anonymous: false }
 
-beforeEach(() => { vi.clearAllMocks(); auth.user = null })
+beforeEach(() => { vi.clearAllMocks(); auth.user = null; moderation.refusal = null })
 
 describe('GET /api/shared-results/[slug]', () => {
   it('404s an invalid slug without touching the store', async () => {
@@ -103,6 +106,13 @@ describe('POST /api/shared-results', () => {
     const res = await CREATE(req('/api/shared-results', { method: 'POST', body: JSON.stringify({ conversationId: '11111111-1111-4111-8111-111111111111', messageIndex: 1, parentSlug: 'ZzZzZzZzZ9' }) }))
     expect(res.status).toBe(404)
     expect((await res.json()).error).toBe('parent_not_found')
+  })
+  it('2/12/2026: content the automatic moderation refuses is never published (the refusal is returned, nothing is stored)', async () => {
+    auth.user = { id: 'u1' }
+    moderation.refusal = new Response(JSON.stringify({ error: 'content_blocked' }), { status: 422 })
+    const res = await CREATE(req('/api/shared-results', { method: 'POST', body }))
+    expect(res.status).toBe(422)
+    expect(store.createSharedResult).not.toHaveBeenCalled()
   })
   it('creates and returns the public URL + slug, owner attached server-side', async () => {
     auth.user = { id: 'u1' }

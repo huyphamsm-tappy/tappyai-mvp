@@ -12,6 +12,7 @@ import { absoluteUrl } from '@/lib/share/openGraph'
 import { summarize } from '@/lib/share/sharedResultMetadata'
 import { requestLocale } from '@/lib/i18n/requestLocale'
 import { serverMessage } from '@/lib/i18n/serverMessages'
+import { refuseUnsafeText } from '@/lib/safety/autoModeration/http'
 
 // POST /api/shared-results — publish a frozen, sanitized public snapshot.
 //
@@ -57,6 +58,10 @@ export async function POST(req: NextRequest) {
 
   const resolved = await resolveShareSource(supabase, user.id, parsed)
   if (!resolved.ok) return apiError(req, resolved.code, 'server.notFound', 404)
+
+  // A shared page is public content under our domain: the same automatic moderation as a review or a comment runs on what will be published, before anything is stored.
+  const moderationRefusal = await refuseUnsafeText(req, user.id, 'other', [resolved.payload.title, resolved.payload.query, resolved.payload.body, ...resolved.payload.suggestedQuestions])
+  if (moderationRefusal) return moderationRefusal
 
   try {
     const row = await createSharedResult({
