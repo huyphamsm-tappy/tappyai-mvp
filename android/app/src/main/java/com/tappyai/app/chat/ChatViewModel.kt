@@ -353,7 +353,7 @@ class ChatViewModel @Inject constructor(
                                 // the stored list rides on the message so the next save sends it back (every save replaces the whole row)
                                 docMedia = AnswerMedia.docMediaOf(stored.media),
                                 livePlaces = AnswerMedia.placesOf(stored.media),
-                                placesView = AnswerMedia.placesOf(stored.media)?.toShareView(),
+                                placesView = AnswerMedia.placesOf(stored.media)?.toShareView(PlaceCardCopy.fromContext(context)),
                                 media = stored.media,
                                 raw = if (isUser) "" else stored.content,
                                 // the kept pictures of a user turn (fresh signed urls; the paths go back on the next save)
@@ -896,7 +896,7 @@ class ChatViewModel @Inject constructor(
                         places = parsed.places,
                         livePlaces = livePlaces,
                         // Share parity (V3): the same `8:` decision projected for the share sheet.
-                        placesView = livePlaces?.toShareView(),
+                        placesView = livePlaces?.toShareView(PlaceCardCopy.fromContext(context)),
                         // What gets SAVED. See [ChatMessage.raw]: the stripped text cannot rebuild
                         // a card, so the unstripped reply is carried alongside it.
                         raw = finalReply,

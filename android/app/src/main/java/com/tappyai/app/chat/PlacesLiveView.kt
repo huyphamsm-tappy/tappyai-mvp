@@ -218,7 +218,7 @@ const val PLACES_ANNOTATION_KIND = "tappy.places.v1"
  * and the share sheet; the share model keeps its own thinner shape (reasons as sentences, no
  * commerce facts) so the artifact renderer is untouched by card-side changes.
  */
-fun PlacesLiveView.toShareView(): com.tappyai.app.share.PlacesLiveView =
+fun PlacesLiveView.toShareView(copy: PlaceCardCopy = PlaceCardCopy.PASSTHROUGH): com.tappyai.app.share.PlacesLiveView =
     com.tappyai.app.share.PlacesLiveView(
         domain = domain,
         items = items.map { p ->
@@ -233,7 +233,9 @@ fun PlacesLiveView.toShareView(): com.tappyai.app.share.PlacesLiveView =
                 phone = p.phone,
                 priceRangeText = p.priceRangeText,
                 categories = p.categories,
-                reasons = p.reasons.map { it.evidence }.filter { it.isNotBlank() },
+                // iOS (02/12): the shared text says the reasons in the reader's language from their params, like the card, and leaves out
+                // the rating facts when the shared line already has the stars.
+                reasons = copy.reasonList(p.reasons, hasRatingLine = p.rating != null),
                 actions = p.actions.map { a ->
                     com.tappyai.app.share.LiveAction(
                         kind = a.kind,

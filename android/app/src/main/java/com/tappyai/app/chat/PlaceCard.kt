@@ -63,6 +63,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tappyai.app.R
 import com.tappyai.core.designsystem.component.TappyImage
 import com.tappyai.core.designsystem.component.isOpenableLink
@@ -926,11 +927,13 @@ private fun PlaceCard(facts: PlaceCardFacts, commerce: CommerceActionCallbacks =
             ) {
                 grouped.ordered.forEachIndexed { i, a ->
                     val filled = i == 0 && leadFilled
+                    // iOS (02/12): the map button is the accent-coloured lead of the row.
+                    val accent = a.kind == "maps" || a.kind == "directions"
                     ActionButton(
                         label = actionLabel(a),
                         icon = placeActionIcon(a.kind),
-                        border = if (filled) colors.primary else colors.outlineVariant,
-                        tint = if (filled) colors.onPrimary else colors.onSurface,
+                        border = if (filled || accent) colors.primary else colors.outlineVariant,
+                        tint = if (filled) colors.onPrimary else if (accent) colors.primary else colors.onSurface,
                         fill = if (filled) colors.primary else null,
                         onClick = {
                             commerce.onCardTap(facts.domain)
@@ -987,8 +990,8 @@ private fun ActionButton(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(11.dp))
         }
-        Text(text = label, style = MaterialTheme.typography.labelLarge, color = tint)
+        Text(text = label, style = MaterialTheme.typography.labelLarge, fontSize = 12.sp, color = tint)
     }
 }
