@@ -599,7 +599,7 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - B4 main-flow screens that had no CI picture
 
-    /// Khám phá: the clip feed. Fixture rows come from the stub's trending feed.
+    /// Khám phá: the clip feed (the creator's follow «+» sits on the avatar). Fixture rows come from the stub's trending feed.
     func testExploreFeed() {
         let app = launch(route: "explore", signedIn: true, extra: ["-uitest-theme", "dark"])
         let row = app.descendants(matching: .any)
