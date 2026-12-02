@@ -138,6 +138,8 @@ data class LivePlace(
     val priceSignal: String? = null,
     /** The provider's own price band, shown plainly (web `priceRangeText`). */
     val priceRangeText: String? = null,
+    /** A hotel's realtime reference price (web `stayOffer`); kept raw and read leniently by [readStayOffer] so a malformed one cannot sink the card. */
+    val stayOffer: kotlinx.serialization.json.JsonElement? = null,
     /** Our own review aggregate, labelled "Tappy" so it is never read as the provider's rating. */
     val tappyRating: LiveTappyRating? = null,
     val distanceKm: Double? = null,
@@ -276,6 +278,8 @@ data class PlaceCardView(
      * a plain fact — unlike [priceSignal], which is a number spotted in search prose.
      */
     val priceRangeText: String? = null,
+    /** A hotel's reference price from the realtime check, with platform and check time (web `stayOfferLine`). */
+    val stayOffer: StayOffer? = null,
     /** TappyAI's own community rating for this place, when we have reviews of it. */
     val tappyRating: LiveTappyRating? = null,
     /** The phone NUMBER as information — web prints it beside the dialler (`place-phone`). */
@@ -328,6 +332,7 @@ fun LivePlace.toCardView(): PlaceCardView = PlaceCardView(
     priceLevel = priceLevel,
     priceSignal = priceSignal,
     priceRangeText = priceRangeText,
+    stayOffer = readStayOffer(stayOffer),
     phone = phone,
     tappyRating = tappyRating,
     distanceKm = distanceKm,

@@ -366,6 +366,8 @@ data class PlaceCardFacts(
     val priceRangeText: String?,
     /** A snippet price, always hedged as a reference (web `referencePrice`). */
     val priceSignal: String?,
+    /** A hotel's realtime reference price with platform and check time (web `stayOfferLine`). */
+    val stayOffer: StayOffer? = null,
     val chips: List<PlaceChip>,
     /** The ranker's positive case, joined like web: "Vì sao: a · b". */
     val reasons: List<String>,
@@ -396,6 +398,7 @@ internal fun placeCardFacts(place: PlaceCardView, position: Int, ranked: Boolean
         // F-050: the provider band as a reader understands it ("dưới 100.000 ₫", never "1-100.000 ₫").
         priceRangeText = copy.formatPriceBand(place.priceRangeText),
         priceSignal = place.priceSignal?.takeIf { it.isNotBlank() },
+        stayOffer = place.stayOffer,
         chips = amenities.map { PlaceChip.Amenity(it) } +
             place.categories.filter { it.isNotBlank() }.take(CATEGORY_CHIPS).map { PlaceChip.Category(it) },
         // F-050: the ranker's reason said in the reader's language, from its params (web reasonText).
@@ -812,6 +815,19 @@ private fun PlaceCard(facts: PlaceCardFacts, commerce: CommerceActionCallbacks =
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
+            }
+
+            // A hotel's reference price from the realtime check, with the platform and the time of the check (web `stayOfferLine`).
+            facts.stayOffer?.let { offer ->
+                val vi = androidx.compose.ui.platform.LocalConfiguration.current.locales[0].language == "vi"
+                stayOfferLine(
+                    offer, vi,
+                    stringResource(R.string.place_stay_price_night),
+                    stringResource(R.string.place_stay_price_total),
+                    stringResource(R.string.place_stay_guests),
+                )?.let { line ->
+                    Text(text = line, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.testTag("place-stay-offer"))
+                }
             }
 
             // Amenities the provider stated, then provider categories — the same chips web draws.

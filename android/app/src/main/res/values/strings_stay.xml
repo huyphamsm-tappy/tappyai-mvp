@@ -1,0 +1,6 @@
+<resources>
+    <!-- A hotel card's reference-price line (chat/StayOffer.kt; web v206.card.stayPrice*). {tokens} are filled by stayOfferLine. -->
+    <string name="place_stay_price_night">Reference price: {price}/night{guests}, excluding taxes and fees; checked on {platform} at {time} on {date}. Open the booking page for the final price.</string>
+    <string name="place_stay_price_total">Reference price: {price}{guests}; checked on {platform} at {time} on {date}. Open the booking page for the final price.</string>
+    <string name="place_stay_guests"> for {n} guests</string>
+</resources>

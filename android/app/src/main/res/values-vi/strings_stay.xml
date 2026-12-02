@@ -1,0 +1,6 @@
+<resources>
+    <!-- Dòng giá tham khảo của thẻ khách sạn (chat/StayOffer.kt; web v206.card.stayPrice*). {mã} do stayOfferLine điền. -->
+    <string name="place_stay_price_night">Giá tham khảo: {price}/đêm{guests}, chưa gồm thuế và phí; {platform} kiểm tra lúc {time} ngày {date}. Bấm nút đặt phòng để xem giá cuối cùng.</string>
+    <string name="place_stay_price_total">Giá tham khảo: {price}{guests}; {platform} kiểm tra lúc {time} ngày {date}. Bấm nút đặt phòng để xem giá cuối cùng.</string>
+    <string name="place_stay_guests"> cho {n} người</string>
+</resources>
