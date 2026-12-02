@@ -44,7 +44,7 @@ function acceptableUrl(value: string): boolean {
  * a YouTube poster or watch address, or a placeholder. An image on someone else's host would let the author see every viewer's IP and browser (a tracking pixel) and swap the picture later.
  * Measured on production 2/12/2026 before this was turned on: every existing post uses storage.googleapis.com/<bucket> or the video CDN host.
  */
-function ownedMediaUrl(value: string, env: NodeJS.ProcessEnv): boolean {
+export function ownedMediaUrl(value: string, env: NodeJS.ProcessEnv = process.env): boolean {
   if (value === '') return true
   if (value !== value.trim()) return false
   if (OWN_PLACEHOLDER.test(value)) return true

@@ -2,6 +2,7 @@ import { processContent } from '@/lib/explore/contentProcessor'
 import { getRequestUser } from '@/lib/auth/getRequestUser'
 import { refuseIneligible } from '@/lib/account/requireEligibleUser'
 import { isSafeHttpsUrl } from '@/lib/security/urlGuard'
+import { ownedMediaUrl } from '@/lib/reviews/postMediaFields'
 import { refuseAnonymousSocialWrite } from '@/lib/auth/socialWriteAccess'
 import { refuseWithoutAiConsent } from '@/lib/ai/consent/aiConsentGuard'
 import { publicRateLimit } from '@/lib/security/publicRateLimit'
@@ -75,7 +76,8 @@ export async function POST(req: NextRequest) {
   // SSRF guard: the thumbnail URL is fetched server-side (AI SDK image input).
   // Only allow https URLs to public hosts; drop anything pointing at
   // localhost/loopback/private/link-local/internal or a non-https scheme.
-  if (thumbnail_url && !isSafeHttpsUrl(thumbnail_url)) {
+  // 2/12/2026: and only OUR media (our storage, the video CDN, a YouTube poster), the same rule as a post's own pictures: the server never fetches an address a caller picked on any other host.
+  if (thumbnail_url && (!isSafeHttpsUrl(thumbnail_url) || !ownedMediaUrl(thumbnail_url))) {
     console.warn('[explore/process] rejected unsafe thumbnail_url')
     thumbnail_url = ''
   }
