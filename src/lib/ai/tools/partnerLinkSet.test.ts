@@ -163,6 +163,21 @@ describe('COACH and TRAIN: Vexere first, then 2-3 other platforms', () => {
     expect(links.length).toBeLessThanOrEqual(SYSTEM_LINK_ROW_CAP)
   })
 
+  it('no word for either and NO Vexere/railway page for the two places (Hà Nội - Cao Bằng has no railway): no train group, only the coach group', async () => {
+    const r: Row = { type: 'intercity', bus_search_results: [], train_search_results: [{ title: 'Đường sắt Việt Nam', link: 'https://example.test/lich-tau', snippet: '' }] }
+    await attachCommerceLinks('get_transport_options', r, { ...base, search: noSearch, origin: 'Hà Nội', destination: 'Cao Bằng', userText: 'Hà Nội Cao Bằng đi thế nào' } as never)
+    const links = linksOf(r)
+    expect(links.some(l => /tàu|train/i.test(l.name))).toBe(false)
+    expect(links.some(l => hostOf(l) === 'dsvn.vn')).toBe(false)
+    expect(links.map(hostOf)).toEqual(['vexere.com', 'futabus.vn', 'www.baolau.com'])
+  })
+
+  it('a train-only question keeps the train group even when no route page was found (the person asked for trains)', async () => {
+    const r: Row = { type: 'intercity', bus_search_results: [], train_search_results: [{ title: 'Đường sắt Việt Nam', link: 'https://example.test/lich-tau', snippet: '' }] }
+    await attachCommerceLinks('get_transport_options', r, { ...base, search: noSearch, origin: 'Hà Nội', destination: 'Lào Cai', userText: 'vé tàu hỏa Hà Nội Lào Cai' } as never)
+    expect(linksOf(r).some(l => hostOf(l) === 'dsvn.vn')).toBe(true)
+  })
+
   it('no dated route page found: Vexere\'s own front door (CCP, tracked) still leads and is labelled as a home page', async () => {
     const r: Row = { type: 'intercity', bus_search_results: [] }
     await attachCommerceLinks('get_transport_options', r, { ...base, search: noSearch, userText: 'xe khách Sài Gòn Nha Trang' } as never)
