@@ -2,7 +2,6 @@ package com.tappyai.app.profile
 
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
-import com.tappyai.app.ProductFlags
 import com.tappyai.app.R
 
 /**
@@ -32,6 +31,11 @@ fun HowToUseScreen(onBack: () -> Unit) {
             LegalSection(
                 title = stringResource(R.string.guide_chat_title),
                 body = stringResource(R.string.guide_chat_body),
+            ),
+            // 02/12 (web guide: Khám phá sits right after Chat)
+            LegalSection(
+                title = stringResource(R.string.guide_explore_title),
+                body = stringResource(R.string.guide_explore_body),
             ),
             LegalSection(
                 title = stringResource(R.string.guide_food_title),
@@ -67,8 +71,8 @@ fun HowToUseScreen(onBack: () -> Unit) {
             ),
             LegalSection(
                 title = stringResource(R.string.guide_tools_title),
-                // Translate is hidden (ProductFlags.SHOW_TRANSLATE): the guide must not describe a tool the user cannot open.
-                body = stringResource(if (ProductFlags.SHOW_TRANSLATE) R.string.guide_tools_body_with_translate else R.string.guide_tools_body),
+                // Only the tools the app shows today (web smartTools(): Scam Shield, Split the Bill, Tappy Together); Scan, Translate and Currency are switched off
+                body = stringResource(R.string.guide_tools_body),
             ),
             LegalSection(
                 title = stringResource(R.string.guide_account_title),

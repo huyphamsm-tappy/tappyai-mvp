@@ -116,12 +116,12 @@ class SmartToolsTest {
         assertTrue(src("app/src/main/java/com/tappyai/app/scan/data/RealScanRepository.kt").contains("ProductFlags.SHOW_SCAN"))
         assertTrue(src("app/src/main/java/com/tappyai/app/currency/data/RealRatesRepository.kt").contains("ProductFlags.SHOW_CURRENCY"))
         assertTrue(src("app/src/main/java/com/tappyai/app/recommendations/data/RecommendationsRepository.kt").contains("ProductFlags.SHOW_RECOMMENDATIONS"))
-        // The guide's tools paragraph follows the flag.
-        assertTrue(src("app/src/main/java/com/tappyai/app/profile/HowToUseScreen.kt").contains("if (ProductFlags.SHOW_TRANSLATE) R.string.guide_tools_body_with_translate else R.string.guide_tools_body"))
+        // 02/12 (web guide): the guide lists ONLY the tools the app shows (Scam Shield, Split the Bill, Tappy Together); there is no Scan / Translate / Currency variant of it any more.
+        assertFalse(src("app/src/main/java/com/tappyai/app/profile/HowToUseScreen.kt").contains("guide_tools_body_with_translate"))
         val en = src("app/src/main/res/values/strings_guide.xml")
+        assertFalse(en.contains("guide_tools_body_with_translate"))
         val body = Regex("""<string name="guide_tools_body">(.*?)</string>""", RegexOption.DOT_MATCHES_ALL).find(en)!!.groupValues[1]
         assertFalse("the shipped guide must not describe Translate", body.contains("Translate"))
-        assertTrue(en.contains("<string name=\"guide_tools_body_with_translate\">"))
     }
 
     @Test

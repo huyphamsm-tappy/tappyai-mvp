@@ -11,6 +11,9 @@
     <string name="guide_chat_title">Trò chuyện với TappyAI</string>
     <string name="guide_chat_body">Hỏi bằng lời của bạn, TappyAI trả lời. Khi cần tra cứu, TappyAI tự quyết định.\n\n1. Mở phần Trò chuyện và gõ điều bạn muốn biết.\n2. Cứ viết tự nhiên — câu đầy đủ cho kết quả tốt hơn từ khoá rời rạc.\n3. Thêm chi tiết quan trọng với bạn: khu vực, ngân sách, hay dịp gì.\n4. Đọc câu trả lời rồi hỏi tiếp để thu hẹp lại.\n\nBạn cũng có thể bấm biểu tượng micro để nói thay vì gõ.\n\nNếu không tìm được, TappyAI nói thẳng là không có chứ không đoán. TappyAI không bịa ra quán, giá hay đường link.</string>
 
+    <string name="guide_explore_title">Khám phá</string>
+    <string name="guide_explore_body">Khám phá là dòng video ngắn và bài đăng mà mọi người trong cộng đồng chia sẻ về địa điểm, món ăn và trải nghiệm.\n\n1. Mở Khám phá từ menu.\n2. Chuyển sang video tiếp theo, hoặc chọn thẻ: Đề xuất, Đang follow hay Mới nhất.\n3. Dùng ô tìm kiếm để tìm bài đăng, địa điểm, món ăn hay một người.\n\nMỗi video cho thấy ai đã đăng, và bạn có thể thích, bình luận, lưu hoặc chia sẻ.\n\nDòng video chỉ có những gì mọi người đã đăng, nên có thẻ có thể trống một thời gian. Thích, bình luận và lưu cần có tài khoản.</string>
+
     <string name="guide_food_title">Tìm chỗ ăn uống</string>
     <string name="guide_food_body">Hỏi chỗ ăn hoặc uống, TappyAI gợi ý những nơi có thật kèm thông tin của nơi đó.\n\n1. Nói bạn muốn gì — ví dụ "quán cà phê yên tĩnh ở Quận 1".\n2. Nêu khu vực, hoặc cho phép định vị để tìm chỗ gần bạn.\n3. Mở gợi ý bạn thích.\n\nMỗi nơi có tên và địa chỉ, điểm đánh giá Google nếu có, nút Google Maps, và các nút đặt đồ ăn để tìm đúng quán đó.\n\nKhông phải nơi nào cũng có website, điểm đánh giá hay mặt trên app giao đồ ăn. Thiếu cái nào thì nút đó không hiện — không có gì bịa ra thay vào chỗ đó.</string>
 
@@ -29,19 +32,18 @@
     <string name="guide_tappysound_title">Âm thanh thông báo của Tappy</string>
     <string name="guide_tappysound_body">Một số thông báo là do chính Tappy gửi và phát âm thanh riêng dễ nhận ra, để bạn biết đó là Tappy mà không cần nhìn màn hình.\n\n1. Mở Cài đặt từ trang cá nhân.\n2. Tìm dòng âm thanh thông báo Tappy.\n3. Bấm để bật hoặc tắt âm thanh đó.\n\nTắt đi chỉ làm im tiếng đó. Thông báo vẫn đến và vẫn hiện trong danh sách của bạn.</string>
 
-    <string name="guide_reviews_title">Đánh giá của người khác</string>
-    <string name="guide_reviews_body">Một dòng các bài đánh giá ngắn mọi người viết về địa điểm.\n\n1. Mở mục Đánh giá để xem.\n2. Mở một bài để đọc đầy đủ và xem địa điểm.\n3. Đăng bài đánh giá của chính bạn ngay ở màn hình đó.\n\nNhững nơi mới mở hoặc ít người biết có thể chưa có bài đánh giá nào.</string>
+    <!-- Khoá vẫn là guide_reviews_* (test tương đương web / mobile đọc khoá này); mục này là đăng bài của bạn từ Khám phá. -->
+    <string name="guide_reviews_title">Đăng bài của bạn</string>
+    <string name="guide_reviews_body">Chia sẻ bài đánh giá hoặc video của riêng bạn về một địa điểm.\n\n1. Mở Khám phá và bấm Đăng bài.\n2. Thêm nội dung bạn muốn chia sẻ và địa điểm nó nói về.\n3. Tìm lại bài của bạn trong trang cá nhân.\n\nTrải nghiệm của bạn hiện trong dòng video, cạnh những gì mọi người đã đăng. Đăng bài cần có tài khoản, và bài đăng tuân theo quy tắc cộng đồng.</string>
 
     <string name="guide_saves_title">Lưu lại để xem sau</string>
     <string name="guide_saves_body">Giữ lại địa điểm và nội dung bạn muốn quay lại.\n\n1. Bấm nút lưu trên thứ bạn thích.\n2. Tìm lại nó trong mục Đã lưu ở trang cá nhân.\n\nLưu cần có tài khoản, để danh sách theo bạn qua các thiết bị.</string>
 
     <string name="guide_tools_title">Vài công cụ nhỏ</string>
-    <string name="guide_tools_body">Vài công cụ gọn nằm cạnh phần trò chuyện, cho những việc thường ngày.\n\n• Cảnh báo lừa đảo — kiểm tra một đường link hay trang web có dấu hiệu lừa đảo không.\n• Chia tiền — tính xem ai còn nợ bao nhiêu sau bữa ăn chung.\n• Nhóm ăn — cùng nhóm chọn nơi ăn.\n\nMỗi công cụ đều báo khi không làm được.</string>
-    <!-- Dùng thay guide_tools_body chỉ khi ProductFlags.SHOW_TRANSLATE = true (hiện Dịch đang ẩn). -->
-    <string name="guide_tools_body_with_translate">Vài công cụ gọn nằm cạnh phần trò chuyện, cho những việc thường ngày.\n\n• Quét tài liệu — chụp ảnh giấy tờ và lấy chữ ra khỏi ảnh.\n• Dịch — dịch văn bản giữa các ngôn ngữ.\n• Tiền tệ — quy đổi một số tiền sang đơn vị khác.\n• Chia tiền — tính xem ai còn nợ bao nhiêu sau bữa ăn chung.\n\nMỗi công cụ đều báo khi không làm được — ví dụ ảnh quá mờ nên không đọc nổi chữ.</string>
+    <string name="guide_tools_body">Vài công cụ gọn nằm cạnh phần trò chuyện, cho những việc thường ngày. Cần có tài khoản.\n\n• Cảnh báo lừa đảo — kiểm tra link, website hoặc mã QR có an toàn không trước khi mở.\n• Chia bill — chia đều hóa đơn theo người hoặc theo món.\n• Nhóm ăn — chọn chỗ ăn uống hợp với cả nhóm của bạn.\n\nMỗi công cụ đều báo khi không làm được, chứ không đoán.</string>
 
     <string name="guide_account_title">Tài khoản của bạn</string>
-    <string name="guide_account_body">Bạn dùng TappyAI được ngay mà không cần tài khoản. Đăng nhập là để mọi thứ của bạn đi theo bạn.\n\n• Chưa có tài khoản — vẫn trò chuyện và xem được.\n• Có tài khoản — mục đã lưu, bài đánh giá của bạn, thông báo và tuỳ chọn riêng.\n\nKhi có việc cần tài khoản, TappyAI mới mời bạn đăng nhập ngay lúc đó, chứ không chặn bạn từ trước.</string>
+    <string name="guide_account_body">Bạn thử trò chuyện được ngay mà không cần tài khoản. Đăng nhập là để dùng phần còn lại và để mọi thứ của bạn đi theo bạn.\n\n• Chưa có tài khoản — bạn thử trò chuyện vài câu hỏi.\n• Có tài khoản — mọi thứ còn lại: mục đã lưu, bài đăng của bạn, thông báo, các công cụ và tuỳ chọn riêng.\n\nKhi có việc cần tài khoản, TappyAI mới mời bạn đăng nhập ngay lúc đó, chứ không chặn bạn từ trước.</string>
 
     <string name="guide_limits_title">Vài điều nên nhớ</string>
     <string name="guide_limits_body">• TappyAI có thể sai. Hãy xem những gì nó nói là điểm khởi đầu, không phải kết luận cuối cùng.\n• Giờ mở cửa, giá và tình trạng còn chỗ đều thay đổi. Hãy xác nhận trên trang của chính nơi đó trước khi đi hoặc trả tiền.\n• Một nút chỉ hiện khi nguồn thật sự có đường link đó. Thiếu nút nghĩa là thông tin đó không tồn tại, chứ không phải bị giấu đi.\n• TappyAI không đưa lời khuyên tài chính hay đầu tư.</string>

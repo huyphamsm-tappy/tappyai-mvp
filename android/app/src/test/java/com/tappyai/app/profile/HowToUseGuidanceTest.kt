@@ -40,9 +40,9 @@ class HowToUseGuidanceTest {
             .associate { it.groupValues[1] to it.groupValues[2] }
     }
 
-    /** The twelve sections the screen renders, in order. */
+    /** The thirteen sections the screen renders, in order (Khám phá right after Chat, as on the web). */
     private val sections = listOf(
-        "chat", "food", "travel", "product", "readaloud", "notifications",
+        "chat", "explore", "food", "travel", "product", "readaloud", "notifications",
         "tappysound", "reviews", "saves", "tools", "account", "limits",
     )
 
@@ -99,7 +99,7 @@ class HowToUseGuidanceTest {
     fun `sections that teach a flow carry numbered steps`() {
         val en = strings(stringsEn)
         val vi = strings(stringsVi)
-        val withSteps = listOf("chat", "food", "travel", "product", "readaloud", "notifications", "tappysound", "reviews", "saves")
+        val withSteps = listOf("chat", "explore", "food", "travel", "product", "readaloud", "notifications", "tappysound", "reviews", "saves")
         for (section in withSteps) {
             for ((label, map) in listOf("en" to en, "vi" to vi)) {
                 val body = map.getValue("guide_${section}_body")
@@ -107,6 +107,65 @@ class HowToUseGuidanceTest {
                 assertTrue("guide_${section}_body ($label) has no step 2.", body.contains("2."))
             }
         }
+    }
+
+    // ---- 02/12: the guide follows the web (Khám phá, the tools that are on, account) ----
+
+    private fun allText(map: Map<String, String>) = map.values.joinToString("\n")
+
+    @Test
+    fun `Khám phá comes right after Chat and says what the feed is and what a person can do in it`() {
+        val source = screen.readText()
+        assertTrue(source.indexOf("guide_explore_title") in (source.indexOf("guide_chat_title") + 1) until source.indexOf("guide_food_title"))
+        val en = strings(stringsEn).getValue("guide_explore_body").lowercase()
+        val vi = strings(stringsVi).getValue("guide_explore_body").lowercase()
+        for (word in listOf("khám phá", "video", "like", "comment", "save", "share", "search", "account")) assertTrue("en $word", en.contains(word))
+        for (word in listOf("khám phá", "video", "thích", "bình luận", "lưu", "chia sẻ", "tìm", "tài khoản")) assertTrue("vi $word", vi.contains(word))
+        // the "Ask Tappy about this video" button is hidden in the app (web SHOW_ASK_ABOUT_CLIP = false)
+        assertFalse(Regex("ask tappy about", RegexOption.IGNORE_CASE).containsMatchIn(allText(strings(stringsEn))))
+        assertFalse(Regex("hỏi tappy về (video|clip)", RegexOption.IGNORE_CASE).containsMatchIn(allText(strings(stringsVi))))
+    }
+
+    @Test
+    fun `the tools section names only Scam Shield, Split the Bill and Tappy Together, by the label the app shows, and says an account is needed`() {
+        val en = strings(stringsEn).getValue("guide_tools_body")
+        val vi = strings(stringsVi).getValue("guide_tools_body")
+        val homeEn = strings(File("src/main/res/values/strings_home.xml"))
+        val homeVi = strings(File("src/main/res/values-vi/strings_home.xml"))
+        for (id in listOf("safety", "split", "together")) {
+            assertTrue("en $id", en.contains(homeEn.getValue("smart_tool_$id")))
+            assertTrue("vi $id", vi.contains(homeVi.getValue("smart_tool_$id")))
+        }
+        assertEquals(3, en.count { it == '•' })
+        assertEquals(3, vi.count { it == '•' })
+        assertTrue(en.contains("need an account"))
+        assertTrue(vi.contains("Cần có tài khoản"))
+    }
+
+    @Test
+    fun `no section describes Scan, Translate, Currency or Fortune, in either language`() {
+        for (text in listOf(allText(strings(stringsEn)), allText(strings(stringsVi)))) {
+            for (re in listOf("\\bScan\\b", "\\bTranslate\\b", "\\bCurrency\\b", "\\bFortune\\b", "Quét tài liệu", "\\bTiền tệ\\b", "\\bDịch —")) {
+                assertFalse(re, Regex(re).containsMatchIn(text))
+            }
+        }
+    }
+
+    @Test
+    fun `the Reviews keys stay but the section is posting your own from Khám phá`() {
+        val en = strings(stringsEn)
+        val vi = strings(stringsVi)
+        assertEquals("Posting your own", en.getValue("guide_reviews_title"))
+        assertEquals("Đăng bài của bạn", vi.getValue("guide_reviews_title"))
+        assertTrue(en.getValue("guide_reviews_body").contains("Khám phá"))
+        assertTrue(vi.getValue("guide_reviews_body").contains("Khám phá"))
+    }
+
+    @Test
+    fun `the account section does not say a visitor can browse`() {
+        assertFalse(Regex("browse", RegexOption.IGNORE_CASE).containsMatchIn(strings(stringsEn).getValue("guide_account_body")))
+        assertFalse(strings(stringsVi).getValue("guide_account_body").contains("xem được"))
+        assertTrue(strings(stringsEn).getValue("guide_account_body").contains("try a few chat questions"))
     }
 
     // ---- nothing is documented that does not exist ---------------------------

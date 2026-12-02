@@ -22,6 +22,9 @@
     <string name="guide_chat_title">Chatting with TappyAI</string>
     <string name="guide_chat_body">Ask a question in your own words and TappyAI answers. It decides on its own when it needs to look something up.\n\n1. Open Chat and type what you want to know.\n2. Write naturally — full sentences work better than keywords.\n3. Add the details that matter to you, such as an area, a budget, or an occasion.\n4. Read the answer, then ask a follow-up to narrow it down.\n\nYou can also tap the microphone and speak instead of typing.\n\nIf TappyAI cannot find something, it says so instead of guessing. It will not invent a shop, a price, or a link.</string>
 
+    <string name="guide_explore_title">Exploring (Khám phá)</string>
+    <string name="guide_explore_body">Khám phá is a feed of short videos and posts that people in the community share about places, food and experiences.\n\n1. Open Khám phá from the menu.\n2. Move to the next video, or pick a tab: For You, Following or Latest.\n3. Use the search box to look for a post, a place, a dish or a person.\n\nEach video shows who posted it, and you can like, comment, save or share it.\n\nThe feed only shows what people have posted, so a tab can be empty for a while. Liking, commenting and saving need an account.</string>
+
     <string name="guide_food_title">Finding food and drink</string>
     <string name="guide_food_body">Ask for somewhere to eat or drink and TappyAI suggests real places with their details.\n\n1. Say what you want — for example, "quiet coffee shop in District 1".\n2. Mention the area, or allow location so nearby places can be found.\n3. Open the suggestion you like.\n\nEach place comes with its name and address, its Google rating when there is one, a Google Maps button, and food delivery buttons that search for that restaurant.\n\nNot every place has a website, a rating, or a delivery listing. When one is missing the button is simply not shown — nothing made up is put in its place.</string>
 
@@ -40,19 +43,18 @@
     <string name="guide_tappysound_title">The Tappy notification sound</string>
     <string name="guide_tappysound_body">Some notifications come from Tappy itself and play their own recognisable sound, so you know it is Tappy without looking at the screen.\n\n1. Open Settings from your profile.\n2. Find the Tappy notification sound row.\n3. Tap it to turn the sound on or off.\n\nTurning it off only silences that sound. The notifications still arrive and still appear in your list.</string>
 
-    <string name="guide_reviews_title">Reviews from other people</string>
-    <string name="guide_reviews_body">A feed of short reviews people have posted about places.\n\n1. Open Reviews to browse the feed.\n2. Open a review to read it in full and see the place.\n3. Post your own review from the same screen.\n\nNewer or quieter places may have no reviews yet.</string>
+    <!-- The key stays guide_reviews_* (the web / mobile guidance parity tests read it); the section is posting your own from Khám phá. -->
+    <string name="guide_reviews_title">Posting your own</string>
+    <string name="guide_reviews_body">Share your own review or video about a place.\n\n1. Open Khám phá and tap Post.\n2. Add what you want to share, and the place it is about.\n3. Find your posts again under your profile.\n\nYour experience appears in the feed, next to what other people have posted. Posting needs an account, and posts follow the community guidelines.</string>
 
     <string name="guide_saves_title">Saving things for later</string>
     <string name="guide_saves_body">Keep places and content you want to come back to.\n\n1. Tap the save control on something you like.\n2. Find it again under Saved in your profile.\n\nSaving needs an account, so that the list follows you between devices.</string>
 
     <string name="guide_tools_title">The small tools</string>
-    <string name="guide_tools_body">A few focused tools sit alongside chat for everyday jobs.\n\n• Scam Shield — check a link or website for signs of a scam.\n• Split bill — work out who owes what after a shared meal.\n• Dine together — decide where a group eats.\n\nEach tool tells you when it cannot finish.</string>
-    <!-- Used instead of guide_tools_body only when ProductFlags.SHOW_TRANSLATE is true (Translate is hidden today). -->
-    <string name="guide_tools_body_with_translate">A few focused tools sit alongside chat for everyday jobs.\n\n• Scan — photograph a document and get the text out of it.\n• Translate — translate text between languages.\n• Currency — convert an amount between currencies.\n• Split bill — work out who owes what after a shared meal.\n\nEach tool tells you when it cannot finish — for example when a photo is too blurry to read.</string>
+    <string name="guide_tools_body">A few focused tools sit alongside chat for everyday jobs. They need an account.\n\n• Scam Shield — check whether a link, a website or a QR code is safe before you open it.\n• Split the Bill — split a bill evenly, by person or by item.\n• Tappy Together — find somewhere to eat that suits the whole group.\n\nEach tool tells you when it cannot finish, instead of guessing.</string>
 
     <string name="guide_account_title">Your account</string>
-    <string name="guide_account_body">You can start using TappyAI without an account. Signing in is what lets your things follow you.\n\n• Without an account — chat and browse.\n• With an account — saved items, your reviews, notifications, and preferences.\n\nWhen something needs an account, TappyAI asks you to sign in at that point rather than blocking you earlier.</string>
+    <string name="guide_account_body">You can try chat without an account. Signing in is what unlocks the rest and lets your things follow you.\n\n• Without an account — you can try a few chat questions.\n• With an account — everything else: saved items, your posts, notifications, the tools and your preferences.\n\nWhen something needs an account, TappyAI asks you to sign in at that point rather than blocking you earlier.</string>
 
     <string name="guide_limits_title">What to keep in mind</string>
     <string name="guide_limits_body">• TappyAI can be wrong. Treat what it says as a starting point, not the final word.\n• Opening hours, prices and availability change. Confirm on the place\'s own page before you travel or pay.\n• A button only appears when the underlying source really provides that link. A missing button means the information does not exist, not that it was hidden.\n• TappyAI does not give financial or investment advice.</string>
