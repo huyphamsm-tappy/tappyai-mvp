@@ -173,6 +173,7 @@ const MESSAGES = {
   'review.saveFailed': { vi: 'Không thể lưu bài viết, vui lòng thử lại', en: "Couldn't save the post — please try again" },
   'review.likeFailed': { vi: 'Không thể like', en: "Couldn't like this" },
   'review.contentRequired': { vi: 'Cần có nội dung hoặc ảnh để đăng bài.', en: 'A post needs text or a photo.' },
+  'review.invalidMedia': { vi: 'Ảnh hoặc video của bài đăng không hợp lệ. Hãy tải lên lại rồi đăng.', en: "This post's photo or video isn't valid. Please upload it again and post." },
 
   // Social
   'social.followFailed': { vi: 'Không thể follow', en: "Couldn't follow" },

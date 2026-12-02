@@ -36,6 +36,20 @@ describe('checkPostMediaFields', () => {
     expect(checkPostMediaFields({ ...ok, source_type: 'tiktok', source_url: 'https://www.tiktok.com/@a/video/1' }).ok).toBe(false)
     expect(checkPostMediaFields({ ...ok, source_type: '<script>' }).ok).toBe(false)
   })
+  it('2/12/2026: a picture or video address must be OUR storage, our video CDN, a YouTube poster or a placeholder — not any public host', () => {
+    const env = { GCS_MEDIA_BUCKET: 'tappyai-media-prod', VIDEO_CDN_HOST: 'media.tappyai.com' } as unknown as NodeJS.ProcessEnv
+    const own = ['https://storage.googleapis.com/tappyai-media-prod/photos/u/a.jpg', 'https://media.tappyai.com/vdel/u/a/manifest.m3u8', 'https://abc.public.blob.vercel-storage.com/a.jpg']
+    for (const u of own) {
+      expect(checkPostMediaFields({ ...ok, photos: [u], thumbnail: u, media_url: u }, env)).toEqual({ ok: true })
+    }
+    for (const bad of ['https://tracker.example.com/pixel.gif', 'https://storage.googleapis.com/someone-elses-bucket/a.jpg', 'https://media.tappyai.com.evil.example/a.jpg']) {
+      expect(checkPostMediaFields({ ...ok, photos: [bad] }, env)).toEqual({ ok: false, field: 'photos' })
+      expect(checkPostMediaFields({ ...ok, thumbnail: bad }, env)).toEqual({ ok: false, field: 'thumbnail' })
+      expect(checkPostMediaFields({ ...ok, media_url: bad }, env)).toEqual({ ok: false, field: 'media_url' })
+    }
+    // with no CDN configured the CDN host is not special
+    expect(checkPostMediaFields({ ...ok, thumbnail: 'https://media.tappyai.com/x.jpg' }, {} as unknown as NodeJS.ProcessEnv).ok).toBe(false)
+  })
   it('a link post must carry a source_url that really belongs to its provider', () => {
     expect(checkPostMediaFields({ ...ok, source_type: 'youtube', source_url: '' }).ok).toBe(false)
     expect(checkPostMediaFields({ ...ok, source_type: 'youtube', source_url: 'https://evil.example/watch' }).ok).toBe(false)
