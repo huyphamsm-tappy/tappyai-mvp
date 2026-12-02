@@ -402,7 +402,8 @@ internal fun placeCardFacts(place: PlaceCardView, position: Int, ranked: Boolean
         chips = amenities.map { PlaceChip.Amenity(it) } +
             place.categories.filter { it.isNotBlank() }.take(CATEGORY_CHIPS).map { PlaceChip.Category(it) },
         // F-050: the ranker's reason said in the reader's language, from its params (web reasonText).
-        reasons = copy.reasonList(place.reasons),
+        // iOS 9391ad6: the card's own line («4.3 · 255 đánh giá») already says rating and review count, so those reasons are not repeated.
+        reasons = copy.reasonList(place.reasons, hasRatingLine = place.rating != null),
         tradeOff = place.tradeOff?.let { copy.reasonText(it.attribute, it.evidence, it.params) }?.takeIf { it.isNotBlank() },
         actions = groupActions(place.actions),
     )

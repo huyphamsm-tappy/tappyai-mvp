@@ -440,7 +440,8 @@ fun ChatScreen(
                                     // a bottom sheet: a four-column grid is unreadable inline on a
                                     // phone, so the container differs while the data does not.
                                     val labels = comparisonLabels()
-                                    val comparison = remember(view) { shoppingComparisonFrom(view, labels) }
+                                    val reasonCopy = rememberPlaceCardCopy()
+                                    val comparison = remember(view, reasonCopy) { shoppingComparisonFrom(view, labels, reasonCopy) }
                                     if (comparison != null) {
                                         var showComparison by rememberSaveable(message.id) { mutableStateOf(false) }
                                         TappyButton(

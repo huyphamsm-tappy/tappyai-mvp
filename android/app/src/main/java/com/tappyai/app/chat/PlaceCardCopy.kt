@@ -61,8 +61,16 @@ data class PlaceCardCopy(
     }
 
     /** Several reasons, joined the way the card shows them. */
-    fun reasonList(reasons: List<LivePlaceReason>): List<String> =
-        reasons.map { reasonText(it.attribute, it.evidence, it.params) }.filter { it.isNotBlank() }
+    fun reasonList(reasons: List<LivePlaceReason>, hasRatingLine: Boolean = false): List<String> =
+        reasons.filterNot { hasRatingLine && isRatingFact(it.attribute) }
+            .map { reasonText(it.attribute, it.evidence, it.params) }.filter { it.isNotBlank() }
+
+    /** The shopping card's reasons, said the same way; the rating facts are dropped when the card already shows its rating line. */
+    fun shoppingReasonList(reasons: List<ShoppingReason>, hasRatingLine: Boolean): List<String> =
+        reasons.filterNot { hasRatingLine && isRatingFact(it.attribute) }
+            .map { reasonText(it.attribute, it.evidence, it.params) }.filter { it.isNotBlank() }
+
+    private fun isRatingFact(attribute: String) = attribute == "rating" || attribute == "reviewCount"
 
     /**
      * The provider band as a reader understands it. Google's "1-100.000 ₫" is an OPEN lower bound

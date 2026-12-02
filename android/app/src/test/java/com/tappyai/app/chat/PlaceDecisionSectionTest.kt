@@ -145,7 +145,16 @@ class PlaceDecisionSectionTest {
     @Test
     fun `13 trade-off evidence, and the reasons as web's Vì sao row`() {
         assertEquals("xa trung tâm hơn khoảng 1,5km", fullFacts.tradeOff)
-        assertEquals(listOf("4.7⭐ · 888 đánh giá"), fullFacts.reasons)
+        // iOS 9391ad6: the card already shows «4.7 · 888 đánh giá», so the rating reason is not said twice.
+        assertEquals(emptyList<String>(), fullFacts.reasons)
+    }
+
+    @Test
+    fun `a reason about something else stays, and the rating reason stays when the card has no rating line`() {
+        val other = gocHue.copy(reasons = listOf(LivePlaceReason("rating", "rated 4.7"), LivePlaceReason("directPage", "has a direct booking page")))
+        assertEquals(listOf("has a direct booking page"), placeCardFacts(other.toCardView(), 0, true).reasons)
+        val noRating = other.copy(rating = null, ratingCount = null)
+        assertEquals(listOf("rated 4.7", "has a direct booking page"), placeCardFacts(noRating.toCardView(), 0, true).reasons)
     }
 
     @Test

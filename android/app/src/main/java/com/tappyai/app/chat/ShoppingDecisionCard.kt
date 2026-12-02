@@ -139,6 +139,11 @@ private fun RecommendedEntity(
 ) {
     val colors = MaterialTheme.colorScheme
     val handoffs = entity.commerceHandoffs
+    // iOS 9391ad6: reasons are worded from their params in the app language (never the server's English `evidence` when it sent params),
+    // and the rating facts are left out because the line below the price already shows them.
+    val reasonCopy = rememberPlaceCardCopy()
+    val hasRatingLine = featuredOffer(entity, recommendation?.seller)?.rating != null
+    val reasonLines = reasonCopy.shoppingReasonList(reasons, hasRatingLine)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -199,9 +204,9 @@ private fun RecommendedEntity(
                     modifier = Modifier.padding(top = TappySpacing.xs),
                 )
                 RatingAndSpecs(entity, recommendation?.seller)
-                reasons.forEach { r ->
+                reasonLines.forEach { line ->
                     Text(
-                        text = "· ${r.evidence}",
+                        text = "· $line",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.padding(top = TappySpacing.xs),
@@ -209,7 +214,7 @@ private fun RecommendedEntity(
                 }
                 recommendation?.tradeOff?.let { t ->
                     Text(
-                        text = "${stringResource(R.string.shopping_decision_trade_off)}: ${t.evidence}",
+                        text = "${stringResource(R.string.shopping_decision_trade_off)}: ${reasonCopy.reasonText(t.attribute, t.evidence, t.params)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.tertiary,
                         modifier = Modifier.padding(top = TappySpacing.xs),
