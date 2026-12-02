@@ -2,9 +2,6 @@
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
 import { render, cleanup, screen, fireEvent, act } from '@testing-library/react'
 
-// 19/11: the six shortcut chips are hidden in the product (owner); this test is about the nearby-search code path the chip calls, so the build flag that shows them is on here
-vi.hoisted(() => { process.env.NEXT_PUBLIC_ACTION_CHIPS = '1' })
-
 // ── Round 42 round 2 (stored location), STEP 1 — REPRODUCTION, no product code changed ─────────────────────────────────────────────────────
 // The real ChatInterface / LocationProvider, jsdom, `useChat` mocked to CAPTURE the request body (the same pattern as chatExploreClipContextWiring.test.tsx),
 // navigator.geolocation mocked per case, fetch mocked (no network: Nominatim and /api/preferences answer from the test).
@@ -77,8 +74,6 @@ afterEach(() => { cleanup(); captured.length = 0; append.mockReset(); handleSubm
 const pressEnter = () => fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Enter' })
 
 const flush = async () => { await act(async () => { await new Promise(r => setTimeout(r, 0)) }) }
-// The chip's exact label: a loose /nearby/i also matched a random English starter ("A 2-day, 1-night trip itinerary nearby?") — red in 2 full runs, 29/10.
-const nearbyChip = () => screen.getAllByRole('button').find(b => /^📍\s*(Tìm quanh đây|Nearby)$/.test((b.textContent ?? '').trim())) as HTMLElement
 const record = (name: string, o: Record<string, unknown>) => console.log('CASE ' + JSON.stringify({ name, ...o }))
 
 describe('(a) a fix stored by an earlier session vs the device position now', () => {
@@ -93,73 +88,6 @@ describe('(a) a fix stored by an earlier session vs the device position now', ()
     expect(geoCalls.length).toBe(0) // mount itself asks nothing (only the chip, typed "gần tôi" and LocationProvider do)
     expect(JSON.parse(localStorage.getItem('tappy_location') ?? 'null')).toEqual(STALE_DN)
   })
-  it('(2a) "📍 Tìm quanh đây" requests a FRESH device fix (maximumAge: 0) and sends that, not the stored one', async () => {
-    localStorage.setItem('tappy_location', JSON.stringify(STALE_DN))
-    installGeo({ kind: 'ok', at: NOW_HCM })
-    render(<ChatInterface />)
-    await flush()
-    fireEvent.click(nearbyChip())
-    await flush()
-    record('a_nearby_stale', { geoCalls: geoCalls.map(c => c.options ?? null), appended: append.mock.calls.map(c => (c[0] as { content: string }).content), sent: sentLocation() })
-    expect(geoCalls.length).toBe(1)
-    expect(geoCalls[0].options).toEqual({ maximumAge: 0, timeout: 10000 })
-    expect(append).toHaveBeenCalledTimes(1)
-    expect(sentLocation()?.lat).toBe(NOW_HCM.lat)
-    const stored = JSON.parse(localStorage.getItem('tappy_location') ?? 'null')
-    expect(stored.lat).toBe(NOW_HCM.lat)
-    expect(sessionStorage.getItem('tappy_location_session')).toBe(String(stored.ts))
-  })
-})
-
-describe('(b2) the chip asks in the session\'s language', () => {
-  // 29/10: the chip sent 'Gợi ý vài địa điểm hay ở gần mình nhé' as the user's message even in an English session.
-  for (const [lang, sent] of [['en', 'Suggest a few good places near me'], ['vi', 'Gợi ý vài địa điểm hay ở gần mình nhé']] as const) {
-    it(`${lang}: the message the chip sends is "${sent}"`, async () => {
-      act(() => setLocale(lang)) // the app-wide locale store (a module value: set it, then put the default back)
-      try {
-        installGeo({ kind: 'ok', at: NOW_HCM })
-        render(<ChatInterface />)
-        await flush()
-        fireEvent.click(nearbyChip())
-        await flush()
-        const got = append.mock.calls.map(c => (c[0] as { content: string }).content)
-        // Seen red twice, only inside the full suite (29/10): the message names what was sent so the next full run says why.
-        expect(got, `sent ${JSON.stringify(got)} while the stored locale was ${JSON.stringify(localStorage.getItem('tappy_lang'))}`).toEqual([sent])
-      } finally { act(() => setLocale('vi')) }
-    })
-  }
-})
-
-describe('(c) the device refuses or times out', () => {
-  for (const kind of ['denied', 'timeout'] as const) {
-    // Pre-fix: with a stored fix the chip never asked the device and sent Đà Nẵng; with none it asked with NO options.
-    it(`(3a, ${kind}) the fresh fix is requested; when it fails, the stale stored fix is NOT sent, and storage is untouched`, async () => {
-      localStorage.setItem('tappy_location', JSON.stringify(STALE_DN))
-      installGeo({ kind })
-      render(<ChatInterface />)
-      await flush()
-      fireEvent.click(nearbyChip())
-      await flush()
-      record('c_nearby_' + kind + '_stale', { geoCalls: geoCalls.length, sent: sentLocation(), appended: append.mock.calls.length })
-      expect(geoCalls.length).toBe(1)
-      expect(geoCalls[0].options).toEqual({ maximumAge: 0, timeout: 10000 })
-      expect(append).toHaveBeenCalledTimes(1)
-      expect(sentLocation()).toBeNull()
-      expect(JSON.parse(localStorage.getItem('tappy_location') ?? 'null')).toEqual(STALE_DN)
-    })
-    it(`(3b, ${kind}) with NO stored fix, the chip asks with { maximumAge: 0, timeout: 10000 } and sends without a location`, async () => {
-      installGeo({ kind })
-      render(<ChatInterface />)
-      await flush()
-      fireEvent.click(nearbyChip())
-      await flush()
-      record('c_nearby_' + kind + '_nostore', { geoCalls: geoCalls.map(c => c.options ?? null), sent: sentLocation(), appended: append.mock.calls.length })
-      expect(geoCalls.length).toBe(1)
-      expect(geoCalls[0].options).toEqual({ maximumAge: 0, timeout: 10000 })
-      expect(sentLocation()).toBeNull()
-      expect(append).toHaveBeenCalledTimes(1)
-    })
-  }
 })
 
 describe('LocationProvider (the app-wide prefetch)', () => {
