@@ -37,10 +37,22 @@ struct AgeGateModifier: ViewModifier {
             let status = try await ProfileService(api: deps.api).fetchAgeStatus()
             apply(status)
         } catch {
+            // The session itself ended (the token could not be renewed): the account is a guest now and the «Đăng nhập lại nhé» notice is what the
+            // person must see. The age screen over it hid that notice (UI test testExpiredSessionShowsNotice, 02/12).
+            if AgeGateModifier.sessionEnded(error) { return }
             // A read that fails holds the account like an unknown age: the person declares again, and the server still decides.
             blocked = false
             formError = NSLocalizedString("chat.age.error.failed", comment: "")
             showing = true
+        }
+    }
+
+    /// True when the failed read says the sign-in is gone, not that the age could not be read.
+    static func sessionEnded(_ error: Error) -> Bool {
+        guard case AppError.authentication(let reason) = error else { return false }
+        switch reason {
+        case .unauthenticated, .sessionExpired, .refreshFailed: return true
+        default: return false   // an age refusal (`ageGate`) is exactly what the age screen is for
         }
     }
 
