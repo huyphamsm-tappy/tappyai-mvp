@@ -164,7 +164,10 @@ fun ProfileTab(
                 onOpenNotifications = { navController.navigate(ProfileRoute.Notifications) },
                 onOpenTappyKnows = { navController.navigate(ProfileRoute.TappyKnows) },
                 onOpenGuide = { navController.navigate(ProfileRoute.Guide) },
-                onOpenTerms = { navController.navigate(ProfileRoute.Terms) },
+                // The Terms are the published web page (Art. 4 zero tolerance + the 24 h report clock),
+                // one text for web, iOS and Android; the native English copy had drifted from it.
+                onOpenTerms = { openPublicPage(context, "/terms") },
+                onOpenGuidelines = { openPublicPage(context, "/community-guidelines") },
                 onOpenPrivacy = { openPrivacyPolicy(context) },
                 onOpenBlocked = { navController.navigate(ProfileRoute.BlockedUsers) },
                 onOpenNotices = { navController.navigate(ProfileRoute.ModerationNotices) },
@@ -178,9 +181,6 @@ fun ProfileTab(
         }
         composable<ProfileRoute.Guide> {
             HowToUseScreen(onBack = { navController.popBackStack() })
-        }
-        composable<ProfileRoute.Terms> {
-            TermsOfServiceScreen(onBack = { navController.popBackStack() })
         }
         composable<ProfileRoute.Notifications> {
             NotificationsScreen(onBack = { navController.popBackStack() })
@@ -365,5 +365,17 @@ internal fun openPrivacyPolicy(context: android.content.Context) {
         )
     }
 }
+
+/** Opens a published web page of this build's canonical origin (e.g. `/terms`, `/community-guidelines`). */
+internal fun openPublicPage(context: android.content.Context, path: String) {
+    runCatching {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(publicPageUrl(path)))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
+internal fun publicPageUrl(path: String): String = "${com.tappyai.app.share.TappyShare.CANONICAL_ORIGIN}$path"
 
 internal val PRIVACY_POLICY_URL: String get() = "${com.tappyai.app.share.TappyShare.CANONICAL_ORIGIN}/privacy"

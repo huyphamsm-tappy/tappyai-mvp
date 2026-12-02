@@ -107,6 +107,7 @@ fun SettingsScreen(
     onOpenTappyKnows: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenTerms: () -> Unit,
+    onOpenGuidelines: () -> Unit,
     onOpenPrivacy: () -> Unit,
     /** Opens the blocked-accounts list; the row exists only while the server supports blocking. */
     onOpenBlocked: () -> Unit = {},
@@ -286,6 +287,16 @@ fun SettingsScreen(
                             accent = AccentPurple,
                             titleFontWeight = FontWeight.SemiBold,
                             onClick = onOpenTerms,
+                        )
+                        SettingsDivider()
+                        // Apple 1.2 / web /community-guidelines: the published rules and the 24 h report clock.
+                        TappyMenuRow(
+                            icon = Icons.Filled.Shield,
+                            title = stringResource(R.string.settings_community_guidelines),
+                            subtitle = stringResource(R.string.settings_community_guidelines_desc),
+                            accent = AccentBlue,
+                            titleFontWeight = FontWeight.SemiBold,
+                            onClick = onOpenGuidelines,
                         )
                         SettingsDivider()
                         TappyMenuRow(

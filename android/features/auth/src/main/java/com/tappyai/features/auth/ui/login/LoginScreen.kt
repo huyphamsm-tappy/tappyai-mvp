@@ -15,8 +15,12 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -53,7 +57,8 @@ import com.tappyai.core.designsystem.theme.TappySpacing
 // Public terms/privacy pages (opened in the browser; the in-app Terms/Privacy screens live behind
 // the post-auth Profile graph, unreachable from this pre-auth screen).
 private const val TERMS_URL = "https://www.tappyai.com/terms"
-private const val PRIVACY_URL = "https://www.tappyai.com/privacy"
+private const val GUIDELINES_URL = "https://www.tappyai.com/community-guidelines"
+private const val PRIVACY_URL ="https://www.tappyai.com/privacy"
 
 // Feature bullets — the four "tags" from the web login's left column, in the same order (chat,
 // explore, privacy, always-on). Emoji stand in for the web's lucide icons (the auth module has no
@@ -84,6 +89,17 @@ fun LoginScreen(
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val isLoading = uiState is UiState.Loading
+    // App Review 1.2: Terms + Community Guidelines are agreed before ANY sign-in method (Google, Zalo, email).
+    var termsAgreed by rememberSaveable { mutableStateOf(false) }
+    var termsRefused by rememberSaveable { mutableStateOf(false) }
+    val withTerms: (() -> Unit) -> Unit = { action ->
+        if (AuthTermsGate.allows(termsAgreed)) {
+            termsRefused = false
+            action()
+        } else {
+            termsRefused = true
+        }
+    }
 
     // The screen paints its own theme background and content colour. Before 2026-09-28 it had
     // neither, so in dark mode the page stayed light and every Text without an explicit colour
@@ -195,9 +211,53 @@ fun LoginScreen(
                     // the whole app for a single screen is not worth it, so both use the tonal
                     // Secondary. What matters — neither provider is presented as the lesser one — is
                     // kept; main previously had Google solid and Zalo tonal.
+                    // Terms agreement (App Review 1.2), above every sign-in method.
+                    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(TappySpacing.xs)) {
+                        Row(
+                            modifier = Modifier.clickable { termsAgreed = !termsAgreed; if (termsAgreed) termsRefused = false }.testTag("auth-terms-checkbox"),
+                            verticalAlignment = Alignment.Top,
+                        ) {
+                            Checkbox(checked = termsAgreed, onCheckedChange = { termsAgreed = it; if (it) termsRefused = false })
+                            Text(
+                                text = stringResource(R.string.auth_terms_agree),
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(top = 12.dp),
+                            )
+                        }
+                        if (termsRefused && !termsAgreed) {
+                            Text(
+                                text = stringResource(R.string.auth_terms_required),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.testTag("auth-terms-error"),
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
+                            Text(
+                                text = stringResource(R.string.auth_terms),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { uriHandler.openUri(TERMS_URL) },
+                            )
+                            Text(
+                                text = stringResource(R.string.auth_terms_link_guidelines),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.clickable { uriHandler.openUri(GUIDELINES_URL) },
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.auth_terms_zero_tolerance),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                     TappyButton(
                         text = stringResource(R.string.auth_continue_with_google),
-                        onClick = { viewModel.onGoogleSignInClick(context) },
+                        onClick = { withTerms { viewModel.onGoogleSignInClick(context) } },
                         modifier = Modifier.fillMaxWidth(),
                         variant = TappyButtonVariant.Secondary,
                         enabled = !isLoading,
@@ -208,7 +268,7 @@ fun LoginScreen(
                     )
                     TappyButton(
                         text = stringResource(R.string.auth_continue_with_zalo),
-                        onClick = { viewModel.onZaloSignInClick(context) },
+                        onClick = { withTerms { viewModel.onZaloSignInClick(context) } },
                         modifier = Modifier.fillMaxWidth(),
                         variant = TappyButtonVariant.Secondary,
                         enabled = !isLoading,
@@ -245,7 +305,7 @@ fun LoginScreen(
                     )
                     TappyButton(
                         text = stringResource(R.string.auth_password_submit),
-                        onClick = viewModel::onPasswordSignInClick,
+                        onClick = { withTerms { viewModel.onPasswordSignInClick() } },
                         modifier = Modifier.fillMaxWidth().testTag("auth-password-submit"),
                         variant = TappyButtonVariant.Primary,
                         enabled = !isLoading && viewModel.email.isNotBlank() && viewModel.password.isNotEmpty(),

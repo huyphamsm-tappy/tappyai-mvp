@@ -10,6 +10,8 @@
     <string name="settings_terms_of_service_desc">Read the terms and conditions</string>
     <string name="settings_privacy_policy_desc">How we protect your data</string>
     <string name="settings_copyright_policy_desc">Report infringing content</string>
+    <string name="settings_community_guidelines">Community guidelines</string>
+    <string name="settings_community_guidelines_desc">What is and is not allowed on TappyAI</string>
     <string name="settings_delete_account_desc">Request deletion of your account and data</string>
     <string name="settings_section_options">Options</string>
     <string name="settings_notifications">Notifications</string>

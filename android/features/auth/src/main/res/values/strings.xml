@@ -50,6 +50,10 @@
     <string name="auth_agree_prefix">By continuing, you agree to our</string>
     <string name="auth_terms">Terms of Service</string>
     <string name="auth_and">and</string>
+    <string name="auth_terms_agree">I agree to the Terms of Service and the Community Guidelines.</string>
+    <string name="auth_terms_link_guidelines">Community Guidelines</string>
+    <string name="auth_terms_zero_tolerance">TappyAI has no tolerance for objectionable content or abusive users. Content can be reported and accounts blocked; violating content is removed and offending accounts may be restricted or removed.</string>
+    <string name="auth_terms_required">Please agree to the Terms of Service to continue.</string>
     <string name="auth_privacy">Privacy Policy</string>
     <string name="auth_footer_rights">© 2026 TappyAI. All rights reserved.</string>
     <string name="auth_password_label">Password</string>

@@ -48,6 +48,10 @@
     <string name="auth_agree_prefix">Bằng cách tiếp tục, bạn đồng ý với</string>
     <string name="auth_terms">Điều khoản dịch vụ</string>
     <string name="auth_and">và</string>
+    <string name="auth_terms_agree">Tôi đồng ý với Điều khoản sử dụng và Quy tắc cộng đồng.</string>
+    <string name="auth_terms_link_guidelines">Quy tắc cộng đồng</string>
+    <string name="auth_terms_zero_tolerance">TappyAI không chấp nhận nội dung phản cảm hay người dùng có hành vi lạm dụng. Bạn có thể báo cáo nội dung và chặn tài khoản; nội dung vi phạm sẽ bị gỡ và tài khoản vi phạm có thể bị hạn chế hoặc xoá.</string>
+    <string name="auth_terms_required">Vui lòng đồng ý với Điều khoản sử dụng để tiếp tục.</string>
     <string name="auth_privacy">Chính sách bảo mật</string>
     <string name="auth_footer_rights">© 2026 TappyAI. Bảo lưu mọi quyền.</string>
     <string name="auth_password_label">Mật khẩu</string>
