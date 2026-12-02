@@ -109,6 +109,31 @@ struct PlaceActionSpec: Equatable {
     }
 }
 
+/// How an action's chip looks, decided only by the KIND the server stated (which the server derives from what the search returned: a
+/// phone → call, a site → website, a booking page → booking …). Nothing is keyed to a place.
+enum PlaceActionStyle {
+    /// The kinds that finish a plan (order, book, buy, tickets): when the card's FIRST action is one of these it is the filled button.
+    static func isLead(kind: String) -> Bool {
+        ["order", "delivery", "booking", "reservation", "ticket", "purchase"].contains(kind)
+    }
+
+    /// An SF Symbol per kind; an unknown kind gets the globe a website has.
+    static func icon(kind: String) -> String {
+        switch kind {
+        case "maps": return "map"
+        case "directions": return "arrow.triangle.turn.up.right.diamond"
+        case "call": return "phone"
+        case "review": return "star"
+        case "order", "delivery": return "bag"
+        case "booking", "reservation": return "calendar"
+        case "ticket": return "ticket"
+        case "purchase": return "cart"
+        case "social": return "person.2"
+        default: return "globe"
+        }
+    }
+}
+
 private let placeHostBrands: [(pattern: String, brand: String)] = [
     (#"(^|\.)youtube\.com$|(^|\.)youtu\.be$"#, "YouTube"),
     (#"(^|\.)tiktok\.com$"#, "TikTok"),

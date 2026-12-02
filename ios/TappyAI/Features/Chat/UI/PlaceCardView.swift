@@ -339,35 +339,32 @@ private struct FlowActions: View {
     let label: (PersistedPlaceAction) -> String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            ForEach(chunks, id: \.first?.id) { row in
-                HStack(spacing: Spacing.xs) {
-                    ForEach(row) { action in
-                        Button {
-                            openPlaceAction(action)
-                        } label: {
-                            Text(label(action))
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(TappyColor.textPrimary)
-                                .padding(.horizontal, Spacing.sm)
-                                .padding(.vertical, Spacing.xs)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .stroke(TappyColor.border, lineWidth: 1)
-                                )
-                        }
-                        .buttonStyle(.plain)
+        // One flowing row of chips: each takes the width its own label needs, so short ones (Gọi, Trang web) share a line and a long one
+        // wraps alone. Before, a fixed «two per row» put four buttons on three lines. Nothing is scrolled off-screen.
+        ChatFlowLayout(spacing: Spacing.xs) {
+            ForEach(actions) { action in
+                let lead = action == actions.first && PlaceActionStyle.isLead(kind: action.kind)
+                Button {
+                    openPlaceAction(action)
+                } label: {
+                    HStack(spacing: 5) {
+                        Image(systemName: PlaceActionStyle.icon(kind: action.kind))
+                            .font(.system(size: 12, weight: .semibold))
+                        Text(label(action))
+                            .font(.system(size: 13, weight: .medium))
+                            .lineLimit(1)
                     }
-                    Spacer(minLength: 0)
+                    .foregroundStyle(lead ? Color.white : TappyColor.textPrimary)
+                    .padding(.horizontal, Spacing.sm)
+                    .padding(.vertical, Spacing.xs)
+                    .background(lead ? TappyColor.accent : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(lead ? Color.clear : TappyColor.border, lineWidth: 1)
+                    )
                 }
+                .buttonStyle(.plain)
             }
-        }
-    }
-
-    /// Two per row: a phone is narrow, and a label like "Search on ShopeeFood" needs the width.
-    private var chunks: [[PersistedPlaceAction]] {
-        stride(from: 0, to: actions.count, by: 2).map {
-            Array(actions[$0..<min($0 + 2, actions.count)])
         }
     }
 }
