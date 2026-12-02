@@ -118,15 +118,22 @@ describe('keepsLongerOtherPlan', () => {
   const end = (d: string) => new Date(d)
   const row = (over: Record<string, unknown> = {}) => ({ status: 'active', current_period_end: '2027-03-01T00:00:00Z', source: 'web_sepay', stripe_sub_id: 'sepay_1', ...over })
   it('keeps an active plan from another source that outlasts the Google period', () => {
-    expect(keepsLongerOtherPlan(row(), end('2026-12-30T00:00:00Z'), NOW)).toBe(true)
-    expect(keepsLongerOtherPlan(row({ source: 'apple_iap', stripe_sub_id: 'apple_1' }), end('2026-12-30T00:00:00Z'), NOW)).toBe(true)
+    expect(keepsLongerOtherPlan(row(), end('2026-12-30T00:00:00Z'), 'google_new', NOW)).toBe(true)
+    expect(keepsLongerOtherPlan(row({ source: 'apple_iap', stripe_sub_id: 'apple_1' }), end('2026-12-30T00:00:00Z'), 'google_new', NOW)).toBe(true)
   })
-  it('never keeps a Google row itself (a renewal, or a second device), a shorter, expired or inactive one, or no row', () => {
-    expect(keepsLongerOtherPlan(row({ source: 'google_play', stripe_sub_id: 'google_abc' }), end('2026-12-30T00:00:00Z'), NOW)).toBe(false)
-    expect(keepsLongerOtherPlan(row({ current_period_end: '2026-12-01T00:00:00Z' }), end('2026-12-30T00:00:00Z'), NOW)).toBe(false)
-    expect(keepsLongerOtherPlan(row({ current_period_end: '2026-11-01T00:00:00Z' }), end('2026-12-30T00:00:00Z'), NOW)).toBe(false)
-    expect(keepsLongerOtherPlan(row({ status: 'canceled' }), end('2026-12-30T00:00:00Z'), NOW)).toBe(false)
-    expect(keepsLongerOtherPlan(null, end('2026-12-30T00:00:00Z'), NOW)).toBe(false)
+  it('never keeps the row of the SAME purchase (a renewal, or a second device), a shorter, expired or inactive one, or no row', () => {
+    expect(keepsLongerOtherPlan(row({ source: 'google_play', stripe_sub_id: 'google_abc' }), end('2026-12-30T00:00:00Z'), 'google_abc', NOW)).toBe(false)
+    expect(keepsLongerOtherPlan(row({ current_period_end: '2026-12-01T00:00:00Z' }), end('2026-12-30T00:00:00Z'), 'google_new', NOW)).toBe(false)
+    expect(keepsLongerOtherPlan(row({ current_period_end: '2026-11-01T00:00:00Z' }), end('2026-12-30T00:00:00Z'), 'google_new', NOW)).toBe(false)
+    expect(keepsLongerOtherPlan(row({ status: 'canceled' }), end('2026-12-30T00:00:00Z'), 'google_new', NOW)).toBe(false)
+    expect(keepsLongerOtherPlan(null, end('2026-12-30T00:00:00Z'), 'google_new', NOW)).toBe(false)
+  })
+  it('🚨 2/12/2026: a Google row of ANOTHER purchase that outlasts the incoming one is kept (a 7-day pack must not replace a 3-month Google plan)', () => {
+    const plan = row({ source: 'google_play', stripe_sub_id: 'google_planToken' })
+    expect(keepsLongerOtherPlan(plan, end('2026-12-30T00:00:00Z'), 'google_packToken', NOW)).toBe(true)
+    // ...but a longer incoming period still replaces a shorter existing Google row, and the plan's own renewal is never "another".
+    expect(keepsLongerOtherPlan(plan, end('2027-06-30T00:00:00Z'), 'google_packToken', NOW)).toBe(false)
+    expect(keepsLongerOtherPlan(plan, end('2026-12-30T00:00:00Z'), 'google_planToken', NOW)).toBe(false)
   })
 })
 
