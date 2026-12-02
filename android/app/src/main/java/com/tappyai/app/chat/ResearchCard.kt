@@ -86,7 +86,7 @@ internal fun ResearchCard(status: ResearchStatus, report: String?, charts: List<
         "planning" -> stringResource(R.string.chat_research_planning)
         "researching" -> stringResource(R.string.chat_research_researching, status.sources)
         "writing" -> stringResource(R.string.chat_research_writing, status.sources)
-        "done" -> stringResource(R.string.chat_research_done, status.sources)
+        "done" -> if (status.sources > 0) stringResource(R.string.chat_research_done, status.sources) else stringResource(R.string.chat_research_done_plain)
         else -> stringResource(R.string.chat_research_failed)
     }
     val line = MaterialTheme.colorScheme.outlineVariant

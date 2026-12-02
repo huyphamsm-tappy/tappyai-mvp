@@ -22,8 +22,20 @@ class StoredReportDocumentTest {
         val status = RestoredReport.statusFor(m.document, m.content)!!
         assertEquals("Phú Quốc hay Nha Trang", status.title)
         assertEquals("done", status.phase)
-        assertEquals(7, status.sources)
+        // 02/12: the server's 7 is not shown when the text lists no source (Samsung: card said 23, Sources tab said none)
+        assertEquals(0, status.sources)
         assertTrue(status.steps.isEmpty() && status.links.isEmpty())
+    }
+
+    @Test fun `the restored count is what the text backs - its links, or its numbered sources lines`() {
+        val withLinks = "# T\n\nA [báo](https://a.vn/x) và [lại](https://a.vn/x) và [khác](https://b.vn).\n"
+        val doc = StoredDocument("report", "T", 23)
+        assertEquals(2, RestoredReport.statusFor(doc, withLinks)!!.sources)
+        val numbered = "# T\n\nNội dung\n\n## Nguồn\n1. A — a.vn\n2. B — b.vn\n3. C — c.vn\n"
+        assertEquals(3, RestoredReport.statusFor(doc, numbered)!!.sources)
+        assertEquals(2, com.tappyai.app.chat.report.ResearchReportModel.linksIn(withLinks).size)
+        assertEquals("báo", com.tappyai.app.chat.report.ResearchReportModel.linksIn(withLinks)[0].title)
+        assertEquals(0, com.tappyai.app.chat.report.ResearchReportModel.linksIn("[x](http://insecure.vn) [y](javascript:1)").size)
     }
 
     @Test fun `a reply without a document, or with an unknown kind, is an ordinary message`() {

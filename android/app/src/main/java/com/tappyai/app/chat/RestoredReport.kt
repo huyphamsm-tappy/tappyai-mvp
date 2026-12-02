@@ -16,11 +16,13 @@ internal object RestoredReport {
     /** The status of a finished card for a stored report, or null when the message is not a report (no document, another kind, or no text to show). Pure. */
     fun statusFor(document: StoredDocument?, content: String): ResearchStatus? {
         if (document == null || document.kind != KIND_REPORT || content.isBlank()) return null
+        // 02/12 (Samsung): the server's sourceCount said 23 while the saved text listed none, so the card and the Sources tab disagreed. The count
+        // is now what the text itself backs: its links, or the numbered lines of its sources section; the server's number is no longer shown.
         return ResearchStatus(
             title = document.title.trim(),
             phase = "done",
             steps = emptyList(),
-            sources = document.sourceCount.coerceAtLeast(0),
+            sources = com.tappyai.app.chat.report.ResearchReportModel.restoredSourceCount(content),
         )
     }
 }

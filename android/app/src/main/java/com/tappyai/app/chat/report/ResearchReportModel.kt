@@ -66,6 +66,24 @@ internal object ResearchReportModel {
         return maxOf(links, numbered)
     }
 
+    private val MD_LINK = Regex("""\[([^\]]*)\]\((https://[^)\s]+)\)""")
+
+    /**
+     * The sources a reopened report can show: its https Markdown links, one per address, in order (a stored report has no link list from the server).
+     * Used so the card's count and the Sources tab agree with each other (a count the text cannot back is never shown).
+     */
+    fun linksIn(report: String): List<com.tappyai.app.chat.data.ResearchLink> {
+        val seen = LinkedHashMap<String, String>()
+        for (m in MD_LINK.findAll(report)) {
+            val url = m.groupValues[2]
+            if (url !in seen) seen[url] = m.groupValues[1].trim()
+        }
+        return seen.entries.mapIndexed { i, e -> com.tappyai.app.chat.data.ResearchLink(i + 1, e.value, e.key) }
+    }
+
+    /** The source count of a reopened report (no stored link list): what its text backs, the larger of its links and its numbered sources lines. */
+    fun restoredSourceCount(report: String): Int = sourceCount(report, linksIn(report).size)
+
     /** The report's `##` sections in order: title (without the marks) and the body under it. Text before the first heading is the first section ([INTRO_TITLE]). */
     fun sections(report: String): List<Section> {
         val out = mutableListOf<Section>()

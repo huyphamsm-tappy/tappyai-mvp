@@ -404,6 +404,7 @@
     <string name="chat_research_researching">Researching · %1$d sources</string>
     <string name="chat_research_writing">Writing the report · %1$d sources</string>
     <string name="chat_research_done">Research complete · %1$d sources</string>
+    <string name="chat_research_done_plain">Research complete</string>
     <string name="chat_tts_pause">Pause reading</string>
     <string name="chat_tts_play">Resume reading</string>
     <string name="chat_tts_back">Back 15 seconds</string>

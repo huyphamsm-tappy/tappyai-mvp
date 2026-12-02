@@ -401,6 +401,7 @@
     <string name="chat_research_researching">Đang nghiên cứu · %1$d nguồn</string>
     <string name="chat_research_writing">Đang viết báo cáo · %1$d nguồn</string>
     <string name="chat_research_done">Đã nghiên cứu xong · %1$d nguồn</string>
+    <string name="chat_research_done_plain">Đã nghiên cứu xong</string>
     <string name="chat_tts_pause">Tạm dừng đọc</string>
     <string name="chat_tts_play">Đọc tiếp</string>
     <string name="chat_tts_back">Lùi 15 giây</string>

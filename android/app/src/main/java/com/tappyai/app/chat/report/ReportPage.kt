@@ -70,7 +70,7 @@ internal fun ReportSummaryCard(report: String, title: String, links: List<Resear
     val scope = rememberCoroutineScope()
     var showPage by rememberSaveable(report) { mutableStateOf(false) }
     val excerpt = remember(report) { ResearchReportModel.excerpt(report) }
-    val sourceCount = remember(report, links) { ResearchReportModel.sourceCount(report, links.size) }
+    val sourceCount = remember(report, links) { if (links.isEmpty()) ResearchReportModel.restoredSourceCount(report) else ResearchReportModel.sourceCount(report, links.size) }
     val shownTitle = title.ifBlank { stringResource(R.string.chat_report_fallback_title) }
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
         if (target != null) saveReport(context, scope, target) { writeReportPdf(shownTitle, reportForPdf(withChartTables(report, charts, lang), links), it) }
@@ -215,7 +215,19 @@ private fun SourcesTab(report: String, links: List<ResearchLink>) {
         }
     } else {
         val section = remember(report) { ResearchReportModel.sourcesSection(report) }
+        val found = remember(report) { ResearchReportModel.linksIn(report) }
         if (section != null) TappyMarkdown(section.body)
-        else Text(stringResource(R.string.chat_report_no_sources), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        else if (found.isNotEmpty()) {
+            found.forEach { l ->
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("${l.id}.", fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(
+                        l.title.ifBlank { runCatching { URI(l.url).host }.getOrNull() ?: l.url },
+                        fontSize = 13.sp, color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.clickable { runCatching { uri.openUri(l.url) } },
+                    )
+                }
+            }
+        } else Text(stringResource(R.string.chat_report_no_sources), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
