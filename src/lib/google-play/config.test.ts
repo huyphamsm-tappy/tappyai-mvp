@@ -16,7 +16,7 @@ describe('config', () => {
   })
   it('the service account is the impersonation target: an email, or nothing', () => {
     expect(googlePlayServiceAccountEmail({ GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL: ` ${SA} ` })).toBe(SA)
-    for (const bad of [undefined, '', 'nope', 'a@b', '-----BEGIN PRIVATE KEY-----']) expect(googlePlayServiceAccountEmail({ GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL: bad })).toBeNull()
+    for (const bad of [undefined, '', 'nope', 'a@b', '-----BEGIN PRIVATE KEY-----']) expect(googlePlayServiceAccountEmail({ GOOGLE_PLAY_SERVICE_ACCOUNT_EMAIL: bad })).toBeNull() // secret-scan:allow a header line alone as a value that must be refused, no key material
   })
   it('configured only when the service account is set (the pool/provider/project defaults are the platform\'s own)', () => {
     expect(isGooglePlayConfigured({})).toBe(false)
