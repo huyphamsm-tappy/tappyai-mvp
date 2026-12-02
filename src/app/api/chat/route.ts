@@ -3016,7 +3016,7 @@ Nguoi dung muon duoc GOI Y PHIM/SHOW de xem, KHONG phai tim rap hay lich chieu.
           const builtRecs = placeRecommendations(result, location, pickContext(pick))
           // 1/12/2026 (owner, measured on production): a question that looks up ONE named venue ("Quán 5Ku Station còn hoạt động không, địa chỉ ở đâu?") whose name is in none of the returned rows must not show
           // those rows as venue cards above the reply (three Hà Nội cards over a right answer about Sài Gòn). The model still reads the rows; only the cards are withheld (lib/ai/placeLookupGuard.ts).
-          const withholdCards = askedAboutUnreturnedVenue(lastText, (result as { results?: Array<{ name?: unknown }> }).results)
+          const withholdCards = askedAboutUnreturnedVenue(lastText, (result as { results?: Array<{ name?: unknown; address?: unknown }> }).results)
           if (withholdCards) console.log(JSON.stringify({ type: 'tappyai_cards', step: 'lookup_venue_not_in_rows', rows: builtRecs?.length ?? 0 }))
           enrichment.setPlacesRecommendations(
             withholdCards ? [] : builtRecs,

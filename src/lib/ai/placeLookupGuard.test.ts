@@ -22,6 +22,18 @@ describe('askedAboutUnreturnedVenue', () => {
     expect(askedAboutUnreturnedVenue('Có quán cà phê nào yên tĩnh ở Quận 3 không?', HANOI)).toBe(false)
     expect(askedAboutUnreturnedVenue('Tìm quán phở ngon gần đây', HANOI)).toBe(false)
   })
+  it('🚨 2/12/2026: a district, street or landmark in the question is not a venue name when the rows are in it (the cards of "quán cơm tấm ngon ở đâu Phú Nhuận" stay)', () => {
+    const PN = [
+      { name: 'Cơm Tấm Ba Ghiền', address: '84 Đặng Văn Ngữ, Phường 14, Phú Nhuận, TP.HCM' },
+      { name: 'Cơm Tấm Phúc Lộc Thọ', address: '12 Phan Xích Long, Phường 2, Phú Nhuận, TP.HCM' },
+    ]
+    expect(askedAboutUnreturnedVenue('Quán cơm tấm ngon ở đâu Phú Nhuận?', PN)).toBe(false)
+    expect(askedAboutUnreturnedVenue('Quán cơm tấm ngon ở đâu đường Phan Xích Long?', PN)).toBe(false)
+    const BT = [{ name: 'Cơm Tấm Cali', address: '25 Lê Lai, Bến Thành, Quận 1, TP.HCM' }]
+    expect(askedAboutUnreturnedVenue('Quán cơm tấm ngon ở đâu gần Bến Thành?', BT)).toBe(false)
+    // a venue NAMED in the question and absent from the rows is still caught, with or without an area in the question
+    expect(askedAboutUnreturnedVenue('Quán 5Ku Station ở đâu, Phú Nhuận?', PN)).toBe(true)
+  })
   it('a lookup with no venue name (only a category, an area and a city) is not about an unreturned venue', () => {
     expect(askedAboutUnreturnedVenue('Quán cà phê nào còn mở cửa ở Sài Gòn lúc này?', HANOI)).toBe(false)
     expect(askedAboutUnreturnedVenue('Còn quán nào mở đến khuya ở Quận 1 không, địa chỉ ở đâu?', HANOI)).toBe(false)
