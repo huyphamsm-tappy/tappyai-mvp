@@ -1000,7 +1000,8 @@ async function attachRouteLinks(toolName: 'get_flight_prices' | 'get_transport_o
     }
     // 17/11 (owner): the row leads with Vexere and carries 2-3 other platforms (a named platform keeps the narrowed set above).
     // Flights: Vexere's own dated search for THIS route, date(s) and passengers (owner 2/12/2026), so its button opens the fare list, not a front door that remembers an old search.
-    const flightRoute = flight
+    // Only for a date the person gave: the default departure is an assumption, and a dated fare list for a day nobody named is not what they asked for (the plain flights page stays).
+    const flightRoute = flight && !assumed.includes('departDate')
       ? { origin: originRef, destination: destinationRef, departDate, ...(returnDate && ISO_DATE.test(returnDate) && returnDate >= departDate ? { returnDate } : {}), ...(ctx.passengers && ctx.passengers > 0 ? { passengers: Math.floor(ctx.passengers) } : {}) }
       : undefined
     const partner = requested ? [] : routePartnerLinks({ flight, flightRoute, ctx, rows, routeLinks, railRows, trainResultsPresent: Array.isArray(r.train_search_results) && r.train_search_results.length > 0 })
