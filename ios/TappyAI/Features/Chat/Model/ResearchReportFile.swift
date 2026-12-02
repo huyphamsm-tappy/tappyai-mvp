@@ -76,7 +76,8 @@ enum ResearchReportFile {
             return Data(markdown(report: report, charts: charts, links: links, lang: lang).utf8)
         case .pdf:
             let text = reportForPdf(withChartTables(report, charts, lang), links)
-            return writeReportPdf(title: title, blocks: pdfBlocks(text))
+            // the designed page (the web's look); a report with no "##" part keeps the plain page
+            return writeDesignedReportPdf(title: title, blocks: pdfBlocks(text), lang: lang)
         case .word:
             return writeReportDocx(title: title, markdown: markdown(report: report, charts: charts, links: links, lang: lang))
         case .html:
