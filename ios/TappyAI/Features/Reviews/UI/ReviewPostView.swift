@@ -288,29 +288,35 @@ struct ReviewPostView: View {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     // Creator info
                     HStack(spacing: Spacing.xs) {
+                        // Follow is a small «+» on the avatar, not a word beside the name: the word hid the creator's name (owner UAT 02/12).
                         creatorAvatar
                             .onTapGesture { onCreatorTap() }
+                            .overlay(alignment: .bottomTrailing) {
+                                if !isOwnPost && isAuthenticated {
+                                    Button {
+                                        onFollow()
+                                    } label: {
+                                        Image(systemName: "plus")
+                                            .font(.system(size: 9, weight: .bold))
+                                            .foregroundStyle(.white)
+                                            .frame(width: 18, height: 18)
+                                            .background(TappyColor.primary, in: Circle())
+                                            .overlay(Circle().stroke(.white, lineWidth: 1.5))
+                                            .frame(width: 32, height: 32)   // a finger-sized target around the small badge
+                                            .contentShape(Rectangle())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .offset(x: 8, y: 8)
+                                    .accessibilityLabel(NSLocalizedString("profile.follow", comment: ""))
+                                    .accessibilityIdentifier("review-follow")
+                                }
+                            }
 
                         Text(review.displayName)
                             .font(TappyFont.bodyEmphasis)
                             .foregroundStyle(TappyColor.feedTextPrimary)
                             .lineLimit(1)
                             .onTapGesture { onCreatorTap() }
-
-                        if !isOwnPost && isAuthenticated {
-                            Button {
-                                onFollow()
-                            } label: {
-                                Text(NSLocalizedString("profile.follow", comment: ""))
-                                    .font(.system(size: 12, weight: .semibold))
-                                    .foregroundStyle(.white)
-                                    .padding(.horizontal, Spacing.sm)
-                                    .padding(.vertical, Spacing.xxs)
-                                    .background(.white.opacity(0.2))
-                                    .clipShape(RoundedRectangle(cornerRadius: Radius.pill))
-                            }
-                            .buttonStyle(.plain)
-                        }
 
                         Text(ago(review.createdAt))
                             .font(TappyFont.caption)
