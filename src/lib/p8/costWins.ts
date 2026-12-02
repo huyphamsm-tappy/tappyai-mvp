@@ -25,6 +25,19 @@ export function memoryMessageText(content: unknown, env: Env = process.env): str
 }
 
 /**
+ * The words the PERSON typed in one message, from the message as the client sent it (typed text parts only). Not flag-dependent: a file or image part is never text
+ * for memory or for any "what they typed" reader, and an attachment's own text (anyone may have written it) must not become the person's facts or URLs (2/12/2026 audit).
+ */
+export function typedTextOnly(content: unknown): string {
+  if (typeof content === 'string') return content
+  if (!Array.isArray(content)) return ''
+  return content
+    .map((p) => (p && typeof p === 'object' && (p as { type?: unknown }).type === 'text' && typeof (p as { text?: unknown }).text === 'string' ? (p as { text: string }).text : ''))
+    .filter(Boolean)
+    .join('\n')
+}
+
+/**
  * Scam Shield's Redis cache credentials. Before: only `UPSTASH_REDIS_REST_*`; every other store reads
  * `KV_REST_API_*` (the pair production has). With `p8_cost_scam_cache_kv` the KV pair is the fallback, so the
  * provider cache (Web Risk etc.) is actually on instead of silently off.
