@@ -21,6 +21,7 @@ import { exploreVideoPipelineEnabled } from '@/lib/media/video/flags'
 import { claimVideoForPost, inspectVideoForPost, parseVideoAssetId, videoPostDepsFromEnv, type VideoPostFailure } from '@/lib/media/video/publishPost'
 import { notifyFollowersOfPost } from '@/lib/notifications/friendPost'
 import { refuseUnsafeText } from '@/lib/safety/autoModeration/http'
+import { checkPostMediaFields } from '@/lib/reviews/postMediaFields'
 
 const MUSIC_PAYLOAD_VERSION = 1
 
@@ -183,6 +184,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'invalid_video', message: serverMessage('video.notAvailable', requestLocale(req)) }, { status: 400 })
   }
   const videoDeps = parsedVideo.id ? videoPostDepsFromEnv(req) : null
+  // Every URL the post carries (photos, media, poster, link) must be an https address of a public host or our own placeholder, and a link post must really
+  // belong to its provider. On the video pipeline the server replaces media_url / source_* with its own facts at the claim, so only what it keeps is checked.
+  const serverOwnsMedia = !!(parsedVideo.id && videoDeps)
+  const mediaCheck = checkPostMediaFields({
+    photos, thumbnail,
+    media_url: serverOwnsMedia ? '' : media_url,
+    source_type: serverOwnsMedia ? 'upload' : source_type,
+    source_url: serverOwnsMedia ? '' : source_url,
+  })
+  if (!mediaCheck.ok) {
+    return NextResponse.json({ error: 'invalid_media', field: mediaCheck.field, message: serverMessage('review.contentRequired', requestLocale(req)) }, { status: 400 })
+  }
   if (parsedVideo.id && videoDeps) {
     const inspected = await inspectVideoForPost({ assetId: parsedVideo.id, ownerId: user.id }, videoDeps)
     if (!inspected.ok) return videoFailureResponse(inspected, requestLocale(req))

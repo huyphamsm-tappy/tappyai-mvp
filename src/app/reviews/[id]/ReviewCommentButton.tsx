@@ -6,6 +6,7 @@ import { Loader2, MessageCircle, X, Trash2, Eye, EyeOff } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import { SafetyMenu } from '@/components/safety/SafetyMenu'
 import { useTranslation } from '@/lib/i18n/useTranslation'
+import EmojiInsertButton from '@/components/EmojiInsertButton'
 
 interface CommentProfile { full_name: string | null; avatar_url: string | null }
 interface Comment {
@@ -278,6 +279,7 @@ export default function ReviewCommentButton({
               </div>
             )}
             <div className="flex gap-2 px-4 py-3 border-t border-gray-800 flex-shrink-0 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
+              <EmojiInsertButton inputRef={inputRef} value={text} onChange={setText} maxLength={300} />
               <input
                 ref={inputRef}
                 value={text}
