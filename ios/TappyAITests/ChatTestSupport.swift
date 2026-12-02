@@ -80,7 +80,8 @@ struct ScriptedChatStreaming: StreamingClient {
     let lines: [String]
     func stream(_ endpoint: Endpoint) -> AsyncThrowingStream<StreamFrame, Error> {
         AsyncThrowingStream { c in
-            for line in lines { for f in DataStreamLineParser.frames(line: line) { c.yield(f) } }
+            // The same two sources as the real client (`URLSessionStreamingClient`): the frames the screens draw, then the saved-media records.
+            for line in lines { for f in DataStreamLineParser.frames(line: line) + DataStreamLineParser.mediaRecords(line: line) { c.yield(f) } }
             c.finish()
         }
     }
