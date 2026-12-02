@@ -90,4 +90,9 @@ data class ChatMessage(
     val presentation: com.tappyai.app.chat.data.PresentationFrame? = null,
     /** The emergency hotlines of this reply (tappy.safety.v1), drawn as a card with call buttons. In memory only; empty on every other reply. */
     val safetyCards: List<com.tappyai.app.chat.data.EmergencyCardItem> = emptyList(),
+    /**
+     * The answer's pictures and place cards as they are SAVED (`media` of a stored assistant message: tappy.doc_media.v1, tappy.subject_images.v1, tappy.places.v1), re-validated.
+     * Every save replaces the whole row, so the ones of a reopened reply are sent back unchanged (web `answerMedia`).
+     */
+    val media: List<kotlinx.serialization.json.JsonObject> = emptyList(),
 )

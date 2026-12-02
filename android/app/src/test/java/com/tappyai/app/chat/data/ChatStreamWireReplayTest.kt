@@ -46,7 +46,7 @@ class ChatStreamWireReplayTest {
                     // A3 one-brain frames: held aside on the reply by the ViewModel, never part of its text
                     is ChatStreamEvent.Research, is ChatStreamEvent.Charts, is ChatStreamEvent.DocMedia,
                     is ChatStreamEvent.TurnStatus, is ChatStreamEvent.ToolCall, is ChatStreamEvent.ToolResult,
-                    is ChatStreamEvent.Presentation, is ChatStreamEvent.Safety, is ChatStreamEvent.DeepReset -> Unit // the emergency card: held aside too (01/12)
+                    is ChatStreamEvent.Presentation, is ChatStreamEvent.Safety, is ChatStreamEvent.DeepReset, is ChatStreamEvent.SubjectImages -> Unit // the emergency card: held aside too (01/12)
                     null -> Unit // a frame this client does not read — skipped, never rendered
                 }
             }

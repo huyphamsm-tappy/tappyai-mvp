@@ -33,6 +33,7 @@ import com.tappyai.app.chat.data.SharedResultRepository
 import com.tappyai.app.chat.data.MessageLanguage
 import com.tappyai.app.chat.data.SuggestedPromptsRepository
 import com.tappyai.app.chat.data.VoiceLanguageRepository
+import com.tappyai.app.history.AnswerMedia
 import com.tappyai.app.history.MediaUploadFailure
 import com.tappyai.app.history.MediaUploadOutcome
 import com.tappyai.app.history.SavedAttachments
@@ -381,6 +382,12 @@ class ChatViewModel @Inject constructor(
                                 segments = parsed?.segments ?: emptyList(),
                                 // 01/12: a stored deep-research report comes back as the finished research card with its downloads
                                 research = if (isUser) null else RestoredReport.statusFor(stored.document, parsed?.text ?: stored.content),
+                                // 02/12 (web answerMedia): the pictures and place cards saved with the reply come back through the readers the live chat uses;
+                                // the stored list rides on the message so the next save sends it back (every save replaces the whole row)
+                                docMedia = AnswerMedia.docMediaOf(stored.media),
+                                livePlaces = AnswerMedia.placesOf(stored.media),
+                                placesView = AnswerMedia.placesOf(stored.media)?.toShareView(),
+                                media = stored.media,
                                 raw = if (isUser) "" else stored.content,
                                 // the kept pictures of a user turn (fresh signed urls; the paths go back on the next save)
                                 savedAttachments = if (isUser) stored.attachments else emptyList(),
@@ -845,6 +852,9 @@ class ChatViewModel @Inject constructor(
                 var research: ResearchStatus? = null
                 var charts: List<ResearchChart> = emptyList()
                 var docMedia: List<DocMediaItem> = emptyList()
+                // 02/12: the raw frames kept to be saved with the reply (AnswerMedia)
+                var placesRaw: kotlinx.serialization.json.JsonObject? = null
+                var subjectImagesRaw: kotlinx.serialization.json.JsonObject? = null
                 var turnStatus: String? = null
                 var presentation: com.tappyai.app.chat.data.PresentationFrame? = null
                 var safetyCards: List<com.tappyai.app.chat.data.EmergencyCardItem> = emptyList()
@@ -863,7 +873,8 @@ class ChatViewModel @Inject constructor(
                         is ChatStreamEvent.Text -> event.delta
                         // The last place frame is the turn's view (the preliminary set is replaced
                         // by the decision); both are shown live as they arrive.
-                        is ChatStreamEvent.Places -> { livePlaces = event.view; _streamingPlaces.value = event.view; return@collect }
+                        is ChatStreamEvent.Places -> { livePlaces = event.view; placesRaw = event.raw; _streamingPlaces.value = event.view; return@collect }
+                        is ChatStreamEvent.SubjectImages -> { subjectImagesRaw = event.raw; return@collect }
                         is ChatStreamEvent.Progress -> { serverSaidProgress = true; _streamingHint.value = event.text; return@collect }
                         // Last event of a reply that closed without `d:`/`3:`: the half answer stays, with an «answer again» notice.
                         ChatStreamEvent.Cut -> { _streamCut.value = true; return@collect }
@@ -928,6 +939,7 @@ class ChatViewModel @Inject constructor(
                         research = research,
                         charts = charts,
                         docMedia = docMedia,
+                        media = AnswerMedia.forLive(docMedia, subjectImagesRaw, placesRaw, placesFinal = livePlaces?.preliminary == false),
                         turnStatus = turnStatus,
                         presentation = presentation,
                         safetyCards = safetyCards,
@@ -1209,6 +1221,12 @@ class ChatViewModel @Inject constructor(
             }
         if (stored.isEmpty()) return
 
+        // 02/12 (web applyMediaBudget): the pictures and place cards of the assistant replies go with the save, the OLD ones too (a save replaces the whole row);
+        // held to the server's caps (24 KB of pictures and 32 KB of place cards per reply, 256 KB in all) so media is never the reason a save is refused
+        val textBytes = stored.sumOf { it.content.length + 32 }
+        val fitted = AnswerMedia.budget(live.map { if (it.role == TappyChatRole.Assistant) it.media else emptyList() }, textBytes)
+        val toSave = stored.mapIndexed { i, m -> m.copy(media = fitted[i]) }
+
         // Same title rule as the web: first message's text, capped at 50 chars.
         val title = stored.first().content.take(TITLE_MAX_CHARS).ifBlank { DEFAULT_TITLE }
         val id = conversationId
@@ -1216,7 +1234,7 @@ class ChatViewModel @Inject constructor(
             when (val result = chatHistoryRepository.createConversation(
                 title = title,
                 category = category.name.lowercase(),
-                messages = stored,
+                messages = toSave,
             )) {
                 is NetworkResult.Success -> {
                     conversationId = result.data
@@ -1226,7 +1244,7 @@ class ChatViewModel @Inject constructor(
                 is NetworkResult.Error -> logger.w(TAG, "Conversation create failed: ${result.error}")
             }
         } else {
-            when (val result = chatHistoryRepository.updateConversation(id = id, title = title, messages = stored)) {
+            when (val result = chatHistoryRepository.updateConversation(id = id, title = title, messages = toSave)) {
                 is NetworkResult.Success -> Unit
                 is NetworkResult.Error -> logger.w(TAG, "Conversation update failed: ${result.error}")
             }

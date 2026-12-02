@@ -34,7 +34,13 @@ sealed interface ChatStreamEvent {
      * The turn's LIVE place decision (`8:`). Session-only by design: it is never persisted, so
      * the durable `[TAPPY_PLACES]` block in the text is what survives a reload.
      */
-    data class Places(val view: PlacesLiveView) : ChatStreamEvent
+    data class Places(val view: PlacesLiveView, val raw: kotlinx.serialization.json.JsonObject? = null) : ChatStreamEvent
+
+    /**
+     * The pictures the server found for the subject cards, the gallery and itinerary stops (`8:` tappy.subject_images.v1), re-validated. The app does not draw them yet; it keeps
+     * them on the reply and sends them back on every save (web `answerMedia`), so a chat reopened on the web or later in the app still has them.
+     */
+    data class SubjectImages(val raw: kotlinx.serialization.json.JsonObject) : ChatStreamEvent
 
     /**
      * What the pipeline is doing right now (`8:`, kind `tappy.progress.v1`, A1(b)): the row count

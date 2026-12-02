@@ -1,5 +1,6 @@
 package com.tappyai.app.history.data
 
+import com.tappyai.app.history.AnswerMedia
 import com.tappyai.app.history.Conversation
 import com.tappyai.app.history.SavedAttachment
 import com.tappyai.app.history.SavedAttachments
@@ -84,6 +85,11 @@ data class StoredMessageDto(
      * so a save never needs to send it back (the whole report text is what is saved); [toDto] leaves it null, which keeps it out of the body.
      */
     val document: DocumentMetaDto? = null,
+    /**
+     * The pictures and place cards of an assistant reply (web `answerMedia`): read on GET and SENT BACK on every save (a save replaces the whole row). Kept as raw JSON, the
+     * three known kinds re-validated by [AnswerMedia]; null (omitted from the body) when the reply has none.
+     */
+    val media: JsonElement? = null,
 )
 
 @Serializable
@@ -111,10 +117,14 @@ fun StoredMessageDto.toDomain(): StoredChatMessage =
     StoredChatMessage(
         role = role, content = content, attachments = attachments.map { it.toDomain() }.filter { it.path.isNotBlank() },
         document = document?.takeIf { it.kind.isNotBlank() }?.let { StoredDocument(it.kind, it.title, it.sourceCount.coerceAtLeast(0)) },
+        media = if (role == "assistant") AnswerMedia.readStored(media) else emptyList(),
     )
 
 fun StoredChatMessage.toDto(): StoredMessageDto =
-    StoredMessageDto(role = role, content = content, attachments = SavedAttachments.forSave(attachments).map { it.toWriteDto() })
+    StoredMessageDto(
+        role = role, content = content, attachments = SavedAttachments.forSave(attachments).map { it.toWriteDto() },
+        media = media.takeIf { it.isNotEmpty() }?.let { JsonArray(it) },
+    )
 
 /** `POST /api/chat-media` answer: `{ media: { path, type, contentType, width, height } }`. */
 @Serializable

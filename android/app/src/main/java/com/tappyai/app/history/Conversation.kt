@@ -28,6 +28,8 @@ data class StoredChatMessage(
     val attachments: List<SavedAttachment> = emptyList(),
     /** 01/12: set by the server on a READ when this reply is a finished report. Never sent back (the server derives it from [content]). */
     val document: StoredDocument? = null,
+    /** 02/12 (web `answerMedia`): the pictures and place cards of an assistant reply (see [AnswerMedia]); sent back on every save. */
+    val media: List<kotlinx.serialization.json.JsonObject> = emptyList(),
 )
 
 /** `document: { kind: 'report', title, sourceCount }` of GET /api/conversations (web `lib/chat/documentMeta.ts`). */
