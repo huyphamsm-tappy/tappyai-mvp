@@ -12,12 +12,22 @@ protocol APIClient: Sendable {
     func send(_ endpoint: Endpoint) async throws -> Data
     func send<T: Decodable>(_ endpoint: Endpoint, as type: T.Type) async throws -> T
     func sendWithResponse(_ endpoint: Endpoint) async throws -> APIResponse
+    /// A large body (a video) written straight to a temporary file instead of held in memory. The caller removes the file.
+    func download(_ endpoint: Endpoint, fileExtension: String) async throws -> URL
 }
 
 extension APIClient {
     func sendWithResponse(_ endpoint: Endpoint) async throws -> APIResponse {
         let data = try await send(endpoint)
         return APIResponse(data: data, statusCode: 200, headers: [:])
+    }
+
+    /// Fallback for clients without a streaming download (test doubles): the body is written out after it arrived.
+    func download(_ endpoint: Endpoint, fileExtension: String) async throws -> URL {
+        let data = try await send(endpoint)
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("tappyai-download-\(UUID().uuidString).\(fileExtension)")
+        try data.write(to: url, options: .atomic)
+        return url
     }
 }
 
@@ -66,6 +76,43 @@ final class URLSessionAPIClient: APIClient {
             uniquingKeysWith: { _, last in last }
         )
         return APIResponse(data: data, statusCode: http.statusCode, headers: headers)
+    }
+
+    /// Same sign-in, consent gate, renewal on 401 and error mapping as `send`, but the body goes to disk while it arrives.
+    func download(_ endpoint: Endpoint, fileExtension: String) async throws -> URL {
+        if consent.blocks(path: endpoint.path) { throw AIConsentStore.blockedError }
+        var request = try builder.makeRequest(endpoint)
+        if endpoint.requiresAuth { await auth.authorize(&request) }
+        return try await executeDownload(request, endpoint: endpoint, fileExtension: fileExtension, didRetryAuth: false)
+    }
+
+    private func executeDownload(_ request: URLRequest, endpoint: Endpoint, fileExtension: String,
+                                 didRetryAuth: Bool) async throws -> URL {
+        try Task.checkCancellation()
+        let tempFile: URL, response: URLResponse
+        do {
+            (tempFile, response) = try await session.download(for: request)
+        } catch {
+            throw Self.mapTransport(error)
+        }
+        // URLSession's own file is only guaranteed until this call returns: take it at once.
+        let kept = FileManager.default.temporaryDirectory.appendingPathComponent("tappyai-download-\(UUID().uuidString).\(fileExtension)")
+        do { try FileManager.default.moveItem(at: tempFile, to: kept) } catch { throw AppError.unexpected(message: "download file lost") }
+
+        guard let http = response as? HTTPURLResponse else {
+            try? FileManager.default.removeItem(at: kept)
+            throw AppError.network(status: nil, code: nil)
+        }
+        if (200...299).contains(http.statusCode) { return kept }
+
+        // A refusal is a small JSON body: read it, drop the file, answer like `execute`.
+        let body = (try? Data(contentsOf: kept, options: .mappedIfSafe)) ?? Data()
+        try? FileManager.default.removeItem(at: kept)
+        if http.statusCode == 401, endpoint.requiresAuth, !didRetryAuth,
+           let retried = await auth.retryAfterUnauthorized(request) {
+            return try await executeDownload(retried, endpoint: endpoint, fileExtension: fileExtension, didRetryAuth: true)
+        }
+        throw Self.announceAccountRequired(Self.mapHTTP(status: http.statusCode, data: body), endpoint: endpoint)
     }
 
     private func executeRaw(_ endpoint: Endpoint) async throws -> (Data, HTTPURLResponse) {

@@ -45,6 +45,7 @@ struct OverlayEditorView: View {
                 }
             }
             .task { await model.load() }
+            .onDisappear { model.reportUnsaved() }
         }
     }
 

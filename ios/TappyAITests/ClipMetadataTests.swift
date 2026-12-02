@@ -65,6 +65,41 @@ final class ClipMetadataTests: XCTestCase {
         XCTAssertEqual(ClipMetadata.neutralize(junk), junk)
     }
 
+    // MARK: - On disk (no copy of the clip held in memory)
+
+    private func tempFile(_ data: Data) throws -> URL {
+        let url = FileManager.default.temporaryDirectory.appendingPathComponent("clipmeta-\(UUID().uuidString).mov")
+        try data.write(to: url)
+        return url
+    }
+
+    func testTheOnDiskVersionGivesTheSameBytesAsTheInMemoryOne() throws {
+        let original = iphoneLikeClip()
+        let source = try tempFile(original)
+        let destination = FileManager.default.temporaryDirectory.appendingPathComponent("clipmeta-out-\(UUID().uuidString).mov")
+        defer { try? FileManager.default.removeItem(at: source); try? FileManager.default.removeItem(at: destination) }
+
+        let size = try ClipMetadata.neutralizeFile(at: source, to: destination)
+
+        let written = try Data(contentsOf: destination)
+        XCTAssertEqual(size, original.count)
+        XCTAssertEqual(written, ClipMetadata.neutralize(original), "same rules, same result, without loading the file")
+        XCTAssertEqual(ClipMetadata.identifyingReasons(written), [])
+        XCTAssertEqual(try Data(contentsOf: source), original, "the picked file itself is not touched")
+    }
+
+    func testTheOnDiskVersionLeavesAnUnrecognisedFileAsAnUnchangedCopy() throws {
+        let junk = Data("not a video at all".utf8)
+        let source = try tempFile(junk)
+        let destination = FileManager.default.temporaryDirectory.appendingPathComponent("clipmeta-out-\(UUID().uuidString).mov")
+        defer { try? FileManager.default.removeItem(at: source); try? FileManager.default.removeItem(at: destination) }
+
+        let size = try ClipMetadata.neutralizeFile(at: source, to: destination)
+
+        XCTAssertEqual(size, junk.count)
+        XCTAssertEqual(try Data(contentsOf: destination), junk)
+    }
+
     func testJPEGExifIsDropped() {
         let soi: [UInt8] = [0xff, 0xd8]
         let app0: [UInt8] = [0xff, 0xe0, 0x00, 0x06] + Array("JFIF".utf8)

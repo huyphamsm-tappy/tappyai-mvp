@@ -197,7 +197,8 @@ struct CreateReviewView: View {
                 if let api = vm.exploreAPI, let assetId = vm.videoAssetId {
                     OverlayEditorView(
                         model: OverlayEditorViewModel(api: api, assetId: assetId,
-                                                      durationMs: Int(vm.videoDuration * 1000), thumbnail: vm.thumbPreview)
+                                                      durationMs: Int(vm.videoDuration * 1000), thumbnail: vm.thumbPreview,
+                                                      onUnsavedChange: { vm.overlayUnsaved = $0 })
                     )
                 }
             }

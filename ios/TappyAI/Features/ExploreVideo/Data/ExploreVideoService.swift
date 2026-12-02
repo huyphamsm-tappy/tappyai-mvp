@@ -86,17 +86,15 @@ struct ExploreVideoService: ExploreVideoAPI {
     }
 
     /// The watermarked MP4 is at most the upload ceiling (150 MB). It goes through the shared API client so the sign-in
-    /// and its renewal are handled in one place; the bytes are written to a temporary file straight away.
+    /// and its renewal are handled in one place; the bytes are streamed to a temporary file while they arrive.
     func downloadFile(assetId: String) async throws -> URL {
         var endpoint = Endpoint(path: "/api/video/uploads/\(assetId)/download",
                                 method: .get,
                                 query: [URLQueryItem(name: "file", value: "1")],
                                 requiresAuth: true)
         endpoint.timeout = 300
-        let data = try await api.send(endpoint)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("tappyai-explore-\(UUID().uuidString).mp4")
-        try data.write(to: url, options: .atomic)
-        return url
+        // 🚨 Straight to disk: the MP4 (up to 150 MB) is never held in memory.
+        return try await api.download(endpoint, fileExtension: "mp4")
     }
 
     // MARK: Overlay (contract §3)

@@ -36,6 +36,8 @@ final class CreateReviewViewModel: AppObservableObject {
     @AppPublished var videoAssetId: String?
     @AppPublished var videoPhase: ExploreVideoPhase?
     @AppPublished var overlayEditorOpen = false
+    /// Text typed in the overlay editor that never reached the server (closed without saving, or the save failed): blocks the post.
+    @AppPublished var overlayUnsaved = false
 
     // URL
     @AppPublished var sourceURL: String = ""
@@ -248,7 +250,8 @@ final class CreateReviewViewModel: AppObservableObject {
         // The ceilings the server advertises (`upload.*`), with the app's defaults when it does not say.
         let limits = await config.videoLimits()
         let pipelineOn = await config.exploreVideoPipelineFlag()
-        let usesPipeline = pipelineOn != false && explore != nil
+        let usesPipeline = ExploreVideoCapabilityGate.usesPipeline(
+            flag: pipelineOn, hasUploader: explore != nil, rememberedOff: ExploreVideoCapabilityGate.shared.isRememberedOff())
         guard UploadLimits.isAcceptableVideoDuration(durationSec, acceptSec: limits.acceptSec) else {
             error = String(localized: "review.video.tooLong")
             return
@@ -355,26 +358,33 @@ final class CreateReviewViewModel: AppObservableObject {
 
         // Location, device and creation times are removed before the bytes leave the phone (the server refuses a clip that keeps them),
         // then the neutral copy is a temporary FILE that the PUT streams from.
-        let neutral = ClipMetadata.neutralize(try Data(contentsOf: source, options: .mappedIfSafe))
+        // 🚨 On disk, not in memory: only the few metadata boxes are read and blanked, the media data (up to 150 MB) is never loaded,
+        // and the work is off the main actor (a big clip froze the screen when it ran here).
+        let prepared = FileManager.default.temporaryDirectory.appendingPathComponent("explore-\(UUID().uuidString).\(ext)")
+        defer { try? FileManager.default.removeItem(at: prepared) }
+        let neutralSize = try await Task.detached(priority: .userInitiated) {
+            try ClipMetadata.neutralizeFile(at: source, to: prepared)
+        }.value
+        try Task.checkCancellation()
         // The file that will really go up (after the smaller copy): over the server's ceiling it is refused HERE, not by a 413 after the wait.
-        if neutral.count > maxUploadBytes {
+        if neutralSize > maxUploadBytes {
             failExplore(smaller != nil ? "review.video.tooLargeCompressed" : "review.video.tooLarge")
             return true
         }
-        let prepared = FileManager.default.temporaryDirectory.appendingPathComponent("explore-\(UUID().uuidString).\(ext)")
-        try neutral.write(to: prepared, options: .atomic)
-        defer { try? FileManager.default.removeItem(at: prepared) }
 
         uploadStep = .uploading(progress: 0)
         isPollingExplore = true
         defer { isPollingExplore = false }
         do {
             let outcome = try await explore.upload(
-                fileURL: prepared, contentType: contentType, size: neutral.count,
+                fileURL: prepared, contentType: contentType, size: neutralSize,
                 askConsent: { await self.askVideoConsent() },
                 onProgress: { [weak self] p in Task { @MainActor in self?.setUploadProgress(p) } }
             )
-            guard case .uploaded(let assetId, let state) = outcome else { return false }
+            guard case .uploaded(let assetId, let state) = outcome else {
+                ExploreVideoCapabilityGate.shared.markOff()   // 404 = the server has the pipeline off: remember it for ten minutes
+                return false
+            }
 
             try Task.checkCancellation()
             videoAssetId = assetId
@@ -444,6 +454,7 @@ final class CreateReviewViewModel: AppObservableObject {
         aiHashtags = []
         videoAssetId = nil
         videoPhase = nil
+        overlayUnsaved = false
     }
 
     // MARK: - URL source
@@ -645,6 +656,10 @@ final class CreateReviewViewModel: AppObservableObject {
         guard canPost, !submitting, !isUploading else { return }
         guard isAuthenticated else {
             error = NSLocalizedString("review.error.signInRequired", comment: "")
+            return
+        }
+        if mediaMode == .video, videoAssetId != nil, overlayUnsaved {
+            error = NSLocalizedString("video.overlay.unsavedBlocksPost", comment: "")
             return
         }
         error = nil

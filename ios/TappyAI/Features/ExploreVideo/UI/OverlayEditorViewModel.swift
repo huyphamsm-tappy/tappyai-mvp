@@ -15,12 +15,27 @@ final class OverlayEditorViewModel: AppObservableObject {
     private let api: ExploreVideoAPI
     private let assetId: String
     private var version = 0
+    /// What the server holds (after the last load or successful save). The text on screen differing from it = «chưa lưu».
+    private var savedDoc: OverlayDocument = .empty
+    /// Told, when the editor closes, whether text typed here never reached the server. The composer refuses to post while it is true
+    /// (web `video.overlay.unsavedBlocksPost`): a post must not go out without the text the person put on the clip.
+    private let onUnsavedChange: ((Bool) -> Void)?
 
-    init(api: ExploreVideoAPI, assetId: String, durationMs: Int, thumbnail: UIImage?) {
+    init(api: ExploreVideoAPI, assetId: String, durationMs: Int, thumbnail: UIImage?,
+         onUnsavedChange: ((Bool) -> Void)? = nil) {
         self.api = api
         self.assetId = assetId
         self.durationMs = max(1, durationMs)
         self.thumbnail = thumbnail
+        self.onUnsavedChange = onUnsavedChange
+    }
+
+    /// True when the text on screen is not what the server holds (an edit, or a save that failed).
+    var hasUnsavedEdits: Bool { !loading && doc != savedDoc }
+
+    /// Called when the editor leaves the screen, however it was closed (the button or a swipe down).
+    func reportUnsaved() {
+        onUnsavedChange?(hasUnsavedEdits)
     }
 
     var selectedLayer: OverlayLayer? {
@@ -43,6 +58,7 @@ final class OverlayEditorViewModel: AppObservableObject {
             let envelope = try await api.overlay(assetId: assetId)
             version = envelope.version
             doc = OverlayEditing.clamped(envelope.doc, durationMs: durationMs)
+            savedDoc = doc
             selectedId = doc.layers.first?.id
         } catch {
             message = NSLocalizedString(ExploreVideoIssue.from(error).messageKey, comment: "")
@@ -62,6 +78,7 @@ final class OverlayEditorViewModel: AppObservableObject {
         do {
             let result = try await api.saveOverlay(assetId: assetId, version: version, doc: doc)
             version = result.version
+            savedDoc = doc
             savedOnce = true
             message = result.hasUnsupportedChars ? NSLocalizedString("video.overlay.glyphWarning", comment: "")
                                                  : NSLocalizedString("video.overlay.saved", comment: "")

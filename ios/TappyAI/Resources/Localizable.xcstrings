@@ -36374,6 +36374,23 @@
         }
       }
     },
+    "video.overlay.unsavedBlocksPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text on the video was not saved, so the post is not sent. Open the text editor and tap Save, then post."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chữ trên video chưa lưu được nên chưa đăng bài. Mở phần chữ, bấm Lưu rồi đăng lại."
+          }
+        }
+      }
+    },
     "video.overlay.saved": {
       "extractionState": "manual",
       "localizations": {

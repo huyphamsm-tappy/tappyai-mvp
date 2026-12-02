@@ -38,24 +38,66 @@ enum ClipMetadata {
         var bytes = [UInt8](data)
         guard let boxes = topLevelBoxes(bytes) else { return data }
         for box in boxes where box.size <= maxMoovBytes {
-            if box.type == "moov" {
-                walk(&bytes, start: box.offset + box.headerLength, end: box.offset + box.size) { bytes, type, offset, size in
-                    if metadataBoxes.contains(type) {
-                        blank(&bytes, offset: offset, size: size)
-                        return false
-                    }
-                    if timeBoxes.contains(type) {
-                        for (at, length) in timeFields(bytes, offset: offset) where at + length <= bytes.count {
-                            for i in at..<(at + length) { bytes[i] = 0 }
-                        }
-                    }
-                    return true
-                }
-            } else if metadataBoxes.contains(box.type) || isXMP(bytes, box) {
-                blank(&bytes, offset: box.offset, size: box.size)
-            }
+            neutralizeBox(&bytes, box)
         }
         return Data(bytes)
+    }
+
+    /// The same rules for a clip on disk, WITHOUT reading it into memory: the file is copied to `destination` (a clone on APFS, in
+    /// chunks otherwise) and only the few boxes that carry metadata (`moov`, a top-level `udta` / `meta` / XMP) are read, blanked and
+    /// written back in place. The media data (`mdat`, up to 150 MB) is never loaded. Returns the size of the file at `destination`.
+    /// A file that is not a recognisable container is left as an unchanged copy.
+    @discardableResult
+    static func neutralizeFile(at source: URL, to destination: URL) throws -> Int {
+        let fm = FileManager.default
+        try? fm.removeItem(at: destination)
+        try fm.copyItem(at: source, to: destination)
+        let handle = try FileHandle(forUpdating: destination)
+        defer { try? handle.close() }
+        let total = Int(try handle.seekToEnd())
+
+        func read(_ offset: Int, _ count: Int) -> [UInt8] {
+            do {
+                try handle.seek(toOffset: UInt64(offset))
+                return [UInt8](try handle.read(upToCount: count) ?? Data())
+            } catch {
+                return []
+            }
+        }
+
+        guard let boxes = scan(total: total, header: { read($0, 16) }) else { return total }
+        for box in boxes where box.size <= maxMoovBytes {
+            guard box.type == "moov" || box.type == "uuid" || metadataBoxes.contains(box.type) else { continue }
+            var bytes = read(box.offset, box.size)
+            guard bytes.count == box.size else { continue }
+            let local = Box(type: box.type, offset: 0, size: box.size, headerLength: box.headerLength)
+            let before = bytes
+            neutralizeBox(&bytes, local)
+            guard bytes != before else { continue }
+            try handle.seek(toOffset: UInt64(box.offset))
+            try handle.write(contentsOf: Data(bytes))
+        }
+        return total
+    }
+
+    /// One top-level box, blanked in place inside `bytes` (shared by the in-memory and the on-disk version).
+    private static func neutralizeBox(_ bytes: inout [UInt8], _ box: Box) {
+        if box.type == "moov" {
+            walk(&bytes, start: box.offset + box.headerLength, end: box.offset + box.size) { bytes, type, offset, size in
+                if metadataBoxes.contains(type) {
+                    blank(&bytes, offset: offset, size: size)
+                    return false
+                }
+                if timeBoxes.contains(type) {
+                    for (at, length) in timeFields(bytes, offset: offset) where at + length <= bytes.count {
+                        for i in at..<(at + length) { bytes[i] = 0 }
+                    }
+                }
+                return true
+            }
+        } else if metadataBoxes.contains(box.type) || isXMP(bytes, box) {
+            blank(&bytes, offset: box.offset, size: box.size)
+        }
     }
 
     // MARK: - Check (the server's rules, for tests and diagnostics)
@@ -117,21 +159,27 @@ enum ClipMetadata {
     // MARK: - Box parsing (same bounds as the web)
 
     static func topLevelBoxes(_ bytes: [UInt8]) -> [Box]? {
+        scan(total: bytes.count, header: { Array(bytes[$0..<min($0 + 16, bytes.count)]) })
+    }
+
+    /// The top-level boxes of a file of `total` bytes; `header(p)` returns up to 16 bytes at `p` (fewer near the end).
+    private static func scan(total: Int, header read: (Int) -> [UInt8]) -> [Box]? {
         var out: [Box] = []
         var p = 0
-        let total = bytes.count
         while p + 8 <= total, out.count < maxTopLevelBoxes {
-            var size = Int(u32(bytes, p))
-            let type = typeAt(bytes, p + 4)
+            let bytes = read(p)
+            guard bytes.count >= 8 else { return p == 0 ? nil : out }
+            var size = Int(u32(bytes, 0))
+            let type = typeAt(bytes, 4)
             var header = 8
             if size == 1 {
-                guard p + 16 <= total else { return nil }
-                size = Int(u32(bytes, p + 8)) << 32 + Int(u32(bytes, p + 12))
+                guard p + 16 <= total, bytes.count >= 16 else { return nil }
+                size = Int(u32(bytes, 8)) << 32 + Int(u32(bytes, 12))
                 header = 16
             } else if size == 0 {
                 size = total - p
             }
-            guard isPrintableType(bytes, p + 4), size >= header, p + size <= total else {
+            guard isPrintableType(bytes, 4), size >= header, p + size <= total else {
                 return p == 0 ? nil : out
             }
             out.append(Box(type: type, offset: p, size: size, headerLength: header))
