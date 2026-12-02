@@ -14,6 +14,7 @@ import AskTappyButton from '@/components/chat/AskTappyButton'
 import V3Shell, { V3Footer } from '@/components/v3/V3Shell'
 import { ChipRow } from '@/components/v3/Panel'
 import { onlyAllowedPartners } from '@/lib/deals/partnerAllowlist'
+import { SHOW_DEAL_ASK_TAPPY } from '@/lib/config/product'
 
 // ── V3 Web redesign · §4 Deals ──────────────────────────────────────────────
 //
@@ -492,14 +493,15 @@ function DealCard({ deal }: { deal: PartnerDeal }) {
           )}
 
           <span className="min-w-0 flex-1">
-            <span className="flex items-start gap-2">
-              <span className="line-clamp-2 flex-1 text-[13px] font-semibold leading-snug" style={{ color: 'var(--v3-fg)' }}>
+            {/* The title keeps the whole width (a long discount badge beside it squeezed the title to "[Lin S…"); the badge sits under it and wraps when it is long. */}
+            <span className="flex flex-col items-start gap-1.5">
+              <span className="line-clamp-2 w-full text-[13px] font-semibold leading-snug" style={{ color: 'var(--v3-fg)' }}>
                 {deal.title}
               </span>
               {/* Discount badge — rendered ONLY when a discountLabel exists. */}
               {deal.discountLabel && (
                 <span
-                  className="flex-shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold text-white"
+                  className="max-w-full break-words rounded-md px-2 py-0.5 text-[11px] font-bold text-white"
                   style={{ background: 'var(--v3-rose)' }}
                 >
                   {deal.discountLabel}
@@ -553,12 +555,14 @@ function DealCard({ deal }: { deal: PartnerDeal }) {
               partner's site; now the user can carry it into a conversation instead. The card
               itself is an <a>, so this button stops propagation the same way the voucher copy
               button above it does. Deals remains Deals — no commerce behaviour is added. */}
-          <AskTappyButton
-            subject={deal.title}
-            category="shopping"
-            className="border-[color:var(--v3-border-strong)] bg-[color:var(--v3-panel)] px-2.5 text-[12px] text-[color:var(--v3-accent)] hover:bg-white/5 dark:border-[color:var(--v3-border-strong)] dark:text-[color:var(--v3-accent)] dark:hover:bg-white/5"
-          />
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: 'var(--v3-amber)' }}>
+          {SHOW_DEAL_ASK_TAPPY && (
+            <AskTappyButton
+              subject={deal.title}
+              category="shopping"
+              className="border-[color:var(--v3-border-strong)] bg-[color:var(--v3-panel)] px-2.5 text-[12px] text-[color:var(--v3-accent)] hover:bg-white/5 dark:border-[color:var(--v3-border-strong)] dark:text-[color:var(--v3-accent)] dark:hover:bg-white/5"
+            />
+          )}
+          <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: 'var(--v3-amber)' }}>
             {t('v3.deals.get')}
             <ExternalLink size={12} className="transition-transform group-hover:translate-x-0.5" />
           </span>
