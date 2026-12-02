@@ -34,14 +34,14 @@ object SplitBillMath {
         var seenMark = false
         val sb = StringBuilder()
         for (c in text) {
-            if (c.isDigit()) sb.append(c)
+            if (c in '0'..'9') sb.append(c) // ASCII only: isDigit() also accepts Arabic-Indic and other digits the sum cannot read
             else if ((c == '.' || c == ',') && !seenMark) { seenMark = true; sb.append(c) }
         }
         return sb.toString()
     }
 
     /** The bill typed by the person: only digits and dots are read (web `replace(/[^0-9.]/g, '')`). */
-    fun total(text: String): Double = parseLoose(text.filter { it.isDigit() || it == '.' }) ?: 0.0
+    fun total(text: String): Double = parseLoose(text.filter { it in '0'..'9' || it == '.' }) ?: 0.0
 
     /** One person's own amount of the by-item mode. */
     fun amount(text: String): Double = parseLoose(text) ?: 0.0

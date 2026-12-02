@@ -43,6 +43,9 @@ class VideoUploader @Inject constructor(
     private val json = Json { ignoreUnknownKeys = true }
     private val endpoint get() = baseUrl.trimEnd('/') + "/api/upload/video"
 
+    /** A STRING field, or null: a JSON null, number or object in the answer never throws and never reads as the text "null". */
+    private fun JsonObject.str(k: String): String? = (this[k] as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { it.isString }?.content
+
     private fun postJson(body: JsonObject): Pair<Int, JsonObject?> {
         val req = Request.Builder().url(endpoint).post(body.toString().toRequestBody("application/json".toMediaType())).build()
         client.newCall(req).execute().use { res ->
@@ -57,20 +60,21 @@ class VideoUploader @Inject constructor(
         val (status, session) = postJson(buildJsonObject {
             put("type", "media.create-upload-session"); put("kind", kind); put("contentType", contentType); put("size", file.length())
         })
-        val uploadUrl = session?.get("uploadUrl")?.jsonPrimitive?.content
+        val uploadUrl = session?.str("uploadUrl")
         if (status != 200 || uploadUrl.isNullOrBlank()) {
-            throw VideoUploadException(session?.get("message")?.jsonPrimitive?.content ?: session?.get("error")?.jsonPrimitive?.content ?: "session", status, session?.get("error")?.jsonPrimitive?.content)
+            throw VideoUploadException(session?.str("message") ?: session?.str("error") ?: "session", status, session?.str("error"))
         }
-        val sessionType = session["contentType"]?.jsonPrimitive?.content ?: contentType
+        if (com.tappyai.core.common.SafeUrl.safeHttpsUrl(uploadUrl) == null) throw VideoUploadException("session", status, "bad_upload_url") // the PUT goes only to a public https host
+        val sessionType = session.str("contentType") ?: contentType
         val put = Request.Builder().url(uploadUrl).put(ProgressBody(file, sessionType.toMediaType(), onProgress)).build()
         val putStatus = client.newCall(put).execute().use { it.code }
         if (putStatus !in 200..299) throw VideoUploadException("put", putStatus)
-        val key = session["key"]?.jsonPrimitive?.content
+        val key = session.str("key")
         val (doneStatus, done) = postJson(buildJsonObject { put("type", "media.complete-upload"); put("kind", kind); put("key", key) })
         val ok = runCatching { done?.get("ok")?.jsonPrimitive?.boolean }.getOrNull() == true
-        val url = done?.get("url")?.jsonPrimitive?.content
+        val url = done?.str("url")
         if (doneStatus != 200 || !ok || url.isNullOrBlank()) {
-            throw VideoUploadException(done?.get("message")?.jsonPrimitive?.content ?: "complete", doneStatus, done?.get("error")?.jsonPrimitive?.content)
+            throw VideoUploadException(done?.str("message") ?: "complete", doneStatus, done?.str("error"))
         }
         url
     }

@@ -50,7 +50,7 @@ internal object AnswerMedia {
     private fun JsonObject.kind(): String? = str("kind")
     private fun JsonObject.version(): Double? = (this["v"] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toDoubleOrNull()
     private fun clean(s: String?, max: Int) = s.orEmpty().replace(Regex("""[\u0000-\u001f<>]"""), " ").replace(Regex("""\s+"""), " ").trim().take(max)
-    private fun size(o: JsonElement) = o.toString().length
+    private fun size(o: JsonElement) = o.toString().toByteArray(Charsets.UTF_8).size
 
     private fun safeSrc(s: String?): String? = s?.takeIf { it.length <= 2048 && OneBrainFrames.isSafeHttpsUrl(it) }
 
@@ -199,7 +199,7 @@ internal object AnswerMedia {
         val keep = HashSet<Int>()
         for (i in fitted.indices.reversed()) {
             if (fitted[i].isEmpty()) continue
-            val n = JsonArray(fitted[i]).toString().length + 9
+            val n = JsonArray(fitted[i]).toString().toByteArray(Charsets.UTF_8).size + 9 // bytes, not characters: Vietnamese text is 2-3 bytes a letter
             if (used + n > room) continue
             used += n
             keep += i

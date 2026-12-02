@@ -24,7 +24,11 @@ data class Recommendation(
 
 /** A community review in the last 14 days — the web's `isRecentlyActive` (a real date, never a guess). */
 fun isRecentlyActive(iso: String?, nowMs: Long = System.currentTimeMillis()): Boolean {
-    val t = iso?.let { runCatching { Instant.parse(it).toEpochMilli() }.getOrNull() } ?: return false
+    // "+00:00" (what a server writes) is not accepted by Instant.parse below API 34; OffsetDateTime reads both forms.
+    val t = iso?.let {
+        runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull()
+            ?: runCatching { Instant.parse(it).toEpochMilli() }.getOrNull()
+    } ?: return false
     return nowMs - t < 14L * 24 * 3600 * 1000
 }
 

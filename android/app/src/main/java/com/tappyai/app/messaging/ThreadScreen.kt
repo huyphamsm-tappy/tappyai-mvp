@@ -1,6 +1,7 @@
 package com.tappyai.app.messaging
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -92,14 +93,15 @@ fun ThreadScreen(onBack: () -> Unit, viewModel: ThreadViewModel = hiltViewModel(
         com.tappyai.app.consent.AiConsentDialog(onDecided = viewModel::onConsentDecided)
     }
 
-    LifecycleResumeEffect(Unit) {
-        viewModel.poll()
-        onPauseOrDispose { }
-    }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(ThreadViewModel.POLL_MS)
+    // Poll only while the screen is in front: in the background the loop would keep marking messages read that nobody saw (bug review 02/12).
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             viewModel.poll()
+            while (true) {
+                delay(ThreadViewModel.POLL_MS)
+                viewModel.poll()
+            }
         }
     }
     LaunchedEffect(viewModel.appendTick) {
