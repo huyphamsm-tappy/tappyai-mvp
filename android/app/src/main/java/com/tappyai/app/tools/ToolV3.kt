@@ -519,6 +519,9 @@ fun ToolButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier,
     }
 }
 
+/** True for a label of a single word: it gets one line and no wrapping, so it can never be cut inside the word. */
+internal fun segmentIsOneWord(text: String): Boolean = text.isNotBlank() && text.trim().none { it.isWhitespace() }
+
 /** A segment in a segmented choice (`.v3-sb-seg`): 48dp, selected = accent fill. */
 @Composable
 fun ToolSegment(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, minHeight: Dp = 48.dp) {
@@ -530,10 +533,15 @@ fun ToolSegment(text: String, selected: Boolean, onClick: () -> Unit, modifier: 
             .background(if (selected) HomeV3.Purple else HomeV3.SurfaceVariant)
             .border(1.dp, if (selected) HomeV3.Purple else HomeV3.Outline, shape)
             .clickable(onClickLabel = text, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 6.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(text = text, color = if (selected) Color.White else HomeV3.OnSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
+        // a one-word label ("Không") stays on one line: it is never broken in the middle of the word ("Khôn/g", Samsung 02/12)
+        val oneLine = segmentIsOneWord(text)
+        Text(
+            text = text, color = if (selected) Color.White else HomeV3.OnSurface, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center,
+            maxLines = if (oneLine) 1 else Int.MAX_VALUE, softWrap = !oneLine,
+        )
     }
 }
 
