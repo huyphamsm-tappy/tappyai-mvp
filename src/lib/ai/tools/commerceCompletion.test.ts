@@ -62,9 +62,8 @@ describe('coaches — get_transport_options vexere_link is a CCP projection', ()
   it('discovers the Vexere route page for the two places and appends the date; the 404 search grammar never appears', async () => {
     const search = vi.fn(async (q: string) => q.includes('site:vexere.com') ? [{ title: 'Vé xe Sài Gòn đi Nha Trang | Vexere', link: 'https://vexere.com/vi-VN/ve-xe-khach-tu-sai-gon-di-nha-trang-khanh-hoa-129t23990.html', snippet: '' }] : [])
     const result: Row = { type: 'intercity', vexere_link: 'https://vexere.com/vi-VN' }
-    await attachCommerceLinks('get_transport_options', result, { enabled: true, now: NOW, search, origin: 'Sài Gòn', destination: 'Nha Trang', departDate: '2026-10-10', transportMode: 'intercity' })
-    // T4 (29 Oct 2026): no rail page among the fetched rows → ONE more scoped search for the train list; a coach page there is refused.
-    // Nha Trang has a station; Đà Lạt has no passenger railway, so no train search is made for it (vnNoPassengerRail.test.ts, 2/12/2026).
+    await attachCommerceLinks('get_transport_options', result, { enabled: true, now: NOW, search, origin: 'Sài Gòn', destination: 'Nha Trang', departDate: '2026-10-10', transportMode: 'intercity', userText: 'xe khách hay tàu hỏa Sài Gòn Nha Trang' })
+    // T4 (29 Oct 2026): no rail page among the fetched rows → ONE more scoped search for the train list; a coach page there is refused. (Asked for both: the train search runs only when trains are asked, 2/12/2026.)
     expect(search.mock.calls.map(c => c[0])).toEqual(['xe khách Sài Gòn Nha Trang site:vexere.com/vi-VN', 'tàu Sài Gòn Nha Trang site:vexere.com/vn/ve-tau-hoa'])
     expect(result.train_booking_link).toBeUndefined()
     expect(result.vexere_link).toBe('https://vexere.com/vi-VN/ve-xe-khach-tu-sai-gon-di-nha-trang-khanh-hoa-129t23990.html?date=10-10-2026')

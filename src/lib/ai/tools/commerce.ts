@@ -30,7 +30,6 @@ import { attachRealtime } from './realtimeBooking'
 import type { ResolveDeps } from '@/lib/providers/realtime/resolve'
 import { normalizeVN } from '@/lib/ai/intent'
 import { linkDepthClass } from '@/lib/commerce/linkDepth'
-import { routeHasNoTrain } from '@/lib/platformLinks/vnNoPassengerRail'
 import { buildCoachLandingLink, buildVexereFlightLink, buildVexereTrainLandingLink, PLAIN_PLATFORM_LANDINGS } from '@/lib/platformLinks/travel'
 import type { VexereFlightRoute } from '@/lib/platformLinks/vexereFlightRoute'
 import { entryFromCcp, landingEntry, merchantOfLink, orderLeadFirst, transportAsked, withoutPartnerSet, TRANSPORT_LEAD, HOTEL_LEAD, SHOPPING_LEAD, type PartnerEntry, type PartnerLink } from './partnerLinkSet'
@@ -979,7 +978,8 @@ async function attachRouteLinks(toolName: 'get_flight_prices' | 'get_transport_o
     const request: CommerceRequest = { domain: 'travel', intentType, capability: capabilityForIntent(intentType), subject, configuration, ...(requested ? { constraints: { merchantAllowList: requested.merchantAllowList } } : {}), context }
     const out = (ctx.resolve ?? resolveCommerce)(request, { hints, now, enabled: true })
     // Trains (29 Oct 2026): the coach turn also asks for the dated train list of the same two places. Its own result, its own field.
-    const rail = flight ? { rows: [], page: null } : await railRouteRows(r, ctx, { configuration, subject, context, requested, assumed, now })
+    // Only when the person asked about trains: the search finds a train page for any two places (Hà Nội → Cao Bằng, 2/12/2026).
+    const rail = flight || !transportAsked(userTurns(ctx)).train ? { rows: [], page: null } : await railRouteRows(r, ctx, { configuration, subject, context, requested, assumed, now })
     const railRows = rail.rows
     if (railRows.length > 0) {
       r.train_booking_link = railRows[0].url
@@ -1034,7 +1034,7 @@ function routePartnerLinks(a: { flight: boolean; flightRoute?: VexereFlightRoute
   const asked = transportAsked(userTurns(ctx))
   // Trains are offered when a real Vexere / railway page for the two places was found. Search results alone are not proof of a railway (the search returns pages for any two places:
   // Hà Nội - Cao Bằng got a "Vexere vé tàu" tile although there is no railway there, 2/12/2026), so they count only when the person asked for trains and nothing else.
-  const trainAvailable = !routeHasNoTrain(str(ctx.origin), str(ctx.destination)) && (a.railRows.length > 0 || (a.trainResultsPresent && !asked.coach))
+  const trainAvailable = a.railRows.length > 0 || (a.trainResultsPresent && !asked.coach)
   const wantCoach = asked.coach
   const wantTrain = asked.train && trainAvailable
   const groups: PartnerLink[] = []
@@ -1076,8 +1076,6 @@ async function railRouteRows(
   try {
     const scopes = railDiscoveryScopes()
     if (scopes.length === 0 || base.configuration.kind !== 'transport') return none
-    // A place with no passenger railway has no train page; the search would find one anyway (Hà Nội → Cao Bằng, 2/12/2026).
-    if (routeHasNoTrain(str(ctx.origin), str(ctx.destination))) return none
     const wanted = new Set(scopes.map(s => s.providerId))
     const request: CommerceRequest = {
       domain: 'travel', intentType: 'book_transport', capability: capabilityForIntent('book_transport'), subject: base.subject,

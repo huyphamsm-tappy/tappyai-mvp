@@ -116,11 +116,12 @@ export function withoutPartnerSet<T extends { _partnerSet?: unknown }>(links: re
   return links.filter(l => !(l && typeof l === 'object' && l._partnerSet === true))
 }
 
-/** What the person is asking about on a coach / train turn, from their own words (the tool returns both). Neither detected = both wanted. */
+/** What the person is asking about on a coach / train turn, from their own words. Both named = both. Neither named = the coach only: a train link is offered only when the person asks about trains
+ *  (owner 2/12/2026: a search finds a train page for any two places, Cao Bằng included, so "a page exists" is no proof of a railway). */
 export function transportAsked(turns: string | readonly string[] | undefined): { coach: boolean; train: boolean } {
   const text = normalizeVN((Array.isArray(turns) ? turns.slice(-3).join(' ') : String(turns ?? '')).toLowerCase())
   const train = !/may bay/.test(text) && /\b(ve tau|tau hoa|tau lua|duong sat|di tau|bang tau|train)\b/.test(text)
   const coach = /\b(xe khach|xe giuong|limousine|nha xe|ve xe|di xe|bus|coach|futa|phuong trang)\b/.test(text)
-  if (train === coach) return { coach: true, train: true }
+  if (!train && !coach) return { coach: true, train: false }
   return { coach, train }
 }
