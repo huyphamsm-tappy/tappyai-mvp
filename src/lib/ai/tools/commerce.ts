@@ -1031,7 +1031,9 @@ function routePartnerLinks(a: { flight: boolean; flightRoute?: VexereFlightRoute
     return orderLeadFirst([lead, ...others], TRANSPORT_LEAD)
   }
   const asked = transportAsked(userTurns(ctx))
-  const trainAvailable = a.railRows.length > 0 || a.trainResultsPresent
+  // Trains are offered when a real Vexere / railway page for the two places was found. Search results alone are not proof of a railway (the search returns pages for any two places:
+  // Hà Nội - Cao Bằng got a "Vexere vé tàu" tile although there is no railway there, 2/12/2026), so they count only when the person asked for trains and nothing else.
+  const trainAvailable = a.railRows.length > 0 || (a.trainResultsPresent && !asked.coach)
   const wantCoach = asked.coach
   const wantTrain = asked.train && trainAvailable
   const groups: PartnerLink[] = []
