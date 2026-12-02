@@ -112,6 +112,7 @@ import com.tappyai.core.designsystem.component.TappyChatRole
 import com.tappyai.core.designsystem.component.TappyImage
 import com.tappyai.core.designsystem.component.TappyLoadingIndicator
 import com.tappyai.app.chat.reader.ReaderLinkScope
+import com.tappyai.app.chat.report.ReportSummaryCard
 import com.tappyai.core.designsystem.component.TappyMarkdown
 import com.tappyai.core.designsystem.component.TappyTextField
 import com.tappyai.core.designsystem.theme.TappyContainers
@@ -335,7 +336,16 @@ fun ChatScreen(
                             }
                             // A5: the Deep Research card above its report (web: ResearchCard before the message content)
                             message.research?.let { research -> ResearchCard(status = research, report = message.text, charts = message.charts) }
-                            if (segments.isNotEmpty()) {
+                            // iOS ReportSummaryCard: a finished report shows as a summary card (title, excerpt, sources, full page / PDF / share); the full text
+                            // opens from it in a four-tab page. The progress card above keeps the Markdown / PDF / Word / HTML downloads. While it is still being
+                            // written, or when the research failed, the text is drawn as before.
+                            val finishedReport = message.research?.takeIf { it.phase == "done" && !isResponding && !message.isError && message.text.isNotBlank() }
+                            if (finishedReport != null) {
+                                ReportSummaryCard(
+                                    report = message.text, title = finishedReport.title, links = finishedReport.links, charts = message.charts,
+                                    lang = if (java.util.Locale.getDefault().language == "vi") "vi" else "en",
+                                )
+                            } else if (segments.isNotEmpty()) {
                                 TappyChatBubble(role = TappyChatRole.Assistant) {
                                     Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xs)) {
                                         // A4: the answer's pictures and charts under the sections they name (web article layout)
