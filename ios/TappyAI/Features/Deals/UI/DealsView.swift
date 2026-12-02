@@ -198,6 +198,10 @@ struct DealsView: View {
         // exactly as it did the hub's guest sign-in button in the first run.
     }
 
+    /// «Hỏi Tappy về chỗ này» on a deal card is hidden for now (owner, 02/12/2026: the answers are not good enough yet; turn it on when the data is
+    /// larger). The same switch as the web's SHOW_DEAL_ASK_TAPPY. One place to flip.
+    static let showAskTappyOnDeal = false
+
     /// "Còn 3 ngày" or "Hôm nay là ngày cuối" from the deal's `endAt`; nil when there is no usable date or it has passed.
     static func endLabel(_ endAt: String?, now: Date = Date()) -> String? {
         guard let endAt, let end = ISO8601Timestamp.date(from: endAt) else { return nil }
@@ -286,17 +290,19 @@ struct DealsView: View {
         .buttonStyle(.plain)
         if let code = deal.voucherCode, !code.isEmpty { copyRow(code) }
         HStack(spacing: Spacing.sm) {
-            Button {
-                router.chatSeed = String(format: NSLocalizedString("deals.askPrompt", comment: ""), deal.partnerName, Self.subtitle(for: deal))
-                router.popToRoot(on: .chat)
-                router.switchTo(.chat)
-            } label: {
-                Text("deals.askAbout").font(.system(size: 12, weight: .semibold)).foregroundStyle(TappyColor.primary)
-                    .frame(maxWidth: .infinity).padding(.vertical, Spacing.xs)
-                    .overlay(Capsule().stroke(TappyColor.primary.opacity(0.4), lineWidth: 1))
+            if Self.showAskTappyOnDeal {
+                Button {
+                    router.chatSeed = String(format: NSLocalizedString("deals.askPrompt", comment: ""), deal.partnerName, Self.subtitle(for: deal))
+                    router.popToRoot(on: .chat)
+                    router.switchTo(.chat)
+                } label: {
+                    Text("deals.askAbout").font(.system(size: 12, weight: .semibold)).foregroundStyle(TappyColor.primary)
+                        .frame(maxWidth: .infinity).padding(.vertical, Spacing.xs)
+                        .overlay(Capsule().stroke(TappyColor.primary.opacity(0.4), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("deal-ask-" + deal.id)
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("deal-ask-" + deal.id)
             Button { open(deal) } label: {
                 Text("deals.getDeal").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
                     .frame(maxWidth: .infinity).padding(.vertical, Spacing.xs)
