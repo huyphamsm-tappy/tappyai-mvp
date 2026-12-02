@@ -6,6 +6,8 @@ struct ReviewPostView: View {
     let isNeighbor: Bool
     let isAuthenticated: Bool
     let isOwnPost: Bool
+    /// True once the viewer has followed this creator in this session (the server's answer to the follow tap): the «+» becomes a tick (Android parity).
+    var isFollowing: Bool = false
     @ObservedObject var videoPlayer: FeedVideoPlayer
     let onLike: () -> Void
     let onDoubleTapLike: () -> Void
@@ -211,7 +213,7 @@ struct ReviewPostView: View {
         ZStack {
             thumbnailView(size: size)
 
-            if let sourceUrl = review.sourceUrl, let url = URL(string: sourceUrl) {
+            if let sourceUrl = review.sourceUrl, let url = safeWebURL(sourceUrl) {
                 VStack {
                     Spacer()
                     Link(destination: url) {
@@ -246,7 +248,7 @@ struct ReviewPostView: View {
 
     @ViewBuilder
     private func thumbnailView(size: CGSize) -> some View {
-        if let thumb = review.thumbnail, let url = URL(string: thumb) {
+        if let thumb = review.thumbnail, let url = safeImageURL(thumb) {
             AsyncImage(url: url) { phase in
                 switch phase {
                 case .success(let image):
@@ -296,11 +298,11 @@ struct ReviewPostView: View {
                                     Button {
                                         onFollow()
                                     } label: {
-                                        Image(systemName: "plus")
+                                        Image(systemName: isFollowing ? "checkmark" : "plus")
                                             .font(.system(size: 9, weight: .bold))
                                             .foregroundStyle(.white)
                                             .frame(width: 18, height: 18)
-                                            .background(TappyColor.primary, in: Circle())
+                                            .background(isFollowing ? TappyColor.success : TappyColor.primary, in: Circle())
                                             .overlay(Circle().stroke(.white, lineWidth: 1.5))
                                             .frame(width: 32, height: 32)   // a finger-sized target around the small badge
                                             .contentShape(Rectangle())
@@ -413,7 +415,7 @@ struct ReviewPostView: View {
 
     private var creatorAvatar: some View {
         Group {
-            if let url = review.profiles?.avatarUrl, let imageURL = URL(string: url) {
+            if let url = review.profiles?.avatarUrl, let imageURL = safeImageURL(url) {
                 AsyncImage(url: imageURL) { phase in
                     switch phase {
                     case .success(let image):

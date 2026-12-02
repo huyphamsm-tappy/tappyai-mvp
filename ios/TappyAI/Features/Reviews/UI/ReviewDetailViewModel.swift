@@ -122,9 +122,14 @@ final class ReviewDetailViewModel: AppObservableObject {
 
     // MARK: - Author and own-post actions (the same service calls the Explore feed makes, `ReviewsFeedViewModel`)
 
+    @AppPublished var followedAuthors: Set<String> = []
+
     func toggleFollow(userId: String) {
         Task {
-            do { _ = try await service.toggleFollow(userId: userId) } catch { log.error("follow failed: \(error)") }
+            do {
+                let answer = try await service.toggleFollow(userId: userId)
+                if answer.following { followedAuthors.insert(userId) } else { followedAuthors.remove(userId) }
+            } catch { log.error("follow failed: \(error)") }
         }
     }
 

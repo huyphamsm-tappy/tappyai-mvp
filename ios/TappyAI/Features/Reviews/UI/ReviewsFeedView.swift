@@ -314,6 +314,7 @@ struct ReviewsFeedView: View {
                 isNeighbor: abs(index - vm.activeIndex) <= 1,
                 isAuthenticated: vm.isAuthenticated,
                 isOwnPost: review.userId == vm.currentUserId,
+                isFollowing: review.userId.map { vm.followedAuthors.contains($0) } ?? false,
                 videoPlayer: playerFor(review),
                 onLike: { vm.toggleLike(reviewId: review.id) },
                 onDoubleTapLike: { vm.doubleTapLike(reviewId: review.id) },

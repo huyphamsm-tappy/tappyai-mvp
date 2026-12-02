@@ -167,6 +167,7 @@ struct ReviewDetailView: View {
                 isNeighbor: true,
                 isAuthenticated: vm.isAuthenticated,
                 isOwnPost: review.userId != nil && review.userId == vm.currentUserId,
+                isFollowing: review.userId.map { vm.followedAuthors.contains($0) } ?? false,
                 videoPlayer: videoPlayer,
                 onLike: { vm.toggleLike() },
                 onDoubleTapLike: { if !review.likedByMe { vm.toggleLike() } },

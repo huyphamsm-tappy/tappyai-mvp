@@ -408,7 +408,8 @@ enum ContentParser {
             let url = String(content[urlRange])
             // only https is drawn (an http picture is dropped, never left in the text), and never a picture a page of another
             // AI product serves (owner 01/11)
-            if !url.lowercased().hasPrefix("https://") || AiSourcePolicy.isAiProductSource(url) { return }
+            // 02/12: also a public host, no credentials, no query string (data can leave in it) — `safeModelImageURL`
+            if safeModelImageURL(url) == nil { return }
             images.append(ParsedImage(alt: String(content[altRange]), url: url))
         }
         return images

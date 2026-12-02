@@ -321,7 +321,7 @@ struct ServiceDetailView: View {
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(TappyColor.textPrimary)
                     ForEach(links) { link in
-                        if let linkURL = URL(string: link.url) {
+                        if let linkURL = safeWebURL(link.url) {
                         Link(destination: linkURL) {
                             HStack {
                                 Text(link.name)

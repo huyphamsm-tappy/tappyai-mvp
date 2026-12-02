@@ -314,10 +314,14 @@ final class ReviewsFeedViewModel: AppObservableObject {
 
     // MARK: - Follow
 
+    /// Creators the viewer followed in this session, from the server's answer to each tap.
+    @AppPublished var followedAuthors: Set<String> = []
+
     func toggleFollow(userId: String) {
         Task {
             do {
-                _ = try await service.toggleFollow(userId: userId)
+                let answer = try await service.toggleFollow(userId: userId)
+                if answer.following { followedAuthors.insert(userId) } else { followedAuthors.remove(userId) }
             } catch {
                 log.error("follow failed: \(error)")
             }
