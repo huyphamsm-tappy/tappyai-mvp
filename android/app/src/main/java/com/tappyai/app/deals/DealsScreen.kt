@@ -656,6 +656,12 @@ private fun SectionHeader(title: String, subtitle: String? = null) {
     }
 }
 
+/**
+ * «Hỏi Tappy về deal» on a deal card is hidden for now (owner, 02/12/2026: the answers are not good enough yet; turn it on when the data is
+ * larger). The same switch as the web's SHOW_DEAL_ASK_TAPPY and iOS's `showAskTappyOnDeal`. One place to flip.
+ */
+internal const val SHOW_ASK_TAPPY_ON_DEAL = false
+
 @Composable
 private fun DealCard(
     deal: Deal,
@@ -763,7 +769,7 @@ private fun DealCard(
         deal.voucherCode?.let { code -> VoucherChip(code = code) }
 
         Spacer(Modifier.height(2.dp))
-        if (onAskTappy != null) {
+        if (SHOW_ASK_TAPPY_ON_DEAL && onAskTappy != null) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
