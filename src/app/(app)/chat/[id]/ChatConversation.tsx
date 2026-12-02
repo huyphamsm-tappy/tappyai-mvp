@@ -15,7 +15,7 @@ interface Conversation {
   id: string
   title: string
   category: string
-  messages: Array<{ role: 'user' | 'assistant'; content: string; context?: SavedMessage['context']; attachments?: Array<NonNullable<SavedMessage['attachments']>[number] & { url?: string }> }>
+  messages: Array<{ role: 'user' | 'assistant'; content: string; context?: SavedMessage['context']; attachments?: Array<NonNullable<SavedMessage['attachments']>[number] & { url?: string }>; media?: unknown }>
 }
 
 export default function ChatConversation({ conversation }: { conversation: Conversation }) {

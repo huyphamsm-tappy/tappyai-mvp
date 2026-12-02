@@ -62,6 +62,10 @@
       "schedule": "30 19 * * *"
     },
     {
+      "path": "/api/cron/chat-media-orphans",
+      "schedule": "40 19 * * *"
+    },
+    {
       "path": "/api/cron/video-source-cleanup",
       "schedule": "45 19 * * *"
     },

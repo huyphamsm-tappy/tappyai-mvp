@@ -74,6 +74,36 @@ describe('reading: fresh links on every read', () => {
   })
 })
 
+describe('the pictures inside an answer (`media`, 1/12/2026)', () => {
+  const docMedia = { kind: 'tappy.doc_media.v1', v: 1, items: [{ title: 'Phở', src: 'https://upload.wikimedia.org/pho.jpg', source: 'wikipedia' }] }
+  const places = { kind: 'tappy.places.v1', v: 1, items: [{ name: 'Quán X' }] }
+  it.each([['POST', POST], ['PUT', PUT]] as const)('%s stores the answer\'s picture references and its place card, re-validated: an unsafe URL never reaches the row', async (_m, handler) => {
+    const bad = { kind: 'tappy.doc_media.v1', v: 1, items: [{ title: 'x', src: 'http://insecure.example/a.jpg' }] }
+    const res = await handler(json(_m, { id: 'c1', messages: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', media: [docMedia, places, bad] }] }))
+    expect(res.status).toBe(200)
+    const stored = h.written[0]!.messages as Array<{ media?: Array<{ kind: string }> }>
+    expect(stored[1]!.media!.map(a => a.kind)).toEqual(['tappy.doc_media.v1', 'tappy.places.v1'])
+    expect(JSON.stringify(stored)).not.toContain('insecure.example')
+    expect(JSON.stringify(stored)).toContain('Quán X')
+  })
+  it('PERSIST_PLACES_ANNOTATION=false: a saved place card is not stored and one already stored is not returned (the pictures are unaffected)', async () => {
+    vi.stubEnv('PERSIST_PLACES_ANNOTATION', 'false')
+    try {
+      await PUT(json('PUT', { id: 'c1', messages: [{ role: 'assistant', content: 'a', media: [docMedia, places] }] }))
+      expect((h.written[0]!.messages as Array<{ media?: Array<{ kind: string }> }>)[0]!.media!.map(a => a.kind)).toEqual(['tappy.doc_media.v1'])
+      h.rows = [{ id: 'c1', title: 't', messages: [{ role: 'assistant', content: 'a', media: [docMedia, { ...places, domain: 'food', ranked: true, items: [{ name: 'Quán X', actions: [] }] }] }] }]
+      const body = await (await GET(new Request('https://www.tappyai.com/api/conversations'))).json() as Array<{ messages: Array<{ media?: Array<{ kind: string }> }> }>
+      expect(body[0]!.messages[0]!.media!.map(a => a.kind)).toEqual(['tappy.doc_media.v1'])
+    } finally { vi.unstubAllEnvs() }
+  })
+  it('GET returns the saved media as it is, for iOS and Android, and an old row with no media is returned exactly as before', async () => {
+    h.rows = [{ id: 'c1', title: 't', messages: [{ role: 'user', content: 'q' }, { role: 'assistant', content: 'a', media: [docMedia] }] }, { id: 'c2', title: 'u', messages: [{ role: 'assistant', content: 'old' }] }]
+    const body = await (await GET(new Request('https://www.tappyai.com/api/conversations'))).json() as Array<{ messages: Array<Record<string, unknown>> }>
+    expect(body[0]!.messages[1]!.media).toEqual([docMedia])
+    expect(body[1]!.messages[0]).toEqual({ role: 'assistant', content: 'old' })
+  })
+})
+
 describe('DELETE removes the conversation\'s pictures FIRST', () => {
   it('removes the own objects its messages reference, then the row', async () => {
     h.rows = [{ id: 'c1', messages: [{ role: 'user', content: 'x', attachments: [ref('a.jpg'), ref('b.jpg', U2)] }] }]

@@ -221,7 +221,7 @@ interface ChatInterfaceProps {
   initialCategory?: string
   initialContext?: ChatContext
   conversationId?: string
-  savedMessages?: Array<{ role: 'user' | 'assistant'; content: string; attachments?: Array<SavedRef & { url?: string }> }>
+  savedMessages?: Array<{ role: 'user' | 'assistant'; content: string; attachments?: Array<SavedRef & { url?: string }>; media?: unknown }>
   onSave?: (messages: SavedMessage[], title: string) => void | Promise<void>
 }
 
@@ -1176,7 +1176,8 @@ export default function ChatInterface({
       pendingResultIdRef.current = rid
       emitQuery({ domain: category, result_id: rid })
     },
-    initialMessages: savedMessages ? restoredRef.current!.messages : undefined,
+    // a reopened conversation: the answers' pictures come back as the live annotations the renderers already read (lib/chat/answerMedia.ts)
+    initialMessages: savedMessages ? (restoredRef.current!.messages as unknown as NonNullable<Parameters<typeof useChat>[0]>['initialMessages']) : undefined,
     onFinish: async (finished) => {
       // UAT3: one reply, not two. A reply that streamed the same answer twice (lib/chat/replyRepeat)
       // is collapsed to its last version — on screen and in what is saved. The server guard
@@ -1203,7 +1204,7 @@ export default function ChatInterface({
         // as `initialContext` — see `lib/chat/savedContext.ts`. Threads without one save exactly
         // the `{ role, content }` list they always did.
         // the pictures the person sent are uploaded once and saved as references (a failed upload saves the text alone, as before)
-        const p = withSavedAttachments(all as Parameters<typeof withSavedAttachments>[0], restoredRef.current!.known, { upload: uploadChatPicture, toBlob: dataUrlToBlob })
+        const p = withSavedAttachments(all as Parameters<typeof withSavedAttachments>[0], restoredRef.current!.known, { upload: uploadChatPicture, toBlob: dataUrlToBlob }, restoredRef.current!.knownMedia)
           .catch(() => all.map(m => ({ role: m.role as string, content: typeof m.content === 'string' ? m.content : '' })))
           .then(saved => onSave(attachSavedContext(saved, initialContext), all[0]?.content?.slice(0, 50) || 'Chat'))
         savePromiseRef.current = p

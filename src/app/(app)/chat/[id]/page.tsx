@@ -4,6 +4,7 @@ import type { Metadata } from 'next'
 import { buildPrivateMetadata } from '@/lib/share/openGraph'
 import ChatConversation from './ChatConversation'
 import { attachSignedUrlsToRows } from '@/lib/chat/aiMedia'
+import { stripStoredPlaces } from '@/lib/chat/answerMedia'
 
 // A conversation is private. Its metadata is therefore built from the brand
 // alone — `buildPrivateMetadata` accepts no content argument, so there is no
@@ -26,6 +27,7 @@ export default async function ConversationPage({ params }: { params: { id: strin
   const { data: conversation } = await supabase.from('conversations').select('*').eq('id', params.id).eq('user_id', user.id).single()
   if (!conversation) notFound()
   // the pictures the person sent are kept as references; fresh short-lived links are made on every load (lib/chat/aiMedia.ts)
-  const [withLinks] = await attachSignedUrlsToRows([conversation])
+  // + the place cards stored with an answer are shown unless the one switch is off (PERSIST_PLACES_ANNOTATION, lib/chat/answerMedia.ts)
+  const [withLinks] = stripStoredPlaces(await attachSignedUrlsToRows([conversation]))
   return <ChatConversation conversation={withLinks} />
 }
