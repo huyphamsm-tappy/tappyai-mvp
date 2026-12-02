@@ -109,7 +109,7 @@ async function verifySubscription(c: Ctx): Promise<Response> {
 
   const { data: existing, error: existingError } = await admin.from('subscriptions').select('plan, status, current_period_end, source, stripe_sub_id').eq('user_id', user.id).maybeSingle()
   if (existingError) return unavailable(req)
-  if (keepsLongerOtherPlan(existing, check.expiresAt)) {
+  if (keepsLongerOtherPlan(existing, check.expiresAt, ref)) {
     console.info(`[iap/google] kept the account's longer ${existing?.source ?? 'external'} plan; nothing written`)
     return NextResponse.json({ isPro: true, plan: existing?.plan ?? plan, currentPeriodEnd: existing?.current_period_end ?? null, kept: 'existing_plan', acknowledged: false })
   }
@@ -158,7 +158,7 @@ async function verifyPack(c: Ctx): Promise<Response> {
 
   const { data: existing, error: existingError } = await admin.from('subscriptions').select('plan, status, current_period_end, source, stripe_sub_id').eq('user_id', user.id).maybeSingle()
   if (existingError) return unavailable(req)
-  if (keepsLongerOtherPlan(existing, check.expiresAt)) {
+  if (keepsLongerOtherPlan(existing, check.expiresAt, ref)) {
     console.info('[iap/google] pack: kept the account\'s longer plan; nothing written')
     return NextResponse.json({ isPro: true, plan: existing?.plan ?? plan, currentPeriodEnd: existing?.current_period_end ?? null, kept: 'existing_plan', acknowledged: false })
   }

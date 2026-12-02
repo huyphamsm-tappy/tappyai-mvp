@@ -106,12 +106,14 @@ export function checkOneTime(p: GoogleProductPurchase, o: { userId: string; prod
 export interface ExistingPlanRow { status?: string | null; current_period_end?: string | null; source?: string | null; stripe_sub_id?: string | null }
 
 /**
- * True when the account already holds an ACTIVE plan that did not come from Google Play and that lasts longer than the Google period being recorded: `subscriptions` has one row per account, so
- * recording the Google plan would replace it or mark it expired. A Google row (a renewal, a second device) is never kept: it is the normal update.
+ * True when the account already holds an ACTIVE plan that is NOT the purchase being recorded and that lasts longer than the Google period being recorded: `subscriptions` has one row per account, so
+ * recording the Google period would replace it or mark it expired. The row of the SAME purchase (`incomingRef` = the ref the row is stored under: a renewal, a second device) is the normal update and is
+ * never kept. A Google row of a DIFFERENT purchase is kept like any other source (2/12/2026: a 7-day pack bought while a 3-month Google plan was active replaced the plan, and the plan's later
+ * notifications found no row). Apple's twin keeps a longer plan whatever its source.
  */
-export function keepsLongerOtherPlan(existing: ExistingPlanRow | null | undefined, incomingEnd: Date | null, now: Date = new Date()): boolean {
+export function keepsLongerOtherPlan(existing: ExistingPlanRow | null | undefined, incomingEnd: Date | null, incomingRef: string, now: Date = new Date()): boolean {
   if (!existing || existing.status !== 'active' || !existing.current_period_end) return false
-  if (existing.source === 'google_play' || String(existing.stripe_sub_id ?? '').startsWith('google_')) return false
+  if (existing.stripe_sub_id === incomingRef) return false
   const end = new Date(existing.current_period_end)
   if (Number.isNaN(end.getTime()) || end <= now) return false
   return incomingEnd === null || end > incomingEnd
