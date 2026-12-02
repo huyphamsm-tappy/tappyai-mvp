@@ -192,14 +192,10 @@ fun ChatScreen(
     val isLoadingConversation by viewModel.isLoadingConversation.collectAsStateWithLifecycle()
     val speakingMessageId = viewModel.speakingMessageId
     val feedback by viewModel.feedback.collectAsStateWithLifecycle()
-    val dynamicPrompts by viewModel.dynamicPrompts.collectAsStateWithLifecycle()
     val reportedMessageIds by viewModel.reportedMessageIds.collectAsStateWithLifecycle()
     val isListening by viewModel.isListening.collectAsStateWithLifecycle()
     val voiceLevel by viewModel.voiceLevel.collectAsStateWithLifecycle()
 
-    // Keyed on the language the RESOURCES resolved to, so switching language reloads the welcome
-    // prompts in the new one instead of leaving the old language's prompts on screen. See
-    // [ChatViewModel.loadDynamicPrompts] — this used to run once in the ViewModel's init.
     // The composer chip and the decision card must ask for a price watch in the SAME words, or
     // the model sees two different requests for one feature. Read once, used by both.
     val pricePrefill = stringResource(R.string.chat_chip_price_watch_prefill)
@@ -209,7 +205,6 @@ fun ChatScreen(
         CommerceActionCallbacks(onRendered = viewModel::onCommerceActionRendered, onHandoff = viewModel::onCommerceHandoff, onCardTap = viewModel::onRecommendationClick, onSearchLinkTap = viewModel::onShoppingSearchClick)
     }
     val promptsInEnglish = booleanResource(R.bool.resources_are_english)
-    LaunchedEffect(promptsInEnglish) { viewModel.loadDynamicPrompts(promptsInEnglish) }
 
     // Read-aloud problems surface through the app's existing Toast pattern (AccountEditScreen,
     // GroupDetailScreen, SoundDetailScreen all use it) rather than a second error system.
@@ -720,9 +715,8 @@ fun ChatScreen(
             Text(why, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = TappySpacing.md))
         }
 
-        // The row of action chips (Gần bạn / Tối nay / Lên kế hoạch / Theo dõi giá) is not drawn any more: the web hides it
-        // (ChatInterface `ACTION_CHIPS_VISIBLE`, owner 19/11) and iOS dropped it (owner UAT 25/11: a bigger chat area, no
-        // suggested questions). [ChatActionChips] stays defined, as the callbacks do on iOS.
+        // No preset questions anywhere in the chat bar (owner 02/12; web removed them, iOS dropped them 25/11):
+        // the person types and sends. The row of action chips, the mood chips and the starter prompts are gone from the code.
 
         ChatComposer(
             input = viewModel.input,
@@ -795,140 +789,6 @@ private fun ChatEmptyState(greeting: String, modifier: Modifier = Modifier) {
             color = if (dark) Color(0xFFFFC83D) else Color(0xFFB45309),
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = TappySpacing.md).testTag("home-greeting-line"),
-        )
-    }
-}
-
-@Composable
-private fun WelcomeState(
-    category: ChatCategory,
-    onMoodSelected: (MoodChip) -> Unit,
-    onQuickPromptSelected: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    dynamicPrompts: List<String> = emptyList(),
-) {
-    // General category shows the backend's dynamic, time/memory-aware prompts when available;
-    // specific categories (and the general fallback) use the static starter prompts.
-    val prompts = if (category == ChatCategory.General && dynamicPrompts.isNotEmpty()) {
-        dynamicPrompts
-    } else {
-        quickPrompts(category)
-    }
-
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(TappySpacing.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TappySpacing.lg),
-    ) {
-        item {
-            Spacer(Modifier.height(48.dp))
-        }
-        // Hero mascot — the owner's Otter pose for this category (mirrors the web welcome hero's
-        // <TappyMascot pose={getTappyPose({category})} size={80} />). Art lives in res/drawable-nodpi.
-        item {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-            ) {
-                Image(
-                    painter = painterResource(category.mascot),
-                    contentDescription = category.label(),
-                    modifier = Modifier.size(96.dp),
-                )
-                Text(
-                    text = category.label(),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = stringResource(R.string.chat_welcome_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        // Mood chips
-        item {
-            MoodChipsRow(onMoodSelected = onMoodSelected)
-        }
-
-        // Quick prompts
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
-                prompts.forEach { prompt ->
-                    QuickPromptCard(
-                        text = prompt,
-                        onClick = { onQuickPromptSelected(prompt) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MoodChipsRow(onMoodSelected: (MoodChip) -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-    ) {
-        Text(
-            text = stringResource(R.string.chat_mood_prompt_header),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            moodChips().forEach { mood ->
-                Column(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { onMoodSelected(mood) }
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(text = mood.emoji, fontSize = 24.sp)
-                    Text(
-                        text = mood.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun QuickPromptCard(text: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = TappySpacing.md, vertical = TappySpacing.md),
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(
-            imageVector = Icons.Filled.AutoAwesome,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(16.dp),
-        )
-        Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
         )
     }
 }
@@ -1235,92 +1095,6 @@ private fun ChatComposer(
                         modifier = Modifier.size(20.dp),
                     )
                 }
-            }
-        }
-    }
-}
-
-/**
- * The web action-chip palettes, verbatim from `ChatInterface.tsx` @ Web final a43948d. Light: chip 1 primary-50/600/200
- * (tailwind.config.ts custom palette), chip 2 accent-50/600/200, chips 3–4 tailwind default blue/green 50/600/200.
- * Dark (`dark:bg-X-900/30 dark:text-X-400 dark:border-X-800`): the app is dark by default, and the light pastel chips on a dark
- * chat were the one place the Android composer area did not look like the Web one (05/10 screenshot audit) — so the dark
- * variants ARE ported now.
- */
-private data class ChipColors(val bg: Color, val fg: Color, val border: Color)
-
-private data class ChipPalette(val light: ChipColors, val dark: ChipColors) {
-    fun forTheme(isDark: Boolean) = if (isDark) dark else light
-}
-
-private val ChipNearbyColors = ChipPalette(
-    light = ChipColors(Color(0xFFE5F1FF), Color(0xFF0062CC), Color(0xFF99C8FF)),
-    dark = ChipColors(Color(0xFF001833).copy(alpha = 0.30f), Color(0xFF3391FF), Color(0xFF003166)),
-)
-private val ChipTonightColors = ChipPalette(
-    light = ChipColors(Color(0xFFFFF4E5), Color(0xFFCC7700), Color(0xFFFFD399)),
-    dark = ChipColors(Color(0xFF331E00).copy(alpha = 0.30f), Color(0xFFFFA733), Color(0xFF663C00)),
-)
-private val ChipTripColors = ChipPalette(
-    light = ChipColors(Color(0xFFEFF6FF), Color(0xFF2563EB), Color(0xFFBFDBFE)),
-    dark = ChipColors(Color(0xFF1E3A8A).copy(alpha = 0.30f), Color(0xFF60A5FA), Color(0xFF1E40AF)),
-)
-private val ChipPriceColors = ChipPalette(
-    light = ChipColors(Color(0xFFF0FDF4), Color(0xFF16A34A), Color(0xFFBBF7D0)),
-    dark = ChipColors(Color(0xFF14532D).copy(alpha = 0.30f), Color(0xFF4ADE80), Color(0xFF166534)),
-)
-
-/**
- * The 4 static quick-prompt chips above the composer — a 1:1 port of the web's "Action chips" row
- * (ChatInterface.tsx; the web hardcodes these 4 buttons, there is no shared dynamic source):
- *  1. 📍 Nearby   → SENDS the nearby prompt. Web first best-effort resolves GPS and stores it for
- *     the request's location context; the Android chat request carries no location field yet, so
- *     here the chip sends the same prompt without a GPS lookup (gap noted for the location epic).
- *  2. 🌙 Tonight  → SENDS the full "plan my evening" prompt.
- *  3. ✈️ Trip     → PREFILLS the input with "Lịch trình ".
- *  4. 🎯 Price    → PREFILLS the input with "Tappy theo dõi ".
- * Row scrolls horizontally (web overflow-x-auto), chips are pills with per-chip tinted palettes,
- * and everything disables at 40% opacity while a reply streams (web disabled:opacity-40).
- */
-@Composable
-private fun ChatActionChips(
-    isResponding: Boolean,
-    onSend: (String) -> Unit,
-    onPrefill: (String) -> Unit,
-) {
-    val chips = listOf(
-        Triple(R.string.chat_chip_nearby, ChipNearbyColors, stringResource(R.string.chat_chip_nearby_prompt) to true),
-        Triple(R.string.chat_chip_tonight, ChipTonightColors, stringResource(R.string.chat_chip_tonight_prompt) to true),
-        Triple(R.string.chat_chip_trip, ChipTripColors, stringResource(R.string.chat_chip_trip_prefill) to false),
-        Triple(R.string.chat_chip_price_watch, ChipPriceColors, stringResource(R.string.chat_chip_price_watch_prefill) to false),
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.md), // web gap-2 = 8px
-    ) {
-        val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-        chips.forEach { (labelRes, palette, action) ->
-            val colors = palette.forTheme(isDark)
-            val (text, sends) = action
-            Box(
-                modifier = Modifier
-                    .alpha(if (isResponding) 0.4f else 1f) // web disabled:opacity-40
-                    .clip(CircleShape) // web rounded-full
-                    .background(colors.bg)
-                    .border(1.dp, colors.border, CircleShape)
-                    .clickable(enabled = !isResponding) { if (sends) onSend(text) else onPrefill(text) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp), // web px-3 py-1.5
-            ) {
-                Text(
-                    text = stringResource(labelRes),
-                    fontSize = 12.sp, // web text-xs
-                    fontWeight = FontWeight.Medium,
-                    color = colors.fg,
-                    maxLines = 1,
-                )
             }
         }
     }

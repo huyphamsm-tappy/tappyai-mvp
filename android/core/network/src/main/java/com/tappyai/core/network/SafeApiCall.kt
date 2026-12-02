@@ -19,7 +19,8 @@ suspend fun <T> safeApiCall(apiCall: suspend () -> T): NetworkResult<T> {
     return try {
         NetworkResult.Success(apiCall())
     } catch (e: HttpException) {
-        NetworkResult.Error(NetworkError.Http(code = e.code(), message = e.message()))
+        val body = ServerErrorBody.of(e)
+        NetworkResult.Error(NetworkError.Http(code = e.code(), message = e.message(), serverCode = body.code, serverMessage = body.message))
     } catch (e: SocketTimeoutException) {
         NetworkResult.Error(NetworkError.Timeout)
     } catch (e: SerializationException) {

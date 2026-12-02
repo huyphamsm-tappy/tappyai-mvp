@@ -43,13 +43,20 @@ sealed interface ShareOutcome<out T> {
     /** 422: the sanitizer refused the turn (nothing public survived). */
     data object NotShareable : ShareOutcome<Nothing>
     data class Failed(val error: NetworkError) : ShareOutcome<Nothing>
+    /**
+     * 02/12 web moderation of the public page: 422 `content_blocked`, 503 `moderation_unavailable`, 429 `moderation_locked`.
+     * [message] is the sentence the server wrote for the person; the screen shows it as it is.
+     */
+    data class Refused(val code: String, val message: String) : ShareOutcome<Nothing>
 
     companion object {
+        private val MODERATION_CODES = setOf("content_blocked", "moderation_unavailable", "moderation_locked")
+
         /** HTTP status → outcome. Pure and JVM-tested; the repository is the only caller. */
         fun <T> fromNetwork(result: NetworkResult<T>): ShareOutcome<T> = when (result) {
             is NetworkResult.Success -> Success(result.data)
             is NetworkResult.Error -> when (val e = result.error) {
-                is NetworkError.Http -> when (e.code) {
+                is NetworkError.Http -> if (e.serverCode in MODERATION_CODES && e.serverMessage != null) Refused(e.serverCode!!, e.serverMessage!!) else when (e.code) {
                     401, 403 -> AccountRequired
                     429 -> RateLimited
                     422 -> NotShareable

@@ -31,7 +31,6 @@ import com.tappyai.app.chat.data.SharePreview
 import com.tappyai.app.chat.data.ShareOutcome
 import com.tappyai.app.chat.data.SharedResultRepository
 import com.tappyai.app.chat.data.MessageLanguage
-import com.tappyai.app.chat.data.SuggestedPromptsRepository
 import com.tappyai.app.chat.data.VoiceLanguageRepository
 import com.tappyai.app.history.AnswerMedia
 import com.tappyai.app.history.MediaUploadFailure
@@ -69,7 +68,6 @@ class ChatViewModel @Inject constructor(
     private val chatMediaRepository: com.tappyai.app.history.data.ChatMediaRepository,
     private val messageFeedbackRepository: MessageFeedbackRepository,
     private val sharedResultRepository: SharedResultRepository,
-    private val suggestedPromptsRepository: SuggestedPromptsRepository,
     private val mapsRepository: MapsRepository,
     private val voiceLanguageRepository: VoiceLanguageRepository,
     private val commerceHandoffReporter: CommerceHandoffReporter,
@@ -224,38 +222,6 @@ class ChatViewModel @Inject constructor(
      *  `reportState === 'reported'` disabling its own report button. */
     private val _reportedMessageIds = MutableStateFlow<Set<Long>>(emptySet())
     val reportedMessageIds: StateFlow<Set<Long>> = _reportedMessageIds.asStateFlow()
-
-    /** Dynamic starter prompts (GET /api/suggested-prompts) for the general-category welcome. Empty
-     *  until loaded / on failure, in which case the screen keeps the static [quickPrompts]. */
-    private val _dynamicPrompts = MutableStateFlow<List<String>>(emptyList())
-    val dynamicPrompts: StateFlow<List<String>> = _dynamicPrompts.asStateFlow()
-
-    /**
-     * Loads the general-category welcome's dynamic, time/memory-aware prompts (the web's
-     * /api/suggested-prompts); specific categories keep their static starter prompts. Best-effort —
-     * a failure leaves the static fallback in place.
-     *
-     * 🚨 [english] is a parameter, and this is called from the screen rather than from `init`. Both
-     * are deliberate. It used to read `languageManager.current` inside `init`, which fixes the
-     * language at the moment the ViewModel is built — and below API 33 a language switch
-     * re-resolves resources without recreating the ViewModel, so the welcome kept offering prompts
-     * in the language the user had just left. The Home hero had the identical defect and was the
-     * one the owner reported. The caller passes `booleanResource(R.bool.resources_are_english)` and
-     * re-invokes on change, so the prompts follow the language the screen is actually rendering.
-     */
-    fun loadDynamicPrompts(english: Boolean) {
-        if (category != ChatCategory.General) return
-        promptsJob?.cancel()
-        promptsJob = viewModelScope.launch {
-            when (val result = suggestedPromptsRepository.getPrompts(english)) {
-                is NetworkResult.Success -> _dynamicPrompts.value = result.data
-                is NetworkResult.Error ->
-                    logger.e("ChatViewModel", "Suggested prompts load failed: ${result.error}")
-            }
-        }
-    }
-
-    private var promptsJob: Job? = null
 
     private var nextId = 0L
     private var respondingJob: Job? = null
@@ -618,8 +584,6 @@ class ChatViewModel @Inject constructor(
         attachError = null
     }
 
-    fun onMoodSelected(mood: MoodChip) = sendUserMessage(mood.prompt)
-
     /**
      * The 18+ screen said "eligible" (it already stored the guest's declaration, or PATCHed the
      * account's date of birth): drop the refusal bubble and re-send the interrupted turn.
@@ -646,8 +610,6 @@ class ChatViewModel @Inject constructor(
             else msgs.toMutableList().also { it[i] = msgs[i].copy(text = stringProvider.get(R.string.ai_consent_refusal)) }
         }
     }
-
-    fun onQuickPromptSelected(prompt: String) = sendUserMessage(prompt)
 
     fun onFollowupSelected(followup: String) = sendUserMessage(followup)
 
@@ -1108,7 +1070,7 @@ class ChatViewModel @Inject constructor(
         shareJob = viewModelScope.launch {
             _sharePublic.value = when (val outcome = sharedResultRepository.preview(id, index, shareLocale)) {
                 is ShareOutcome.Success -> SharePublicState.Preview(id, index, outcome.data, outcome.data.title)
-                else -> SharePublicState.Failed(outcome.toFailure())
+                else -> SharePublicState.Failed(outcome.toFailure(), (outcome as? ShareOutcome.Refused)?.message)
             }
         }
         return true
@@ -1126,7 +1088,7 @@ class ChatViewModel @Inject constructor(
         shareJob = viewModelScope.launch {
             _sharePublic.value = when (val outcome = sharedResultRepository.publish(current.conversationId, current.messageIndex, current.title, shareLocale)) {
                 is ShareOutcome.Success -> SharePublicState.Published(outcome.data)
-                else -> SharePublicState.Failed(outcome.toFailure())
+                else -> SharePublicState.Failed(outcome.toFailure(), (outcome as? ShareOutcome.Refused)?.message)
             }
         }
     }
@@ -1144,6 +1106,7 @@ class ChatViewModel @Inject constructor(
         is ShareOutcome.AccountRequired -> SharePublicFailure.AccountRequired
         is ShareOutcome.RateLimited -> SharePublicFailure.RateLimited
         is ShareOutcome.NotShareable -> SharePublicFailure.NotShareable
+        is ShareOutcome.Refused -> SharePublicFailure.Refused
         else -> SharePublicFailure.Network
     }
 
@@ -1284,7 +1247,8 @@ sealed interface SharePublicState {
     data class Preview(val conversationId: String, val messageIndex: Int, val preview: SharePreview, val title: String) : SharePublicState
     data object Publishing : SharePublicState
     data class Published(val share: PublishedShare) : SharePublicState
-    data class Failed(val reason: SharePublicFailure) : SharePublicState
+    /** [message] is the server's own sentence for a [SharePublicFailure.Refused] (moderation of the public page). */
+    data class Failed(val reason: SharePublicFailure, val message: String? = null) : SharePublicState
 }
 
-enum class SharePublicFailure { AccountRequired, RateLimited, NotShareable, Network }
+enum class SharePublicFailure { AccountRequired, RateLimited, NotShareable, Refused, Network }

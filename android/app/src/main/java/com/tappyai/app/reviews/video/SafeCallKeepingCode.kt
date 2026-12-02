@@ -21,7 +21,8 @@ suspend fun <T> safeApiCallKeepingErrorCode(keep: Boolean, call: suspend () -> T
         try {
             call()
         } catch (e: HttpException) {
-            coded = NetworkError.Http(code = e.code(), message = serverErrorCode(e) ?: e.message())
+            val body = com.tappyai.core.network.ServerErrorBody.of(e)
+            coded = NetworkError.Http(code = e.code(), message = body.code ?: e.message(), serverCode = body.code, serverMessage = body.message)
             throw e
         }
     }

@@ -85,16 +85,18 @@ fun SharePublicDialog(
                     Text(state.share.url, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(bottom = 4.dp))
                 }
                 is SharePublicState.Failed -> Text(
-                    stringResource(
-                        when (state.reason) {
-                            SharePublicFailure.AccountRequired -> R.string.chat_error_login_required
-                            SharePublicFailure.RateLimited -> R.string.chat_share_public_rate_limited
-                            SharePublicFailure.NotShareable -> R.string.chat_share_public_not_shareable
-                            SharePublicFailure.Network ->
-                                if (com.tappyai.core.network.NetworkAvailability.isOnline()) R.string.network_error_server_unreachable
-                                else R.string.chat_error_connection
-                        },
-                    ),
+                    // A moderation refusal shows the server's own sentence as it is; everything else keeps the app's wording.
+                    state.message?.takeIf { state.reason == SharePublicFailure.Refused }
+                        ?: stringResource(
+                            when (state.reason) {
+                                SharePublicFailure.AccountRequired -> R.string.chat_error_login_required
+                                SharePublicFailure.RateLimited -> R.string.chat_share_public_rate_limited
+                                SharePublicFailure.NotShareable, SharePublicFailure.Refused -> R.string.chat_share_public_not_shareable
+                                SharePublicFailure.Network ->
+                                    if (com.tappyai.core.network.NetworkAvailability.isOnline()) R.string.network_error_server_unreachable
+                                    else R.string.chat_error_connection
+                            },
+                        ),
                 )
                 is SharePublicState.Idle -> Unit
             }

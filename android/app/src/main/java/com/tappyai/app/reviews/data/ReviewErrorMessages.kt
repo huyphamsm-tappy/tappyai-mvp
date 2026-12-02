@@ -31,7 +31,9 @@ class ReviewErrorMessages @Inject constructor(
     /** Create-review has extra meaningful status codes the generic mapper doesn't cover. */
     fun toPostFailureMessage(error: NetworkError): String = when (error) {
         is NetworkError.Http -> when (error.code) {
-            400 -> stringProvider.get(R.string.reviews_post_error_missing_fields)
+            // 02/12 web: a photo/video/thumbnail that is not from our own store is refused with {error:'invalid_media', message}; show that sentence.
+            400 -> error.serverMessage?.takeIf { error.serverCode == "invalid_media" }
+                ?: stringProvider.get(R.string.reviews_post_error_missing_fields)
             401 -> stringProvider.get(R.string.reviews_post_error_login_required)
             409 -> stringProvider.get(R.string.reviews_post_error_duplicate)
             413 -> stringProvider.get(R.string.reviews_post_error_too_long)

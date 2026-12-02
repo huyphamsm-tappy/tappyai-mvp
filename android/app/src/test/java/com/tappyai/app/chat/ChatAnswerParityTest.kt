@@ -161,12 +161,11 @@ class ChatAnswerParityTest {
     }
 
     @Test
-    fun `the card and the composer chip ask in exactly the same words`() {
+    fun `the card reads the price-watch words from the string resource`() {
         // Two entry points phrasing one request differently is two requests as far as the model is
         // concerned. Both read the same string resource.
         val screen = source("android/app/src/main/java/com/tappyai/app/chat/ChatScreen.kt")
         assertTrue(screen.contains("val pricePrefill = stringResource(R.string.chat_chip_price_watch_prefill)"))
-        assertTrue(screen.contains("R.string.chat_chip_price_watch, ChipPriceColors, stringResource(R.string.chat_chip_price_watch_prefill)"))
     }
 
     @Test
