@@ -5,6 +5,7 @@
 // Row mappers turn an internal result row into DTO fields. Everything else on the row (internal score, ranking, TVI ids, coordinates, phone numbers) is not copied, and connectorContract.shapeResult
 // then enforces the per-tool allowlist, Top-K and byte ceiling a second time. Text from a row is DATA: it is stripped of control/bidi characters and length-bounded, never interpreted.
 import type { ToolName } from './connectorContract'
+import { isInstructionLike } from '@/lib/ai/agent/guards'
 
 export type SearchToolName = Extract<ToolName, 'search_places' | 'search_restaurants' | 'search_shopping' | 'search_hotels' | 'search_attractions' | 'search_deals' | 'search_clips' | 'search_coach'>
 export type ServiceId = 'places.search' | 'shopping.search' | 'hotels.prices' | 'scam.check' | 'deals.search' | 'clips.search' | 'coach.link'
@@ -54,12 +55,20 @@ export const TOOL_SERVICE: Readonly<Record<SearchToolName, ToolServiceEntry>> = 
 const invisible = (c: number): boolean =>
   c < 32 || (c >= 0x7f && c <= 0x9f) || (c >= 0x200b && c <= 0x200f) || (c >= 0x202a && c <= 0x202e) || (c >= 0x2060 && c <= 0x206f) || c === 0xfeff
 
-/** Printable text, whitespace collapsed, at most `max` characters; undefined when nothing is left. Pure. */
+/** A link inside free text (markdown or bare): free text never carries one to the Host's model (structured link fields go through safeUrl / httpsUrl). */
+const URL_IN_TEXT = /!?\[[^\]]*\]\([^)]*\)|https?:\/\/\S+|\bwww\.\S+/gi
+
+/**
+ * Printable text, whitespace collapsed, at most `max` characters; undefined when nothing is left. Text a stranger wrote (a clip caption, a deal description, a place or product name) reaches the
+ * Host's own model, so it is also stripped of links and of any sentence that talks to the reader as an instruction (the in-app tool results use the same test: agent/guards.isInstructionLike). Pure.
+ */
 export function cleanText(v: unknown, max: number): string | undefined {
   if (typeof v !== 'string') return undefined
   let out = ''
   for (const ch of v) if (!invisible(ch.codePointAt(0) as number)) out += ch
-  out = out.replace(/\s+/g, ' ').trim().slice(0, max)
+  out = out.replace(URL_IN_TEXT, ' ').replace(/\s+/g, ' ').trim()
+  if (isInstructionLike(out)) out = out.split(/(?<=[.!?…])\s+/).filter(sentence => !isInstructionLike(sentence)).join(' ')
+  out = out.slice(0, max)
   return out === '' ? undefined : out
 }
 

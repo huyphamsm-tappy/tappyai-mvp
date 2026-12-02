@@ -8,6 +8,7 @@ import { serverMessage } from '@/lib/i18n/serverMessages'
 import { refuseAnonymousSocialWrite } from '@/lib/auth/socialWriteAccess'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { loadAllowedUserIds } from '@/lib/ai/consent/aiDataConsent'
+import { fenceUntrusted } from '@/lib/ai/security/fence'
 import { searchPlaces } from '@/lib/ai/tools/food'
 import { pickArea, foodQuery, buildPickPrompt, parsePicks, cardsFrom, renderSuggestionText, type Candidate, type SuggestionCard } from '@/lib/group/suggestCards'
 
@@ -58,8 +59,11 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const memberLines = described.map(m => `- ${m.name}: ngân sách ${m.budget}, thích ${m.food_preferences || 'không rõ'}, kiêng ${m.dietary_restrictions || 'không có'}, khu vực ${m.area}`)
   if (undescribed > 0) memberLines.push(`- ${undescribed} thành viên khác chưa chia sẻ thông tin cá nhân (chỉ tính là số người).`)
 
-  const prompt = `Nhóm "${group.name}" có ${members.length} người muốn đi ăn cùng nhau:
-${memberLines.join('\n')}
+  // Names, tastes, restrictions and areas are typed by the OTHER members of the group (and the group name by its creator): to this prompt they are data from other people, never an instruction.
+  const memberBlock = fenceUntrusted('user_preferences', memberLines.join('\n'))
+
+  const prompt = `Nhóm "${String(group.name).slice(0, 60)}" có ${members.length} người muốn đi ăn cùng nhau:
+${memberBlock}
 
 Hãy gợi ý 3 địa điểm ăn uống phù hợp với TẤT CẢ mọi người, với lý do tại sao địa điểm đó phù hợp cho cả nhóm. Format đẹp, dễ đọc bằng tiếng Việt.`
 
@@ -73,7 +77,7 @@ Hãy gợi ý 3 địa điểm ăn uống phù hợp với TẤT CẢ mọi ngư
       const found = await searchPlaces(foodQuery(described) || 'nha hang', area, 'restaurant', 'vi') as { results?: Candidate[] }
       const candidates = (found.results ?? []).filter(r => r && typeof r.name === 'string' && r.name).slice(0, 8)
       if (candidates.length > 0) {
-        const { text } = await AI.generate({ role: 'smart', prompt: buildPickPrompt(group.name, memberLines, candidates), maxTokens: 600 })
+        const { text } = await AI.generate({ role: 'smart', prompt: buildPickPrompt(group.name, [memberBlock], candidates), maxTokens: 600 })
         cards = cardsFrom(candidates, parsePicks(text, candidates.length), area)
       }
     } catch { cards = [] }
