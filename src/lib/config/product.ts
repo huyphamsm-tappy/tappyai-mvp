@@ -446,6 +446,12 @@ export function persistPlacesAnnotation(env: Record<string, string | undefined> 
 }
 
 /**
+ * The "Hỏi Tappy về chỗ này" button on each card of the Deals page. OFF (owner 2/12/2026: tested it, the answers are not worth the cost yet; turn it back on once there is
+ * enough deal data). The one switch: set to true here. Nothing else on the page changes.
+ */
+export const SHOW_DEAL_ASK_TAPPY = false
+
+/**
  * Let the SERVER author `[CTA_BUTTONS]` from the deterministic action list,
  * instead of the model writing URLs from prompt templates.
  *
