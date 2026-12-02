@@ -78,6 +78,50 @@ final class ChatHistoryPicturesTests: XCTestCase {
         XCTAssertNil(other.chatMessage(id: "3").reportDocument, "only kind report is a report")
     }
 
+    // MARK: - Pictures and place cards of a reply (web 6c060e3)
+
+    func testAReplysMediaIsReadBackAndDrawnThroughTheLiveReaders() throws {
+        let json = ##"{"role":"assistant","content":"Gợi ý","media":[{"kind":"tappy.doc_media.v1","v":1,"items":[{"title":"Hội An","src":"https://img.example/a.jpg","source":"wikipedia"}]},{"kind":"tappy.subject_images.v1","v":1,"images":[{"name":"Hội An","src":"https://img.example/b.jpg"}]},{"kind":"something.new","v":9}]}"##
+        let message = try decode(json).chatMessage(id: "1")
+        XCTAssertEqual(message.docMedia.count, 1)
+        XCTAssertEqual(message.docMedia.first?.src, "https://img.example/a.jpg")
+        XCTAssertNotNil(message.subjectImages)
+        XCTAssertEqual(message.storedMedia.count, 3, "every element is kept to be sent back, known or not")
+    }
+
+    func testTheMediaIsSentBackOnEverySaveUnchanged() throws {
+        let json = ##"{"role":"assistant","content":"x","media":[{"kind":"tappy.places.v1","v":1,"domain":"food","items":[],"shown":3,"rank":1}]}"##
+        let message = try decode(json).chatMessage(id: "1")
+        let payload = MessagePayload.saved(from: [message])[0]
+        let sent = String(decoding: try ChatService.plainEncoder.encode(payload), as: UTF8.self)
+        XCTAssertTrue(sent.contains("\"media\""), sent)
+        XCTAssertTrue(sent.contains("tappy.places.v1"), sent)
+        XCTAssertTrue(sent.contains("\"shown\":3"), "a whole number stays a whole number: \(sent)")
+        XCTAssertFalse(sent.contains("3.0"), sent)
+        // A reply with no media, and a question, carry no `media` key.
+        let plain = MessagePayload.saved(from: [ChatMessage(role: .assistant, content: "hi"), ChatMessage(role: .user, content: "q")])
+        for p in plain { XCTAssertFalse(String(decoding: try ChatService.plainEncoder.encode(p), as: UTF8.self).contains("media")) }
+    }
+
+    func testTheLatestElementOfAKindWinsAndAnEmptyPlaceDecisionRemovesIt() {
+        var message = ChatMessage(role: .assistant, content: "x")
+        let first = JSONValue.object(["kind": .string("tappy.places.v1"), "v": .number(1), "shown": .number(1)])
+        let second = JSONValue.object(["kind": .string("tappy.places.v1"), "v": .number(1), "shown": .number(2)])
+        message.recordMedia(kind: "tappy.places.v1", value: first)
+        message.recordMedia(kind: "tappy.places.v1", value: second)
+        XCTAssertEqual(message.storedMedia, [second])
+        message.recordMedia(kind: "tappy.places.v1", value: .object(["kind": .string("tappy.places.v1"), "cleared": .bool(true)]))
+        XCTAssertTrue(message.storedMedia.isEmpty)
+    }
+
+    func testAStreamedMediaAnnotationAlsoGivesItsRecord() {
+        let line = ##"8:[{"kind":"tappy.doc_media.v1","v":1,"items":[{"title":"A","src":"https://img.example/a.jpg","source":"web"}]}]"##
+        let frames = DataStreamLineParser.frames(line: line)
+        XCTAssertEqual(frames.count, 2)
+        if case .docMedia = frames[0] {} else { XCTFail("the reader's frame comes first") }
+        if case .mediaRecord(let kind, _) = frames[1] { XCTAssertEqual(kind, "tappy.doc_media.v1") } else { XCTFail("then the record") }
+    }
+
     func testAPictureWithoutBytesIsNotSentToTheModelAgain() {
         let gone = ChatAttachment(kind: .image, name: "p.jpg", mime: "image/jpeg", data: Data(), remotePath: "u1/p.jpg", remoteURL: nil)
         let history = MessagePayload.history(from: [ChatMessage(role: .user, content: "q", attachments: [gone])])

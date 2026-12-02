@@ -50,6 +50,9 @@ enum StreamFrame: Equatable, Sendable {
     /// A message ANNOTATION (`8:`) of kind `tappy.subject_images.v1`: pictures the server found for the subject cards and the gallery, by name
     /// (`SubjectImages.frame`). The latest one is the answer's. Live only; never text, never saved.
     case subjectImages(SubjectImagesFrame)
+    /// The same annotation element, byte for byte as received, for the three kinds the server SAVES with the reply (`tappy.doc_media.v1`,
+    /// `tappy.subject_images.v1`, `tappy.places.v1`): kept on the message and sent back unchanged when the conversation is saved.
+    case mediaRecord(kind: String, data: Data)
     case done
     case unknown(prefix: String, payload: Data)
 }
@@ -140,9 +143,29 @@ enum DataStreamLineParser {
     /// the research frames (`tappy.research.v1`, `tappy.research_charts.v1`), as the web writes them.
     private static func annotationFrames(_ payload: Data) -> [StreamFrame] {
         guard let elements = (try? JSONSerialization.jsonObject(with: payload)) as? [Any] else { return [] }
-        return elements.compactMap { element -> StreamFrame? in
-            guard let item = element as? [String: Any],
-                  let kind = (item["kind"] as? String) ?? (item["type"] as? String) else { return nil }
+        return elements.flatMap { element -> [StreamFrame] in
+            guard let item = element as? [String: Any] else { return [] }
+            var frames: [StreamFrame] = []
+            if let frame = frame(forAnnotation: item) { frames.append(frame) }
+            // The pictures and place cards of a reply are SAVED with the conversation (web 6c060e3): the element itself, as received, is carried too.
+            if let record = mediaRecord(item) { frames.append(record) }
+            return frames
+        }
+    }
+
+    /// The annotation kinds the server stores with a reply and sends back when the conversation is reopened (`media` of a message).
+    static let storedMediaKinds: Set<String> = [docMediaAnnotationKind, subjectImagesAnnotationKind, placesAnnotationKind]
+
+    private static func mediaRecord(_ item: [String: Any]) -> StreamFrame? {
+        guard let kind = item["kind"] as? String, storedMediaKinds.contains(kind),
+              let data = try? JSONSerialization.data(withJSONObject: item) else { return nil }
+        return .mediaRecord(kind: kind, data: data)
+    }
+
+    /// One annotation element as a frame; nil for one this version does not know. Shared by the live stream and a reopened conversation.
+    static func frame(forAnnotation item: [String: Any]) -> StreamFrame? {
+        guard let kind = (item["kind"] as? String) ?? (item["type"] as? String) else { return nil }
+        do {
             switch kind {
             case researchAnnotationType:
                 guard let status = OneBrainFrames.research(item) else { return nil }

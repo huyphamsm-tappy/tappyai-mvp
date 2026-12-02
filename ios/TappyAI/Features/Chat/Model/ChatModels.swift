@@ -39,6 +39,16 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     /// A reply the server says is a REPORT (a reopened conversation: `document: {kind: "report", title, sourceCount}`), drawn as the report's
     /// summary card with the full page, like the one the same report had while it was written. Nil on every other reply.
     var reportDocument: ReportDocumentInfo? = nil
+    /// The pictures and place cards of this reply as the server sent them (`tappy.doc_media.v1`, `tappy.subject_images.v1`, `tappy.places.v1`), kept
+    /// so they are saved with the conversation and come back when it is reopened (web 6c060e3). The latest element of each kind; assistant replies only.
+    var storedMedia: [JSONValue] = []
+
+    /// Remembers one media element: it replaces the earlier one of its kind; an EMPTY place decision (`cleared: true`) only removes it.
+    mutating func recordMedia(kind: String, value: JSONValue) {
+        storedMedia.removeAll { $0.kind == kind }
+        if case .object(let o) = value, case .bool(true)? = o["cleared"] { return }
+        storedMedia.append(value)
+    }
 
     init(id: String = UUID().uuidString, role: MessageRole, content: String,
          status: MessageStatus = .complete, toolInvocations: [ToolInvocation] = [],
@@ -526,11 +536,13 @@ struct Conversation: Decodable, Sendable, Identifiable {
         var attachments: [StoredAttachment] = []
         /// Set by the server on a reply that is a report (kind "report"); nil on every other message.
         var document: ReportDocumentInfo? = nil
+        /// The stored pictures and place cards of a reply (`media`), as received.
+        var media: [JSONValue] = []
     }
 }
 
 extension Conversation.ConversationMessage {
-    enum CodingKeys: String, CodingKey { case role, content, attachments, document }
+    enum CodingKeys: String, CodingKey { case role, content, attachments, document, media }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -538,6 +550,7 @@ extension Conversation.ConversationMessage {
         content = try c.decode(String.self, forKey: .content)
         attachments = c.lossyArray(StoredAttachment.self, forKey: .attachments)
         document = c.lenient(ReportDocumentInfo.self, forKey: .document)
+        media = c.lossyArray(JSONValue.self, forKey: .media)
     }
 
     /// The message as the chat draws it: text, and its pictures (bytes absent, drawn from the signed link; a picture without a link is gone).
@@ -549,6 +562,19 @@ extension Conversation.ConversationMessage {
         let shown = !pictures.isEmpty && MessagePayload.isAttachmentNote(content) ? "" : content
         var message = ChatMessage(id: id, role: MessageRole(rawValue: role) ?? .user, content: shown, attachments: pictures)
         if let document, document.isReport, message.role == .assistant { message.reportDocument = document }
+        if message.role == .assistant {
+            // The reply's saved pictures and place cards go through the readers the live stream uses, so a reopened answer draws the same cards.
+            for element in media {
+                guard let object = element.objectValue, let kind = element.kind else { continue }
+                message.recordMedia(kind: kind, value: element)
+                switch DataStreamLineParser.frame(forAnnotation: object) {
+                case .docMedia(let items)?: message.docMedia = items
+                case .subjectImages(let frame)?: message.subjectImages = frame
+                case .places(let view)?: message.livePlaces = view
+                default: break
+                }
+            }
+        }
         return message
     }
 }
@@ -626,14 +652,18 @@ struct MessagePayload: Encodable, Sendable {
     /// The pictures of this question the server holds (`attachments: [{path, contentType, name}]` in `PUT /api/conversations`): REFERENCES from
     /// `POST /api/chat-media`, never bytes or links. Omitted when there are none.
     var refs: [StoredAttachmentRef] = []
+    /// The reply's pictures and place cards, as the server sent them: sent back on EVERY save (a save replaces the whole row, so a message
+    /// without its `media` loses it). Omitted when there are none.
+    var media: [JSONValue] = []
 
-    private enum CodingKeys: String, CodingKey { case role, content, attachments }
+    private enum CodingKeys: String, CodingKey { case role, content, attachments, media }
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(role, forKey: .role)
         try c.encode(content, forKey: .content)
         if !refs.isEmpty { try c.encode(Array(refs.prefix(4)), forKey: .attachments) }
+        if !media.isEmpty { try c.encode(media, forKey: .media) }
     }
 }
 

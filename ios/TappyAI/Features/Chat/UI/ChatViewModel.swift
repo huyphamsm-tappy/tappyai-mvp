@@ -924,6 +924,12 @@ final class ChatViewModel: AppObservableObject {
                     case .subjectImages(let frame):
                         edit { $0.subjectImages = frame }
 
+                    // The pictures and place cards of this reply as the server sent them: kept on the reply and saved with the conversation.
+                    case .mediaRecord(let kind, let data):
+                        if let value = try? JSONDecoder().decode(JSONValue.self, from: data) {
+                            edit { $0.recordMedia(kind: kind, value: value) }
+                        }
+
                     case .messageStart, .unknown:
                         break
                     }

@@ -11544,13 +11544,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "No account — you can still chat with Tappy and look around."
+            "value": "No account — you can only try chatting with Tappy; everything else needs an account."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chưa có tài khoản — vẫn trò chuyện với Tappy và xem nội dung."
+            "value": "Chưa có tài khoản — chỉ trò chuyện thử với Tappy; các phần khác cần đăng nhập."
           }
         }
       }

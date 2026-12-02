@@ -165,11 +165,13 @@ extension MessagePayload {
                 guard attachment.kind == .image, let path = attachment.remotePath else { return nil }
                 return StoredAttachmentRef(path: path, contentType: attachment.mime, name: attachment.name)
             }
+            // A reply's pictures and place cards are sent back as received (web 6c060e3): the save replaces the whole row.
+            let media = message.role == .assistant ? message.storedMedia : []
             guard !message.attachments.isEmpty,
                   message.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-                return MessagePayload(role: message.role.rawValue, content: message.content, refs: refs)
+                return MessagePayload(role: message.role.rawValue, content: message.content, refs: refs, media: media)
             }
-            return MessagePayload(role: message.role.rawValue, content: attachmentNote(message.attachments), refs: refs)
+            return MessagePayload(role: message.role.rawValue, content: attachmentNote(message.attachments), refs: refs, media: media)
         }
     }
 
