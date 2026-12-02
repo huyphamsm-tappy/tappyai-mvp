@@ -259,7 +259,7 @@ struct ArticlePictureView: View {
     private let pictureHeight: CGFloat = 200
 
     var body: some View {
-        AsyncImage(url: URL(string: item.src)) { phase in
+        AsyncImage(url: safeImageURL(item.src)) { phase in
             switch phase {
             case .success(let image):
                 Button { onZoom(item.src) } label: {

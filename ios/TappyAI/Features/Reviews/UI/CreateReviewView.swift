@@ -322,7 +322,7 @@ struct CreateReviewView: View {
             LazyVGrid(columns: columns, spacing: Spacing.xs) {
                 ForEach(Array(vm.photoURLs.enumerated()), id: \.offset) { index, url in
                     ZStack(alignment: .topTrailing) {
-                        AsyncImage(url: URL(string: url)) { phase in
+                        AsyncImage(url: safeImageURL(url)) { phase in
                             switch phase {
                             case .success(let image):
                                 image.resizable().aspectRatio(contentMode: .fill)
@@ -605,7 +605,7 @@ struct CreateReviewView: View {
                 }
             }
 
-            if let thumb = vm.urlMeta?.thumbnailUrl, let url = URL(string: thumb) {
+            if let thumb = vm.urlMeta?.thumbnailUrl, let url = safeImageURL(thumb) {
                 ZStack {
                     AsyncImage(url: url) { phase in
                         switch phase {
