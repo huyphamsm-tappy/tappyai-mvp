@@ -321,7 +321,10 @@ class Handler(BaseHTTPRequestHandler):
         # ── Signed-in hub (UI test launches with -uitest-signed-in; sub = uitest-user) ──
         if path == "/api/profile":
             return self._send(200, {"full_name": "Minh Anh", "avatar_url": "", "email": "minh.anh@example.com",
-                                    "bio": "Mê phở và cà phê sáng.", "cover_url": "http://127.0.0.1:3000/img/b.png"})
+                                    "bio": "Mê phở và cà phê sáng.", "cover_url": "http://127.0.0.1:3000/img/b.png",
+                                    # The app-wide 18+ gate (eff39a9) reads this: without it every signed-in screen sat under the age
+                                    # screen and 16 UI tests could not reach their element (CI run 361, 2/12).
+                                    "ageStatus": "eligible", "canCorrectAge": True})
         if path == "/api/users/uitest-user":
             return self._send(200, {"id": "uitest-user", "full_name": "Minh Anh", "follower_count": 128,
                                     "following_count": 36, "review_count": 3, "is_self": True})
