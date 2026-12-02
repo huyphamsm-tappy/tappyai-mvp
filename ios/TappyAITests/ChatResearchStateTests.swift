@@ -177,7 +177,10 @@ final class ChatResearchStateTests: XCTestCase {
 
     // MARK: - Not saved
 
-    func testTheCardTheChartsAndThePicturesAreNotSentToTheServerWithTheConversation() async {
+    // Changed 2/12/2026 with the web contract (6c060e3): the pictures under the headings (`tappy.doc_media.v1`) are now SAVED with the reply and
+    // come back when the conversation is reopened, so «the pictures are not saved» no longer holds. The research card (plan, steps, sources) and
+    // the charts are still NOT saved: every assertion about them below is unchanged.
+    func testTheCardAndTheChartsAreNotSentToTheServerWithTheConversationButThePicturesAre() async {
         let api = ChatTestAPI { _ in ChatTestJSON.savedConversation(id: "c1") }
         let lines = [researchFrame(phase: "done", links: ",\"links\":[{\"id\":1,\"title\":\"VnExpress\",\"url\":\"https://vnexpress.net/a\"}]"),
                      "0:\"Báo cáo\"", chartsFrame, mediaFrame, doneFrame]
@@ -189,8 +192,11 @@ final class ChatResearchStateTests: XCTestCase {
         XCTAssertEqual(saved.count, 1)
         let body = (saved.first.flatMap { try? JSONSerialization.data(withJSONObject: $0) }).map { String(decoding: $0, as: UTF8.self) } ?? ""
         XCTAssertTrue(body.contains("Báo cáo"), "the text is saved")
-        for leak in ["vnexpress", "example.com", "phase", "points", "tappy."] {
+        for leak in ["vnexpress", "phase", "points", "tappy.research"] {
             XCTAssertFalse(body.contains(leak), "\(leak) must not be saved")
         }
+        // The section pictures go with the reply, as the server sent them (the server checks and limits them again).
+        XCTAssertTrue(body.contains("tappy.doc_media.v1"), "the pictures of the reply are saved")
+        XCTAssertTrue(body.contains("example.com"), "with their addresses")
     }
 }
