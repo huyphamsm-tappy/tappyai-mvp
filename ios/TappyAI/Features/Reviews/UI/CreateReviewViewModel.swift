@@ -403,7 +403,9 @@ final class CreateReviewViewModel: AppObservableObject {
                 failExplore("video.status.failed")
             case .published:
                 failExplore("video.error.inUse")
-            case .processing, .awaitingReview:
+            case .awaitingReview:
+                failExplore("video.status.awaitingReview")
+            case .processing:
                 failExplore("video.error.stillProcessing")
             }
             return true

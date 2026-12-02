@@ -106,7 +106,7 @@ struct ExploreVideoUploader {
         onPhase(phase)
         var attempt = 0
         var consecutiveFailures = 0
-        while !phase.isTerminal && attempt < ExploreVideoUploadRules.maxPollAttempts {
+        while !phase.stopsPolling && attempt < ExploreVideoUploadRules.maxPollAttempts {
             try await sleep(ExploreVideoUploadRules.pollDelay(attempt: attempt))
             try Task.checkCancellation()
             attempt += 1

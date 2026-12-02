@@ -43,6 +43,11 @@ enum ExploreVideoPhase: Equatable, Sendable {
         }
     }
 
+    /// The composer stops asking the server here. Same as `isTerminal`, plus `awaitingReview`: moderation is automatic (no person
+    /// reviews, owner 02/12), so waiting on it only left the screen spinning for ~15 minutes. The server still decides; the clip is
+    /// not postable until it says `ready`. Same as Android.
+    var stopsPolling: Bool { isTerminal || self == .awaitingReview }
+
     /// Only a clip the server marked ready can be posted.
     var canPublish: Bool { self == .ready }
 

@@ -321,12 +321,27 @@ final class ExploreVideoTests: XCTestCase {
     func testPollFollowsTheStatesUntilReady() async throws {
         let api = FakeAPI(); let box = Box()
         api.status = [.success(VideoStatusResponse(assetId: assetId, state: "moderating")),
-                      .success(VideoStatusResponse(assetId: assetId, state: "review_required")),
+                      .success(VideoStatusResponse(assetId: assetId, state: "processing")),
                       .success(VideoStatusResponse(assetId: assetId, state: "ready"))]
         var seen: [ExploreVideoPhase] = []
         let last = try await uploader(api, box).poll(assetId: assetId, initial: .processing, onPhase: { seen.append($0) })
         XCTAssertEqual(last, .ready)
-        XCTAssertEqual(seen, [.processing, .processing, .awaitingReview, .ready])
+        XCTAssertEqual(seen, [.processing, .processing, .processing, .ready])
+    }
+
+    // 02/12 (owner): the earlier version of the test above let `review_required` continue to `ready`, i.e. it waited up to ~15 minutes
+    // for a person. Moderation is automatic, nobody reviews, so the poll now stops at once like Android; the `ready` that followed in
+    // that script is deliberately never asked for (a second status call would fail the test with an empty queue).
+    func testPollStopsAtOnceWhenTheClipWaitsForReview() async throws {
+        let api = FakeAPI(); let box = Box()
+        api.status = [.success(VideoStatusResponse(assetId: assetId, state: "review_required"))]
+        var seen: [ExploreVideoPhase] = []
+        let last = try await uploader(api, box).poll(assetId: assetId, initial: .processing, onPhase: { seen.append($0) })
+        XCTAssertEqual(last, .awaitingReview)
+        XCTAssertEqual(seen, [.processing, .awaitingReview])
+        XCTAssertFalse(ExploreVideoPhase.awaitingReview.canPublish, "stopping to wait never makes the clip postable")
+        XCTAssertTrue(ExploreVideoPhase.awaitingReview.stopsPolling)
+        XCTAssertFalse(ExploreVideoPhase.awaitingReview.isTerminal)
     }
 
     func testPollStopsOnRejectedAndSurvivesOneBlip() async throws {
