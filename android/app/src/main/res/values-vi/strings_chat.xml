@@ -83,6 +83,13 @@
     <string name="pres_pro_note">Dùng gói Pro để có câu trả lời thông minh hơn và dữ liệu chính xác hơn.</string>
     <string name="pres_pro_note_cta">Xem gói Pro</string>
     <string name="chat_sources_button">Nguồn · %1$d</string>
+    <string name="chat_link_kind">Đọc nhanh</string>
+    <string name="chat_link_loading">Đang mở trang…</string>
+    <string name="chat_link_open">Mở trang gốc</string>
+    <string name="chat_link_unreadable">Trang này không cho Tappy đọc tự động (nhiều trang báo chặn việc này), nên Tappy không xem trước được nội dung. Bạn mở trang gốc để đọc đầy đủ.</string>
+    <string name="chat_link_note">Đoạn trích lấy nguyên từ trang gốc; Tappy không thêm hay kiểm chứng gì khác.</string>
+    <string name="chat_link_published">Đăng %1$s</string>
+    <string name="chat_link_close">Đóng</string>
     <string name="pres_pick">Tappy chọn</string>
     <string name="pres_profile_sources">Nguồn</string>
     <string name="pres_booking_login">Cần đăng nhập trên trang đối tác</string>

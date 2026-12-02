@@ -111,6 +111,7 @@ import com.tappyai.core.designsystem.component.TappyChatBubble
 import com.tappyai.core.designsystem.component.TappyChatRole
 import com.tappyai.core.designsystem.component.TappyImage
 import com.tappyai.core.designsystem.component.TappyLoadingIndicator
+import com.tappyai.app.chat.reader.ReaderLinkScope
 import com.tappyai.core.designsystem.component.TappyMarkdown
 import com.tappyai.core.designsystem.component.TappyTextField
 import com.tappyai.core.designsystem.theme.TappyContainers
@@ -356,7 +357,7 @@ fun ChatScreen(
                                         parts.forEach { part ->
                                             when (part) {
                                                 is ReplySegment.Images -> ChatImageCarousel(part.urls)
-                                                is ArticlePart.Markdown -> TappyMarkdown(part.text)
+                                                is ArticlePart.Markdown -> ReaderLinkScope { TappyMarkdown(part.text) }
                                                 is ArticlePart.Picture -> ArticlePicture(part.item)
                                                 is ArticlePart.Chart -> ResearchChartView(part.chart)
                                             }
@@ -366,7 +367,7 @@ fun ChatScreen(
                                 }
                             }
                             // "Sources · N": the links the answer cites, once it is finished; a deep-research report keeps its own list in the card
-                            if (!isResponding && !message.isError && message.research == null) SourcesFooter(message.text)
+                            if (!isResponding && !message.isError && message.research == null) ReaderLinkScope { SourcesFooter(message.text) }
                             message.turnStatus?.let { TurnStatusLine(it) }
                             message.plan?.let { plan -> TripPlanCard(plan, planJson = message.planJson) }
                             // The place decision. Rendered only once generation is done, like every

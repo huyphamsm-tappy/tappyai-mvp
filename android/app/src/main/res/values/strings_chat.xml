@@ -85,6 +85,13 @@
     <string name="pres_pro_note">Use the Pro plan for smarter answers and more accurate data.</string>
     <string name="pres_pro_note_cta">See the Pro plan</string>
     <string name="chat_sources_button">Sources · %1$d</string>
+    <string name="chat_link_kind">Quick read</string>
+    <string name="chat_link_loading">Opening the page…</string>
+    <string name="chat_link_open">Open the original page</string>
+    <string name="chat_link_unreadable">This site does not let Tappy read it automatically (many news sites block this), so there is no preview. Open the original page to read it in full.</string>
+    <string name="chat_link_note">An excerpt taken as written from the original page; Tappy adds or verifies nothing else.</string>
+    <string name="chat_link_published">Published %1$s</string>
+    <string name="chat_link_close">Close</string>
     <string name="pres_pick">Tappy\'s pick</string>
     <string name="pres_profile_sources">Sources</string>
     <string name="pres_booking_login">Needs a login on the partner site</string>
