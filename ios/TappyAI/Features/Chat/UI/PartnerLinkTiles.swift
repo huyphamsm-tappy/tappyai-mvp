@@ -50,7 +50,7 @@ struct PartnerLinkTiles: View {
                             .foregroundStyle(AnswerStyle.text)
                             .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
-                        if let name = link.brandName {
+                        if let name = link.captionBrand {
                             Text(verbatim: name).font(.system(size: 12)).foregroundStyle(AnswerStyle.secondary)
                         }
                     }

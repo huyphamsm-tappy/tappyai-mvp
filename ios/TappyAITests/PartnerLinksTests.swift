@@ -26,6 +26,13 @@ final class PartnerLinksTests: XCTestCase {
         XCTAssertEqual(r.partners[1].brandName, "Agoda")
     }
 
+    func testTheCaptionIsDroppedWhenTheTitleAlreadyNamesThePartner() {
+        let r = PartnerLinks.extract("🔗 Liên kết đối tác: [Vexere](https://vexere.com/a) · [Vexere vé tàu](https://vexere.com/b) · [Khách sạn Vườn Cam — 415.319đ/đêm · Agoda](https://www.agoda.com/c)")
+        XCTAssertNil(r.partners[0].captionBrand, "«Vexere» over «Vexere» said nothing twice")
+        XCTAssertNil(r.partners[1].captionBrand)
+        XCTAssertEqual(r.partners[2].captionBrand, "Agoda", "a hotel title that does not name the partner keeps its caption")
+    }
+
     func testAnAnswerWithoutTheLinesIsUntouched() {
         let text = "Không có liên kết nào ở đây.\n\n- một\n- hai"
         XCTAssertEqual(PartnerLinks.extract(text), PartnerLinks.Extracted(text: text, partners: [], more: []))

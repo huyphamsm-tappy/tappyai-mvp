@@ -23,6 +23,12 @@ struct PartnerLink: Equatable, Sendable, Identifiable {
         return label
     }
 
+    /// The small partner caption under the title — only when the title does not already say the partner (a tile read «Vexere» over «Vexere»).
+    var captionBrand: String? {
+        guard let name = brandName, !title.localizedCaseInsensitiveContains(name) else { return nil }
+        return name
+    }
+
     var brandName: String? {
         switch brand {
         case .vexere: return "Vexere"
