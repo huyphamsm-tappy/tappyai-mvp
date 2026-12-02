@@ -8,24 +8,19 @@ import UserAvatar from '@/components/UserAvatar'
 import { useNotifications } from '@/components/NotificationProvider'
 import { useMessageUnread, badgeTotal } from '@/lib/messaging/useMessageUnread'
 import { useTranslation } from '@/lib/i18n/useTranslation'
-import { planBadgeLabel } from '@/lib/chat/v206Look'
+import { TAPPY_WORDMARK_BLUE } from '@/components/brand/TappyLockup'
 import { ShellBannerSlot } from './ShellSlots'
 
-// The first layout's header (NEXT_PUBLIC_SHELL_REF): a menu button that opens / closes the history panel, the logo with the REAL plan badge, a bell to the person's notifications (a red dot only
+// The first layout's header (NEXT_PUBLIC_SHELL_REF): a menu button that opens / closes the history panel, the logo ("Tappy" white, "AI" brand blue; no plan tag, owner 30/11/2026), a bell to the person's notifications (a red dot only
 // when something is unread) and their real avatar to the profile. A guest has no profile to read: the avatar is then the app's initial-letter state. Nothing is drawn that has no source.
 export default function ShellHeader({ historyOpen, onToggleHistory }: { historyOpen: boolean; onToggleHistory: () => void }) {
   const { t } = useTranslation()
   // The same number as the shell badge and the bottom bar: other notifications + unread messages (a message notification counted once).
   const { unreadCount: notificationUnread } = useNotifications()
   const unreadCount = badgeTotal(notificationUnread, useMessageUnread())
-  const [badge, setBadge] = useState<string | null>(null)
   const [me, setMe] = useState<{ name: string; avatar: string } | null>(null)
   useEffect(() => {
     let live = true
-    fetch('/api/payments/me', { cache: 'no-store' })
-      .then(r => (r.ok ? r.json() : null))
-      .then(b => { if (live) setBadge(planBadgeLabel(b?.subscription)) })
-      .catch(() => {})
     fetch('/api/profile', { cache: 'no-store' })
       .then(r => (r.ok ? r.json() : null))
       .then(p => { if (live && p) setMe({ name: typeof p.full_name === 'string' ? p.full_name : '', avatar: typeof p.avatar_url === 'string' ? p.avatar_url : '' }) })
@@ -44,8 +39,7 @@ export default function ShellHeader({ historyOpen, onToggleHistory }: { historyO
         <Link href="/" aria-label={t('v206.product.home')} className="group flex items-center gap-2.5">
           {/* eslint-disable-next-line @next/next/no-img-element -- the app's own logo in /public/branding */}
           <img src="/branding/otter-logo.png" alt="" width={40} height={40} className="h-10 w-10 shrink-0 rounded-[22%] object-cover transition-transform group-hover:scale-105" />
-          <span className="text-xl font-bold tracking-tight text-white">TappyAI</span>
-          {badge && <span data-testid="v206-plan-badge" className="rounded border border-white/15 bg-white/10 px-1.5 font-mono text-[10px] font-bold leading-4 text-amber-200">{badge}</span>}
+          <span className="text-xl font-bold tracking-tight text-white" data-tappy-wordmark>Tappy<span style={{ color: TAPPY_WORDMARK_BLUE }} data-tappy-wordmark-ai>AI</span></span>
         </Link>
       </div>
       {/* owner 20/11 (picture 1 is a mockup): Tappy's own Explore banner sits INSIDE the header row, between the logo and the bell, not as a panel above the conversation */}

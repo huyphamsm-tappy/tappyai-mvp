@@ -14,7 +14,8 @@ const https = (u: unknown): u is string => typeof u === 'string' && /^https:\/\/
 const STAY_WORD = /\b(khach san|resort|homestay|hotel|villa|hostel|nha nghi|bungalow|retreat)\b/
 // a bare "tau" is also a ship or a ferry ("tau cao toc", "ga tau" in a taxi stop): only a train is a train
 const TRAIN_WORD = /\b(tau hoa|tau thong nhat|tau se\d*|tau tn\d*|train|duong sat)\b/
-const COACH_WORD = /\b(xe khach|xe giuong nam|giuong nam|limousine|bus|coach|nha xe)\b/
+const FLIGHT_WORD = /\b(may bay|chuyen bay|flight|vietjet|vietnam airlines|bamboo airways)\b/
+const COACH_WORD =/\b(xe khach|xe giuong nam|giuong nam|limousine|bus|coach|nha xe)\b/
 
 export const sameName = (a: string, b: string): boolean => {
   const x = fold(a), y = fold(b)
@@ -58,9 +59,14 @@ export function withPartnerLinks(planJson: string, ctx: PartnerContext): string 
     if (cat === 'transport') {
       const wantsTrain = TRAIN_WORD.test(f) && !COACH_WORD.test(f)
       const wantsCoach = COACH_WORD.test(f)
-      if (!wantsTrain && !wantsCoach) continue
+      // A flight stop ("Bay TP.HCM - Hà Nội", "chuyến bay Vietjet"): the Vexere flight search the flight tool returned THIS turn (owner 2/12/2026). "san bay" (an airport taxi) is not a flight.
+      const wantsFlight = !wantsTrain && !wantsCoach && (FLIGHT_WORD.test(f) || /^bay\b/.test(fold(it.name)))
+      if (!wantsTrain && !wantsCoach && !wantsFlight) continue
       const links = ctx.transport.filter(l => https(l.url))
-      const pick = wantsTrain ? links.find(l => /(tau|train)/.test(fold(l.name))) : links.find(l => !/(tau|train)/.test(fold(l.name)))
+      const isFlight = (l: TransportLink) => /\/ve-may-bay\b/.test(l.url)
+      const pick = wantsFlight ? links.find(isFlight)
+        : wantsTrain ? links.find(l => !isFlight(l) && /(tau|train)/.test(fold(l.name)))
+          : links.find(l => !isFlight(l) && !/(tau|train)/.test(fold(l.name)))
       if (pick) { it.booking_link = pick.url; changed = true }
     }
   }

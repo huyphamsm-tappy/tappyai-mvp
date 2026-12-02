@@ -55,7 +55,7 @@ describe('Vexere trains — the rail route page composes the dated train list', 
   it('the coach turn carries train_booking_link from the train rows it already fetched — no extra search', async () => {
     const search = vi.fn(async (q: string) => q.includes('site:vexere.com/vi-VN') ? [{ title: 'Vé xe', link: 'https://vexere.com/vi-VN/ve-xe-khach-tu-sai-gon-di-nha-trang-khanh-hoa-129t23591.html', snippet: '' }] : [])
     const result: Row = { type: 'intercity', train_search_results: [{ title: 'Vé tàu Hồ Chí Minh Nha Trang', link: CITY_PAGE, snippet: '' }] }
-    await attachCommerceLinks('get_transport_options', result, { enabled: true, now: NOW, search, origin: 'Sài Gòn', destination: 'Nha Trang', departDate: '2026-11-16', passengers: 2, transportMode: 'intercity' })
+    await attachCommerceLinks('get_transport_options', result, { enabled: true, now: NOW, search, origin: 'Sài Gòn', destination: 'Nha Trang', departDate: '2026-11-16', passengers: 2, transportMode: 'intercity', userText: 'xe khách hay tàu hỏa Sài Gòn Nha Trang' })
     expect(result.train_booking_link).toBe('https://vexere.com/vn/ve-tau-hoa/dat-ve-tau.vi?from=29_area&to=417_area&date%5Bdepart%5D=2026-11-16&passenger%5Badt%5D=2')
     expect(result.vexere_link).toBe('https://vexere.com/vi-VN/ve-xe-khach-tu-sai-gon-di-nha-trang-khanh-hoa-129t23591.html?date=16-11-2026')
     expect(search.mock.calls.map(c => c[0])).toEqual(['xe khách Sài Gòn Nha Trang site:vexere.com/vi-VN'])
@@ -67,7 +67,7 @@ describe('Vexere trains — the rail route page composes the dated train list', 
   it('fetched train rows that hold only a COACH page of the provider do not stop the rail search', async () => {
     const search = vi.fn(async (q: string) => q.includes('site:vexere.com/vn/ve-tau-hoa') ? [{ title: 'Vé tàu', link: STATION_PAGE, snippet: '' }] : [])
     const result: Row = { type: 'intercity', train_search_results: [{ title: 'Vé xe', link: 'https://vexere.com/vi-VN/ve-xe-khach-tu-sai-gon-di-nha-trang-khanh-hoa-129t23591.html', snippet: '' }] }
-    await attachCommerceLinks('get_transport_options', result, { enabled: true, now: NOW, search, origin: 'Sài Gòn', destination: 'Nha Trang', departDate: '2026-11-16', transportMode: 'intercity' })
+    await attachCommerceLinks('get_transport_options', result, { enabled: true, now: NOW, search, origin: 'Sài Gòn', destination: 'Nha Trang', departDate: '2026-11-16', transportMode: 'intercity', userText: 'vé tàu Sài Gòn Nha Trang' })
     expect(result.train_booking_link).toContain('from=171723_area&to=171699_area')
     expect(result._tappy_rail_page).toBe(STATION_PAGE)
   })
@@ -75,12 +75,12 @@ describe('Vexere trains — the rail route page composes the dated train list', 
   it('without a rail page among the fetched rows, ONE scoped search on the registry railSite; nothing found → no field', async () => {
     const search = vi.fn(async (q: string) => q.includes('site:vexere.com/vn/ve-tau-hoa') ? [{ title: 'Vé tàu', link: STATION_PAGE, snippet: '' }] : [])
     const result: Row = { type: 'intercity', train_search_results: [{ title: 'dsvn', link: 'https://dsvn.vn/', snippet: '' }] }
-    await attachCommerceLinks('get_transport_options', result, { enabled: true, now: NOW, search, origin: 'Sài Gòn', destination: 'Nha Trang', departDate: '2026-11-16', transportMode: 'intercity' })
+    await attachCommerceLinks('get_transport_options', result, { enabled: true, now: NOW, search, origin: 'Sài Gòn', destination: 'Nha Trang', departDate: '2026-11-16', transportMode: 'intercity', userText: 'vé tàu Sài Gòn Nha Trang' })
     expect(search.mock.calls.map(c => c[0])).toContain('tàu Sài Gòn Nha Trang site:vexere.com/vn/ve-tau-hoa')
     expect(result.train_booking_link).toBe('https://vexere.com/vn/ve-tau-hoa/dat-ve-tau.vi?from=171723_area&to=171699_area&date%5Bdepart%5D=2026-11-16&passenger%5Badt%5D=1')
 
     const none: Row = { type: 'intercity' }
-    await attachCommerceLinks('get_transport_options', none, { enabled: true, now: NOW, search: vi.fn(async () => []), origin: 'Sài Gòn', destination: 'Nha Trang', departDate: '2026-11-16', transportMode: 'intercity' })
+    await attachCommerceLinks('get_transport_options', none, { enabled: true, now: NOW, search: vi.fn(async () => []), origin: 'Sài Gòn', destination: 'Nha Trang', departDate: '2026-11-16', transportMode: 'intercity', userText: 'vé tàu Sài Gòn Nha Trang' })
     expect(none.train_booking_link).toBeUndefined()
   })
 })

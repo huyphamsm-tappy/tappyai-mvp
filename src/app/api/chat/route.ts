@@ -114,6 +114,9 @@ import { FREE_DAILY_LIMIT, ANON_LIFETIME_LIMIT, vnToday } from '@/lib/config/pro
 import { accountQuotaFor, aiQuotaIdentity, consumeAiQuestion, consumeDeepResearch, peekDeepResearch, refundAiQuestion, type AiQuotaRefund } from '@/lib/ai/quota/aiQuestionQuota'
 import { nextMonthStartVn, DEEP_RESET_HEADER } from '@/lib/plans/deepResearchNotice'
 import { fileExportNoteFor } from '@/lib/chat/fileRequest'
+import { appGuideNoteFor } from '@/lib/chat/appGuide'
+import { sovereigntyNoteFor } from '@/lib/chat/sovereigntyNote'
+import { askedAboutUnreturnedVenue } from '@/lib/ai/placeLookupGuard'
 import { tierOf, modeForTier, TIER_HAS_TOOLS, deepResearchMonthlyLimit } from '@/lib/plans/tiers'
 import { costGateOn, reserveTurnCost, type CostTurn } from '@/lib/ai/cost/costGate'
 import { withinGlobalDeepCeiling } from '@/lib/ai/quota/globalCeiling'
@@ -2434,7 +2437,7 @@ Nguoi dung muon duoc GOI Y PHIM/SHOW de xem, KHONG phai tim rap hay lich chieu.
     wideShortlist: consultUnwindS3cOn() && !!consult && ['pick', 'more', 'reject'].includes(consult.turn),
     lang,
   }) + (consultUnwindS4aOn() && forcedTool ? unwindToolHint(forcedTool, lang) : '')
-  const legacyPrompt = (built ? built.dynamic : buildSystemSimple(lang, memoryBlock)) + styleBlock + voiceLayerBlock() + shareContextBlock + unwindWriting
+  const legacyPrompt = (built ? built.dynamic : buildSystemSimple(lang, memoryBlock)) + styleBlock + voiceLayerBlock() + shareContextBlock + unwindWriting + (sovereigntyNoteFor(lastText) ? `\n\n${sovereigntyNoteFor(lastText)}` : '')
   // Consult V2 lean prompt: small fixed core + this area's tool rules + the frame/state (leanConsultPrompt.ts).
   // Measured on uat 70667d3: the full rulebook made one pick turn 34k input tokens ($0.049).
   // An in-area knowledge question ("chốt, cần kiểm tra gì khi mua") is lean too — measured 30,970 input
@@ -2491,7 +2494,7 @@ Nguoi dung muon duoc GOI Y PHIM/SHOW de xem, KHONG phai tim rap hay lich chieu.
   const autoThinkEffortEnv = (process.env.CONSULT_AUTOTHINK_EFFORT ?? '').trim().toLowerCase()
   const autoThink: { on: boolean; effort: 'none' | 'low' | 'medium' } = { on: false, effort: autoThinkEffortEnv === 'none' || autoThinkEffortEnv === 'low' ? autoThinkEffortEnv : 'medium' }
   const chatLike = () => chatMode === 'chat' || (chatMode === 'auto' && !autoThink.on)
-  const oneBrainPrompt = oneBrain ? { shared: ONE_BRAIN_CORE, dynamic: oneBrainDynamic({ lang, now: new Date(), address: userLocation?.address ?? null, hasLocation: hasValidCurrentLocation(userLocation), blocks: [clipContext ? buildExploreClipBlock(clipContext, lang) : '', memoryBlock ?? '', prefBlock, styleBlock, shareContextBlock, fileExportNoteFor(lastText)], latestLang: replyLanguage.named, mode: chatMode === 'deep' ? 'think' : chatMode, ...(planHasTools ? {} : { noTools: true }), ...(presentBlocksOn ? {} : { noBlocks: true }) }) } : null
+  const oneBrainPrompt = oneBrain ? { shared: ONE_BRAIN_CORE, dynamic: oneBrainDynamic({ lang, now: new Date(), address: userLocation?.address ?? null, hasLocation: hasValidCurrentLocation(userLocation), blocks: [clipContext ? buildExploreClipBlock(clipContext, lang) : '', memoryBlock ?? '', prefBlock, styleBlock, shareContextBlock, fileExportNoteFor(lastText), appGuideNoteFor(lastText), sovereigntyNoteFor(lastText)], latestLang: replyLanguage.named, mode: chatMode === 'deep' ? 'think' : chatMode, ...(planHasTools ? {} : { noTools: true }), ...(presentBlocksOn ? {} : { noBlocks: true }) }) } : null
   if (oneBrain) console.log(JSON.stringify({ type: 'tappyai_chat_mode', mode: chatMode }))
   // CONSULT_ONE_BRAIN_MEDIA: what the pictures should show is read beside the answer (never before it, never for the answer) and used when the answer ends.
   // The Free plan (no tools) gets no picture lookups either: the model's own ability only
@@ -3006,8 +3009,12 @@ Nguoi dung muon duoc GOI Y PHIM/SHOW de xem, KHONG phai tim rap hay lich chieu.
           // filter has photos to fold in.
           if (ownsPlaceState) turnPlaceLocation = location
           const builtRecs = placeRecommendations(result, location, pickContext(pick))
+          // 1/12/2026 (owner, measured on production): a question that looks up ONE named venue ("Quán 5Ku Station còn hoạt động không, địa chỉ ở đâu?") whose name is in none of the returned rows must not show
+          // those rows as venue cards above the reply (three Hà Nội cards over a right answer about Sài Gòn). The model still reads the rows; only the cards are withheld (lib/ai/placeLookupGuard.ts).
+          const withholdCards = askedAboutUnreturnedVenue(lastText, (result as { results?: Array<{ name?: unknown }> }).results)
+          if (withholdCards) console.log(JSON.stringify({ type: 'tappyai_cards', step: 'lookup_venue_not_in_rows', rows: builtRecs?.length ?? 0 }))
           enrichment.setPlacesRecommendations(
-            builtRecs,
+            withholdCards ? [] : builtRecs,
             producerSubject('search_places', (result as Record<string, unknown>)._tappy_place_domain),
           )
           // The map destination the provider itself returned for this search.

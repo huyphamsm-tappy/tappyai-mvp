@@ -106,6 +106,19 @@ describe('the stream after the answer', () => {
     expect(await run(U('currency'), none, () => 0)).not.toContain('variant')
     expect(await run(U('growth'), none, () => 0.9)).not.toContain('variant')
   })
+  it('a banner is for LIVE information: an answer that explains what something is (no fresh data needed) gets none, even when the model named a topic (2/12/2026: "Lãi kép là gì", a stock explainer)', async () => {
+    const explain = (t: TurnUnderstanding['topic_visual']): TurnUnderstanding => ({ ...U(t), needs_fresh_data: false })
+    expect(await run(explain('rates'))).not.toContain('TAPPY_MEDIA')
+    expect(await run(explain('stocks'))).not.toContain('TAPPY_MEDIA')
+    expect(await run(U('stocks'))).toContain('\\"topic\\":\\"stocks\\"')
+  })
+  it('the topic list tells the model that population, birth rates and other non-economic figures are NOT "growth" (2/12/2026: a birth-rate answer got the coins-and-arrow banner)', () => {
+    const d = TurnUnderstandingSchema.shape.topic_visual.description ?? ''
+    expect(d).toMatch(/population|birth/i)
+    expect(d).toMatch(/NOT/)
+    // the growth topic is still the economy's
+    expect(d).toMatch(/growth = [^;]*GDP/)
+  })
   it('a turn that already has a subject card keeps the card as its picture, no banner on top of it', async () => {
     const card = async (): Promise<DocMediaResult> => ({ block: { v: 1, kind: 'entity', entity: { name: 'Bitcoin', summary: 'Một đồng tiền số.', href: 'https://vi.wikipedia.org/wiki/Bitcoin', source: 'Wikipedia' } }, annotation: null, webImages: 0, trace: {} })
     const out = await run(U('crypto'), card)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { DEAL_SOURCES, MAX_DEALS_PER_PARTNER, describeAnswer, endOfOfferDay, isAllowedLink, offerToRow, offersOf, rejectReason, rowsForSource } from './accesstradeOffers'
+import { DEAL_SOURCES, MAX_DEALS_PER_PARTNER, describeAnswer, describeProbeAnswer, endOfOfferDay, isAllowedLink, offerToRow, offersOf, rejectReason, rowsForSource } from './accesstradeOffers'
 
 const LAZADA = DEAL_SOURCES.find(s => s.partnerId === 'lazada')!
 const VEXERE = DEAL_SOURCES.find(s => s.partnerId === 'vexere')!
@@ -20,7 +20,7 @@ describe('Accesstrade offers -> partner_deals rows', () => {
   it('maps a coupon offer: title, voucher code, the coupon\'s own description as the label, the tracked link, the end of the day in Vietnam', () => {
     const row = offerToRow(offer(), LAZADA, NOW)!
     expect(row).toMatchObject({
-      partner_slug: 'lazada', partner_name: 'Lazada', title: 'Giảm 50K đơn đầu', official_url: expect.stringContaining('go.isclix.com'),
+      partner_slug: 'lazada-at-o1', partner_name: 'Lazada', title: 'Giảm 50K đơn đầu', official_url: expect.stringContaining('go.isclix.com'),
       description: 'Áp dụng cho đơn đầu tiên', end_at: '2026-12-31T16:59:59.000Z', is_active: true, country_code: 'VN',
       metadata: { source: 'accesstrade', external_id: 'o1', promotion: { discountLabel: 'Giảm 50.000đ', voucherCode: 'LZD50' } },
     })
@@ -73,6 +73,30 @@ describe('Accesstrade offers -> partner_deals rows', () => {
     expect(text).not.toContain('LZD50')
     expect(describeAnswer(null, LAZADA, NOW)).toMatchObject({ offers: 0, topKeys: [] })
     expect(rejectReason('x', LAZADA, NOW)).toBe('not_object')
+  })
+
+  it('describeAnswer says what `data` is (an empty array, a nested list, an object of other keys), so an empty answer can be told apart from an unknown shape', () => {
+    expect(describeAnswer({ data: [] }, LAZADA, NOW)).toMatchObject({ offers: 0, dataKind: 'array', dataLength: 0 })
+    expect(describeAnswer({ data: { data: [offer()] } }, LAZADA, NOW)).toMatchObject({ offers: 1, dataKind: 'object', dataKeys: ['data'] })
+    const odd = describeAnswer({ data: { offers: [offer()], total: 1 } }, LAZADA, NOW)
+    expect(odd).toMatchObject({ offers: 0, dataKind: 'object', dataKeys: ['offers', 'total'] })
+    expect(describeAnswer({ data: null }, LAZADA, NOW)).toMatchObject({ dataKind: 'null' })
+    expect(describeAnswer({}, LAZADA, NOW)).toMatchObject({ dataKind: 'missing' })
+    expect(describeAnswer({ data: 'x' }, LAZADA, NOW)).toMatchObject({ dataKind: 'string' })
+  })
+
+  it('describeProbeAnswer counts the offers of a probe answer and lists which merchants and domains it held, without any name, code or link', () => {
+    const json = { data: [offer({ id: 'a', merchant: 'lazada', domain: 'lazada.vn', name: 'SECRET NAME' }), offer({ id: 'b', merchant: 'lazadavn', domain: 'lazada.vn' }), offer({ id: 'c', merchant: 'tiki', domain: 'tiki.vn' })] }
+    const d = describeProbeAnswer(json)
+    expect(d).toMatchObject({ offers: 3, dataKind: 'array', merchants: ['lazada', 'lazadavn', 'tiki'], domains: ['lazada.vn', 'tiki.vn'] })
+    const text = JSON.stringify(d)
+    for (const leak of ['SECRET NAME', 'LZD50', 'go.isclix.com', 'deep_link']) expect(text).not.toContain(leak)
+    // capped: a big answer never makes a big log row
+    const many = { data: Array.from({ length: 40 }, (_, i) => ({ id: String(i), merchant: `m${i}`, domain: `d${i}.vn` })) }
+    const big = describeProbeAnswer(many)
+    expect(big.offers).toBe(40)
+    expect(big.merchants.length).toBeLessThanOrEqual(10); expect(big.domains.length).toBeLessThanOrEqual(10)
+    expect(describeProbeAnswer(null)).toMatchObject({ offers: 0, dataKind: 'missing', merchants: [], domains: [] })
   })
 
   it('link and date helpers', () => {

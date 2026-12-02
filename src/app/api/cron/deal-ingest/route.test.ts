@@ -1,4 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { DEAL_SOURCES } from '@/lib/deals/accesstradeOffers'
+
+const SOURCES = DEAL_SOURCES.length // the importer's own request is sent once per source (Lazada, Vexere, Shopee)
 
 // The daily Accesstrade importer: cron secret required, key required, a bad fetch or an empty result leaves the page as it is, old importer rows go only after the new ones are in.
 const h = vi.hoisted(() => ({
@@ -6,7 +9,10 @@ const h = vi.hoisted(() => ({
   calls: [] as string[],
   inserted: [] as unknown[],
   insertError: null as null | { message: string },
-  oldIds: ['old1'] as string[],
+  oldRows: [{ id: 'old1', partner_slug: 'lazada-at-gone' }] as Array<{ id: string; partner_slug: string }>,
+  likePattern: '' as string,
+  upsertOpts: null as null | { onConflict?: string },
+  deleted: [] as string[],
   diag: [] as Array<Record<string, unknown>>,
   diagThrows: false,
 }))
@@ -17,9 +23,11 @@ vi.mock('@/lib/supabase/admin', () => ({
       insert: async (row: Record<string, unknown>) => { if (h.diagThrows) throw new Error('relation "cron_diagnostics" does not exist'); h.diag.push(row); return { error: null } },
       delete: () => ({ lt: async () => ({ error: null }) }),
     }) : ({
-      select: () => ({ eq: () => ({ eq: async () => { h.calls.push('select-old'); return { data: h.oldIds.map(id => ({ id })), error: null } } }) }),
-      insert: (rows: unknown[]) => ({ select: async () => { h.calls.push('insert'); h.inserted.push(...rows); return h.insertError ? { data: null, error: h.insertError } : { data: rows.map((_, i) => ({ id: `n${i}` })), error: null } } }),
-      delete: () => ({ in: async () => { h.calls.push('delete-old'); return { error: null } } }),
+      // the table has a UNIQUE index on partner_slug (idx_partner_deals_slug): a plain insert of a slug that exists fails, so the importer must upsert on it
+      select: () => ({ like: (_col: string, pattern: string) => ({ eq: async () => { h.calls.push('select-old'); h.likePattern = pattern; return { data: h.oldRows.filter(r => r.partner_slug.startsWith(pattern.replace('%', ''))), error: null } } }) }),
+      insert: () => ({ select: async () => { h.calls.push('plain-insert'); return { data: null, error: { message: 'duplicate key value violates unique constraint "idx_partner_deals_slug"' } } } }),
+      upsert: (rows: unknown[], opts: { onConflict?: string }) => ({ select: async () => { h.calls.push('insert'); h.upsertOpts = opts; h.inserted.push(...rows); return h.insertError ? { data: null, error: h.insertError } : { data: rows.map((_, i) => ({ id: `n${i}` })), error: null } } }),
+      delete: () => ({ in: async (_c: string, ids: string[]) => { h.calls.push('delete-old'); h.deleted.push(...ids); return { error: null } } }),
     }),
   }),
 }))
@@ -30,7 +38,7 @@ const call = () => GET(new Request('https://www.tappyai.com/api/cron/deal-ingest
 
 describe('GET /api/cron/deal-ingest', () => {
   const prevKey = process.env.ACCESSTRADE_API_KEY
-  beforeEach(() => { h.authorized = true; h.calls = []; h.inserted = []; h.insertError = null; h.oldIds = ['old1']; process.env.ACCESSTRADE_API_KEY = 'test-key' })
+  beforeEach(() => { h.authorized = true; h.calls = []; h.inserted = []; h.insertError = null; h.oldRows = [{ id: 'old1', partner_slug: 'lazada-at-gone' }]; h.deleted = []; h.likePattern = ''; h.upsertOpts = null; process.env.ACCESSTRADE_API_KEY = 'test-key' })
   afterEach(() => { vi.unstubAllGlobals(); if (prevKey === undefined) delete process.env.ACCESSTRADE_API_KEY; else process.env.ACCESSTRADE_API_KEY = prevKey })
 
   it('401 without the cron secret, 503 without the key; nothing is fetched or written', async () => {
@@ -53,6 +61,20 @@ describe('GET /api/cron/deal-ingest', () => {
     expect(h.inserted.length).toBeGreaterThan(0)
     expect(h.calls.indexOf('insert')).toBeLessThan(h.calls.indexOf('delete-old'))
     expect(JSON.stringify(body)).not.toContain('test-key')
+  })
+
+  it('every row has its OWN slug (partner_slug is unique in the table: 29/11/2026 Shopee kept 4 offers and wrote 0 on a duplicate key), upserts on it, and keeps old rows whose slug was written again', async () => {
+    h.oldRows = [{ id: 'o-same', partner_slug: 'lazada-at-a1' }, { id: 'o-gone', partner_slug: 'lazada-at-zzz' }]
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [goodOffer, { ...goodOffer, id: 'B 2/x' }] }), { status: 200 })))
+    await call()
+    const lazada = (h.inserted as Array<{ partner_slug: string; partner_name: string }>).filter(r => r.partner_name === 'Lazada')
+    expect(lazada.map(r => r.partner_slug).sort()).toEqual(['lazada-at-a1', 'lazada-at-b-2-x'])
+    for (const r of lazada) expect(r.partner_slug).toMatch(/^[a-z0-9][a-z0-9-]*$/)
+    expect(h.upsertOpts).toEqual({ onConflict: 'partner_slug' })
+    expect(h.likePattern).toMatch(/^(lazada|vexere|shopee)-at-%$/)
+    expect(h.deleted).toContain('o-gone')
+    expect(h.deleted).not.toContain('o-same')
+    expect(h.calls).not.toContain('plain-insert')
   })
 
   it('a failed fetch or an answer with no valid offer leaves the page as it is (nothing inserted, nothing deleted)', async () => {
@@ -89,6 +111,8 @@ describe('GET /api/cron/deal-ingest', () => {
     expect(text).toContain('link_host')
     expect(text).toContain('pub.example-affiliate.vn')
     expect(text).not.toContain('test-key'); expect(text).not.toContain('SECRETCODE'); expect(text).not.toContain('ZZZ')
+    // the answer held an offer (only a refused one): the reasons already explain it, so nothing is probed
+    expect(h.diag.some(r => r.kind === 'empty_probe')).toBe(false)
   })
 
   it('records the HTTP status of a failed fetch', async () => {
@@ -109,6 +133,67 @@ describe('GET /api/cron/deal-ingest', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ data: [] }), { status: 200 })))
     expect((await call()).status).toBe(200)
     h.diagThrows = false
+  })
+
+  describe('an EMPTY answer is explained by probes (diagnostics only)', () => {
+    const merchantRow = { id: 'm1', merchant: 'lazada', domain: 'lazada.vn', name: 'SECRET NAME', aff_link: 'https://go.isclix.com/deep_link/1?c=SECRETLINK', coupons: [{ coupon_code: 'SECRETCODE' }], end_time: '2099-01-01' }
+    const byUrl = (url: string): unknown => {
+      const q = new URL(url).searchParams
+      if (q.get('domain') && q.get('status') === '1') return { data: [] }                       // the importer's own request: empty
+      if (q.get('merchant') === 'lazada') return { data: [merchantRow] }                         // the same merchant by name: found
+      if (!q.get('domain') && !q.get('merchant') && q.get('status') === '1') return { data: [merchantRow, { id: 'x', merchant: 'tiki', domain: 'tiki.vn' }] }
+      return { data: [] }
+    }
+
+    it('records, per partner and once for the whole run, which variant of the request finds offers: shapes, merchants and domains only', async () => {
+      h.diag = []; h.diagThrows = false
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const f = vi.fn(async (url: string) => new Response(JSON.stringify(byUrl(url)), { status: 200 })); vi.stubGlobal('fetch', f)
+      await call()
+      const lazada = h.diag.find(r => r.partner === 'lazada' && r.kind === 'empty_probe') as { detail: { variants: Array<Record<string, unknown>> } } | undefined
+      expect(lazada).toBeDefined()
+      expect(lazada!.detail.variants.map(v => v.variant)).toEqual(['domain_any_status', 'merchant_active'])
+      expect(lazada!.detail.variants[1]).toMatchObject({ http: 200, offers: 1, merchants: ['lazada'], domains: ['lazada.vn'] })
+      const all = h.diag.find(r => r.partner === 'all' && r.kind === 'empty_probe') as { detail: { variants: Array<Record<string, unknown>> } } | undefined
+      expect(all!.detail.variants[0]).toMatchObject({ variant: 'all_active', offers: 2, merchants: ['lazada', 'tiki'] })
+      const text = JSON.stringify(h.diag)
+      for (const leak of ['test-key', 'SECRET NAME', 'SECRETLINK', 'SECRETCODE']) expect(text).not.toContain(leak)
+      // the importer's own request per source + two probes per partner + one all-active probe
+      expect(f.mock.calls.length).toBe(SOURCES + 2 * SOURCES + 1)
+    })
+
+    it('a probe NEVER changes the page: offers a probe finds are not written, and nothing is deleted', async () => {
+      h.diag = []; h.diagThrows = false; h.calls = []; h.inserted = []
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      vi.stubGlobal('fetch', vi.fn(async (url: string) => new Response(JSON.stringify(byUrl(url)), { status: 200 })))
+      const body = await (await call()).json()
+      expect(h.inserted).toEqual([]); expect(h.calls).toEqual([])
+      expect(body.outcomes.every((o: { skipped?: string; written: number }) => o.skipped === 'no_valid_offers' && o.written === 0)).toBe(true)
+    })
+
+    it('no probe at all when the importer found valid offers', async () => {
+      h.diag = []; h.diagThrows = false
+      const f = vi.fn(async () => new Response(JSON.stringify({ data: [goodOffer] }), { status: 200 })); vi.stubGlobal('fetch', f)
+      await call()
+      expect(f.mock.calls.length).toBe(SOURCES)
+      expect(h.diag.some(r => r.kind === 'empty_probe')).toBe(false)
+    })
+
+    it('a probe that fails (HTTP 500, or a network error) is recorded and never breaks the import', async () => {
+      h.diag = []; h.diagThrows = false
+      vi.spyOn(console, 'warn').mockImplementation(() => {})
+      const f = vi.fn(async (url: string) => {
+        const q = new URL(url).searchParams
+        if (q.get('domain') && q.get('status') === '1') return new Response(JSON.stringify({ data: [] }), { status: 200 })
+        if (q.get('merchant')) throw new Error('network down')
+        return new Response('boom', { status: 500 })
+      }); vi.stubGlobal('fetch', f)
+      const res = await call()
+      expect(res.status).toBe(200)
+      const lazada = h.diag.find(r => r.partner === 'lazada' && r.kind === 'empty_probe') as { detail: { variants: Array<Record<string, unknown>> } }
+      expect(lazada.detail.variants[0]).toMatchObject({ variant: 'domain_any_status', http: 500 })
+      expect(lazada.detail.variants[1]).toMatchObject({ variant: 'merchant_active', error: 'Error' })
+    })
   })
 
   it('a failed insert deletes nothing', async () => {

@@ -218,6 +218,15 @@ export function iosMinVersion(env: Record<string, string | undefined> = process.
   const raw = env.IOS_MIN_VERSION?.trim()
   return raw && /^\d{1,4}\.\d{1,4}(\.\d{1,4})?$/.test(raw) ? raw : IOS_MIN_VERSION_DEFAULT
 }
+/**
+ * The oldest Android app the server still wants people on (published as `flags.androidMinVersion` in /api/config; Android request 30/11/2026). Either a versionCode (digits only,
+ * e.g. "14") or `major.minor[.patch]`. EMPTY by default = no nudge. Env ANDROID_MIN_VERSION; anything else is ignored so a typo never publishes a string the app cannot compare.
+ * Display/nudge only: nothing server-side refuses an older app.
+ */
+export function androidMinVersion(env: Record<string, string | undefined> = process.env): string {
+  const raw = env.ANDROID_MIN_VERSION?.trim()
+  return raw && (/^\d{1,6}$/.test(raw) || /^\d{1,4}\.\d{1,4}(\.\d{1,4})?$/.test(raw)) ? raw : ''
+}
 export const SCAM_SHIELD_DAILY_LIMIT_AUTH = 30
 export const SCAM_SHIELD_DAILY_LIMIT_ANON = 10
 
@@ -415,19 +424,32 @@ export const EMIT_TAPPY_PLACES = false
  *      construction - there is nothing for them to fail to strip.
  *
  *   2. A MARKER IS STORAGE. It is frozen into the text and saved with the
- *      conversation, which Google Places terms forbid for Places content. An
- *      annotation is never persisted: the chat saves `{role, content}` only, so
- *      the decision lives for the session and is gone on reload. That is the
- *      "use it for the request, do not store it" shape the terms require, and it
- *      is why the card can carry the name, rating and hours that the persisted
- *      projection has to drop.
+ *      conversation, which Google Places terms forbid for Places content. The
+ *      annotation itself is not the message text: it stays out of `content`.
  *
- * The trade-off is honest and is the reason both flags exist rather than one:
- * a reloaded conversation shows the prose without the card. Making it durable
- * needs the marker, and the marker needs Android, iOS and a provider whose terms
- * allow storage - which is exactly what `EMIT_TAPPY_PLACES` is waiting for.
+ * OWNER DECISION 1/12/2026 (Huy): the place cards ARE now saved with the assistant
+ * message, as the `media` field (lib/chat/answerMedia.ts), so a reopened conversation
+ * shows the same cards without searching again. The owner accepts the Serper / Google
+ * data-terms risk and handles it himself. The ONE switch is `persistPlacesAnnotation()`
+ * below (env PERSIST_PLACES_ANNOTATION, default ON); `EMIT_TAPPY_PLACES` (the in-text
+ * marker) stays off.
  */
 export const EMIT_PLACES_ANNOTATION = true
+
+/**
+ * Save the place cards (`tappy.places.v1`) with the assistant message (owner decision 1/12/2026, see EMIT_PLACES_ANNOTATION). DEFAULT ON; `PERSIST_PLACES_ANNOTATION=false|0` turns it off in
+ * this one place: the server then stops accepting place cards in a saved message and stops returning the ones already stored (the pictures of the answer are unaffected).
+ */
+export function persistPlacesAnnotation(env: Record<string, string | undefined> = process.env): boolean {
+  const raw = env.PERSIST_PLACES_ANNOTATION?.trim().toLowerCase()
+  return !(raw === 'false' || raw === '0')
+}
+
+/**
+ * The "Hỏi Tappy về chỗ này" button on each card of the Deals page. OFF (owner 2/12/2026: tested it, the answers are not worth the cost yet; turn it back on once there is
+ * enough deal data). The one switch: set to true here. Nothing else on the page changes.
+ */
+export const SHOW_DEAL_ASK_TAPPY = false
 
 /**
  * Let the SERVER author `[CTA_BUTTONS]` from the deterministic action list,

@@ -68,7 +68,8 @@ describe('guard — every scheduler route uses it', () => {
     // 28 with cron/tvi-ingest (TVI official-content ingestion, 20/11/2026): flag-gated (TVI_INGEST), cron-secret guarded, NOT scheduled in vercel.json, curated list empty.
     // 29 with cron/takedown-clock (watch on the legal clock of authority takedown requests, 25/11/2026): flag-gated (MODERATION_ADMIN_ENABLED), cron-secret guarded (checked by the it.each below), scheduled four times a day in vercel.json.
     // 30 with cron/deal-ingest (Accesstrade promotions for Lazada and Vexere -> partner_deals, 26/11/2026): cron-secret guarded (checked by the it.each below), scheduled daily in vercel.json.
-    expect(routes.length).toBe(30)
+    // 31 with cron/chat-media-orphans (pictures of chats with Tappy uploaded and never saved, 1/12/2026): cron-secret guarded (checked by the it.each below), dry-run unless CHAT_MEDIA_SWEEP_DELETE=true, scheduled daily.
+    expect(routes.length).toBe(31)
   })
 
   it.each(routes)('%s', (file) => {

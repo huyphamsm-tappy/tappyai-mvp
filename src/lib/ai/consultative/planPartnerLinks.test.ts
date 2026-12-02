@@ -31,6 +31,26 @@ describe('withPartnerLinks', () => {
     expect(out[2].booking_link).toBeUndefined()
     expect(out[3].booking_link).toBeUndefined()
   })
+  it('a flight stop gets the Vexere flight search of THIS turn (owner 2/12/2026); a coach stop never gets it; an airport taxi still gets nothing', () => {
+    const flight = 'https://vexere.com/vn/ve-may-bay/dat-ve-may-bay.vi?from=29_area&to=24_area&date%5Bdepart%5D=2026-12-11&passenger%5Badt%5D=2&fare_class=PT'
+    const withFlight = { ...ctx, transport: [{ name: 'Xem giá trên Vexere', url: flight }, ...ctx.transport] }
+    const out = items(withPartnerLinks(plan([
+      { name: 'Bay TP.HCM - Hà Nội', category: 'transport' },
+      { name: 'Chuyến bay Vietjet SGN - HAN', category: 'transport' },
+      { name: 'Xe khách giường nằm Hà Nội - Cao Bằng', category: 'transport' },
+      { name: 'Taxi sân bay Nội Bài', category: 'transport' },
+    ]), withFlight))
+    expect(out[0].booking_link).toBe(flight)
+    expect(out[1].booking_link).toBe(flight)
+    expect(out[2].booking_link).toContain('ve-xe-khach') // the coach page, not the flight search that now sits first in the list
+    expect(out[3].booking_link).toBeUndefined()
+  })
+  it('a train stop never gets the flight search either, and with no flight link this turn a flight stop stays without a link', () => {
+    const flight = 'https://vexere.com/vn/ve-may-bay/dat-ve-may-bay.vi?from=29_area&to=24_area&date%5Bdepart%5D=2026-12-11&passenger%5Badt%5D=1&fare_class=PT'
+    const out = items(withPartnerLinks(plan([{ name: 'Tàu hỏa Sài Gòn - Nha Trang', category: 'transport' }]), { ...ctx, transport: [{ name: 'Xem giá trên Vexere', url: flight }, ...ctx.transport] }))
+    expect(out[0].booking_link).toContain('ve-tau-hoa')
+    expect(items(withPartnerLinks(plan([{ name: 'Bay TP.HCM - Hà Nội', category: 'transport' }]), ctx))[0].booking_link).toBeUndefined()
+  })
   it('a stop that already has a link keeps it, a non-https link is never used, and bad JSON comes back as it was', () => {
     const out = items(withPartnerLinks(plan([{ name: 'Pu Luong Eco Garden', category: 'hotel', booking_link: 'https://own.example/b' }]), ctx))
     expect(out[0].booking_link).toBe('https://own.example/b')

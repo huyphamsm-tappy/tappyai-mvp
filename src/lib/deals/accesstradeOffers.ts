@@ -27,7 +27,19 @@ export interface DealSource {
 export const DEAL_SOURCES: readonly DealSource[] = [
   { partnerId: 'lazada', partnerName: 'Lazada', partnerType: 'ecommerce', category: DEAL_CATEGORY_SHOPPING, linkHosts: OFFER_ROUTES.lazada.linkHosts, displayOrder: 20 },
   { partnerId: 'vexere', partnerName: 'Vexere', partnerType: 'travel', category: DEAL_CATEGORY_TRAVEL, linkHosts: OFFER_ROUTES.vexere.linkHosts, displayOrder: 21 },
+  { partnerId: 'shopee', partnerName: 'Shopee', partnerType: 'ecommerce', category: DEAL_CATEGORY_SHOPPING, linkHosts: OFFER_ROUTES.shopee.linkHosts, displayOrder: 22 },
 ]
+
+/**
+ * partner_slug is UNIQUE in the table (idx_partner_deals_slug) and the admin-managed rows already use the bare partner slug ("shopee"), so every imported row has its own slug:
+ * `<partner>-at-<offer id>`, lowercase letters, digits and hyphens (the table's own rule). The same offer gets the same slug on every run, which is what lets the importer upsert.
+ * 29/11/2026: with the bare slug the insert failed on a duplicate key and nothing was ever written.
+ */
+export const importedSlugPrefix = (partnerId: string) => `${partnerId}-at-`
+export function importedSlug(partnerId: string, offerId: string): string {
+  const id = offerId.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 60)
+  return `${importedSlugPrefix(partnerId)}${id || 'x'}`
+}
 
 /** At most this many deals per partner stay on the page. */
 export const MAX_DEALS_PER_PARTNER = 4
@@ -107,6 +119,26 @@ export function rejectReason(raw: unknown, src: DealSource, now: Date): 'not_obj
   return null
 }
 
+/** What `data` of an answer is: an array (its length), an object (its key names), or something else (its type). Key names and counts only. */
+function dataShape(json: unknown): { dataKind: string; dataLength?: number; dataKeys?: string[] } {
+  if (!json || typeof json !== 'object' || !('data' in json)) return { dataKind: 'missing' }
+  const d = (json as { data: unknown }).data
+  if (Array.isArray(d)) return { dataKind: 'array', dataLength: d.length }
+  if (d === null) return { dataKind: 'null' }
+  if (typeof d === 'object') return { dataKind: 'object', dataKeys: Object.keys(d as object).slice(0, 12) }
+  return { dataKind: typeof d }
+}
+
+const MAX_PROBE_NAMES = 10
+const distinctText = (values: unknown[], max: number) => [...new Set(values.filter((v): v is string => typeof v === 'string' && v.trim().length > 0).map(v => v.trim().slice(0, max)))].slice(0, MAX_PROBE_NAMES)
+
+/** A log-safe summary of a PROBE answer (diagnostics only): offer count, the shape of `data`, and which merchants and domains it held. No offer name, code or link. */
+export function describeProbeAnswer(json: unknown) {
+  const offers = offersOf(json)
+  const rows = offers.map(o => (o && typeof o === 'object' ? (o as Record<string, unknown>) : {}))
+  return { ...dataShape(json), offers: offers.length, merchants: distinctText(rows.map(r => r.merchant), 30), domains: distinctText(rows.map(r => r.domain), 40) }
+}
+
 /** A log-safe summary of one answer: how many offers, why they were refused, and the shape of the first three. */
 export function describeAnswer(json: unknown, src: DealSource, now: Date) {
   const offers = offersOf(json)
@@ -116,6 +148,7 @@ export function describeAnswer(json: unknown, src: DealSource, now: Date) {
   const top = json && typeof json === 'object' ? Object.keys(json as object).slice(0, 8) : []
   return {
     topKeys: top,
+    ...dataShape(json),
     offers: offers.length,
     reasons,
     sample: offers.slice(0, 3).map(o => {
@@ -150,7 +183,7 @@ export function offerToRow(raw: unknown, src: DealSource, now: Date): DealRow | 
   const image = str(o.image) ?? str(banners[0]?.link) ?? null
 
   return {
-    partner_slug: src.partnerId,
+    partner_slug: importedSlug(src.partnerId, id),
     partner_name: src.partnerName,
     partner_type: src.partnerType,
     category: src.category,

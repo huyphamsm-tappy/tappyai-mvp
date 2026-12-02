@@ -1,8 +1,8 @@
 import { NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { isAuthorizedCronRequest } from '@/lib/security/cronAuth'
-import { accesstradeOffersRequest, isAccesstradeOffersConfigured } from '@/lib/ccp/tracking/accesstradeOffersApi'
-import { DEAL_SOURCES, describeAnswer, rowsForSource, type DealRow, type DealSource } from '@/lib/deals/accesstradeOffers'
+import { accesstradeAllActiveProbe, accesstradeOffersProbeRequests, accesstradeOffersRequest, isAccesstradeOffersConfigured, type OfferProbeRequest } from '@/lib/ccp/tracking/accesstradeOffersApi'
+import { DEAL_SOURCES, importedSlugPrefix, describeAnswer, describeProbeAnswer, rowsForSource, type DealRow, type DealSource } from '@/lib/deals/accesstradeOffers'
 
 export const runtime = 'nodejs'
 export const maxDuration = 60
@@ -51,13 +51,36 @@ async function recordDiagnostic(admin: ReturnType<typeof createAdminClient>, par
   }
 }
 
+// DIAGNOSTICS ONLY (28/11/2026: both merchants answered with `data` and no offer, and the log did not say which filter was the cause). After an EMPTY answer the importer's request is
+// repeated with one filter changed (accesstradeOffersProbeRequests) and, once per run, without any merchant filter; what each variant returned is kept in cron_diagnostics as counts,
+// the shape of `data` and merchant / domain names. A probe answer is never turned into a row, never written to partner_deals, and a failed probe never touches the import.
+const PROBE_BUDGET_MS = 35_000 // the route may run 60 s: probes stop before that
+
+async function sendProbes(probes: OfferProbeRequest[], startedAt: number): Promise<Array<Record<string, unknown>>> {
+  const variants: Array<Record<string, unknown>> = []
+  for (const p of probes) {
+    if (Date.now() - startedAt > PROBE_BUDGET_MS) { variants.push({ variant: p.label, skipped: 'time_budget' }); continue }
+    await pause(PAUSE_MS)
+    try {
+      const res = await fetch(p.url, { headers: p.headers, cache: 'no-store', signal: AbortSignal.timeout(20_000) })
+      if (!res.ok) { variants.push({ variant: p.label, http: res.status }); continue }
+      variants.push({ variant: p.label, http: res.status, ...describeProbeAnswer(await res.json().catch(() => null)) })
+    } catch (e) {
+      variants.push({ variant: p.label, error: e instanceof Error ? e.name : 'error' })
+    }
+  }
+  return variants
+}
+
 export async function GET(req: Request) {
   if (!isAuthorizedCronRequest(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
   if (!isAccesstradeOffersConfigured()) return NextResponse.json({ ok: false, reason: 'no_key' }, { status: 503 })
 
   const admin = createAdminClient()
   const now = new Date()
+  const startedAt = Date.now()
   const outcomes: Outcome[] = []
+  let anyEmptyAnswer = false
 
   for (const src of DEAL_SOURCES) {
     const out: Outcome = { partner: src.partnerId, kept: 0, written: 0 }
@@ -76,21 +99,32 @@ export async function GET(req: Request) {
         const answer = describeAnswer(json, src, now)
         console.warn(JSON.stringify({ type: 'tappyai_deal_ingest_empty', partner: src.partnerId, answer }))
         await recordDiagnostic(admin, src.partnerId, 'no_valid_offers', answer)
+        if (answer.offers === 0) {
+          anyEmptyAnswer = true
+          await recordDiagnostic(admin, src.partnerId, 'empty_probe', { variants: await sendProbes(accesstradeOffersProbeRequests(src.partnerId), startedAt) })
+        }
         out.skipped = 'no_valid_offers'; outcomes.push(out); continue
       }
 
-      // the importer's previous rows of this partner, read BEFORE inserting so only they are removed afterwards
-      const { data: old } = await admin.from('partner_deals').select('id').eq('partner_slug', src.partnerId).eq('metadata->>source', 'accesstrade')
-      const { data: inserted, error } = await admin.from('partner_deals').insert(rows).select('id')
+      // the importer's previous rows of this partner (their slugs are `<partner>-at-<offer id>`, never the admin-managed bare slug), read BEFORE writing so only they are removed afterwards
+      const { data: old } = await admin.from('partner_deals').select('id, partner_slug').like('partner_slug', `${importedSlugPrefix(src.partnerId)}%`).eq('metadata->>source', 'accesstrade')
+      // UPSERT on the unique slug: today's offer that is already on the page is updated in place, a new one is added; a plain insert fails on the second run of the same offer
+      const { data: inserted, error } = await admin.from('partner_deals').upsert(rows, { onConflict: 'partner_slug' }).select('id')
       if (error) { console.error('[deal-ingest] insert:', error.message); out.skipped = 'insert_failed'; outcomes.push(out); continue }
       out.written = inserted?.length ?? 0
-      const oldIds = ((old ?? []) as Array<{ id: string }>).map(r => r.id)
+      const written = new Set(rows.map(r => r.partner_slug))
+      const oldIds = ((old ?? []) as Array<{ id: string; partner_slug: string }>).filter(r => !written.has(r.partner_slug)).map(r => r.id)
       if (oldIds.length) await admin.from('partner_deals').delete().in('id', oldIds)
     } catch (e) {
       console.error('[deal-ingest]', src.partnerId, e instanceof Error ? e.message : e)
       out.skipped = 'error'
     }
     outcomes.push(out)
+  }
+
+  if (anyEmptyAnswer) {
+    const allActive = accesstradeAllActiveProbe()
+    if (allActive) await recordDiagnostic(admin, 'all', 'empty_probe', { variants: await sendProbes([allActive], startedAt) })
   }
 
   console.log(JSON.stringify({ type: 'tappyai_deal_ingest_done', outcomes }))

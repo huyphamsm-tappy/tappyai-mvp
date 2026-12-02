@@ -77,6 +77,7 @@ const EXEMPT: Record<string, string> = {
   // ── The product deliberately offers these to a visitor (see socialWriteAccess.ts). ──
   'chat': 'the anonymous tier IS chat — capped at ANON_LIFETIME_LIMIT per identity (five, once), server-side, from the shared AI question pool',
   'conversations': "the visitor's own chat history; claimed into the account on sign-in",
+  'chat-media': "the pictures of the visitor's own chat history (same owner as 'conversations'): private bucket, own folder ai/<user>/, 5 MB, 20 per minute; never shown to another user",
   'memory': "the visitor's own chat memory; private, never shown to another user",
   'preferences': "the visitor's own preferences; private",
   'preferences/profile': "the visitor's own preference profile; private",
@@ -166,6 +167,8 @@ const EXEMPT: Record<string, string> = {
   'payments/sepay': 'bank webhook (SePay): authenticated by an HMAC-SHA256 signature over the raw body + timestamp, idempotent by transaction id; no end user is present',
   'iap/apple/notifications': 'Apple server-to-server notification',
   'iap/apple/verify': 'receipt verification for the calling account',
+  'iap/google': 'Google Play purchase verification for the calling account: refuses a guest or anonymous session with 401 itself, and answers 503 while the Play service account is not configured',
+  'iap/google/notifications': 'Google Play real-time developer notification (Pub/Sub push): authenticated by a Google-signed OIDC token for the configured service account and audience, fails closed; no end user is present',
   'stripe/checkout': 'payment session for the calling account',
   'stripe/portal': 'billing portal for the calling account',
   'webhooks/stripe': 'Stripe webhook, signature-verified',

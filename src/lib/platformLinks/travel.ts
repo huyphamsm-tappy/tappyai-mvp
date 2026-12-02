@@ -17,6 +17,7 @@ import { tripcomFlightSearchUrl } from '@/lib/ccp/adapters/tripcom'
 import { GRAMMARS } from '@/lib/ccp/adapters/grammar'
 import { withVexereDirectParams } from '@/lib/ccp/tracking/vexereDirect'
 import { vexereDirectAffiliateOn, VEXERE_FLIGHT_LANDING } from '@/lib/config/vexereDirect'
+import { vexereFlightRouteUrl, type VexereFlightRoute } from './vexereFlightRoute'
 
 export type PlatformLink = { name: string; url: string }
 
@@ -60,13 +61,14 @@ export function buildFlightLinks(
   const traveloka = configuration
     ? GRAMMARS.traveloka.search?.({ domain: 'travel', intentType: 'book_flight', subject: `${o} ${d}`, configuration })?.url ?? 'https://www.traveloka.com/vi-VN/flight'
     : 'https://www.traveloka.com/vi-VN/flight'
-  // Vexere sells flights too (owner, 12/11/2026). Its flight route pages need Vexere's own area ids and no query grammar for the date was
-  // verified (public pages opened 12/11/2026), so only the flight landing page is offered, labelled as such. Only while the direct programme is ON.
-  const vexereFlights = vexereDirectAffiliateOn() ? vexereOutbound(VEXERE_FLIGHT_LANDING) : null
+  // Vexere sells flights too (owner, 12/11/2026). With a date and a route Vexere lists, its own dated search (vexereFlightRoute.ts, read from Vexere's search 2/12/2026);
+  // otherwise the flight landing page, labelled as such. Only while the direct programme is ON.
+  const vexereFlights = buildVexereFlightLink(departISO ? { origin: o, destination: d, departDate: departISO } : undefined)
   return [
     ...(tripcom ? [{ name: 'Trip.com', url: tripcom }] : []),
     { name: 'Traveloka', url: traveloka },
-    ...(vexereFlights ? [{ name: 'Vexere (trang vé máy bay)', url: vexereFlights }] : []),
+    // The label says "flights page" only when the link is the landing page; the dated search is simply Vexere.
+    ...(vexereFlights ? [{ name: vexereFlights.includes('/dat-ve-may-bay.vi?') ? 'Vexere' : 'Vexere (trang vé máy bay)', url: vexereFlights }] : []),
     { name: 'Google Flights', url: google },
   ]
 }
@@ -89,9 +91,13 @@ export function buildCoachLandingLink(): string {
   return vexereOutbound(template('vexere') ?? 'https://vexere.com/vi-VN')
 }
 
-/** Vexere's flight landing page with the direct programme's parameters, or null while the programme is OFF (an unaffiliated Vexere flights button is not offered). */
-export function buildVexereFlightLink(): string | null {
-  return vexereDirectAffiliateOn() ? vexereOutbound(VEXERE_FLIGHT_LANDING) : null
+/**
+ * Vexere's flight link with the direct programme's parameters, or null while the programme is OFF (an unaffiliated Vexere flights button is not offered).
+ * Given the route (IATA codes, date, passengers) it is Vexere's own dated search for that route (owner 2/12/2026); with no route, or one Vexere has no airport for, it is the plain landing page.
+ */
+export function buildVexereFlightLink(route?: VexereFlightRoute): string | null {
+  if (!vexereDirectAffiliateOn()) return null
+  return vexereOutbound((route && vexereFlightRouteUrl(route)) || VEXERE_FLIGHT_LANDING)
 }
 
 /** Vexere's train landing page (public, opened 17/11/2026: HTTP 200; the bare /vn/ve-tau-hoa is 404). The dated train list needs Vexere's own area ids, so only this page is linked here. */

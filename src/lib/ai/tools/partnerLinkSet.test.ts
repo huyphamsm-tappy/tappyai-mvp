@@ -43,7 +43,7 @@ describe('orderLeadFirst (pure)', () => {
   it('the words decide coach vs train; neither (or both) = both', () => {
     expect(transportAsked('vé tàu Sài Gòn Nha Trang')).toEqual({ coach: false, train: true })
     expect(transportAsked(['đi Đà Lạt bằng xe khách giường nằm'])).toEqual({ coach: true, train: false })
-    expect(transportAsked('đi từ Sài Gòn đến Nha Trang')).toEqual({ coach: true, train: true })
+    expect(transportAsked('đi từ Sài Gòn đến Nha Trang')).toEqual({ coach: true, train: false }) // neither named: no train link (2/12/2026)
     expect(transportAsked('xe khách hay tàu hỏa')).toEqual({ coach: true, train: true })
   })
 })
@@ -150,9 +150,15 @@ describe('COACH and TRAIN: Vexere first, then 2-3 other platforms', () => {
     allHttps(links)
   })
 
-  it('no word for either: coach group then train group, Vexere first, within the row cap, no duplicate label or URL', async () => {
+  it('no word for either: the coach group only, never a train group (2/12/2026: a search finds a train page for any two places)', async () => {
     const r = result()
     await attachCommerceLinks('get_transport_options', r, { ...base, userText: 'đi từ Sài Gòn đến Nha Trang' } as never)
+    expect(linksOf(r).some(l => /tàu|train/i.test(l.name) || hostOf(l) === 'dsvn.vn')).toBe(false)
+  })
+
+  it('both named: coach group then train group, Vexere first, within the row cap, no duplicate label or URL', async () => {
+    const r = result()
+    await attachCommerceLinks('get_transport_options', r, { ...base, userText: 'xe khách hay tàu hỏa từ Sài Gòn đến Nha Trang' } as never)
     const links = linksOf(r)
     expect(links[0].name).toBe('Vexere')
     expect(links.map(hostOf)).toEqual(['vexere.com', 'futabus.vn', 'www.baolau.com', 'vexere.com', 'dsvn.vn'])
@@ -161,6 +167,21 @@ describe('COACH and TRAIN: Vexere first, then 2-3 other platforms', () => {
     noDuplicateLabels(links)
     allHttps(links)
     expect(links.length).toBeLessThanOrEqual(SYSTEM_LINK_ROW_CAP)
+  })
+
+  it('no word for either and NO Vexere/railway page for the two places (Hà Nội - Cao Bằng has no railway): no train group, only the coach group', async () => {
+    const r: Row = { type: 'intercity', bus_search_results: [], train_search_results: [{ title: 'Đường sắt Việt Nam', link: 'https://example.test/lich-tau', snippet: '' }] }
+    await attachCommerceLinks('get_transport_options', r, { ...base, search: noSearch, origin: 'Hà Nội', destination: 'Cao Bằng', userText: 'Hà Nội Cao Bằng đi thế nào' } as never)
+    const links = linksOf(r)
+    expect(links.some(l => /tàu|train/i.test(l.name))).toBe(false)
+    expect(links.some(l => hostOf(l) === 'dsvn.vn')).toBe(false)
+    expect(links.map(hostOf)).toEqual(['vexere.com', 'futabus.vn', 'www.baolau.com'])
+  })
+
+  it('a train-only question keeps the train group even when no route page was found (the person asked for trains)', async () => {
+    const r: Row = { type: 'intercity', bus_search_results: [], train_search_results: [{ title: 'Đường sắt Việt Nam', link: 'https://example.test/lich-tau', snippet: '' }] }
+    await attachCommerceLinks('get_transport_options', r, { ...base, search: noSearch, origin: 'Hà Nội', destination: 'Lào Cai', userText: 'vé tàu hỏa Hà Nội Lào Cai' } as never)
+    expect(linksOf(r).some(l => hostOf(l) === 'dsvn.vn')).toBe(true)
   })
 
   it('no dated route page found: Vexere\'s own front door (CCP, tracked) still leads and is labelled as a home page', async () => {

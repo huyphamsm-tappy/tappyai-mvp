@@ -211,11 +211,17 @@ const SCRIPT_LANGS: Readonly<Record<string, string>> = { zh: 'Chinese', ja: 'Jap
  */
 export const PLACE_RULE = 'The person is in Vietnam by default, whatever language they write in (a message in Chinese, English or Korean comes from a visitor or resident in Vietnam, not from another country), unless their device location or their own words say they are elsewhere. For anything that depends on where they are - hospitals and clinics, emergency numbers, helplines, laws and procedures, prices, shops, getting somewhere - give the Vietnamese answer and Vietnamese sources, written in the person\'s language, and put Vietnam in the search query; never give another country\'s service (the UK\'s NHS, a US site) unless they ask about that country.'
 
+/**
+ * Owner 30/11/2026: a desktop browser put the owner in Đồng Nai; asked whether the well-known 5Ku Station was still open, Tappy searched around that estimate, found nothing and asked for an address.
+ * The device location is an estimate that can be far off; it is the centre only when the person asks for what is near them, and never the centre for a place they NAME.
+ */
+export const LOCATION_USE_RULE = 'The device location is only an estimate and can be wrong (a computer especially: it may be tens of kilometres off). Search around it only when the person asks for something near them ("gần đây", "near me") and say in one clause which area you searched. When the person names a specific place, shop, hotel or restaurant (for example "5Ku Station"), search for it by name: pass the city it is in as `location` (the city you know it from, else the one the person said), never the device location, and do not ask where they are. A hotel stay is searched for the destination the person names, never for where the device is. A generic request with no area and no "near me" gets one short question about which area, then the search.'
+
 /** The per-turn part: today's date, where the person is, and the person's own settings. No routing, no domain rule. */
 export function oneBrainDynamic(c: OneBrainContext): string {
   const vnDateTime = c.now.toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'full', timeStyle: 'short' })
   const vnDateISO = c.now.toLocaleDateString('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' })
-  const where = c.address ? `The person's device location: ${c.address}.` : c.hasLocation ? 'The person shared their device location (search_places uses it).' : 'The person has not shared a location: for a place nearby, ask for the area or use the area they named.'
+  const where = c.address ? `The person's device location: ${c.address}.` : c.hasLocation ? 'The person shared their device location (an estimate; see the rule below).' : 'The person has not shared a location: for a place nearby, ask for the area or use the area they named.'
   // 31/10 (share run T20): "Reply in Vietnamese unless the person writes in another language" was read against the whole Vietnamese conversation,
   // and a question written in Chinese got a Vietnamese answer. The app language is only the default; the latest message decides.
   const language = `Reply in the language the person's latest message is written in, even when earlier turns used another. Reply in ${c.lang === 'en' ? 'English' : 'Vietnamese'} only when that message has no language of its own (a link, a number, an emoji).`
@@ -223,6 +229,7 @@ export function oneBrainDynamic(c: OneBrainContext): string {
   return [
     `Now in Vietnam: ${vnDateTime} (${vnDateISO}). Information dated before today may be out of date; say so when it matters.`,
     where,
+    ...((c.address || c.hasLocation) && !c.noTools ? [LOCATION_USE_RULE] : []),
     PLACE_RULE,
     language,
     ...(scriptLang ? [`The person's latest message is written in ${scriptLang}: write this whole answer in ${scriptLang}, headings and table included.`] : []),
