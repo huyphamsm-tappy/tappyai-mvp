@@ -39,7 +39,7 @@ jobs:
   build-and-test:
     name: Build + TappyAITests
     runs-on: macos-latest
-    timeout-minutes: 45
+    timeout-minutes: 75   # 45 cut the run off before the last UI suites (unit tests ~16 min, screenshot tests ~35 min, then the chat layout checks)
     defaults:
       run:
         working-directory: ios

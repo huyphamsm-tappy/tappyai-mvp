@@ -708,12 +708,18 @@ final class ScreenshotTests: XCTestCase {
         shot("27-home-5")
     }
 
-    /// Swipes up (at most 10 times) until `id` is on screen — the page is long and its grids are lazy.
+    /// Swipes up (at most 10 times) until `id` is on screen — the page is long and its grids are lazy. When it is not below, it may have been
+    /// scrolled past (Home shows Smart Tools ABOVE the suggestion cards since 28/11): swipe back down for it.
     private func scrollTo(_ app: XCUIApplication, _ id: String) -> Bool {
         let el = any(app, id)
         for _ in 0..<10 {
             if el.exists && el.isHittable { return true }
             app.swipeUp()
+        }
+        if el.waitForExistence(timeout: 2), el.isHittable { return true }
+        for _ in 0..<10 {
+            if el.exists && el.isHittable { return true }
+            app.swipeDown()
         }
         return el.waitForExistence(timeout: 5) && el.isHittable
     }
