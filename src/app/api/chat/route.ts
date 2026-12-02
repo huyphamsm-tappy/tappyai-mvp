@@ -106,7 +106,7 @@ import { sanitizePriorAssistantContent } from '@/lib/ai/sanitizePriorAssistantCo
 import { buildChatPromptContext, buildIdentityBlock } from '@/lib/ai/contextBuilder'
 import { clientIp } from '@/lib/security/rateLimit'
 import { publicRateLimit, publicDailyRateLimit } from '@/lib/security/publicRateLimit'
-import { CHAT_IP_BURST_PER_MINUTE, CHAT_USER_BURST_PER_MINUTE, PRO_DAILY_CHAT_CAP } from '@/lib/security/chatCaps'
+import { CHAT_IP_BURST_PER_MINUTE, CHAT_USER_BURST_PER_MINUTE, dailyChatCapFor } from '@/lib/security/chatCaps'
 import { guardShareFollowUp } from '@/lib/share/followUpGuard'
 import { readZaloIdentity, zaloIdentitySecret } from '@/lib/zalo/identity'
 import { flushPending, recordEvent, type UsageEvent } from '@/lib/observability'
@@ -1301,13 +1301,14 @@ export async function POST(req: Request) {
       // A2: Pro was UNLIMITED — one paid account could run the model and Serper all day. A daily
       // ceiling far above any real use (PRO_DAILY_CHAT_CAP, default 1000 model turns since owner 01/11/2026; the value lives in lib/security/chatCaps.ts) bounds the
       // worst day of one account; canned turns ($0) are not counted.
-      // Tappy (Promax) has no question-count ceiling (owner 25/11/2026); the money gate below still bounds its day.
-      if (isPro && !quotaExempt && tierOf(quotaPlan) !== 'promax') {
-        const proDay = await publicDailyRateLimit(`chat:pro:${user.id}`, PRO_DAILY_CHAT_CAP)
+      // Tappy (Promax) shows no question count (owner 25/11/2026) but keeps a far higher hidden ceiling (PROMAX_DAILY_CHAT_CAP): the money gate below is an env switch, not a guarantee (2/12/2026 review).
+      const dayCap = dailyChatCapFor(tierOf(quotaPlan))
+      if (isPro && (!quotaExempt || tierOf(quotaPlan) === 'promax')) {
+        const proDay = await publicDailyRateLimit(`chat:pro:${user.id}`, dayCap)
         if (!proDay.ok) {
           console.warn(JSON.stringify({ type: 'tappyai_rate_limit', limit: 'chat_pro_daily', scope: proDay.scope }))
           return new Response(
-            JSON.stringify({ error: 'pro_daily_limit_reached', message: serverMessage('chat.proDailyLimit', requestLocale(req), { n: PRO_DAILY_CHAT_CAP }) }),
+            JSON.stringify({ error: 'pro_daily_limit_reached', message: serverMessage('chat.proDailyLimit', requestLocale(req), { n: dayCap }) }),
             { status: 429, headers: { 'Content-Type': 'application/json' } },
           )
         }
