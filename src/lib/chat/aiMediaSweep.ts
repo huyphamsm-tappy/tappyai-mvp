@@ -14,6 +14,8 @@ export const ORPHAN_MIN_AGE_MS = 48 * 3600 * 1000
 const FOLDER_PAGE = 100
 const OBJECTS_PER_FOLDER = 100
 const REMOVE_CHUNK = 100
+/** How many nights one full rotation of the listings takes (windows of FOLDER_PAGE folders / OBJECTS_PER_FOLDER objects). */
+const WINDOWS = 50
 
 export interface SweepResult { checked: number; orphans: number; removed: number; unreadable: number; dryRun: boolean }
 
@@ -27,7 +29,17 @@ export async function sweepOrphanAiMedia(
   const bucket = db.storage.from(CHAT_MEDIA_BUCKET)
   const result: SweepResult = { checked: 0, orphans: 0, removed: 0, unreadable: 0, dryRun }
 
-  const { data: folders, error: foldersError } = await bucket.list('ai', { limit: FOLDER_PAGE, offset: 0 })
+  // Each night looks at a DIFFERENT window of a listing (2/12/2026: it always read the first 100 folders and the first 100 objects of each, so anything past them was never reached and a first window of
+  // referenced pictures hid every newer orphan). The window is the day number modulo WINDOWS; a window past the end of a listing is empty and the night falls back to the first one.
+  const day = Math.floor(now.getTime() / 86_400_000)
+  const listWindow = async (path: string, limit: number) => {
+    const offset = (day % WINDOWS) * limit
+    const first = await bucket.list(path, { limit, offset })
+    if (first.error || offset === 0 || (first.data?.length ?? 0) > 0) return first
+    return bucket.list(path, { limit, offset: 0 })
+  }
+
+  const { data: folders, error: foldersError } = await listWindow('ai', FOLDER_PAGE)
   if (foldersError) throw new Error('ai media sweep: list failed')
   const orphans: string[] = []
 
@@ -35,7 +47,7 @@ export async function sweepOrphanAiMedia(
     if (result.checked >= maxObjects) break
     if (!UUID.test(folder.name)) continue
     const userId = folder.name
-    const { data: objects, error } = await bucket.list(`ai/${userId}`, { limit: OBJECTS_PER_FOLDER, offset: 0 })
+    const { data: objects, error } = await listWindow(`ai/${userId}`, OBJECTS_PER_FOLDER)
     if (error) throw new Error('ai media sweep: list failed')
     for (const o of objects ?? []) {
       if (result.checked >= maxObjects) break

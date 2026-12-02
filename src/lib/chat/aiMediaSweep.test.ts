@@ -77,6 +77,32 @@ describe('sweepOrphanAiMedia', () => {
     const r = await sweepOrphanAiMedia(f.db, { now: NOW, dryRun: true, maxObjects: 5 })
     expect(r.checked).toBe(5)
   })
+  it('🚨 2/12/2026: a folder with more objects than one window is walked over several nights (it used to read the first 100 forever)', async () => {
+    const night0 = new Date(Math.ceil(NOW.getTime() / (50 * 86_400_000)) * 50 * 86_400_000) // a day number that is 0 mod 50
+    const night1 = new Date(night0.getTime() + 86_400_000)
+    const ago = (n: Date, h: number) => new Date(n.getTime() - h * 3600_000).toISOString()
+    const names = Array.from({ length: 150 }, (_, i) => `o${String(i).padStart(3, '0')}.jpg`)
+    const make = (n: Date) => {
+      const asked: string[] = []
+      const objs = names.map(name => ({ name, id: 'x', created_at: ago(n, 72) }))
+      const db = {
+        storage: { from: () => ({
+          list: async (folder: string, o: { limit: number; offset: number }) => (folder === 'ai'
+            ? { data: o.offset === 0 ? [{ name: U1, id: null }] : [], error: null }
+            : { data: objs.slice(o.offset, o.offset + o.limit), error: null }),
+          remove: async () => ({ data: [], error: null }),
+        }) },
+        from: () => { const q: Record<string, unknown> = {}; q.select = () => q; q.eq = () => q; q.contains = (_c: string, v: Array<{ attachments: Array<{ path: string }> }>) => { asked.push(v[0]!.attachments[0]!.path); return q }; q.limit = async () => ({ data: [], error: null }); return q },
+      } as unknown as SupabaseClient
+      return { db, asked }
+    }
+    const a = make(night0); await sweepOrphanAiMedia(a.db, { now: night0, dryRun: true, maxObjects: 1000 })
+    const b = make(night1); await sweepOrphanAiMedia(b.db, { now: night1, dryRun: true, maxObjects: 1000 })
+    expect(a.asked).toHaveLength(100)
+    expect(a.asked[0]).toBe(`ai/${U1}/o000.jpg`)
+    expect(b.asked).toHaveLength(50) // the second window holds objects 100..149
+    expect(b.asked[0]).toBe(`ai/${U1}/o100.jpg`)
+  })
   it('a storage failure on removal throws (the cron reports it) and an unreadable reference check removes NOTHING for that object', async () => {
     const bad = fake({ users: { [U1]: [{ name: 'o.jpg', created_at: hoursAgo(72) }] }, removeError: 'down' })
     await expect(sweepOrphanAiMedia(bad.db, { now: NOW, dryRun: false })).rejects.toThrow()

@@ -208,12 +208,15 @@ export function offerToRow(raw: unknown, src: DealSource, now: Date): DealRow | 
 
 /** The rows for one source: valid offers only, those with a coupon code first, then the soonest to end; capped. */
 export function rowsForSource(json: unknown, src: DealSource, now: Date): DealRow[] {
+  // One row per offer id AND per slug: ids that fold to the same slug ("A_1" / "A-1", or two ids sharing their first 60 characters) would make the upsert hit one row twice, which Postgres refuses.
   const seen = new Set<string>()
+  const seenSlugs = new Set<string>()
   const rows: DealRow[] = []
   for (const raw of offersOf(json)) {
     const row = offerToRow(raw, src, now)
-    if (!row || seen.has(row.metadata.external_id)) continue
+    if (!row || seen.has(row.metadata.external_id) || seenSlugs.has(row.partner_slug)) continue
     seen.add(row.metadata.external_id)
+    seenSlugs.add(row.partner_slug)
     rows.push(row)
   }
   rows.sort((a, b) => {

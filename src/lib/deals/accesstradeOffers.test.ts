@@ -32,6 +32,13 @@ describe('Accesstrade offers -> partner_deals rows', () => {
     expect(rowsForSource(json, LAZADA, NOW)).toHaveLength(1)
   })
 
+  it('🚨 2/12/2026: two offer ids that fold to the SAME slug are one row (Postgres refuses an upsert that hits a row twice, and the whole partner failed)', () => {
+    const rows = rowsForSource({ data: [offer({ id: 'A_1' }), offer({ id: 'A-1' }), offer({ id: 'B2' })] }, LAZADA, NOW)
+    const slugs = rows.map(r => r.partner_slug)
+    expect(new Set(slugs).size).toBe(slugs.length)
+    expect(rows).toHaveLength(2)
+  })
+
   it('drops what must not be shown: no link, a link on another host or over http, an ended offer, no id', () => {
     for (const bad of [
       offer({ aff_link: undefined }),
