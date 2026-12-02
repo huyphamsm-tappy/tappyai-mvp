@@ -182,3 +182,4 @@ supabase/migrations/20261208_comment_hiding.sql
 supabase/migrations/20261209_authority_takedowns.sql
 supabase/migrations/20261210_message_requests.sql
 supabase/migrations/20261211_cron_diagnostics.sql
+supabase/migrations/20261212_message_request_locking.sql
