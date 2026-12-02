@@ -69,7 +69,7 @@ internal fun ResearchCard(status: ResearchStatus, report: String?, charts: List<
         if (target != null && report != null) saveReport(context, scope, target) { it.write(reportMarkdown(withChartTables(report, charts, lang), status.links).toByteArray()) }
     }
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
-        if (target != null && report != null) saveReport(context, scope, target) { writeReportPdf(title, reportForPdf(withChartTables(report, charts, lang), status.links), it) }
+        if (target != null && report != null) saveReport(context, scope, target) { writeDesignedReportPdf(title, reportForPdf(withChartTables(report, charts, lang), status.links), lang, it, reportPdfLogo(context)) }
     }
     // 01/11 (web reportDocx.ts): the report as a Word file
     val saveDocx = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/vnd.openxmlformats-officedocument.wordprocessingml.document")) { target ->

@@ -55,7 +55,8 @@ import com.tappyai.app.chat.reportFileName
 import com.tappyai.app.chat.reportForPdf
 import com.tappyai.app.chat.saveReport
 import com.tappyai.app.chat.withChartTables
-import com.tappyai.app.chat.writeReportPdf
+import com.tappyai.app.chat.reportPdfLogo
+import com.tappyai.app.chat.writeDesignedReportPdf
 import com.tappyai.core.designsystem.component.TappyMarkdown
 import java.net.URI
 
@@ -73,7 +74,7 @@ internal fun ReportSummaryCard(report: String, title: String, links: List<Resear
     val sourceCount = remember(report, links) { if (links.isEmpty()) ResearchReportModel.restoredSourceCount(report) else ResearchReportModel.sourceCount(report, links.size) }
     val shownTitle = title.ifBlank { stringResource(R.string.chat_report_fallback_title) }
     val savePdf = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
-        if (target != null) saveReport(context, scope, target) { writeReportPdf(shownTitle, reportForPdf(withChartTables(report, charts, lang), links), it) }
+        if (target != null) saveReport(context, scope, target) { writeDesignedReportPdf(shownTitle, reportForPdf(withChartTables(report, charts, lang), links), lang, it, reportPdfLogo(context)) }
     }
     Column(
         modifier = modifier
