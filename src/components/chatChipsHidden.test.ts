@@ -1,19 +1,19 @@
-// 19/11 (owner: "hide all those buttons: Tư vấn, Giải thích, Tìm quanh đây, Tappy Tối Nay, Lên kế hoạch trip, Theo dõi giá, they belong to the old architecture"): the six shortcut chips above the message box are off
-// unless a build turns them on. The nearby-search code they call stays (its own tests turn the flag on).
+// 2/12/2026 (owner: "delete the preset-question feature on the Tappy bar; the user types in the bar and presses send, Tappy answers, that is all"): the six shortcut chips above the
+// message box, the mood buttons and the suggested-question lists are removed from the chat screen, not hidden behind a flag.
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 const src = readFileSync('src/components/ChatInterface.tsx', 'utf8')
 
-describe('the six shortcut chips', () => {
-  it('are hidden unless NEXT_PUBLIC_ACTION_CHIPS is 1', () => {
-    expect(src).toContain("const ACTION_CHIPS_VISIBLE = process.env.NEXT_PUBLIC_ACTION_CHIPS === '1'")
-    expect(src).toContain('{ACTION_CHIPS_VISIBLE && <div className="max-w-container-content mx-auto w-full flex gap-2 mb-2 overflow-x-auto scrollbar-none">')
+describe('no preset questions on the chat bar', () => {
+  it('the chips row, its flag and its handlers are gone', () => {
+    for (const gone of ['ACTION_CHIPS_VISIBLE', 'NEXT_PUBLIC_ACTION_CHIPS', 'handleNearbySearch', 'chat.chipAdvice', 'chat.chipExplain', 'chat.chipNearby', 'chat.chipTonight', 'chat.chipTrip', "t('chat.chipPriceWatch')"]) expect(src, gone).not.toContain(gone)
   })
-  it('the whole row of six sits inside that condition', () => {
-    const start = src.indexOf('{ACTION_CHIPS_VISIBLE && <div')
-    const end = src.indexOf('</div>}', start)
-    const row = src.slice(start, end)
-    for (const key of ['chipAdvice', 'chipExplain', 'chipNearby', 'chipTonight', 'chipTrip', 'chipPriceWatch']) expect(row, key).toContain(`t('chat.${key}')`)
+  it('the mood buttons and the suggested-question lists are gone', () => {
+    for (const gone of ['const MOODS', 'QUICK_PROMPTS', 'quickPrompts', 'getDynamicPrompts']) expect(src, gone).not.toContain(gone)
+  })
+  it('typing and sending still work (the composer is still there)', () => {
+    expect(src).toContain('handleSubmit')
+    expect(src).toContain('submitWithCurrentLocation')
   })
 })

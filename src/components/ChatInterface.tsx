@@ -72,7 +72,6 @@ export function onMessageLinkClick(e: React.MouseEvent<HTMLDivElement>) {
   if (parseRecheckHref(a.href)) { e.preventDefault(); void showRecheck(a); return }
   inlineLinkTap(a.href)
 }
-import { getDynamicPrompts } from '@/lib/suggestedPrompts'
 import TripPlanCard from '@/components/TripPlanCard'
 import { parsePlan } from '@/lib/structuredContent/parsePlan'
 import { parseCTA } from '@/lib/structuredContent/parseCta'
@@ -164,17 +163,6 @@ import { checkAttachment, checkAddition, attachableList, shrinkImage, pastedAtta
 import UserMessageCopy from '@/components/chat/UserMessageCopy'
 import { redirectIfAccountRequired } from '@/lib/auth/accountRequiredClient'
 
-// Mood chips — labels and the message each sends are dictionary keys so both
-// localize; the analytics id stays stable across languages.
-const MOODS = [
-  { emoji: '😊', id: 'Vui', labelKey: 'chat.moodHappy', promptKey: 'chat.moodHappyPrompt' },
-  { emoji: '😔', id: 'Buồn', labelKey: 'chat.moodSad', promptKey: 'chat.moodSadPrompt' },
-  { emoji: '😤', id: 'Stress', labelKey: 'chat.moodStress', promptKey: 'chat.moodStressPrompt' },
-  { emoji: '😴', id: 'Mệt', labelKey: 'chat.moodTired', promptKey: 'chat.moodTiredPrompt' },
-  { emoji: '🥱', id: 'Chán', labelKey: 'chat.moodBored', promptKey: 'chat.moodBoredPrompt' },
-  { emoji: '🤩', id: 'Hứng', labelKey: 'chat.moodExcited', promptKey: 'chat.moodExcitedPrompt' },
-]
-
 const EMOJIS = [
   '😀','😄','😂','🤣','😊','😍',
   '🥰','😘','😎','🤩','😋','😅',
@@ -182,26 +170,6 @@ const EMOJIS = [
   '😢','😭','😞','😤','😡','😱',
   '👍','❤️','🙏','🎉','🔥','💯',
 ]
-
-const QUICK_PROMPTS: Record<string, string[]> = {
-  food: ['Quán bún bò ngon ở TP.HCM?', 'Cafe view đẹp Hà Nội?', 'Nhà hàng hải sản tươi sống?'],
-  shopping: ['Trung tâm mua sắm lớn Sài Gòn?', 'Mua đồ hiệu uy tín?', 'Chợ đêm lưu niệm?'],
-  entertainment: ['Rạp chiếu phim IMAX?', 'Quán karaoke bao phòng?', 'Bar rooftop view đẹp?'],
-  travel: ['Lịch trình Đà Nẵng 3 ngày 2 người budget 5 triệu', 'Lịch trình Phú Quốc 4 ngày 2 người budget 8 triệu', 'Lịch trình Hội An 2 ngày cuối tuần budget 3 triệu'],
-  spa: ['Spa massage giá bình dân?', 'Nail salon gel tốt?', 'Trung tâm dưỡng da uy tín?'],
-  general: ['Mình đang phân vân giữa hai lời mời làm việc, giúp mình cân nhắc nhé', 'Giải thích giúp mình lãi kép là gì, cho ví dụ dễ hiểu', 'Lịch trình Đà Nẵng 3 ngày 2 người budget 5 triệu'],
-}
-
-// English mirror of QUICK_PROMPTS — picked by the active locale. Vietnamese
-// dish/place names stay as-is (proper nouns).
-const QUICK_PROMPTS_EN: Record<string, string[]> = {
-  food: ['Good bún bò spots in TP.HCM?', 'Cafes with a nice view in Hà Nội?', 'Fresh live-seafood restaurants?'],
-  shopping: ['Big shopping malls in Sài Gòn?', 'Trusted stores for brand-name goods?', 'Night markets for souvenirs?'],
-  entertainment: ['IMAX movie theaters?', 'Karaoke places with private rooms?', 'Rooftop bars with a great view?'],
-  travel: ['Đà Nẵng itinerary, 3 days, 2 people, 5M budget', 'Phú Quốc itinerary, 4 days, 2 people, 8M budget', 'Hội An weekend itinerary, 2 days, 3M budget'],
-  spa: ['Affordable massage spas?', 'Good gel nail salons?', 'Trusted skincare centers?'],
-  general: ["I'm torn between two job offers — help me weigh them", 'Explain compound interest with an easy example', 'Đà Nẵng itinerary, 3 days, 2 people, 5M budget'],
-}
 
 type CTAButton = import('@/lib/structuredContent/parseCta').CTAButton
 
@@ -611,7 +579,6 @@ const CONSULT_V3_CHOICES = process.env.NEXT_PUBLIC_CONSULT_V3 === '1'
 /** TAPPY_ANSWER_V4 build flag (owner 19/10): answers laid out as an article (ArticleAnswer) with the server's item pictures and comparison cards. */
 const ANSWER_V4 = process.env.NEXT_PUBLIC_TAPPY_ANSWER_V4 === '1'
 /** The six shortcut chips above the message box (advice, explain, nearby, tonight, trip, price watch). Hidden on purpose (owner 19/11): they belong to the old design. */
-const ACTION_CHIPS_VISIBLE = process.env.NEXT_PUBLIC_ACTION_CHIPS === '1' // off unless a build says so (the nearby-search tests turn it on)
 /** NEXT_PUBLIC_PRESENT_BLOCKS (14/11, layout slice 3; off by default): the blocks the model declared (compare table, ask options, booking handoff) are drawn from the server's live frame. Off: nothing is read, nothing is drawn. */
 const PRESENT_BLOCKS = process.env.NEXT_PUBLIC_PRESENT_BLOCKS === '1'
 /** A source chip whose label is just its own host ("vnexpress.net", the citation step's label) reads better as the outlet's name. */
@@ -1474,22 +1441,6 @@ export default function ChatInterface({
     }
   }, [])
 
-  const handleNearbySearch = useCallback(() => {
-    const send = () => {
-      posthog.capture('nearby_search_clicked')
-      // The "📍 Nearby" chip is a place-search TOOL button — what it asks for is the place search, not a statement of Tappy's scope.
-      // In the session's language (29/10: an English session sent the Vietnamese sentence as the user's message).
-      append({ role: 'user', content: t('chat.chipNearbyAsk') })
-    }
-
-    // Round 42: always a NEW device fix (maximumAge 0). Refused / timed out → send WITHOUT a location (never an older fix); the server asks.
-    if (!navigator.geolocation) { send(); return }
-    void requestFreshFix().then((loc) => {
-      flushSync(() => setUserLocation(loc))
-      send()
-    })
-  }, [append, t])
-
   // Round 42 (D2): a typed "gần tôi / quanh đây …" message asks for a fresh fix before it is sent, like the 📍 chip. Other messages send at once.
   const freshFixPendingRef = useRef(false)
   const submitWithCurrentLocation = useCallback((submit: () => void) => {
@@ -1792,26 +1743,6 @@ export default function ChatInterface({
       }
     }
   }
-
-  // Dynamic prompts cho 'general' (theo giờ VN), static cho các category cụ thể.
-  // Khởi tạo bằng dữ liệu tĩnh (không phụ thuộc Date/Math.random) để khớp chính xác
-  // giữa SSR và lần hydrate đầu tiên trên client, tránh hydration mismatch. Giá trị
-  // "thật" (theo giờ VN, có random) chỉ được tính trong useEffect — chạy sau khi
-  // hydrate xong, hoàn toàn ở client.
-  const [quickPrompts, setQuickPrompts] = useState<string[]>(
-    () => QUICK_PROMPTS[category] ?? QUICK_PROMPTS.general
-  )
-
-  useEffect(() => {
-    const bank = locale === 'en' ? QUICK_PROMPTS_EN : QUICK_PROMPTS
-    if ((category as string) === 'general' || !bank[category]) {
-      const vnHour = (new Date().getUTCHours() + 7) % 24
-      const vnDay = new Date().getUTCDay()
-      setQuickPrompts(getDynamicPrompts(vnHour, vnDay, null, null, 3).map(p => (locale === 'en' ? p.textEn : p.text)))
-    } else {
-      setQuickPrompts(bank[category])
-    }
-  }, [category, locale])
 
   return (
     <div className="relative flex flex-col h-full" onDragEnter={onChatDragEnter} onDragOver={onChatDragOver} onDragLeave={onChatDragLeave} onDrop={onChatDrop} data-chat-dropzone>
@@ -2562,58 +2493,6 @@ export default function ChatInterface({
         {showEmojiPanel && (
           <div className="fixed inset-0 z-10" onClick={() => setShowEmojiPanel(false)} />
         )}
-        {/* Action chips: hidden (owner 19/11: these six old-design shortcuts open flows of the old architecture; the person just types) */}
-        {ACTION_CHIPS_VISIBLE && <div className="max-w-container-content mx-auto w-full flex gap-2 mb-2 overflow-x-auto scrollbar-none">
-          {/* Not a scope: Tappy answers any topic. These two lead the bar so the place/trip tools below are not the whole story. */}
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={() => { posthog.capture('chat_message_sent', { input_method: 'advice_chip' }); setInput(t('chat.chipAdvicePrefill')) }}
-            className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-purple-50 dark:bg-purple-900/30 text-purple-600 dark:text-purple-400 border border-purple-200 dark:border-purple-800 hover:bg-purple-100 dark:hover:bg-purple-900/50 transition-all disabled:opacity-40"
-          >
-            {t('chat.chipAdvice')}
-          </button>
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={() => { posthog.capture('chat_message_sent', { input_method: 'explain_chip' }); setInput(t('chat.chipExplainPrefill')) }}
-            className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-400 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 dark:hover:bg-amber-900/50 transition-all disabled:opacity-40"
-          >
-            {t('chat.chipExplain')}
-          </button>
-          <button
-            type="button"
-            onClick={handleNearbySearch}
-            disabled={isLoading}
-            className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-primary-50 dark:bg-primary-900/30 text-primary-600 dark:text-primary-400 border border-primary-200 dark:border-primary-800 hover:bg-primary-100 dark:hover:bg-primary-900/50 transition-all disabled:opacity-40"
-          >
-            {t('chat.chipNearby')}
-          </button>
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={() => { posthog.capture('chat_message_sent', { input_method: 'plan_chip' }); append({ role: 'user', content: t('chat.chipTonightPrompt') }) }}
-            className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-accent-50 dark:bg-accent-900/30 text-accent-600 dark:text-accent-400 border border-accent-200 dark:border-accent-800 hover:bg-accent-100 dark:hover:bg-accent-900/50 transition-all disabled:opacity-40"
-          >
-            {t('chat.chipTonight')}
-          </button>
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={() => { posthog.capture('chat_message_sent', { input_method: 'plan_chip' }); setInput(t('chat.chipTripPrefill')) }}
-            className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-blue-50 dark:bg-blue-900/30 text-blue-600 dark:text-blue-400 border border-blue-200 dark:border-blue-800 hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-all disabled:opacity-40"
-          >
-            {t('chat.chipTrip')}
-          </button>
-          <button
-            type="button"
-            disabled={isLoading}
-            onClick={() => { posthog.capture('chat_message_sent', { input_method: 'price_watch_chip' }); setInput(t('chat.chipPriceWatchPrefill')) }}
-            className="flex-shrink-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium bg-green-50 dark:bg-green-900/30 text-green-600 dark:text-green-400 border border-green-200 dark:border-green-800 hover:bg-green-100 dark:hover:bg-green-900/50 transition-all disabled:opacity-40"
-          >
-            {t('chat.chipPriceWatch')}
-          </button>
-        </div>}
         {/* Hidden file input */}
         <input
           ref={fileInputRef}
