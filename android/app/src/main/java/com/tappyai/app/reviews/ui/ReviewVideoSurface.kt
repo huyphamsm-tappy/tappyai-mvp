@@ -166,6 +166,10 @@ private fun ReviewHlsVideoSurface(
         return
     }
     val manifestUrl = granted.grant.manifestUrl
+    if (com.tappyai.core.common.SafeUrl.safeHttpsUrl(manifestUrl) == null) { // the server's grant is held to the same gate
+        ClipStatusBox(ClipStatus.Failed, thumbnail, onRetry = { recoveries = 0; access = PlaybackAccess.Loading; attempt++ }, modifier = modifier)
+        return
+    }
     val player = remember(manifestUrl, attempt) {
         ExoPlayer.Builder(context).build().apply {
             repeatMode = Player.REPEAT_MODE_ONE
@@ -262,7 +266,8 @@ private fun ReviewUploadVideoSurface(
     val context = LocalContext.current
     var attempt by remember(url) { mutableIntStateOf(0) }
     var failed by remember(url) { mutableStateOf(false) }
-    if (failed) {
+    // Security review 02/12: a clip address is another user's data — played only when it is https + a public host (never file:/content:/LAN).
+    if (failed || com.tappyai.core.common.SafeUrl.safeHttpsUrl(url) == null) {
         ClipStatusBox(ClipStatus.Failed, thumbnail, onRetry = { failed = false; attempt++ }, modifier = modifier)
         return
     }
@@ -483,7 +488,7 @@ private fun ReviewExternalClipPreview(
                     .clip(CircleShape)
                     .background(Color(0x33FFFFFF))
                     .clickable {
-                        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(sourceUrl))) }
+                        com.tappyai.app.openSafeWebUrl(context, sourceUrl) // UGC address: gated
                     },
                 contentAlignment = Alignment.Center,
             ) {

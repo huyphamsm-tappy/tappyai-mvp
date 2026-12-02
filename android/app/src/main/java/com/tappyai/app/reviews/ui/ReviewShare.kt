@@ -181,6 +181,8 @@ internal fun shareTextFor(review: Review, webAppUrl: String, subject: String): S
 private suspend fun fetchForShare(context: Context, reviewId: String, media: ReviewShareMedia): ReviewShareStream? =
     withContext(Dispatchers.IO) {
         runCatching {
+            // Security review 02/12: the address is another user's data, and the id becomes a file name — both are checked before anything is fetched or written.
+            if (!SAFE_SHARE_ID.matches(reviewId) || com.tappyai.core.common.SafeUrl.safeHttpsUrl(media.url) == null) return@runCatching null
             val dir = File(context.cacheDir, SHARE_CACHE_DIR).apply { mkdirs() }
             val now = System.currentTimeMillis()
             dir.listFiles()?.filter { now - it.lastModified() > STALE_SHARE_MS }?.forEach { it.delete() }
@@ -188,7 +190,7 @@ private suspend fun fetchForShare(context: Context, reviewId: String, media: Rev
             val connection = (URL(media.url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
-                instanceFollowRedirects = true
+                instanceFollowRedirects = false // a redirect could lead to an address the gate never saw; the CDN serves the file directly
             }
             try {
                 if (connection.responseCode !in 200..299) return@runCatching null
@@ -227,6 +229,9 @@ private suspend fun fetchForShare(context: Context, reviewId: String, media: Rev
             }
         }.getOrNull()
     }
+
+/** A review id is a UUID-like token; anything else (a path, dots, slashes) is never used as a file name. */
+private val SAFE_SHARE_ID = Regex("^[A-Za-z0-9-]{1,64}$")
 
 /** `cacheDir/share/` — the one folder `share_paths.xml` exposes. */
 internal const val SHARE_CACHE_DIR = "share"

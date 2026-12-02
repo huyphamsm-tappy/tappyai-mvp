@@ -86,18 +86,7 @@ internal object OneBrainFrames {
     fun turnStatus(o: JsonObject): String? = o.str("status")?.takeIf { it == "incomplete" || it == "interrupted" }
 
     /** The web's `isSafeHttpsUrl` (src/lib/security/urlGuard.ts): https, a host, no credentials, not an internal or private address. */
-    fun isSafeHttpsUrl(raw: String): Boolean {
-        val u = runCatching { URI(raw) }.getOrNull() ?: return false
-        if (!u.scheme.equals("https", ignoreCase = true) || u.rawUserInfo != null) return false
-        val h = u.host?.lowercase()?.removePrefix("[")?.removeSuffix("]") ?: return false
-        if (h.isEmpty() || h == "localhost" || h.endsWith(".localhost") || h.endsWith(".local") || h.endsWith(".internal")) return false
-        if (h.matches(Regex("""\d+\.\d+\.\d+\.\d+"""))) {
-            val (a, b) = h.split('.').map { it.toInt() }
-            if (a == 0 || a == 10 || a == 127 || (a == 169 && b == 254) || (a == 172 && b in 16..31) || (a == 192 && b == 168) || (a == 100 && b in 64..127)) return false
-        }
-        if (':' in h && (h == "::1" || h.startsWith("fc") || h.startsWith("fd") || h.startsWith("fe80"))) return false
-        return true
-    }
+    fun isSafeHttpsUrl(raw: String): Boolean = com.tappyai.core.common.SafeUrl.safeHttpsUrl(raw) != null // the one gate (security review 02/12)
 
     private fun clean(s: String, max: Int) = s.replace(Regex("""\s+"""), " ").trim().take(max)
     private fun JsonObject.str(k: String): String? = (this[k] as? JsonPrimitive)?.takeIf { it.isString }?.contentOrNull

@@ -72,7 +72,7 @@ object MediaBlocks {
         val u = runCatching { URI(raw) }.getOrNull() ?: return null
         if (!u.scheme.equals("https", ignoreCase = true) || u.rawUserInfo != null) return null
         val host = u.host?.lowercase()?.takeIf { it.isNotEmpty() } ?: return null
-        if (host == "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) return null
+        if (!com.tappyai.core.common.SafeUrl.isPublicHost(host)) return null // the one gate: no IP of any spelling, no single-label / internal name
         if (host.contains(':') || IP_LIKE.matches(host)) return null
         return host
     }

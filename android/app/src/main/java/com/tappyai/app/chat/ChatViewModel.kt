@@ -635,6 +635,7 @@ class ChatViewModel @Inject constructor(
      * Only ever called for the last assistant message (the composer/action bar gates this).
      */
     fun onRegenerate() {
+        if (_isAssistantResponding.value) return
         val current = _messages.value
         val lastAssistantIndex = current.indexOfLast { it.role == TappyChatRole.Assistant }
         if (lastAssistantIndex == -1) return
@@ -788,10 +789,15 @@ class ChatViewModel @Inject constructor(
         streamAssistantReply(_messages.value)
     }
 
+    /** The number of the newest answer turn; a turn that is no longer the newest does not reset the shared streaming state. */
+    private var turnSeq = 0
+
     private fun streamAssistantReply(history: List<ChatMessage>) {
         respondingJob?.cancel()
-        // Explicitly reset before the new job starts so any in-flight finally{} from the
-        // cancelled job can't race with the new job's true state.
+        // Explicitly reset before the new job starts. The cancelled job's finally{} runs LATER and must not reset the new
+        // job's state (the stop button vanished and the field unlocked mid-stream): each turn has a number, and only the
+        // newest turn's finally{} resets the shared state.
+        val turn = ++turnSeq
         _isAssistantResponding.value = false
         respondingJob = viewModelScope.launch {
             _isAssistantResponding.value = true
@@ -965,11 +971,13 @@ class ChatViewModel @Inject constructor(
                     )
                 }
             } finally {
-                _isAssistantResponding.value = false
-                _streamingText.value = ""
-                _streamingHint.value = null
-                _streamingPlaces.value = null
-                _streamingResearch.value = null
+                if (turn == turnSeq) {
+                    _isAssistantResponding.value = false
+                    _streamingText.value = ""
+                    _streamingHint.value = null
+                    _streamingPlaces.value = null
+                    _streamingResearch.value = null
+                }
                 if (currentReply === reply) currentReply = null
                 if (currentAnnotations === annotations) currentAnnotations = null
             }

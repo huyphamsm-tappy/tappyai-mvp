@@ -413,7 +413,7 @@ private fun buildInlineAnnotated(
 }
 
 private val LINK_LABELS: List<Pair<Regex, String>> = listOf(
-    Regex("""(^|\.)(google\.[a-z.]+|goo\.gl)$""") to "Google Maps",
+    Regex("""(^|\.)(google\.[a-z]{2,3}(\.[a-z]{2})?|goo\.gl)$""") to "Google Maps",
     Regex("""(^|\.)(facebook\.com|fb\.com|fb\.me)$""") to "Facebook",
     Regex("""(^|\.)instagram\.com$""") to "Instagram",
     Regex("""(^|\.)tiktok\.com$""") to "TikTok",
@@ -434,16 +434,17 @@ private val TABLE_COLUMN_WIDTH = 160.dp
 private const val MARKDOWN_ESCAPABLE = "\\`*_{}[]()#+-.!|~>"
 
 /** Only an http(s) address is a link the reader can open; any other scheme (intent:, tel:, sms:, javascript:, file:, content:, market:) is not. */
-fun isOpenableLink(url: String): Boolean = url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
+fun isOpenableLink(url: String): Boolean = com.tappyai.core.common.SafeUrl.safeWebUrl(url) != null // + public host, no credentials, ≤2000, not an AI product (security review 02/12)
 
 /** A label that is an address without its scheme: `www.x.y…` or `host.tld/path…`, no spaces. */
 private val ADDRESS_LABEL = Regex("""(?i)(?:www\.\S+|[a-z0-9-]+(?:\.[a-z0-9-]+)+/\S*)""")
 
 /** A readable name for a link target — the platform, else the short host. Never the URL (web parity: linkLabelFor). */
 internal fun linkLabelFor(url: String): String {
-    val host = Regex("""^https?://([^/?#:]+)""", RegexOption.IGNORE_CASE).find(url)?.groupValues?.get(1)?.lowercase()?.removePrefix("www.")
+    // The host the PARSER sees, never a regex over the text: `https://google.com:x@evil.com` is evil.com, and its label must say so.
+    val host = runCatching { java.net.URI(url.trim()).host }.getOrNull()?.lowercase()?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
         ?: return "Link"
-    if (Regex("""(^|\.)google\.[a-z.]+$""").containsMatchIn(host) && !url.contains("/maps") && !host.startsWith("maps.")) return "Google"
+    if (Regex("""^([a-z0-9-]+\.)*google\.[a-z]{2,3}(\.[a-z]{2})?$""").containsMatchIn(host) && !url.contains("/maps") && !host.startsWith("maps.")) return "Google"
     LINK_LABELS.firstOrNull { it.first.containsMatchIn(host) }?.let { return it.second }
     return if (host.length > 28) host.take(26) + "…" else host
 }

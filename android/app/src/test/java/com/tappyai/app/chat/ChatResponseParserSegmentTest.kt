@@ -45,11 +45,11 @@ class ChatResponseParserSegmentTest {
     @Test
     fun `consecutive images group into a single gallery segment`() {
         val segments = ChatResponseParser.parse(
-            "![1](https://x/1.jpg)\n![2](https://x/2.jpg)\n![3](https://x/3.jpg)",
+            "![1](https://img.example.com/1.jpg)\n![2](https://img.example.com/2.jpg)\n![3](https://img.example.com/3.jpg)",
         ).segments
 
         assertEquals(
-            listOf(ReplySegment.Images(listOf("https://x/1.jpg", "https://x/2.jpg", "https://x/3.jpg"))),
+            listOf(ReplySegment.Images(listOf("https://img.example.com/1.jpg", "https://img.example.com/2.jpg", "https://img.example.com/3.jpg"))),
             segments,
         )
     }
@@ -57,17 +57,17 @@ class ChatResponseParserSegmentTest {
     /** The clean [ParsedAssistantReply.text] (copy/TTS/persistence) still strips images. */
     @Test
     fun `clean text keeps its image-stripped shape`() {
-        val parsed = ChatResponseParser.parse("Trước\n![a](https://x/a.jpg)\nSau")
+        val parsed = ChatResponseParser.parse("Trước\n![a](https://img.example.com/a.jpg)\nSau")
         assertEquals("Trước\n\nSau", parsed.text)
     }
 
     @Test
     fun `trimPartialImage hides a half-arrived trailing image but keeps complete ones`() {
         assertEquals("Văn bản", ChatResponseParser.trimPartialImage("Văn bản\n![đang tải"))
-        assertEquals("Văn bản", ChatResponseParser.trimPartialImage("Văn bản\n![alt](https://x/par"))
+        assertEquals("Văn bản", ChatResponseParser.trimPartialImage("Văn bản\n![alt](https://img.example.com/par"))
         assertEquals(
-            "Văn bản ![xong](https://x/a.jpg)",
-            ChatResponseParser.trimPartialImage("Văn bản ![xong](https://x/a.jpg)"),
+            "Văn bản ![xong](https://img.example.com/a.jpg)",
+            ChatResponseParser.trimPartialImage("Văn bản ![xong](https://img.example.com/a.jpg)"),
         )
     }
 
@@ -75,12 +75,12 @@ class ChatResponseParserSegmentTest {
     @Test
     fun `segments never contain structured markers`() {
         val parsed = ChatResponseParser.parse(
-            "Gợi ý đây\n![a](https://x/a.jpg)\n[CTA_BUTTONS]{\"buttons\":[]}[/CTA_BUTTONS]",
+            "Gợi ý đây\n![a](https://img.example.com/a.jpg)\n[CTA_BUTTONS]{\"buttons\":[]}[/CTA_BUTTONS]",
         )
         assertEquals(
             listOf(
                 ReplySegment.Text("Gợi ý đây"),
-                ReplySegment.Images(listOf("https://x/a.jpg")),
+                ReplySegment.Images(listOf("https://img.example.com/a.jpg")),
             ),
             parsed.segments,
         )

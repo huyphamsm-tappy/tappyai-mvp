@@ -149,8 +149,8 @@ internal fun CardsSection(group: Group, userId: String?, working: Boolean, onVot
                         if (canChoose) {
                             TappyButton(text = stringResource(R.string.groupdining_vote_choose), onClick = { onChoose(card) }, size = TappyButtonSize.Small, enabled = !working)
                         }
-                        card.mapsLink?.takeIf { it.startsWith("https://") || it.startsWith("http://") }?.let { link ->
-                            TextButton(onClick = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }) {
+                        card.mapsLink?.takeIf { com.tappyai.core.common.SafeUrl.safeWebUrl(it) != null }?.let { link ->
+                            TextButton(onClick = { com.tappyai.app.openSafeWebUrl(context, link) }) {
                                 Text(stringResource(R.string.groupdining_vote_map))
                             }
                         }

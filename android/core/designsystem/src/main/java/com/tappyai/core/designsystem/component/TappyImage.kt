@@ -35,7 +35,7 @@ fun TappyImage(
     onError: (@Composable () -> Unit)? = null,
 ) {
     SubcomposeAsyncImage(
-        model = url,
+        model = gatedImageModel(url),
         contentDescription = contentDescription,
         modifier = modifier,
         contentScale = contentScale,
@@ -45,6 +45,24 @@ fun TappyImage(
             is AsyncImagePainter.State.Error -> onError?.invoke()
             else -> SubcomposeAsyncImageContent()
         }
+    }
+}
+
+/**
+ * Security review 02/12: every address that reaches an image comes from outside (a model's answer, another user's post, a partner feed).
+ * The network is reached only for https + a public host + no credentials; files the app itself made (content:, file:, android.resource:,
+ * an absolute path, a small data: image) render locally and reach no one. Anything else (http, intent:, javascript:, a LAN address…)
+ * becomes `null`, which Coil reports as an error — so the caller's own error box shows instead of a fetch.
+ */
+internal fun gatedImageModel(url: String?): String? {
+    val s = url?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    val scheme = s.substringBefore(':', "").lowercase()
+    return when {
+        s.startsWith("/") -> s
+        scheme == "content" || scheme == "file" || scheme == "android.resource" -> s
+        scheme == "data" -> s.takeIf { it.startsWith("data:image/", ignoreCase = true) }
+        scheme == "https" -> com.tappyai.core.common.SafeUrl.safeHttpsUrl(s)
+        else -> null
     }
 }
 

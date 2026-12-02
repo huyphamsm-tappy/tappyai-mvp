@@ -532,7 +532,10 @@ object ChatResponseParser {
         for (run in IMAGE_RUN_RE.findAll(text)) {
             val before = text.substring(cursor, run.range.first).trim()
             if (before.isNotEmpty()) segments += ReplySegment.Text(before)
-            val urls = IMAGE_RE.findAll(run.value).map { it.groupValues[1] }.toList()
+            // Security review 02/12: a picture the MODEL wrote is fetched at once, unasked — so only https + public host + no query/fragment + ≤400 chars
+            // (a query is how a hijacked answer would carry the person's words out). Others are dropped, not shown as a broken box.
+            val urls = IMAGE_RE.findAll(run.value).map { it.groupValues[1] }
+                .mapNotNull { com.tappyai.core.common.SafeUrl.safeModelImageUrl(it) }.toList()
             if (urls.isNotEmpty()) segments += ReplySegment.Images(urls)
             cursor = run.range.last + 1
         }

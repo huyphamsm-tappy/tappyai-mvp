@@ -344,7 +344,7 @@ private fun Itinerary(plan: DerivedPlan) {
                         Row(
                             modifier = Modifier
                                 .clip(CircleShape)
-                                .clickable { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link))) }
+                                .clickable { com.tappyai.app.openSafeWebUrl(context, link) }
                                 .padding(vertical = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),

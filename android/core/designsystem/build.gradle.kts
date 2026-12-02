@@ -40,6 +40,8 @@ dependencies {
     // module); real ListDetailPaneScaffold usage lands with the Phase 2 multi-pane screens
     // per the roadmap. See the note in theme/Type.kt for why Inter isn't wired up either.
     implementation(libs.coil.compose)
+    // The one address gate (SafeUrl) — TappyImage refuses to fetch what the gate refuses.
+    implementation(project(":core:common"))
 
     debugImplementation(libs.androidx.compose.ui.tooling)
 }

@@ -131,14 +131,15 @@ fun DealsScreen(
     val openDeal: (Deal) -> Unit = { deal ->
         deal.officialUrl.takeIf { it.isNotBlank() }?.let { url ->
             viewModel.onDealOpen(deal)
-            uriHandler.openUri(url)
+            // gated: a feed address must be a public web address (security review 02/12)
+            com.tappyai.core.common.SafeUrl.safeWebUrl(url)?.let { runCatching { uriHandler.openUri(it) } }
         }
     }
 
     // A partner card opens its tracked link in the external browser; the link was already held to
     // https (resolvePartnerLink), a card without a usable one opens nothing.
     val openPartner: (DealPartnerCard) -> Unit = { card ->
-        card.url?.let { uriHandler.openUri(it) }
+        card.url?.let { u -> com.tappyai.core.common.SafeUrl.safeWebUrl(u)?.let { runCatching { uriHandler.openUri(it) } } }
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
