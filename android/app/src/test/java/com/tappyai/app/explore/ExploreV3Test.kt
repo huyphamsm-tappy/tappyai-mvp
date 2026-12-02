@@ -84,10 +84,11 @@ class ExploreV3Test {
     // the person to the shared bar of the other tabs). The old assertions about those parts were replaced by their absence, not dropped.
     fun `the header is the three tabs and a plus - no logo, no tagline, no search, no bell, no profile`() {
         val bar = screens.substring(screens.indexOf("private fun FeedTopBar("), screens.indexOf("private fun BrandWordmark3D("))
-        assertTrue("tabs centred, + at the end of the same row", bar.contains("FeedTabs(selected = selected, onSelect = onSelect, modifier = Modifier.align(Alignment.Center))") && bar.contains(".align(Alignment.CenterEnd)"))
+        assertTrue("tabs centred, + at the end of the same row", bar.contains("FeedTabs(selected = selected, onSelect = onSelect, modifier = Modifier.align(Alignment.Center))") && bar.contains(".align(Alignment.TopEnd)"))
         assertTrue("38dp round + opening the composer", bar.contains(".size(38.dp)") && bar.contains("onClick = onCompose") && bar.contains("Icons.Filled.Add") && bar.contains("stringResource(R.string.reviews_tab_compose)"))
         // 01/12 (iOS d48c5ff): a search capsule sits under the tabs (opens the search screen); search is no longer in the "gone" list.
-        assertTrue("search capsule under the tabs", bar.contains("onClick = onSearch") && bar.contains(".height(36.dp)") && bar.contains("R.string.reviews_feed_search_hint"))
+        // 02/12 (iOS 0778a7e, owner): the capsule is ABOVE the tabs, the "+" is top end beside it.
+        assertTrue("search capsule above the tabs", bar.indexOf("reviews_feed_search_hint") < bar.indexOf("FeedTabs(selected = selected") && bar.contains("onClick = onSearch") && bar.contains(".height(36.dp)") && bar.contains("R.string.reviews_feed_search_hint"))
         for (gone in listOf("BrandWordmark3D()", "tappy_searching", "reviews_feed_tagline", "onNotifications", "NotificationsNone", "UnreadBadge", "onProfile", "PersonOutline", "painterResource")) {
             assertFalse("the Explore header has no $gone", bar.contains(gone))
         }

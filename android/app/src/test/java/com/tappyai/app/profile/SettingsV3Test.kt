@@ -33,10 +33,10 @@ class SettingsV3Test {
             // opens the web /copyright policy; the native music-copyright screen was removed).
             // 2026-11-28: "Xóa bộ nhớ đệm ảnh" (web settings.clearCache) closes the options card after Giao diện.
             listOf("settings_notifications", "settings_memory", "settings_tappy_notification_sound", "settings_language", "settings_appearance",
-                "settings_clear_photo_cache", "settings_how_to_use", "settings_terms_of_service", "settings_privacy_policy", "settings_copyright_policy", "settings_delete_account"),
+                "settings_clear_photo_cache", "settings_how_to_use", "settings_terms_of_service", "settings_community_guidelines", "settings_privacy_policy", "settings_copyright_policy", "settings_delete_account"),
             rows.filter { it != "settings_sign_out" && it != "settings_signing_out" },
         )
-        for (cb in listOf("onOpenNotifications", "onOpenTappyKnows", "onOpenGuide", "onOpenTerms", "onOpenPrivacy")) assertTrue(cb, body.contains("onClick = $cb,"))
+        for (cb in listOf("onOpenNotifications", "onOpenTappyKnows", "onOpenGuide", "onOpenTerms", "onOpenGuidelines", "onOpenPrivacy")) assertTrue(cb, body.contains("onClick = $cb,"))
         // The copyright row opens the ONE web policy (no native duplicate), keyed to the shared origin.
         assertTrue("copyright opens the web /copyright policy", body.contains("Intent(Intent.ACTION_VIEW") && body.contains("\"\${TappyShare.CANONICAL_ORIGIN}/copyright\""))
         assertTrue(body.contains("viewModel.setTappyNotificationSound(!viewModel.tappyNotificationSoundEnabled)"))
@@ -49,7 +49,8 @@ class SettingsV3Test {
         // + «Xóa bộ nhớ đệm ảnh» (2026-11-28, web settings.clearCache)
         // + «Chia sẻ dữ liệu với AI» (2026-11-28, AI data consent; account only, titled ai_consent_settings_title so the order list above is unchanged).
         // + «Thông báo kiểm duyệt» (2026-11-30, p8.moderationNotices flag + signed-in member; titled safety_notices_title so the order list above is unchanged).
-        assertEquals("every row is the design-system row", 15,Regex("""TappyMenuRow\(""").findAll(body).count())
+        // + «Quy tắc cộng đồng» (2/12, web /community-guidelines; Apple 1.2).
+        assertEquals("every row is the design-system row", 16,Regex("""TappyMenuRow\(""").findAll(body).count())
         assertTrue("the AI data sharing row exists, for accounts only", body.contains("R.string.ai_consent_settings_title") && body.contains("if (!viewModel.isAnonymous) {\n                            TappyMenuRow("))
         assertFalse(screen.contains("Switch("))
     }

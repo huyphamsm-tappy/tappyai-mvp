@@ -88,7 +88,7 @@ class ReviewFollowTest {
         val bar = screens.substring(screens.indexOf("private fun FeedTopBar("), screens.indexOf("private fun BrandWordmark3D("))
         assertTrue(bar.contains("onClick = onCompose") && bar.contains("Icons.Filled.Add") && bar.contains("stringResource(R.string.reviews_tab_compose)"))
         // 2026-11-30 (owner, iOS): search, bell and profile left this header; the "+" is the only action, at the end of the tabs' row.
-        assertTrue("+ is the header's only action, at the end", bar.contains(".align(Alignment.CenterEnd)") && !bar.contains("onClick = onNotifications") && !bar.contains("onClick = onProfile"))
+        assertTrue("+ is the header's only action, at the end", bar.contains(".align(Alignment.TopEnd)") && !bar.contains("onClick = onNotifications") && !bar.contains("onClick = onProfile"))
         val nav = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsNavHost.kt")
         assertTrue("the existing composer flow", nav.contains("onCompose = { navController.navigate(ReviewsRoute.Composer) },"))
     }
