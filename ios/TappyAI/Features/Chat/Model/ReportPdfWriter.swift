@@ -127,8 +127,12 @@ private final class PdfPageWriter {
     private var pageOpen = false
     private(set) var pages = 0
 
-    init(context: UIGraphicsPDFRendererContext?, total: Int, design: ReportDesign? = nil, labels: PdfDesignLabels = .forLanguage("vi"), updated: String = "") {
+    private let now: Date
+
+    init(context: UIGraphicsPDFRendererContext?, total: Int, design: ReportDesign? = nil, labels: PdfDesignLabels = .forLanguage("vi"),
+         updated: String = "", now: Date = Date()) {
         self.context = context
+        self.now = now
         self.total = total
         self.design = design
         self.labels = labels
@@ -391,7 +395,8 @@ private final class PdfPageWriter {
         let textW = pageW - 2 * margin - 80
         let title = d.title.isEmpty ? labels.kind.capitalized : d.title
         let titleBlockH = measure(title, font: pdfFont(titleSize(title), bold: true), width: textW, lineMultiple: 1.18)
-        let sub = [designClip(d.scope, 70), updated].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+        let stamp = updated.isEmpty ? "" : String(labels.footer.prefix(1)) + labels.footer.dropFirst().lowercased() + " " + updated
+        let sub = [designClip(d.scope, 70), stamp].filter { !$0.isEmpty }.joined(separator: "  ·  ")
         let subH: CGFloat = sub.isEmpty ? 0 : 26
         let bandH = 34 + 44 + 16 + 20 + 16 + titleBlockH + 10 + subH + 3 + 28
         ensure(bandH)
@@ -410,8 +415,18 @@ private final class PdfPageWriter {
         }
         var cy: CGFloat = 34
         // the mark: a blue tile with a T, as the web draws it when it has no logo picture
-        round(CGRect(x: margin, y: cy, width: 44, height: 44), 11, fill: DPalette.blue)
-        put("T", font: pdfFont(22, bold: true), color: .white, x: margin, y: cy + 8, width: 44, lineMultiple: 1.0, alignment: .center)
+        if let logo = UIImage(named: "TappyAILogo") {
+            // the logo is a square picture on a white tile, so its corners read as rounded on the dark band (web `logoNode`)
+            round(CGRect(x: margin, y: cy, width: 44, height: 44), 11, fill: .white)
+            if context != nil { logo.draw(in: CGRect(x: margin + 3, y: cy + 3, width: 38, height: 38)) }
+        } else {
+            round(CGRect(x: margin, y: cy, width: 44, height: 44), 11, fill: DPalette.blue)
+            put("T", font: pdfFont(22, bold: true), color: .white, x: margin, y: cy + 8, width: 44, lineMultiple: 1.0, alignment: .center)
+        }
+        let month = DateFormatter()
+        month.dateFormat = "yyyy.MM"
+        put("RESEARCH NOTE   \(month.string(from: now))", font: pdfFont(8, bold: true), color: pdfColor(0xB5C6E8),
+            x: pageW - margin - 190, y: 40, width: 190, lineMultiple: 1.0, alignment: .right)
         put("TAPPYAI", font: pdfFont(15, bold: true), color: .white, x: margin + 56, y: cy + 5, width: 200, lineMultiple: 1.0)
         put(labels.line, font: pdfFont(7, bold: true), color: DPalette.soft, x: margin + 56, y: cy + 27, width: 260, lineMultiple: 1.0)
         cy += 44 + 16
@@ -600,7 +615,7 @@ func writeDesignedReportPdf(title: String, blocks: [PdfBlock], lang: String, now
     format.documentInfo = [kCGPDFContextTitle as String: design.title.isEmpty ? title : design.title, kCGPDFContextCreator as String: "TappyAI"]
     let renderer = UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: PdfStyle.pageW, height: PdfStyle.pageH), format: format)
     return renderer.pdfData { ctx in
-        let writer = PdfPageWriter(context: ctx, total: total, design: design, labels: labels, updated: updated)
+        let writer = PdfPageWriter(context: ctx, total: total, design: design, labels: labels, updated: updated, now: now)
         writer.renderDesigned()
         writer.finish()
     }
