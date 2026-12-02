@@ -23,7 +23,7 @@
 
     <!-- V3 Deals (ported from A 77b0bb7) -->
     <string name="deals_ask_about">Ask Tappy</string>
-    <string name="deals_ask_deal_prefill">Tappy tư vấn giúp mình về ưu đãi trên %1$s nhé?</string>
+    <string name="deals_ask_deal_prefill">Tappy, can you advise me about the deals on %1$s?</string>
     <string name="deals_daily_note">Tappy refreshes the best offers every day</string>
     <string name="deals_featured_title">Featured today</string>
     <string name="deals_filter_all">All</string>

@@ -10,8 +10,8 @@
     <string name="recommendations_error_auth">Sign in to see suggestions.</string>
     <string name="recommendations_error_generic">Couldn\'t load suggestions, please try again.</string>
     <!-- The exact prompt the web pre-fills chat with: "Kể mình nghe về {place}". %1$s = place name. -->
-    <string name="recommendations_ask_prompt">Kể mình nghe về %1$s</string>
-    <string name="recommendations_ask_prompt_fallback">địa điểm này</string>
+    <string name="recommendations_ask_prompt">Tell me about %1$s</string>
+    <string name="recommendations_ask_prompt_fallback">this place</string>
     <string name="recommendations_header_title">For you</string>
     <string name="recommendations_hero_lead">Discover standout places</string>
     <string name="recommendations_hero_accent">near you</string>

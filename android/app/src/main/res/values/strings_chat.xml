@@ -64,7 +64,7 @@
     <string name="chat_chip_trip">✈️ Plan a trip</string>
     <string name="chat_chip_price_watch">🎯 Price watch</string>
     <!-- Web parity: the nearby chip always sends the Vietnamese prompt, even in EN. -->
-    <string name="chat_chip_nearby_prompt">Gợi ý quán ăn và địa điểm vui chơi gần mình nhé</string>
+    <string name="chat_chip_nearby_prompt">Suggest places to eat and fun things to do near me</string>
     <string name="chat_chip_tonight_prompt">Tonight I want a relaxing spa then a nice dinner, 2 people, budget around 800k — plan it for me!</string>
     <string name="chat_chip_trip_prefill">"Itinerary for "</string>
     <string name="chat_chip_price_watch_prefill">"Tappy, track "</string>
@@ -299,14 +299,14 @@
     <string name="place_band_range">%1$s–%2$s ₫</string>
 
     <!-- V3 (ported from A 77b0bb7): voice listening screen -->
-    <string name="voice_listening_cancel">Hủy</string>
-    <string name="voice_listening_hint_example">“Tìm cho tôi một quán cafe yên tĩnh có view đẹp ở Đà Lạt cuối tuần này”</string>
-    <string name="voice_listening_hint_label">Thử nói:</string>
-    <string name="voice_listening_pill">Đang nghe…</string>
-    <string name="voice_listening_send">Gửi</string>
-    <string name="voice_listening_subtitle">Hãy nói điều bạn cần, TappyAI luôn sẵn sàng hỗ trợ bạn!</string>
-    <string name="voice_listening_title_accent">lắng nghe…</string>
-    <string name="voice_listening_title_lead">Tôi đang</string>
+    <string name="voice_listening_cancel">Cancel</string>
+    <string name="voice_listening_hint_example">“Find me a quiet café with a nice view in Da Lat this weekend”</string>
+    <string name="voice_listening_hint_label">Try saying:</string>
+    <string name="voice_listening_pill">Listening…</string>
+    <string name="voice_listening_send">Send</string>
+    <string name="voice_listening_subtitle">Say what you need — TappyAI is always ready to help you!</string>
+    <string name="voice_listening_title_accent">listening…</string>
+    <string name="voice_listening_title_lead">I\'m</string>
 
     <!-- G1 share-out: a finished turn becomes a public result page (parity with the web's share preview). -->
     <string name="chat_share_public_link">Public link (share page)</string>
