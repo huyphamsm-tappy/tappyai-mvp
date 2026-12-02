@@ -24,7 +24,7 @@ class ChatShareWiringTest {
 
     @Test
     fun `the plan card receives the verbatim plan block it publishes`() {
-        assertTrue(screen.contains("TripPlanCard(plan, planJson = message.planJson)"))
+        assertTrue(screen.contains("TripPlanCard(plan, planJson = message.planJson,"))
     }
 
     @Test

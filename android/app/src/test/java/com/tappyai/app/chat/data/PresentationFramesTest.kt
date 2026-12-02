@@ -57,9 +57,9 @@ class PresentationFramesTest {
         assertNull(read(frame(b, """{"b1":{"url":"https://chatgpt.com/c/1","label":"x","providerId":"agoda","handoff":"guest"}}""")))
     }
 
-    @Test fun `gallery and unknown blocks are skipped, known ones around them stay`() {
+    @Test fun `a gallery is read, unknown blocks are skipped, known ones around them stay`() {
         val f = read(frame("""{"id":"g","type":"gallery","items":[{"caption":"a","query":"b"},{"caption":"c","query":"d"}]},{"id":"z","type":"hologram"},{"id":"a","type":"ask","questions":[{"text":"Q","options":["x"]}]}"""))!!
-        assertEquals(listOf("a"), f.blocks.map { it.id })
+        assertEquals(listOf("g", "a"), f.blocks.map { it.id })
     }
 
     @Test fun `wrong version, no blocks, duplicate id and garbage never crash`() {

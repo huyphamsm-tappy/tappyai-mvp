@@ -12,14 +12,15 @@ import kotlinx.serialization.json.doubleOrNull
  * answer. The client trusts nothing in it: every block is re-read with the contract's own bounds; a booking needs a valid https link for ITS id
  * (else it is dropped, a booking card is always actionable). View data only: the model's words are plain text, no link is built here.
  *
- * Read here: compare, profiles, ask, booking. NOT read yet: `gallery` (its pictures come from a separate server frame), so it is skipped
- * like any block this version does not draw.
+ * Read here: compare, profiles, gallery, ask, booking. A gallery holds captions only; its pictures come from the separate `tappy.subject_images.v1` frame.
  */
 sealed interface PresentationBlock {
     val id: String
 
     data class Compare(override val id: String, val title: String?, val columns: List<String>, val rows: List<CompareRow>, val pick: Int?) : PresentationBlock
     data class Profiles(override val id: String, val title: String?, val items: List<ProfileItem>) : PresentationBlock
+    /** Two or three pictures of what the answer is about: a caption and the words to find the picture (the pictures come from the server, by caption). */
+    data class Gallery(override val id: String, val title: String?, val items: List<GalleryItem>) : PresentationBlock
     data class Ask(override val id: String, val questions: List<PresentationQuestion>) : PresentationBlock
     data class Booking(override val id: String, val kind: String, val title: String, val detail: String?, val link: BookingLink) : PresentationBlock
 }
@@ -27,6 +28,7 @@ sealed interface PresentationBlock {
 data class CompareRow(val label: String, val cells: List<String>)
 data class ProfilePoint(val lead: String?, val text: String)
 data class ProfileItem(val name: String, val subtitle: String?, val points: List<ProfilePoint>, val sources: List<String>)
+data class GalleryItem(val caption: String, val query: String)
 data class PresentationQuestion(val text: String, val options: List<String>)
 
 /** `handoff`: guest | merchant_login | app. */
@@ -65,6 +67,7 @@ internal object PresentationFrames {
                 "compare" -> compare(id, raw)
                 "profiles" -> profiles(id, raw)
                 "ask" -> ask(id, raw)
+                "gallery" -> gallery(id, raw)
                 "booking" -> booking(id, raw, links?.get(id) as? JsonObject)
                 else -> null
             } ?: continue
@@ -133,6 +136,23 @@ internal object PresentationFrames {
         }
         if (items.isEmpty()) return null
         return PresentationBlock.Profiles(id, raw["title"]?.let { cleanText(it, MAX_TITLE) }, items)
+    }
+
+    /** Two or three entries, each a caption and the words to find its picture (no address in them); the model declares `images`, the contract carries `items`: both are read. */
+    private fun gallery(id: String, raw: JsonObject): PresentationBlock? {
+        val list = (raw["images"] as? JsonArray) ?: (raw["items"] as? JsonArray) ?: return null
+        val items = mutableListOf<GalleryItem>()
+        val seen = mutableSetOf<String>()
+        for (i in 0 until minOf(list.size, MAX_SCAN)) {
+            if (items.size >= 3) break
+            val e = list[i] as? JsonObject ?: continue
+            val caption = cleanText(e["caption"], 80) ?: continue
+            val query = cleanText(e["query"], 100) ?: continue
+            if (URL_IN_TEXT.containsMatchIn(query) || !seen.add(caption.lowercase())) continue
+            items += GalleryItem(caption, query)
+        }
+        if (items.size < 2) return null
+        return PresentationBlock.Gallery(id, raw["title"]?.let { cleanText(it, MAX_TITLE) }, items)
     }
 
     private fun ask(id: String, raw: JsonObject): PresentationBlock? {

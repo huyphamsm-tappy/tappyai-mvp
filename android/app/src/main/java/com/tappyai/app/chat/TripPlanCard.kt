@@ -100,9 +100,9 @@ import java.util.Locale
  * What is shown is decided in [planCardViewOf] (pure, unit-tested); this file only draws.
  */
 @Composable
-fun TripPlanCard(plan: TappyPlan, modifier: Modifier = Modifier, planJson: String? = null) {
+fun TripPlanCard(plan: TappyPlan, modifier: Modifier = Modifier, planJson: String? = null, stopPictures: Map<String, String> = emptyMap()) {
     val context = LocalContext.current
-    val view = remember(plan) { planCardViewOf(plan) }
+    val view = remember(plan, stopPictures) { com.tappyai.app.chat.subject.SubjectRules.withStopPictures(planCardViewOf(plan), stopPictures) }
     val manifest = rememberPlanImageManifest()
 
     var shareOpen by remember(plan) { mutableStateOf(false) }

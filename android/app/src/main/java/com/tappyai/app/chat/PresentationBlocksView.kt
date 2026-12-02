@@ -57,16 +57,24 @@ import com.tappyai.core.designsystem.component.TappyButtonVariant
 /**
  * The blocks the model declared for its answer (frame `tappy.presentation.v1`, web `PresentationBlocks.tsx`): a comparison table, subject
  * cards, narrowing choices and booking cards, in the order the model gave them. View only: a booking opens the link the server attached,
- * nothing is built here. Not drawn yet: `gallery` (never read), the subject cards' Wikipedia picture and profile button.
+ * nothing is built here. A subject card shows Wikipedia's picture, else the server's (`tappy.subject_images.v1`, [subject]); a gallery only the
+ * pictures the server found. Not drawn: the profile button.
  */
 @Composable
-internal fun PresentationBlocksView(frame: PresentationFrame, enabled: Boolean, onSend: (String) -> Unit, modifier: Modifier = Modifier) {
+internal fun PresentationBlocksView(
+    frame: PresentationFrame,
+    enabled: Boolean,
+    onSend: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    subject: com.tappyai.app.chat.subject.SubjectImagesFrame? = null,
+) {
     var sent by rememberSaveable(frame) { mutableStateOf<String?>(null) }
     Column(modifier = modifier.fillMaxWidth().testTag("presentation-blocks"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         frame.blocks.forEach { block ->
             when (block) {
                 is PresentationBlock.Compare -> CompareBlock(block)
-                is PresentationBlock.Profiles -> ProfilesBlock(block)
+                is PresentationBlock.Profiles -> com.tappyai.app.chat.subject.ProfilesBlock(block, subject?.images.orEmpty())
+                is PresentationBlock.Gallery -> com.tappyai.app.chat.subject.GalleryBlock(block, subject?.gallery.orEmpty())
                 is PresentationBlock.Ask -> AskBlock(block, locked = !enabled || sent != null, chosen = sent) { option -> sent = option; onSend(option) }
                 is PresentationBlock.Booking -> BookingBlock(block)
             }
@@ -114,48 +122,6 @@ private fun CompareBlock(b: PresentationBlock.Compare) {
                             cell,
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.width(COMPARE_COLUMN_WIDTH).then(if (b.pick == i) Modifier.background(pickBg) else Modifier).padding(8.dp),
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ProfilesBlock(b: PresentationBlock.Profiles) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        b.title?.let { Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold) }
-        b.items.forEach { item ->
-            OutlinedCard(modifier = Modifier.fillMaxWidth().testTag("presentation-profile"), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        // a letter tile, as the web card without a Wikipedia picture
-                        Box(
-                            modifier = Modifier.size(36.dp).clip(CircleShape).background(MaterialTheme.colorScheme.secondaryContainer),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Text(item.name.first().uppercase(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSecondaryContainer)
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text(item.name, fontWeight = FontWeight.SemiBold)
-                            item.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                        }
-                    }
-                    item.points.forEach { p ->
-                        Text(
-                            buildAnnotatedString {
-                                if (p.lead != null) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(p.lead + " ") }
-                                append(p.text)
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    }
-                    if (item.sources.isNotEmpty()) {
-                        Text(
-                            stringResource(R.string.pres_profile_sources) + ": " + item.sources.joinToString(", "),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }

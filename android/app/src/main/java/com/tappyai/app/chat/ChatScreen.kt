@@ -379,7 +379,9 @@ fun ChatScreen(
                             // "Sources · N": the links the answer cites, once it is finished; a deep-research report keeps its own list in the card
                             if (!isResponding && !message.isError && message.research == null) ReaderLinkScope { SourcesFooter(message.text) }
                             message.turnStatus?.let { TurnStatusLine(it) }
-                            message.plan?.let { plan -> TripPlanCard(plan, planJson = message.planJson) }
+                            // the pictures the server found for subjects, gallery and plan stops (tappy.subject_images.v1), live and on a reopened chat
+                            val subjectFrame = remember(message.media) { com.tappyai.app.chat.subject.SubjectImages.of(message.media) }
+                            message.plan?.let { plan -> TripPlanCard(plan, planJson = message.planJson, stopPictures = subjectFrame?.stops.orEmpty()) }
                             // The place decision. Rendered only once generation is done, like every
                             // other structured block: a half-arrived card is not a card, and showing
                             // one mid-stream is how partial JSON reached users before.
@@ -461,7 +463,7 @@ fun ChatScreen(
                             // The blocks the model declared (tappy.presentation.v1): comparison table, subject cards, choices, booking. Choices only work on the last answer.
                             message.presentation?.let { frame ->
                                 if (!isResponding && !message.isError) {
-                                    PresentationBlocksView(frame = frame, enabled = isLast, onSend = viewModel::onFollowupSelected, modifier = Modifier.padding(top = 4.dp))
+                                    PresentationBlocksView(frame = frame, enabled = isLast, onSend = viewModel::onFollowupSelected, modifier = Modifier.padding(top = 4.dp), subject = subjectFrame)
                                 }
                             }
                             // The emergency hotlines, one tap each (web: the safety card under the reply; iOS EmergencyCardView)

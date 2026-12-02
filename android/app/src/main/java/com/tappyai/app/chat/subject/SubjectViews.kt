@@ -1,0 +1,159 @@
+package com.tappyai.app.chat.subject
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedCard
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import com.tappyai.app.R
+import com.tappyai.app.chat.data.PresentationBlock
+import com.tappyai.core.designsystem.component.TappyImage
+
+/** A picture that fails to load is a quiet tile, never an error. */
+@Composable
+internal fun SubjectPicture(url: String, modifier: Modifier) {
+    TappyImage(
+        url = url,
+        contentDescription = null,
+        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        onError = {},
+    )
+}
+
+/**
+ * The subject cards the model declared (web `PresentationBlocks.tsx`, iOS `ProfileCardsView`): three or more subjects with one point each as a
+ * two-column table, else one card per subject with a 104 dp picture (Wikipedia's, asked once for the block, else the server's, else the initial on a quiet tile).
+ */
+@Composable
+internal fun ProfilesBlock(b: PresentationBlock.Profiles, serverImages: Map<String, String>, viewModel: SubjectViewModel = hiltViewModel()) {
+    val asTable = SubjectRules.profilesAsTable(b.items)
+    var wiki by remember(b) { mutableStateOf<Map<String, String>>(emptyMap()) }
+    LaunchedEffect(b) {
+        if (!asTable) wiki = viewModel.wikiImages(b.items.map { it.name })
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("presentation-profiles")) {
+        b.title?.let { Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold) }
+        if (asTable) ProfileTable(b) else b.items.forEach { ProfileCard(it, SubjectRules.pictureFor(it.name, wiki, serverImages)) }
+    }
+}
+
+@Composable
+private fun ProfileTable(b: PresentationBlock.Profiles) {
+    val border = MaterialTheme.colorScheme.outlineVariant
+    Column(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).then(Modifier.background(MaterialTheme.colorScheme.surface)).testTag("presentation-profile-table")) {
+        b.items.forEachIndexed { i, item ->
+            if (i > 0) HorizontalDivider(color = border)
+            Row(Modifier.fillMaxWidth().padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(item.name, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(110.dp))
+                item.points.firstOrNull()?.let { p ->
+                    Text((p.lead?.let { "$it: " } ?: "") + p.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileCard(item: com.tappyai.app.chat.data.ProfileItem, picture: String?) {
+    OutlinedCard(modifier = Modifier.fillMaxWidth().testTag("presentation-profile"), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            if (picture != null) {
+                SubjectPicture(picture, Modifier.size(104.dp).clip(RoundedCornerShape(12.dp)))
+            } else {
+                // no picture found anywhere: the subject's initial on a quiet tile, never an invented picture
+                Box(
+                    modifier = Modifier.size(104.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(item.name.trim().take(1).uppercase(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.headlineMedium)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(item.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
+                item.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                item.points.forEach { p ->
+                    Text(
+                        buildAnnotatedString {
+                            if (p.lead != null) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(p.lead + " ") }
+                            append(p.text)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                if (item.sources.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.pres_profile_sources) + ": " + item.sources.joinToString(", "),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Two or three pictures of what the answer is about (web gallery, iOS `GalleryBlockView`). A shot is drawn only when the server found its picture;
+ * a gallery with none draws nothing, and the card never carries an address of its own.
+ */
+@Composable
+internal fun GalleryBlock(b: PresentationBlock.Gallery, pictures: Map<String, String>) {
+    val shots = remember(b, pictures) { SubjectRules.shots(b.items, pictures) }
+    val layout = SubjectRules.galleryLayout(shots.size)
+    if (layout == SubjectRules.GalleryLayout.None) return
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("presentation-gallery")) {
+        b.title?.let { Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold) }
+        when (layout) {
+            SubjectRules.GalleryLayout.Wide -> Shot(shots[0], Modifier.fillMaxWidth(), 180.dp)
+            SubjectRules.GalleryLayout.Pair -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Shot(shots[0], Modifier.weight(1f), 150.dp)
+                Shot(shots[1], Modifier.weight(1f), 150.dp)
+            }
+            SubjectRules.GalleryLayout.Trio -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Shot(shots[0], Modifier.weight(1f), 210.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Shot(shots[1], Modifier.fillMaxWidth(), 101.dp)
+                    Shot(shots[2], Modifier.fillMaxWidth(), 101.dp)
+                }
+            }
+            SubjectRules.GalleryLayout.None -> Unit
+        }
+    }
+}
+
+@Composable
+private fun Shot(shot: Pair<String, String>, modifier: Modifier, height: androidx.compose.ui.unit.Dp) {
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        SubjectPicture(shot.second, Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(12.dp)))
+        Text(shot.first, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    }
+}
