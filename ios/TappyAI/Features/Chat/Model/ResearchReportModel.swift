@@ -128,6 +128,8 @@ enum ResearchReportModel {
         t = t.replacingOccurrences(of: #"\[([^\]]*)\]\([^)]*\)"#, with: "$1", options: .regularExpression)
         t = t.replacingOccurrences(of: #"\[\d+\]"#, with: "", options: .regularExpression)
         t = t.replacingOccurrences(of: "**", with: "")
+        // the report's scope line is written in italics («*Phạm vi: …*»): the marks are not shown (owner UAT 02/12: the stars were on the card)
+        t = t.replacingOccurrences(of: #"(?<![\p{L}\p{N}*])\*(?=[^\s*])([^*\n]*[^\s*])\*(?![\p{L}\p{N}*])"#, with: "$1", options: .regularExpression)
         return t.replacingOccurrences(of: #" {2,}"#, with: " ", options: .regularExpression)
     }
 

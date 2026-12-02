@@ -34,6 +34,12 @@ final class ResearchReportModelTests: XCTestCase {
         XCTAssertFalse(excerpt.contains("[1]"))
     }
 
+    func testTheScopeLineShowsNoItalicStars() {
+        let excerpt = ResearchReportModel.excerpt("# T\n## Tóm tắt\n*Phạm vi: TP. Hồ Chí Minh, năm 2025.*\n\nNăm 2025 tăng 5 * 3 lần.\n")
+        XCTAssertTrue(excerpt.hasPrefix("Phạm vi: TP. Hồ Chí Minh, năm 2025."), excerpt)
+        XCTAssertTrue(excerpt.contains("5 * 3"), "a lone star between spaces is not an italic mark")
+    }
+
     func testAReportWithoutHeadingsGivesItsOpeningLines() {
         XCTAssertEqual(ResearchReportModel.excerpt("Dòng một.\nDòng hai.\n\nNguồn: x"), "Dòng một.\nDòng hai.")
     }
