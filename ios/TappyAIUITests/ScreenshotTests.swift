@@ -353,10 +353,10 @@ final class ScreenshotTests: XCTestCase {
         setStub(["deals": "on"])
         let app = launch(route: "deals", extra: ["-uitest-theme", "dark"])
         XCTAssertTrue(any(app, "deals-ask-tappy").waitForExistence(timeout: 40))
-        // The page draws only Accesstrade, Lazada, Agoda and Vexere (the web's rule, owner 20/11/2026): Agoda's subtitle is there, Shopee's is not.
+        // The page draws every platform the server sends (web Deals screen, 02/12/2026): no list of allowed partners any more.
         XCTAssertTrue(app.staticTexts["Đặt khách sạn & vé máy bay giá tốt"].waitForExistence(timeout: 20), "the subtitle, not the name twice")
-        XCTAssertTrue(app.staticTexts["Mua sắm online, giao hàng tận nơi"].exists, "Lazada is one of the four")
-        XCTAssertFalse(app.staticTexts["Sàn mua sắm online — mọi thứ bạn cần"].exists, "Shopee is not one of the four, so it is not drawn")
+        XCTAssertTrue(app.staticTexts["Mua sắm online, giao hàng tận nơi"].exists, "Lazada is drawn")
+        XCTAssertTrue(app.staticTexts["Sàn mua sắm online — mọi thứ bạn cần"].exists, "Shopee is drawn too: nothing the server sends is filtered")
         shot("74-deals-prod-shaped")
         setStub(["deals": "off"])
     }
