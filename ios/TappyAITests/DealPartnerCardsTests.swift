@@ -5,14 +5,20 @@ import XCTest
 /// partners that have a tracked link (`GET /api/deals/partners`). Rules: web `partnerAllowlist.ts`, `DealsView.tsx`.
 final class DealPartnerCardsTests: XCTestCase {
 
-    func testOnlyTheFourPartnersPass() {
-        for ok in ["Lazada", "lazada.vn", "Accesstrade VN", "Agoda", "AGODA", "Vexere", "VeXeRe"] {
-            XCTAssertTrue(DealPartnerAllowlist.isAllowed(ok), ok)
+    func testOnePlatformTilePerSlugAndNoDealIsFiltered() throws {
+        func deal(_ id: String, _ slug: String, _ name: String) -> String {
+            #"{"id":"\#(id)","partnerSlug":"\#(slug)","partnerName":"\#(name)","title":"t","officialUrl":"https://shopee.vn/x"}"#
         }
-        for no in ["Shopee", "Grab", "Booking.com", "notagoda", "", "  ..  ", "Traveloka"] {
-            XCTAssertFalse(DealPartnerAllowlist.isAllowed(no), no)
-        }
-        XCTAssertFalse(DealPartnerAllowlist.isAllowed(nil))
+        let json = "{\"deals\":[\(deal("1", "shopee", "Shopee")),\(deal("2", "shopee", "Shopee")),\(deal("3", "shopeefood", "ShopeeFood")),\(deal("4", "shopee", "Shopee")),\(deal("5", "agoda", "Agoda")),\(deal("6", "", "Grab"))]}"
+        let r = try ResponseDecoder.json.decode(DealsResponse.self, from: Data(json.utf8))
+        XCTAssertEqual(r.deals.count, 6, "every deal is kept, Shopee included")
+        XCTAssertEqual(DealPlatforms.tiles(r.deals).map(\.name), ["Shopee", "ShopeeFood", "Agoda", "Grab"])
+    }
+
+    func testAnEndDateWithAPlusZeroOffsetCountsDown() {
+        let now = ISO8601Timestamp.date(from: "2026-12-02T00:00:00+00:00")!
+        XCTAssertEqual(DealsView.endLabel("2026-12-04T10:00:00+00:00", now: now), "Còn 2 ngày")
+        XCTAssertNil(DealsView.endLabel("2026-12-01T10:00:00+00:00", now: now))
     }
 
     func testThePartnerListDecodesAndDropsTheBadRows() throws {

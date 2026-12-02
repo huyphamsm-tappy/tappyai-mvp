@@ -27,7 +27,7 @@ final class DealsService: Sendable {
         let endpoint = Endpoint(path: "/api/deals/partners", method: .get,
                                 query: [URLQueryItem(name: "lang", value: lang)], requiresAuth: false)
         guard let response = try? await api.send(endpoint, as: DealPartnerCardsResponse.self) else { return [] }
-        return response.partners.filter { DealPartnerAllowlist.isAllowed($0.partnerName) }
+        return response.partners
     }
 
     /// Fire-and-forget click counter (`POST /api/deals/[id]/click`) — the backend always returns

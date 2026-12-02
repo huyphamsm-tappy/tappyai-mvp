@@ -9126,6 +9126,30 @@
         }
       }
     },
+    "deals.via": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "via %@" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "qua %@" } }
+      }
+    },
+    "deals.askAbout": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Ask Tappy about this" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Hỏi Tappy về chỗ này" } }
+      }
+    },
+    "deals.getDeal": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Get deal" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Lấy deal" } }
+      }
+    },
+    "deals.askPrompt": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tell me about this %1$@ offer: %2$@. Is it worth it?" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Ưu đãi %1$@ này: %2$@. Có đáng dùng không?" } }
+      }
+    },
     "deals.title": {
       "localizations": {
         "en": {

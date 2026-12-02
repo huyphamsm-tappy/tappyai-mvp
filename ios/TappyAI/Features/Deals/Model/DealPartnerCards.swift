@@ -1,18 +1,21 @@
 import Foundation
 
-/// The Deals page of the web shows only the deals of four partners (owner, 20/11/2026): Accesstrade, Lazada, Agoda and Vexere
-/// (`src/lib/deals/partnerAllowlist.ts`). The feed itself (`GET /api/deals`) is shared with the apps and is not changed: the page filters what it
-/// draws. A partner name matches when it BEGINS with one of the four once everything but letters and digits is dropped ("Lazada", "lazada.vn" and
-/// "Accesstrade VN" match; "notagoda" does not).
-enum DealPartnerAllowlist {
-    static let allowed: [String] = ["accesstrade", "lazada", "agoda", "vexere"]
+/// The «Khám phá theo sàn» row of the web: ONE tile per platform, grouped by `partnerSlug` (the name when a deal has no slug), in the order the
+/// platforms first appear. Four Shopee deals are one Shopee tile. Nothing is filtered: every deal of the feed is drawn (web 02/12/2026).
+enum DealPlatforms {
+    struct Tile: Equatable, Identifiable { let key: String; let name: String; var id: String { key } }
 
-    static func isAllowed(_ name: String?) -> Bool {
-        guard let name else { return false }
-        let n = String(name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased().unicodeScalars.filter {
-            ($0.value >= 0x61 && $0.value <= 0x7a) || ($0.value >= 0x30 && $0.value <= 0x39)
-        })
-        return !n.isEmpty && allowed.contains { n == $0 || n.hasPrefix($0) }
+    static func tiles(_ deals: [PartnerDeal]) -> [Tile] {
+        var seen = Set<String>()
+        var out: [Tile] = []
+        for d in deals {
+            let name = d.partnerName.trimmingCharacters(in: .whitespacesAndNewlines)
+            let slug = d.partnerSlug.trimmingCharacters(in: .whitespacesAndNewlines)
+            let key = (slug.isEmpty ? name : slug).lowercased()
+            guard !key.isEmpty, seen.insert(key).inserted else { continue }
+            out.append(Tile(key: key, name: name.isEmpty ? slug : name))
+        }
+        return out
     }
 }
 

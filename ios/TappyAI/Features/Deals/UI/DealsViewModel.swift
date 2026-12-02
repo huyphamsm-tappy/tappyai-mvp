@@ -18,7 +18,7 @@ final class DealsViewModel: AppObservableObject {
 
     func load(lang: String) async {
         state = .loading
-        // Web (owner 20/11/2026): the page draws only the deals of Accesstrade, Lazada, Agoda and Vexere.
+        // Web 02/12/2026: every deal of the feed is drawn (no partner filter, no isFeatured filter).
         // The partner cards (the booking partners with the server's tracked links) are ALWAYS loaded and shown first:
         // owner UAT 25/11, «tập trung vào ưu đãi của partner». A failure of one list does not hide the other (web
         // `DealsView.tsx` swallows the deals error and still loads the cards); only when both fail is it an error.
@@ -26,7 +26,7 @@ final class DealsViewModel: AppObservableObject {
         var loadedDeals: [PartnerDeal] = []
         var dealsFailed = false
         do {
-            loadedDeals = try await service.fetchDeals(lang: lang).filter { DealPartnerAllowlist.isAllowed($0.partnerName) }
+            loadedDeals = try await service.fetchDeals(lang: lang)
         } catch {
             dealsFailed = true
             log.error("deals load failed: \(error)")

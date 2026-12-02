@@ -120,7 +120,7 @@ struct DealsView: View {
     private var list: some View {
         ScrollView {
             VStack(spacing: Spacing.sm) {
-                askHero(partners: vm.deals.map(\.partnerName).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } })
+                askHero(partners: DealPlatforms.tiles(vm.deals).map(\.name))
                 // The partners first (their links carry the server's tracking), then the deals.
                 if !vm.partnerCards.isEmpty { partnerSection }
                 ForEach(vm.deals) { deal in
@@ -255,7 +255,16 @@ struct DealsView: View {
                             .foregroundStyle(TappyColor.textPrimary)
                             .lineLimit(2)
                     }
-                    if let discount = deal.discountLabel {
+                    if let desc = deal.description?.trimmingCharacters(in: .whitespacesAndNewlines), !desc.isEmpty, desc != sub {
+                        Text(desc)
+                            .font(.system(size: 12))
+                            .foregroundStyle(TappyColor.textSecondary)
+                            .lineLimit(3)
+                    }
+                    Text(String(format: NSLocalizedString("deals.via", comment: ""), deal.partnerName))
+                        .font(.system(size: 11))
+                        .foregroundStyle(TappyColor.textSecondary)
+                    if let discount = deal.discountLabel, !discount.isEmpty {
                         Text(discount)
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(TappyColor.danger)
@@ -276,6 +285,27 @@ struct DealsView: View {
         }
         .buttonStyle(.plain)
         if let code = deal.voucherCode, !code.isEmpty { copyRow(code) }
+        HStack(spacing: Spacing.sm) {
+            Button {
+                router.chatSeed = String(format: NSLocalizedString("deals.askPrompt", comment: ""), deal.partnerName, Self.subtitle(for: deal))
+                router.popToRoot(on: .chat)
+                router.switchTo(.chat)
+            } label: {
+                Text("deals.askAbout").font(.system(size: 12, weight: .semibold)).foregroundStyle(TappyColor.primary)
+                    .frame(maxWidth: .infinity).padding(.vertical, Spacing.xs)
+                    .overlay(Capsule().stroke(TappyColor.primary.opacity(0.4), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("deal-ask-" + deal.id)
+            Button { open(deal) } label: {
+                Text("deals.getDeal").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).padding(.vertical, Spacing.xs)
+                    .background(Capsule().fill(TappyColor.primary))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("deal-get-" + deal.id)
+        }
+        .padding(.horizontal, Spacing.md).padding(.bottom, Spacing.sm)
         }
         .background(TappyColor.cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: Radius.xl))
