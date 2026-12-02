@@ -7,6 +7,13 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 
+/**
+ * Web `video.overlay.unsavedBlocksPost` (iOS adbd3ef): a clip post must not go out without the text the person put on it.
+ * True when the post is a clip, the clip has an asset, and the editor holds edits the server does not have.
+ */
+fun overlayBlocksPost(isVideoPost: Boolean, assetId: String?, unsavedEdits: Boolean): Boolean =
+    isVideoPost && assetId != null && unsavedEdits
+
 data class OverlayEditorState(
     val loading: Boolean = true,
     val loadFailed: Boolean = false,

@@ -830,6 +830,11 @@ internal fun ReviewComposerHost(
     // The community rules are agreed once, before the first post or clip (Play's UGC policy); the
     // choice is remembered on the device and asked again only if the rules' version changes.
     var showTerms by rememberSaveable { mutableStateOf(false) }
+    // Text typed on the clip that never reached the server (editor closed without saving, or the save failed) blocks the post
+    // (web `video.overlay.unsavedBlocksPost`). The editor dialog shares this composition's ViewModel store, so this is its state.
+    val overlayVm: com.tappyai.app.reviews.video.overlay.OverlayEditorViewModel = hiltViewModel()
+    val overlayState by overlayVm.state.collectAsStateWithLifecycle()
+    var overlayBlocked by rememberSaveable { mutableStateOf(false) }
     // System photo picker (no runtime permission). Multi-select capped at the review photo limit;
     // the ViewModel additionally trims to the remaining slots and enforces per-file size/type.
     val pickPhotos = rememberLauncherForActivityResult(
@@ -933,6 +938,17 @@ internal fun ReviewComposerHost(
         )
     }
 
+    if (overlayBlocked) {
+        TappyDialog(
+            title = stringResource(R.string.explore_video_overlay_title),
+            message = stringResource(R.string.explore_video_overlay_unsaved_blocks_post),
+            confirmText = stringResource(R.string.reviews_moderation_acknowledge),
+            onConfirm = { overlayBlocked = false },
+            onDismiss = { overlayBlocked = false },
+            dismissText = null,
+        )
+    }
+
     if (showTerms) {
         UgcTermsDialog(
             onAgree = {
@@ -959,7 +975,8 @@ internal fun ReviewComposerHost(
         onToggleRating = { showRating = !showRating },
         onBack = onBack,
         onPost = {
-            if (safetyViewModel.termsAccepted) viewModel.submit(body = body, rating = rating, placeName = placeName, mode = mediaMode)
+            if (com.tappyai.app.reviews.video.overlay.overlayBlocksPost(mediaMode == ComposerMediaMode.Video, explore.assetId, overlayState.dirty)) overlayBlocked = true
+            else if (safetyViewModel.termsAccepted) viewModel.submit(body = body, rating = rating, placeName = placeName, mode = mediaMode)
             else showTerms = true
         },
         photoUrls = uiState.photoUrls,

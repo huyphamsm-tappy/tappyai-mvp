@@ -56,6 +56,7 @@
     <string name="explore_video_overlay_save">Save</string>
     <string name="explore_video_overlay_close">Close</string>
     <string name="explore_video_overlay_saved">Text saved</string>
+    <string name="explore_video_overlay_unsaved_blocks_post">The text on your video could not be saved, so the post was not published. Save the text and post again.</string>
     <string name="explore_video_overlay_text_hint">Type text</string>
     <string name="explore_video_overlay_bold">Bold</string>
     <string name="explore_video_overlay_background">Background</string>

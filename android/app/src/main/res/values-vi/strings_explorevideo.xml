@@ -56,6 +56,7 @@
     <string name="explore_video_overlay_save">Lưu</string>
     <string name="explore_video_overlay_close">Đóng</string>
     <string name="explore_video_overlay_saved">Đã lưu chữ</string>
+    <string name="explore_video_overlay_unsaved_blocks_post">Chữ trên video chưa lưu được nên chưa đăng bài. Hãy lưu chữ rồi đăng lại.</string>
     <string name="explore_video_overlay_text_hint">Nhập chữ</string>
     <string name="explore_video_overlay_bold">Chữ đậm</string>
     <string name="explore_video_overlay_background">Nền</string>
