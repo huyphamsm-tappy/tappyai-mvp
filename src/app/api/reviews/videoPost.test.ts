@@ -95,6 +95,21 @@ describe('POST /api/reviews — Explore video post', () => {
     expect(r.body).toEqual({ ok: true, is_verified: false })
   })
 
+  it('🚨 2/12/2026 audit: a post whose link is not https, or whose provider does not match, is refused and nothing is stored', async () => {
+    for (const bad of [
+      { source_type: 'youtube', source_url: 'javascript:alert(1)' },
+      { source_type: 'tiktok', source_url: 'https://www.tiktok.com/@a/video/1' },
+      { thumbnail: 'data:image/svg+xml,<svg/>' },
+      { photos: ['http://tracker.example/p.gif'] },
+      { media_url: 'javascript:alert(1)' },
+    ]) {
+      const r = await post({ ...base, ...bad })
+      expect(r.status).toBe(400)
+      expect(r.body.error).toBe('invalid_media')
+    }
+    expect(h.s.inserted).toHaveLength(0)
+  })
+
   it('flag OFF: a video-only post (no body, no media_url) is still refused like before', async () => {
     expect((await post({ placeId: 'p', placeName: 'n', body: '', videoAssetId: VIDEO })).status).toBe(400)
   })
