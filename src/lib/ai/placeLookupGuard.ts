@@ -27,10 +27,13 @@ function nameWords(question: string): string[] {
   return out
 }
 
-export function askedAboutUnreturnedVenue(question: unknown, rows: ReadonlyArray<{ name?: unknown }> | null | undefined): boolean {
+export function askedAboutUnreturnedVenue(question: unknown, rows: ReadonlyArray<{ name?: unknown; address?: unknown }> | null | undefined): boolean {
   if (typeof question !== 'string' || !question.trim() || !Array.isArray(rows) || rows.length === 0) return false
   if (!LOOKUP.test(fold(question))) return false
-  const names = nameWords(question)
+  // A capitalised word that the returned rows' ADDRESSES contain is a district, a street or a landmark the rows are in ("Phú Nhuận", "Phan Xích Long", "Bến Thành"), not the name of a venue:
+  // 2/12/2026, "quán cơm tấm ngon ở đâu Phú Nhuận" must keep its cards. No list of places: the rows themselves say what is an area.
+  const addressText = rows.map(r => ` ${fold(String(r?.address ?? ''))} `).join('|')
+  const names = nameWords(question).filter(w => !addressText.includes(` ${w} `))
   if (names.length === 0) return false
   const rowText = rows.map(r => ` ${fold(String(r?.name ?? ''))} `).join('|')
   return !names.some(w => rowText.includes(` ${w} `))
