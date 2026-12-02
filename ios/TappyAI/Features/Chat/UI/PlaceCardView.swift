@@ -341,21 +341,23 @@ private struct FlowActions: View {
     var body: some View {
         // One flowing row of chips: each takes the width its own label needs, so short ones (Gọi, Trang web) share a line and a long one
         // wraps alone. Before, a fixed «two per row» put four buttons on three lines. Nothing is scrolled off-screen.
-        ChatFlowLayout(spacing: Spacing.xs) {
+        // CI picture 02/12: at 13 pt with 12 pt side padding «Tìm review trên Google» + «Gọi» missed one line by a few points on a carousel card,
+        // so the four chips still took three lines. 12 pt text and 9 pt padding bring that pair onto one line.
+        ChatFlowLayout(spacing: 6) {
             ForEach(actions) { action in
                 let lead = action == actions.first && PlaceActionStyle.isLead(kind: action.kind)
                 Button {
                     openPlaceAction(action)
                 } label: {
-                    HStack(spacing: 5) {
+                    HStack(spacing: 4) {
                         Image(systemName: PlaceActionStyle.icon(kind: action.kind))
-                            .font(.system(size: 12, weight: .semibold))
+                            .font(.system(size: 11, weight: .semibold))
                         Text(label(action))
-                            .font(.system(size: 13, weight: .medium))
+                            .font(.system(size: 12, weight: .medium))
                             .lineLimit(1)
                     }
                     .foregroundStyle(lead ? Color.white : TappyColor.textPrimary)
-                    .padding(.horizontal, Spacing.sm)
+                    .padding(.horizontal, 9)
                     .padding(.vertical, Spacing.xs)
                     .background(lead ? TappyColor.accent : Color.clear, in: RoundedRectangle(cornerRadius: 10))
                     .overlay(

@@ -9,7 +9,7 @@ final class PlaceActionStyleTests: XCTestCase {
         let kinds = ["maps", "directions", "website", "order", "delivery", "booking", "reservation", "ticket", "purchase", "review", "call", "social"]
         for k in kinds { XCTAssertFalse(PlaceActionStyle.icon(kind: k).isEmpty, k) }
         XCTAssertEqual(PlaceActionStyle.icon(kind: "call"), "phone")
-        XCTAssertEqual(PlaceActionStyle.icon(kind: "maps"), "map")
+        XCTAssertEqual(PlaceActionStyle.icon(kind: "maps"), "mappin.and.ellipse")
         XCTAssertEqual(PlaceActionStyle.icon(kind: "something-new"), PlaceActionStyle.icon(kind: "website"))
     }
 

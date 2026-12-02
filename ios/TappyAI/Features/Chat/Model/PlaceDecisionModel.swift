@@ -120,7 +120,7 @@ enum PlaceActionStyle {
     /// An SF Symbol per kind; an unknown kind gets the globe a website has.
     static func icon(kind: String) -> String {
         switch kind {
-        case "maps": return "map"
+        case "maps": return "mappin.and.ellipse"
         case "directions": return "arrow.triangle.turn.up.right.diamond"
         case "call": return "phone"
         case "review": return "star"
