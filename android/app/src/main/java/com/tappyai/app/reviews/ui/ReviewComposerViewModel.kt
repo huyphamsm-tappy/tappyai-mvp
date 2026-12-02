@@ -316,6 +316,8 @@ class ReviewComposerViewModel @Inject constructor(
      */
     fun onVideoPicked(uri: Uri) {
         if (_uiState.value.isUploadingVideo) return
+        // Set NOW, not inside the coroutine: two quick picks would otherwise both pass the guard above and run two uploads.
+        _uiState.update { it.copy(isUploadingVideo = true, videoProgress = 0, video = null) }
         videoPrepJob = viewModelScope.launch {
             val fail: suspend (Int) -> Unit = { res ->
                 _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
@@ -351,9 +353,9 @@ class ReviewComposerViewModel @Inject constructor(
                     r.release()
                 }
             }
-            if (durationSec == null) { local.delete(); return@launch fail(R.string.reviews_composer_video_read_error) }
+            if (durationSec == null) { local.delete(); poster?.delete(); return@launch fail(R.string.reviews_composer_video_read_error) }
             if (ClipCompression.durationVerdict(durationSec, limits) == ClipCompression.Verdict.TooLong) {
-                local.delete()
+                local.delete(); poster?.delete()
                 _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
                 return@launch _events.send(ComposerEvent.Failed(context.getString(R.string.reviews_composer_video_too_long, limits.maxDurationSec / 60, limits.maxDurationSec % 60)))
             }
@@ -389,7 +391,7 @@ class ReviewComposerViewModel @Inject constructor(
                 }
             }
             if (ClipCompression.sizeVerdict(clipFile.length(), limits) == ClipCompression.Verdict.TooLarge) {
-                clipFile.delete()
+                clipFile.delete(); poster?.delete()
                 _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
                 val msg = if (compressionTried) R.string.reviews_composer_video_too_large_compressed else R.string.reviews_composer_video_too_large
                 return@launch _events.send(ComposerEvent.Failed(context.getString(msg, limits.maxSizeMb)))
@@ -408,6 +410,8 @@ class ReviewComposerViewModel @Inject constructor(
                 videoUploader.upload("video", clipFile, clipMime) { pct -> _uiState.update { it.copy(videoProgress = pct) } }
             }
             clipFile.delete()
+            // A cancel (leaving the screen) is not an upload failure: let it stop this job instead of showing an error.
+            result.exceptionOrNull()?.let { if (it is kotlinx.coroutines.CancellationException) throw it }
             result.fold(
                 onSuccess = { url ->
                     _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 100, video = com.tappyai.app.reviews.data.UploadedVideo(url, thumbUrl, durationSec)) }
