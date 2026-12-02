@@ -107,7 +107,8 @@ export function oneBrainMediaStream(body: ReadableStream<Uint8Array>, o: OneBrai
           const block = dm.block ? sanitizeMediaBlock(dm.block) : null
           const ann = dm.annotation ? sanitizeDocMedia(dm.annotation) : null
           // 16/11 (owner's fixed pictures): a LIVE-information topic of the closed list gets its banner, only when the turn has no subject card of its own (the card is the picture then)
-          const topicKey = r.u.topic_visual
+          // 2/12/2026: a banner is for LIVE information only. An answer that explains what a thing IS ("Lãi kép là gì", what a stock is) needs no fresh data and gets none, whatever topic the model named.
+          const topicKey = r.u.needs_fresh_data === true ? r.u.topic_visual : undefined
           const topicBlock = !block && topicKey && topicKey !== 'none' ? sanitizeMediaBlock({ v: 1, kind: 'topic', topic: topicKey, variant: pickTopicVariant(topicKey, o.random) }) : null
           const shown = block ?? topicBlock
           if (shown) frames += '0:' + JSON.stringify(`\n\n[TAPPY_MEDIA]${JSON.stringify(shown)}[/TAPPY_MEDIA]`) + '\n'
