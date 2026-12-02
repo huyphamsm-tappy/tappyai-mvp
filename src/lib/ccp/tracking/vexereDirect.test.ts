@@ -139,12 +139,17 @@ describe('platform links', () => {
     expect(buildCoachLandingLink()).toBe('https://vexere.com/vi-VN')
     expect(buildFlightLinks('SGN', 'HAN', '2026-12-01').some(l => /vexere/i.test(l.name + l.url))).toBe(false)
   })
-  it('ON: the coach landing carries the parameters and the flight list gains Vexere\'s flight landing (front door, honestly labelled), also with the parameters', () => {
+  it('ON: the coach landing carries the parameters; the flight list gains Vexere\'s own dated search for the route (2/12/2026), or its flight landing when there is no date, both with the parameters', () => {
     process.env[VEXERE_DIRECT_AFFILIATE_FLAG] = '1'
     expect(buildCoachLandingLink()).toBe(`https://vexere.com/vi-VN?${PARAMS}`)
     const v = buildFlightLinks('SGN', 'HAN', '2026-12-01').find(l => /vexere/i.test(l.url))!
-    expect(v.url).toBe(`https://vexere.com/vn/ve-may-bay.vi?${PARAMS}`)
-    expect(v.name).toBe('Vexere (trang vé máy bay)')
-    expect(buildFlightLinks('SGN', 'HAN').find(l => /vexere/i.test(l.url))!.url).toBe(v.url)
+    expect(v.url).toBe(`https://vexere.com/vn/ve-may-bay/dat-ve-may-bay.vi?from=29_area&to=24_area&date%5Bdepart%5D=2026-12-01&passenger%5Badt%5D=1&fare_class=PT&${PARAMS}`)
+    expect(v.name).toBe('Vexere')
+    // no date: the plain landing page, honestly labelled as such
+    const landing = buildFlightLinks('SGN', 'HAN').find(l => /vexere/i.test(l.url))!
+    expect(landing.url).toBe(`https://vexere.com/vn/ve-may-bay.vi?${PARAMS}`)
+    expect(landing.name).toBe('Vexere (trang vé máy bay)')
+    // an airport Vexere does not list: the landing page too
+    expect(buildFlightLinks('SGN', 'CBG', '2026-12-01').find(l => /vexere/i.test(l.url))!.url).toBe(landing.url)
   })
 })
