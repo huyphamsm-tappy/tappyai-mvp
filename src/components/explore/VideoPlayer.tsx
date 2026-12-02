@@ -505,7 +505,8 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
         <img src={poster} alt="" className="absolute inset-0 w-full h-full object-cover" onError={e => { (e.currentTarget as HTMLImageElement).src = placeholderFor(sourceType) }} />
         <div className="absolute inset-0 bg-black/50" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
-        {sourceUrl && (
+        {/* Only an https link is ever offered: rows stored before the server checked the link may hold another scheme (e.g. javascript:). */}
+        {sourceUrl && /^https:\/\//i.test(sourceUrl) && (
           <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="relative z-10 flex flex-col items-center gap-2" onClick={e => e.stopPropagation()}>
             <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
               <Play size={28} className="text-white fill-white" />
