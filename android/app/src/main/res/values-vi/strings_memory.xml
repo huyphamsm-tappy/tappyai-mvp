@@ -30,6 +30,11 @@
     <string name="memory_sublabel_entertainment">Giải trí</string>
     <string name="memory_label_shopping">Mua sắm</string>
     <string name="memory_label_dislikes">Không thích / Kiêng</string>
+    <string name="memory_label_destination">Điểm đến quan tâm</string>
+    <string name="memory_remove_destination_cd">Xóa điểm đến</string>
+    <string name="memory_label_work">Công việc / lĩnh vực</string>
+    <string name="memory_label_projects">Đang làm</string>
+    <string name="memory_label_goals">Mục tiêu</string>
     <string name="memory_label_usual_budget">Ngân sách thường dùng</string>
     <string name="memory_remove_budget_cd">Xóa ngân sách %1$s</string>
     <string name="memory_label_topics">Chủ đề hay hỏi Tappy</string>

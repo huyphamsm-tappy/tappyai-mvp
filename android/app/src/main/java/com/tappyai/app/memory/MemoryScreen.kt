@@ -19,7 +19,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
@@ -229,6 +232,13 @@ private fun MemoryContent(memory: Memory, editing: Boolean, viewModel: MemoryVie
             }
         }
 
+        // Destination (web `memory.card.destination`): the city the person is going to, kept apart from where they live
+        memory.discoveryCity?.let {
+            MemoryCard(icon = Icons.Filled.Place, label = stringResource(R.string.memory_label_destination), iconColor = cat.purple.accent) {
+                FieldValue(text = it, editing = editing, onRemove = viewModel::removeDestination, removeLabel = stringResource(R.string.memory_remove_destination_cd))
+            }
+        }
+
         if (memory.companions != null || memory.timing != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
                 memory.companions?.let {
@@ -284,6 +294,23 @@ private fun MemoryContent(memory: Memory, editing: Boolean, viewModel: MemoryVie
         if (prefs.avoid.isNotEmpty()) {
             MemoryCard(icon = Icons.Filled.Restaurant, label = stringResource(R.string.memory_label_dislikes), iconColor = cat.red.accent) {
                 TagFlow(items = prefs.avoid, color = cat.red, editing = editing, onRemove = viewModel::removeAvoid)
+            }
+        }
+
+        // About the person (web CONSULT_PERSON_MODEL): what they do, what they are building, what they want; shown only when the person said it
+        prefs.work?.takeIf { it.isNotEmpty() }?.let { items ->
+            MemoryCard(icon = Icons.Filled.Work, label = stringResource(R.string.memory_label_work), iconColor = cat.purple.accent) {
+                TagFlow(items = items, color = cat.purple, editing = editing, onRemove = viewModel::removeWork)
+            }
+        }
+        prefs.projects?.takeIf { it.isNotEmpty() }?.let { items ->
+            MemoryCard(icon = Icons.Filled.Build, label = stringResource(R.string.memory_label_projects), iconColor = cat.blue.accent) {
+                TagFlow(items = items, color = cat.blue, editing = editing, onRemove = viewModel::removeProjects)
+            }
+        }
+        prefs.goals?.takeIf { it.isNotEmpty() }?.let { items ->
+            MemoryCard(icon = Icons.Filled.Flag, label = stringResource(R.string.memory_label_goals), iconColor = cat.amber.accent) {
+                TagFlow(items = items, color = cat.amber, editing = editing, onRemove = viewModel::removeGoals)
             }
         }
 

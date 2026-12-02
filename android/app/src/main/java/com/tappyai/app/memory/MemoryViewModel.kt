@@ -105,6 +105,10 @@ class MemoryViewModel @Inject constructor(
     fun removeCompanions() = update { it.copy(companions = null) }
     fun removeTiming() = update { it.copy(timing = null) }
     fun removePersonality() = update { it.copy(personality = null) }
+    fun removeDestination() = update { it.copy(discoveryCity = null) }
+    fun removeWork(index: Int) = updatePrefs { it.copy(work = it.work.orEmpty().removeAt(index)) }
+    fun removeProjects(index: Int) = updatePrefs { it.copy(projects = it.projects.orEmpty().removeAt(index)) }
+    fun removeGoals(index: Int) = updatePrefs { it.copy(goals = it.goals.orEmpty().removeAt(index)) }
 
     fun removeFood(index: Int) = updatePrefs { it.copy(food = it.food.removeAt(index)) }
     fun removeSpa(index: Int) = updatePrefs { it.copy(spa = it.spa.removeAt(index)) }
