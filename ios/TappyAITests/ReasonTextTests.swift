@@ -50,6 +50,17 @@ final class ReasonTextTests: XCTestCase {
         XCTAssertEqual(shopping.text(lang: "vi"), "giá 15,9 triệu")
     }
 
+    func testTheSharedTextSaysItsReasonsFromTheDataAndDropsTheRatingOnes() throws {
+        let json = #"""
+        {"kind":"tappy.places.v1","domain":"food","items":[{"name":"Quán A","rating":4.3,
+          "reasons":[{"attribute":"rating","evidence":"rated 4.3","params":{"value":4.3}},
+                     {"attribute":"distance","evidence":"0.8 km away","params":{"km":0.8}}]}]}
+        """#
+        let view = try XCTUnwrap(SharePlacesViewParser.parse(annotationPayload: Data(json.utf8)))
+        XCTAssertEqual(view.items[0].reasons.count, 1, "the rating reason is on the rating line already")
+        XCTAssertTrue(["cách 0.8 km", "0.8 km away"].contains(view.items[0].reasons[0]), "\(view.items[0].reasons)")
+    }
+
     func testAPlaceCardSaysItsReasonsInTheReadersLanguageWithoutTheRatingLine() throws {
         let json = #"""
         {"kind":"tappy.places.v1","v":1,"domain":"food","items":[{"id":"1","name":"Quán A","rating":4.3,"ratingCount":255,
