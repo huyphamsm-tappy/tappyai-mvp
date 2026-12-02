@@ -175,7 +175,7 @@ fun DealsScreen(
             }
             is UiState.Success -> {
                 val deals = viewModel.visibleDeals
-                val featured = deals.filter { it.isFeatured }.ifEmpty { deals }
+                val featured = dealsForGrid(deals)
                 val keys = remember(featured) { dealListKeys(featured) }
 
                 LazyColumn(
@@ -558,7 +558,7 @@ private fun PartnerCardRow(card: DealPartnerCard, onOpen: () -> Unit) {
 /** "Khám phá deal theo sàn" — one tile per real partner in the feed. */
 @Composable
 private fun PlatformRail(deals: List<Deal>, onOpen: (Deal) -> Unit) {
-    val partners = remember(deals) { deals.distinctBy { it.partnerSlug.ifBlank { it.partnerName } } }
+    val partners = remember(deals) { distinctPartners(deals) }
     Column {
         SectionHeader(
             title = stringResource(R.string.deals_platforms_title),
@@ -566,7 +566,7 @@ private fun PlatformRail(deals: List<Deal>, onOpen: (Deal) -> Unit) {
         )
         Spacer(Modifier.height(TappySpacing.md))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
-            items(partners, key = { it.partnerSlug.ifBlank { it.partnerName } }) { deal ->
+            items(partners, key = { it.partnerName.trim().lowercase().ifBlank { it.partnerSlug } }) { deal ->
                 Column(
                     modifier = Modifier
                         .width(96.dp)
