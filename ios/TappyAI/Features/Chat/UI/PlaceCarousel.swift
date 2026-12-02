@@ -49,7 +49,7 @@ struct PlaceCarouselCard: View {
         if let rating = place.rating {
             return place.ratingCount.map { "\(rating) · " + String(format: String(localized: "place.card.ratingCount"), String($0)) } ?? "\(rating)"
         }
-        if let stars = place.stars { return String(format: String(localized: "place.card.stars"), String(stars)) }
+        if let stars = place.stars { return String(format: String(localized: "place.card.stars"), PlaceStars.text(stars)) }
         return nil
     }
 

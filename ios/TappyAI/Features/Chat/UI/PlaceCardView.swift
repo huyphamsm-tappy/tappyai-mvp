@@ -204,7 +204,7 @@ private struct PlaceCardRow: View {
                 // Web parity: a hotel CLASS is shown only when there is no guest rating, so a
                 // 5-star hotel can never read as a 5.0 review score.
                 if place.rating == nil, let stars = place.stars {
-                    Text(String(format: String(localized: "place.card.stars"), String(stars)))
+                    Text(String(format: String(localized: "place.card.stars"), PlaceStars.text(stars)))
                         .font(.system(size: 13))
                         .foregroundStyle(TappyColor.textSecondary)
                 }

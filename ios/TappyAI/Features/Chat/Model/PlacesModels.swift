@@ -161,7 +161,8 @@ struct LivePlace: Codable, Equatable, Sendable {
     var rating: Double?
     var ratingCount: Int?
     /// Hotel CLASS, 1-5 — never a guest rating. Carried separately so the card cannot confuse them.
-    var stars: Int?
+    /// A real number: some hotels are 4.5 stars (web 2/12), and an Int read dropped them.
+    var stars: Double?
     var openingHours: String?
     var openNow: Bool?
     var phone: String?
@@ -182,6 +183,13 @@ struct LivePlace: Codable, Equatable, Sendable {
     var reasons: [LivePlaceReason] = []
     var tradeOff: LivePlaceReason?
     var actions: [LivePlaceAction] = []
+}
+
+/// How a hotel class is written: «4» for a whole class, «4.5» for a half one.
+enum PlaceStars {
+    static func text(_ stars: Double) -> String {
+        stars.rounded() == stars ? String(Int(stars)) : String(stars)
+    }
 }
 
 struct PlacesLiveView: Codable, Equatable, Sendable {
@@ -236,7 +244,7 @@ struct PlaceCardView: Equatable, Sendable, Identifiable {
     var address: String?
     var rating: Double?
     var ratingCount: Int?
-    var stars: Int?
+    var stars: Double?
     var openingHours: String?
     var openNow: Bool?
     var priceLevel: Int?
@@ -494,7 +502,7 @@ extension LivePlace {
             address: try? c.decode(String.self, forKey: .address),
             rating: try? c.decode(Double.self, forKey: .rating),
             ratingCount: try? c.decode(Int.self, forKey: .ratingCount),
-            stars: try? c.decode(Int.self, forKey: .stars),
+            stars: try? c.decode(Double.self, forKey: .stars),
             openingHours: try? c.decode(String.self, forKey: .openingHours),
             openNow: try? c.decode(Bool.self, forKey: .openNow),
             phone: try? c.decode(String.self, forKey: .phone),
