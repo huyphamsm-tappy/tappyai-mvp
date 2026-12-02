@@ -101,14 +101,17 @@ struct ShoppingDecisionCardView: View {
 
                     ratingAndSpecs(entity, recommendedSeller: view.recommendation?.seller)
 
-                    ForEach(Array(reasons.enumerated()), id: \.offset) { _, reason in
-                        Text("· \(reason.evidence)")
+                    let ratingShown = ratingFacts(rating: featuredOffer(entity, seller: view.recommendation?.seller)?.rating,
+                                                  count: featuredOffer(entity, seller: view.recommendation?.seller)?.ratingCount,
+                                                  lang: LocalizationManager.currentLanguageCode) != nil
+                    ForEach(Array(reasons.texts(lang: LocalizationManager.currentLanguageCode, hasRatingLine: ratingShown).enumerated()), id: \.offset) { _, reason in
+                        Text("· \(reason)")
                             .font(TappyFont.caption)
                             .foregroundStyle(TappyColor.textSecondary)
                     }
 
                     if let tradeOff = view.recommendation?.tradeOff {
-                        Text("\(String(localized: "shoppingDecision.tradeOff")): \(tradeOff.evidence)")
+                        Text("\(String(localized: "shoppingDecision.tradeOff")): \(tradeOff.text(lang: LocalizationManager.currentLanguageCode))")
                             .font(TappyFont.caption)
                             .foregroundStyle(TappyColor.warning)
                     }

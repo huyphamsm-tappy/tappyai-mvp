@@ -97,6 +97,8 @@ struct PersistedPlaceAction: Codable, Equatable, Sendable, Identifiable {
 struct PersistedPlaceReason: Codable, Equatable, Sendable {
     var attribute: String = ""
     var evidence: String = ""
+    /// The numbers behind `evidence`, so the sentence is said in the reader's language (`ReasonText`). Absent in older blocks.
+    var params: ReasonParams? = nil
 }
 
 struct PersistedPlace: Codable, Equatable, Sendable, Identifiable {
@@ -149,6 +151,7 @@ struct LivePlaceAction: Codable, Equatable, Sendable {
 struct LivePlaceReason: Codable, Equatable, Sendable {
     var attribute: String = ""
     var evidence: String = ""
+    var params: ReasonParams? = nil
 }
 
 struct LivePlace: Codable, Equatable, Sendable {
@@ -264,7 +267,7 @@ struct PlaceCardView: Equatable, Sendable, Identifiable {
 
 extension LivePlace {
     /// The LIVE projection → the card. Nothing is dropped that the card can show.
-    func toCardView() -> PlaceCardView {
+    func toCardView(lang: String = LocalizationManager.currentLanguageCode) -> PlaceCardView {
         PlaceCardView(
             id: id,
             name: name,
@@ -280,8 +283,10 @@ extension LivePlace {
             priceSignal: priceSignal,
             distanceKm: distanceKm,
             categories: categories,
-            reasons: reasons.map(\.evidence).filter { !$0.isEmpty },
-            tradeOff: tradeOff.map(\.evidence).flatMap { $0.isEmpty ? nil : $0 },
+            reasons: ReasonText.list(reasons.map { ($0.attribute, $0.evidence, $0.params) }, lang: lang, hasRatingLine: rating != nil),
+            tradeOff: tradeOff.flatMap {
+                ReasonText.text(attribute: $0.attribute, evidence: $0.evidence, params: $0.params, lang: lang)
+            }.flatMap { $0.isEmpty ? nil : $0 },
             actions: actions.map {
                 PersistedPlaceAction(
                     kind: $0.kind, urlKind: $0.urlKind, url: $0.url,
@@ -303,7 +308,7 @@ extension PersistedPlace {
     /// reader could identify it by, so it yields nil and no card is drawn for it. That is a
     /// licensing outcome, not a gap to fill: the prose above still describes the place, and
     /// re-fetching to complete the card is exactly what the storage terms forbid.
-    func toCardView() -> PlaceCardView? {
+    func toCardView(lang: String = LocalizationManager.currentLanguageCode) -> PlaceCardView? {
         guard let known = name?.trimmingCharacters(in: .whitespacesAndNewlines), !known.isEmpty else {
             return nil
         }
@@ -319,7 +324,7 @@ extension PersistedPlace {
             openNow: openNow,
             priceLevel: priceLevel,
             distanceKm: distanceKm,
-            reasons: reasons.map(\.evidence).filter { !$0.isEmpty },
+            reasons: ReasonText.list(reasons.map { ($0.attribute, $0.evidence, $0.params) }, lang: lang, hasRatingLine: rating != nil),
             actions: actions
         )
     }
@@ -423,7 +428,8 @@ extension PersistedPlaceReason {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             attribute: (try? c.decode(String.self, forKey: .attribute)) ?? "",
-            evidence: (try? c.decode(String.self, forKey: .evidence)) ?? ""
+            evidence: (try? c.decode(String.self, forKey: .evidence)) ?? "",
+            params: try? c.decode(ReasonParams.self, forKey: .params)
         )
     }
 }
@@ -485,7 +491,8 @@ extension LivePlaceReason {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             attribute: (try? c.decode(String.self, forKey: .attribute)) ?? "",
-            evidence: (try? c.decode(String.self, forKey: .evidence)) ?? ""
+            evidence: (try? c.decode(String.self, forKey: .evidence)) ?? "",
+            params: try? c.decode(ReasonParams.self, forKey: .params)
         )
     }
 }

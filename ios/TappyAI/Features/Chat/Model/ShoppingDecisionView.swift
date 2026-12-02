@@ -212,6 +212,33 @@ struct ShoppingEntityView: Codable, Equatable, Sendable, Identifiable {
 struct ShoppingReason: Codable, Equatable, Sendable {
     let attribute: String
     let evidence: String
+    /// The numbers behind `evidence` (`ReasonText` says them in the reader's language). Absent in older blocks.
+    var params: ReasonParams? = nil
+
+    init(attribute: String, evidence: String, params: ReasonParams? = nil) {
+        self.attribute = attribute
+        self.evidence = evidence
+        self.params = params
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        attribute = try c.decode(String.self, forKey: .attribute)
+        evidence = try c.decode(String.self, forKey: .evidence)
+        params = try? c.decode(ReasonParams.self, forKey: .params)
+    }
+
+    /// The reason in `lang`.
+    func text(lang: String) -> String {
+        ReasonText.text(attribute: attribute, evidence: evidence, params: params, lang: lang)
+    }
+}
+
+extension Array where Element == ShoppingReason {
+    /// The reasons a card prints: said in `lang`, none empty, the rating facts left out when the card already has its rating line.
+    func texts(lang: String, hasRatingLine: Bool) -> [String] {
+        ReasonText.list(map { ($0.attribute, $0.evidence, $0.params) }, lang: lang, hasRatingLine: hasRatingLine)
+    }
 }
 
 /// Why the server recommends what it recommends. A recommendation without reasons is not shown.
