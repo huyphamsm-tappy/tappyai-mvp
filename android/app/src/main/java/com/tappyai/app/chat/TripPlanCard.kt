@@ -62,7 +62,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tappyai.app.R
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.rememberCoroutineScope
 import com.tappyai.app.chat.plan.PlanArea
+import com.tappyai.app.chat.plan.PlanDish
+import com.tappyai.app.chat.plan.PlanMarkdownLabels
+import com.tappyai.app.chat.plan.PlanStay
+import com.tappyai.app.chat.plan.PlanTraveler
+import com.tappyai.app.chat.plan.planExtrasOf
+import com.tappyai.app.chat.plan.planFactsLine
+import com.tappyai.app.chat.plan.planMarkdown
 import com.tappyai.app.chat.plan.PlanCardView
 import com.tappyai.app.chat.plan.PlanImageManifest
 import com.tappyai.app.chat.plan.dayTabIndex
@@ -127,7 +137,15 @@ fun TripPlanCard(plan: TappyPlan, modifier: Modifier = Modifier, planJson: Strin
             if (view.highlights.isNotEmpty()) Highlights(view, manifest)
             Tips(plan)
             CostLines(plan)
-            FullPlanCta(planJson)
+            // Plan v2 sections (iOS order): who it is for, what it assumed, where to stay, what to try; drawn only when the server sent them
+            val extras = remember(plan) { planExtrasOf(plan) }
+            extras.traveler?.let { TravelerPanel(it) }
+            if (extras.assumptions.isNotEmpty()) AssumptionsPanel(extras.assumptions)
+            if (extras.stays.isNotEmpty()) StaysPanel(extras.stays) { url -> openUrl(context, url) }
+            if (extras.dishes.isNotEmpty()) DishesPanel(extras.dishes)
+            // 25/11 (owner UAT, iOS): "Xem kế hoạch đầy đủ trên Tappy" is not drawn in the app: the person is already in Tappy and this card IS the
+            // full plan; the share sheet still publishes the plan page. [FullPlanCta] stays for that use.
+            PdfButton(plan)
             Text(
                 text = stringResource(R.string.chat_plan_v2_made_by),
                 color = PlanPal.Muted,
@@ -453,6 +471,106 @@ private fun CostLines(plan: TappyPlan) {
                 Text(v, color = PlanPal.Text, fontSize = 13.sp, fontWeight = FontWeight.Medium)
             }
         }
+    }
+}
+
+/** Plan v2 "Dành cho" (web `traveler`): who the plan is built for, its pace and what the person enjoys. */
+@Composable
+private fun TravelerPanel(t: PlanTraveler) {
+    Panel(stringResource(R.string.chat_plan_for), "plan_traveler") {
+        t.party?.let { Text(it, color = PlanPal.Text, fontSize = 13.sp) }
+        t.pace?.let { Text(it, color = PlanPal.Muted, fontSize = 13.sp) }
+        if (t.interests.isNotEmpty()) Text(t.interests.joinToString(" · "), color = PlanPal.Muted, fontSize = 12.sp)
+    }
+}
+
+/** Plan v2 "Giả định" (web `assumptions`): what the plan took for granted because the person did not say. */
+@Composable
+private fun AssumptionsPanel(list: List<String>) {
+    Panel(stringResource(R.string.chat_plan_assumptions), "plan_assumptions") {
+        list.forEach { Text("• $it", color = PlanPal.Muted, fontSize = 13.sp, lineHeight = 18.sp) }
+    }
+}
+
+/** "Chỗ ở gợi ý" (web `v206.trip.stays`): hotels the turn's own lookups returned, with the nightly price and the booking page the server fixed. */
+@Composable
+private fun StaysPanel(stays: List<PlanStay>, onOpenUrl: (String) -> Unit) {
+    Panel(stringResource(R.string.chat_plan_stays), "plan_stays") {
+        stays.forEach { s ->
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.testTag("plan_stay")) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(s.name, color = PlanPal.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    s.price?.let { Text(it, color = Color(0xFFFFD27A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                }
+                s.why?.let { Text(it, color = PlanPal.Muted, fontSize = 12.sp) }
+                s.address?.let { PlanAddress(it) }
+                s.bookingLink?.let { link -> PlanLink(Icons.Filled.OpenInNew, stringResource(R.string.chat_plan_book)) { onOpenUrl(link) } }
+            }
+        }
+    }
+}
+
+/** "Món nên thử" (web `v206.trip.dishes`): a venue, address and price show only for a place the turn searched; otherwise the dish and a short note. */
+@Composable
+private fun DishesPanel(dishes: List<PlanDish>) {
+    Panel(stringResource(R.string.chat_plan_dishes), "plan_dishes") {
+        dishes.forEach { d ->
+            Column(verticalArrangement = Arrangement.spacedBy(3.dp), modifier = Modifier.testTag("plan_dish")) {
+                Row(verticalAlignment = Alignment.Top) {
+                    Text(d.dish, color = PlanPal.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    d.price?.let { Text(it, color = Color(0xFFFFD27A), fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                }
+                d.line?.let { Text(it, color = PlanPal.Muted, fontSize = 12.sp) }
+                d.address?.let { PlanAddress(it) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlanAddress(text: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.LocationOn, contentDescription = null, tint = PlanPal.Accent, modifier = Modifier.size(12.dp))
+        Spacer(Modifier.width(3.dp))
+        Text(text, color = PlanPal.Muted, fontSize = 12.sp)
+    }
+}
+
+/**
+ * "Tải PDF" (web `downloadPlanPdf`, iOS `pdfButton`): the plan as the designed PDF page, built on the phone from the plan's own words (days, stays, dishes,
+ * budget, tips; [planMarkdown]) and written where the person chooses; nothing is uploaded.
+ */
+@Composable
+private fun PdfButton(plan: TappyPlan) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val labels = PlanMarkdownLabels(
+        facts = planFactsLine(
+            plan,
+            { n: Int -> context.getString(R.string.chat_plan_pdf_days, n) },
+            { n: Int -> context.getString(R.string.chat_plan_pdf_stops, n) },
+            { n: Int -> context.getString(R.string.chat_plan_pdf_people, n) },
+        ),
+        budget = stringResource(R.string.chat_plan_v2_budget), item = stringResource(R.string.chat_plan_pdf_item), cost = stringResource(R.string.chat_plan_pdf_cost),
+        tips = stringResource(R.string.chat_plan_pdf_tips), total = stringResource(R.string.chat_plan_pdf_total),
+        stays = stringResource(R.string.chat_plan_stays), dishes = stringResource(R.string.chat_plan_dishes),
+    )
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/pdf")) { target ->
+        if (target != null) saveReport(context, scope, target) { writeReportPdf(plan.title.ifBlank { "plan" }, planMarkdown(plan, labels), it) }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 46.dp)
+            .clip(RoundedCornerShape(23.dp))
+            .border(1.dp, PlanPal.Accent, RoundedCornerShape(23.dp))
+            .clickable { save.launch(reportFileName(plan.title.ifBlank { "plan" }, "pdf")) }
+            .testTag("plan_pdf")
+            .padding(horizontal = 16.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(stringResource(R.string.chat_plan_pdf), color = PlanPal.Accent, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 

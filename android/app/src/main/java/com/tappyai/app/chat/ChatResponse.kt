@@ -45,6 +45,16 @@ data class TappyPlan(
     @SerialName("budget_per_person") val budgetPerPerson: String? = null,
     /** Up to 4 "Điểm nổi bật" tiles, each with its STORED image key. */
     val highlights: List<PlanHighlight>? = null,
+    // ── Plan v2 sections (web `planV2.ts` + `planStaysDishes.ts`). Kept as raw JSON and read leniently by `planExtrasOf`, so a wrong-typed
+    //    field is simply absent and never costs the whole plan. ──
+    /** `{ party, pace, interests[] }`: who the plan is built for. */
+    val traveler: kotlinx.serialization.json.JsonElement? = null,
+    /** What the plan took for granted because the person did not say (at most 4). */
+    val assumptions: kotlinx.serialization.json.JsonElement? = null,
+    /** "Chỗ ở gợi ý": hotels the turn's lookups returned (at most 3). */
+    val stays: kotlinx.serialization.json.JsonElement? = null,
+    /** "Món nên thử": dishes (at most 6). */
+    val dishes: kotlinx.serialization.json.JsonElement? = null,
 )
 
 /** One "Điểm nổi bật" tile. [image] is a stored key (`diem-<loai>` or a hero key), never a URL. */

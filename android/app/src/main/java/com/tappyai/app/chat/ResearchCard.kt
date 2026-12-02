@@ -45,7 +45,7 @@ private fun mark(status: String) = when (status) { "pending" -> "○"; "running"
  * Writes a report to the place the person chose, off the main thread, and says how it went (review 02/11: every failure was swallowed and
  * success said nothing). The system's save dialog has already created the file, so a failed write removes the empty file it left.
  */
-private fun saveReport(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope, target: android.net.Uri, write: (java.io.OutputStream) -> Unit) {
+internal fun saveReport(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope, target: android.net.Uri, write: (java.io.OutputStream) -> Unit) {
     scope.launch {
         val ok = withContext(Dispatchers.IO) {
             val written = runCatching { (context.contentResolver.openOutputStream(target) ?: error("no output stream")).use(write) }.isSuccess
