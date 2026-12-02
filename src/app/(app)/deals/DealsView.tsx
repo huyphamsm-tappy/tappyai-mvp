@@ -14,6 +14,7 @@ import AskTappyButton from '@/components/chat/AskTappyButton'
 import V3Shell, { V3Footer } from '@/components/v3/V3Shell'
 import { ChipRow } from '@/components/v3/Panel'
 import { onlyAllowedPartners } from '@/lib/deals/partnerAllowlist'
+import { SHOW_DEAL_ASK_TAPPY } from '@/lib/config/product'
 
 // ── V3 Web redesign · §4 Deals ──────────────────────────────────────────────
 //
@@ -132,15 +133,19 @@ export default function DealsView() {
       .then(async (list) => {
         if (cancelled) return
         setDeals(list)
-        // No managed deal: offer the booking partners that really have a tracked affiliate link.
+        // Always offer the booking partners that really have a tracked affiliate link, next to the managed deals (owner 26/11/2026: the page showed only the one managed
+        // Agoda row; Lazada and Vexere, which have tracked links, never appeared because the fallback ran only when the managed list was EMPTY). A partner the managed list
+        // already shows is not repeated.
         let found: PartnerCardItem[] = []
-        if (list.length === 0) {
-          try {
-            const r = await fetch(`/api/deals/partners?lang=${encodeURIComponent(locale)}`, { cache: 'no-store' })
-            const body = r.ok ? await r.json() : null
-            found = Array.isArray(body?.partners) ? onlyAllowedPartners(body.partners as PartnerCardItem[]) : []
-          } catch { found = [] }
-        }
+        try {
+          const r = await fetch(`/api/deals/partners?lang=${encodeURIComponent(locale)}`, { cache: 'no-store' })
+          const body = r.ok ? await r.json() : null
+          const key = (s: unknown) => (typeof s === 'string' ? s.toLowerCase().replace(/[^a-z0-9]+/g, '') : '')
+          const have = new Set(list.map((d) => key(d.partnerName)))
+          found = Array.isArray(body?.partners)
+            ? onlyAllowedPartners(body.partners as PartnerCardItem[]).filter((p) => !have.has(key(p.partnerName)))
+            : []
+        } catch { found = [] }
         if (!cancelled) { setPartners(found); setLoading(false) }
       })
     return () => { cancelled = true }
@@ -261,7 +266,7 @@ export default function DealsView() {
           </div>
         )}
 
-        {!loading && deals.length === 0 && partners.length > 0 && (
+        {!loading && partners.length > 0 && (
           <section aria-label={t('deals.partnersTitle')} className="space-y-3" data-testid="deal-partners">
             <div>
               <h2 className="text-[14px] font-semibold" style={{ color: 'var(--v3-fg)' }}>{t('deals.partnersTitle')}</h2>
@@ -488,14 +493,15 @@ function DealCard({ deal }: { deal: PartnerDeal }) {
           )}
 
           <span className="min-w-0 flex-1">
-            <span className="flex items-start gap-2">
-              <span className="line-clamp-2 flex-1 text-[13px] font-semibold leading-snug" style={{ color: 'var(--v3-fg)' }}>
+            {/* The title keeps the whole width (a long discount badge beside it squeezed the title to "[Lin S…"); the badge sits under it and wraps when it is long. */}
+            <span className="flex flex-col items-start gap-1.5">
+              <span className="line-clamp-2 w-full text-[13px] font-semibold leading-snug" style={{ color: 'var(--v3-fg)' }}>
                 {deal.title}
               </span>
               {/* Discount badge — rendered ONLY when a discountLabel exists. */}
               {deal.discountLabel && (
                 <span
-                  className="flex-shrink-0 rounded-md px-2 py-0.5 text-[11px] font-bold text-white"
+                  className="max-w-full break-words rounded-md px-2 py-0.5 text-[11px] font-bold text-white"
                   style={{ background: 'var(--v3-rose)' }}
                 >
                   {deal.discountLabel}
@@ -549,12 +555,14 @@ function DealCard({ deal }: { deal: PartnerDeal }) {
               partner's site; now the user can carry it into a conversation instead. The card
               itself is an <a>, so this button stops propagation the same way the voucher copy
               button above it does. Deals remains Deals — no commerce behaviour is added. */}
-          <AskTappyButton
-            subject={deal.title}
-            category="shopping"
-            className="border-[color:var(--v3-border-strong)] bg-[color:var(--v3-panel)] px-2.5 text-[12px] text-[color:var(--v3-accent)] hover:bg-white/5 dark:border-[color:var(--v3-border-strong)] dark:text-[color:var(--v3-accent)] dark:hover:bg-white/5"
-          />
-          <span className="inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: 'var(--v3-amber)' }}>
+          {SHOW_DEAL_ASK_TAPPY && (
+            <AskTappyButton
+              subject={deal.title}
+              category="shopping"
+              className="border-[color:var(--v3-border-strong)] bg-[color:var(--v3-panel)] px-2.5 text-[12px] text-[color:var(--v3-accent)] hover:bg-white/5 dark:border-[color:var(--v3-border-strong)] dark:text-[color:var(--v3-accent)] dark:hover:bg-white/5"
+            />
+          )}
+          <span className="ml-auto inline-flex items-center gap-1 text-[11px] font-semibold" style={{ color: 'var(--v3-amber)' }}>
             {t('v3.deals.get')}
             <ExternalLink size={12} className="transition-transform group-hover:translate-x-0.5" />
           </span>

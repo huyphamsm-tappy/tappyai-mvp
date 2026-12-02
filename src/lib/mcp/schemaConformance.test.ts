@@ -46,8 +46,8 @@ describe('catalog v1.0 follows the connector doc', () => {
     }
   })
   it('the published catalog is pinned: any change to what a Host sees must change the version and this value together', () => {
-    expect(TOOL_CATALOG_VERSION).toBe('mcp-tools.v1.2')
-    expect(catalogFingerprint()).toBe('e7568957ff376a3807e81524b05c8980bb01c40039f21b6f63bf66ac40370103')
+    expect(TOOL_CATALOG_VERSION).toBe('mcp-tools.v1.4')
+    expect(catalogFingerprint()).toBe('446b545fb950bb36223608f6072c2fb23585e79b4f39322f4966d1c91cabf493')
   })
   it('the fingerprint is sensitive to a schema change (so the pin cannot pass by accident)', () => {
     const before = catalogFingerprint()

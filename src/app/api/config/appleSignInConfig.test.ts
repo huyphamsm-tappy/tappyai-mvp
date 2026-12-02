@@ -82,8 +82,12 @@ describe('GET /api/config keeps its Phase 7 shape and adds the two capability fl
       expect(body.flags.appleSignIn).toBe(apple)
       expect(body.flags.accountSelfDelete).toBe(false)
       expect(Object.keys(body).sort()).toEqual(['auth', 'flags', 'freemium', 'onboarding', 'p8', 'scamShield', 'upload', 'video'])
-      expect(Object.keys(body.flags).sort()).toEqual(['accountSelfDelete', 'appleSignIn', 'publicShare', 'showAppConnections', 'showFortune', 'showMusic', 'showProUpgrade', 'showScamShield', 'showTranslate', 'subscriptions'])
-      for (const k of Object.keys(body.flags)) expect(typeof body.flags[k]).toBe('boolean')
+      // iosMinVersion (25/11/2026) is the one flag that is a version STRING, not a boolean; every other flag stays a boolean.
+      // androidMinVersion (30/11/2026) is the Android twin, a string that is EMPTY when unset; exploreVideoPipeline and googlePlayPurchases are booleans.
+      expect(Object.keys(body.flags).sort()).toEqual(['accountSelfDelete', 'androidMinVersion', 'appleSignIn', 'exploreVideoPipeline', 'googlePlayPurchases', 'iosMinVersion', 'publicShare', 'showAppConnections', 'showFortune', 'showMusic', 'showProUpgrade', 'showScamShield', 'showTranslate', 'subscriptions'])
+      expect(body.flags.iosMinVersion).toMatch(/^\d+\.\d+(\.\d+)?$/)
+      expect(typeof body.flags.androidMinVersion).toBe('string')
+      for (const k of Object.keys(body.flags).filter((x) => x !== 'iosMinVersion' && x !== 'androidMinVersion')) expect(typeof body.flags[k]).toBe('boolean')
     }
   })
   it('Google / Zalo / email providers are exactly what they were; Apple is NOT added to the provider list', async () => {

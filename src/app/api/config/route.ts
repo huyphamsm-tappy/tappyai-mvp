@@ -22,10 +22,14 @@ import {
   ONBOARDING_INTERESTS,
   ONBOARDING_CITIES,
   publicShareEnabled,
+  iosMinVersion,
+  androidMinVersion,
 } from '@/lib/config/product'
+import { exploreVideoPipelineEnabled } from '@/lib/media/video/flags'
 import { userBlocksEnabled, reportsEnabled, moderationAdminEnabled } from '@/lib/safety/userBlocks'
 import { appleSignInAvailable } from '@/lib/auth/appleCapability'
 import { selfDeleteAvailable } from '@/lib/account/deletionReady'
+import { googlePlayPurchasesEnabled } from '@/lib/google-play/config'
 
 // `flags.appleSignIn` is read at request time from the Supabase project's own provider state (appleCapability.ts), so the route is
 // dynamic; the Cache-Control below still lets the CDN serve it for 5 minutes.
@@ -85,6 +89,16 @@ export async function GET() {
         // its Apple provider as enabled (GET /auth/v1/settings, see lib/auth/appleCapability.ts); false on any doubt (unconfigured, error,
         // timeout). iOS shows the button only on true. Web has no Apple button: this flag does not change the Web login page.
         appleSignIn,
+        // The oldest iOS app version we still want people on, e.g. "1.1.0" (env IOS_MIN_VERSION, default in lib/config/product.ts).
+        // The iOS app compares its own version and nudges an update when older; a missing field (older server) means no nudge.
+        iosMinVersion: iosMinVersion(),
+        // The Android twin (env ANDROID_MIN_VERSION: a versionCode like "14" or "1.1.0"); EMPTY = no nudge, which is also what the app does with a missing field.
+        androidMinVersion: androidMinVersion(),
+        // Explore video upload through the transcoding pipeline (EXPLORE_VIDEO_PIPELINE_ENABLED): the same switch the video routes answer 404 by, so a client reads it here instead of probing.
+        exploreVideoPipeline: exploreVideoPipelineEnabled(),
+        // Google Play purchases (Android; POST /api/iap/google): true only when GOOGLE_PLAY_PURCHASES_ENABLED=true AND the Play service account is configured. Android shows its buy buttons only on true;
+        // absent or false = off and nothing is sent to the server. Flip it only after the endpoint has been tried with a Play test account.
+        googlePlayPurchases: googlePlayPurchasesEnabled(),
       },
       // User-safety surfaces a client may SHOW (Android SafetyApi / iOS AppConfig.P8 already read this block). The server
       // enforces each on its own (a guarded route answers 404 while its flag is off); this only decides whether the buttons

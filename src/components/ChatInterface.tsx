@@ -9,7 +9,7 @@ import { useEffect, useMemo, useRef, useState, useCallback } from 'react'
 import { flushSync } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
-import { Send, Sparkles, Mic, Smile, Image as ImageIcon, Heart, X, Square, RotateCcw, Brain, Info } from 'lucide-react'
+import { Send, Sparkles, Mic, Smile, Image as ImageIcon, Heart, X, Square, RotateCcw, Brain, Info, Plus } from 'lucide-react'
 import posthog from 'posthog-js'
 import { useDeepResearchOffered } from '@/lib/subscription/modeAccess'
 import { takeHomeHandoff } from '@/lib/chat/homeHandoff'
@@ -148,6 +148,8 @@ import { getTappyPose } from '@/lib/TappyMascotState'
 import { track } from '@/lib/tracking/tracker'
 import { ensureAnonymousSession } from '@/lib/auth/ensureAnonymousSession'
 import { attachSavedContext, type SavedMessage } from '@/lib/chat/savedContext'
+import { restoredAttachments, withSavedAttachments, type SavedRef } from '@/lib/chat/savedAttachments'
+import { uploadChatPicture, dataUrlToBlob } from '@/lib/chat/uploadChatPicture'
 import { withCompactedHistory } from '@/lib/chat/requestHistory'
 import { withCutWatch } from '@/lib/chat/streamCut'
 import { stripRemainingFooter } from '@/lib/chat/footerLine'
@@ -160,6 +162,7 @@ import { cleanRepeats } from '@/lib/chat/replyRepeat'
 import { isAgeGateMessage, redirectToAgeCheck } from '@/lib/account/ageGateClient'
 import { checkAttachment, checkAddition, attachableList, shrinkImage, pastedAttachment, dragHasFiles, normalizedType, docIcon, ATTACH_ACCEPT } from '@/components/chat/composerAttachment'
 import UserMessageCopy from '@/components/chat/UserMessageCopy'
+import { redirectIfAccountRequired } from '@/lib/auth/accountRequiredClient'
 
 // Mood chips — labels and the message each sends are dictionary keys so both
 // localize; the analytics id stays stable across languages.
@@ -218,7 +221,7 @@ interface ChatInterfaceProps {
   initialCategory?: string
   initialContext?: ChatContext
   conversationId?: string
-  savedMessages?: Array<{ role: 'user' | 'assistant'; content: string }>
+  savedMessages?: Array<{ role: 'user' | 'assistant'; content: string; attachments?: Array<SavedRef & { url?: string }>; media?: unknown }>
   onSave?: (messages: SavedMessage[], title: string) => void | Promise<void>
 }
 
@@ -499,7 +502,7 @@ function OnboardingModal({ onClose }: { onClose: (prefs: string[]) => void }) {
   )
 }
 
-function FavoriteToggle({ placeId, placeName, placeAddress, placeType }: {
+export function FavoriteToggle({ placeId, placeName, placeAddress, placeType }: {
   placeId: string; placeName: string; placeAddress: string; placeType: string
 }) {
   const { t } = useTranslation()
@@ -513,11 +516,17 @@ function FavoriteToggle({ placeId, placeName, placeAddress, placeType }: {
     setLoading(true)
     setSaved(s => !s)
     try {
-      await fetch('/api/favorites', {
+      const res = await fetch('/api/favorites', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ placeId, placeName, placeAddress, placeType }),
       })
+      // The heart flipped before the answer: put it back unless the server accepted the save. A visitor session is refused (owner 28/11/2026: everything except the chat needs
+      // an account): take them to sign in and back here instead of leaving a place shown as saved that was not.
+      if (!res.ok) {
+        setSaved(s => !s)
+        await redirectIfAccountRequired(res)
+      }
     } catch { setSaved(s => !s) }
     setLoading(false)
   }
@@ -929,6 +938,10 @@ export default function ChatInterface({
   // Allows the CTA click handler to block even when savePromiseRef.current is
   // momentarily null (between onFinish being queued and it actually running).
   const savePendingRef = useRef(false)
+  // Pictures the person sent (owner 30/11/2026): a reopened conversation shows them again (the server made fresh links) and the references of every message already saved are remembered, so a
+  // later save uploads nothing twice and never loses one (lib/chat/savedAttachments.ts).
+  const restoredRef = useRef<ReturnType<typeof restoredAttachments> | null>(null)
+  if (restoredRef.current === null) restoredRef.current = restoredAttachments(savedMessages ?? [])
   // Always-current mirror of `messages`. onFinish's own `messages` closure is
   // captured at submit time (the running request holds the submit-time onFinish,
   // per @ai-sdk/react's useCallback triggerRequest) and does NOT include the
@@ -979,6 +992,17 @@ export default function ChatInterface({
   // 01/11 (owner chose "C", like ChatGPT Go): the default is Auto (Tappy decides when to think); "Trả lời nhanh" is Chat.
   const [chatMode, setChatMode] = useState<'auto' | 'chat' | 'web' | 'think' | 'deep'>('auto')
   const [plusOpen, setPlusOpen] = useState(false)
+  // The "+" menu closes on any press outside it and on Escape. The full-screen backdrop inside it is not enough on its own: `position: fixed` stops covering the
+  // screen when an ancestor has a transform/filter (the glow layout does), which left the menu open until "+" was pressed again (owner, 26/11/2026).
+  const plusWrapRef = useRef<HTMLDivElement | null>(null)
+  useEffect(() => {
+    if (!plusOpen) return
+    const onDown = (e: Event) => { if (!plusWrapRef.current?.contains(e.target as Node)) setPlusOpen(false) }
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPlusOpen(false) }
+    document.addEventListener('pointerdown', onDown, true)
+    document.addEventListener('keydown', onKey)
+    return () => { document.removeEventListener('pointerdown', onDown, true); document.removeEventListener('keydown', onKey) }
+  }, [plusOpen])
   // the plan decides whether Deep Research is offered (Free: no); whole menu until the plan is known
   const deepOffered = useDeepResearchOffered()
   useEffect(() => { if (!deepOffered) setChatMode(m => (m === 'deep' ? 'auto' : m)) }, [deepOffered])
@@ -1152,7 +1176,8 @@ export default function ChatInterface({
       pendingResultIdRef.current = rid
       emitQuery({ domain: category, result_id: rid })
     },
-    initialMessages: savedMessages?.map((m, i) => ({ id: String(i), role: m.role, content: m.content })),
+    // a reopened conversation: the answers' pictures come back as the live annotations the renderers already read (lib/chat/answerMedia.ts)
+    initialMessages: savedMessages ? (restoredRef.current!.messages as unknown as NonNullable<Parameters<typeof useChat>[0]>['initialMessages']) : undefined,
     onFinish: async (finished) => {
       // UAT3: one reply, not two. A reply that streamed the same answer twice (lib/chat/replyRepeat)
       // is collapsed to its last version — on screen and in what is saved. The server guard
@@ -1178,7 +1203,10 @@ export default function ChatInterface({
         // The clip reference rides on the first saved message so `/chat/<id>` can hand it back
         // as `initialContext` — see `lib/chat/savedContext.ts`. Threads without one save exactly
         // the `{ role, content }` list they always did.
-        const p = Promise.resolve(onSave(attachSavedContext(all, initialContext), all[0]?.content?.slice(0, 50) || 'Chat'))
+        // the pictures the person sent are uploaded once and saved as references (a failed upload saves the text alone, as before)
+        const p = withSavedAttachments(all as Parameters<typeof withSavedAttachments>[0], restoredRef.current!.known, { upload: uploadChatPicture, toBlob: dataUrlToBlob }, restoredRef.current!.knownMedia)
+          .catch(() => all.map(m => ({ role: m.role as string, content: typeof m.content === 'string' ? m.content : '' })))
+          .then(saved => onSave(attachSavedContext(saved, initialContext), all[0]?.content?.slice(0, 50) || 'Chat'))
         savePromiseRef.current = p
         // try/finally so a rejected save can't leave savePendingRef stuck true
         // (which would strand the CTA-click await path).
@@ -2687,15 +2715,16 @@ export default function ChatInterface({
           {/* look flag (the owner's reference bar, 14/11): a round "+" on the left, ONE pill with the text and the picture / mic icons inside it, a round glowing send on the right */}
           <div className={V206_LOOK ? 'v206-composer flex gap-3 items-center' : 'flex gap-2 items-end'} data-v206-composer={V206_LOOK ? 'true' : undefined}>
           {/* 31/10: "+" - attach a picture or a PDF, or pick a mode (ChatGPT's composer menu) */}
-          <div className="relative flex-shrink-0">
+          <div ref={plusWrapRef} className="relative flex-shrink-0">
             <button
               type="button"
               onClick={() => setPlusOpen(v => !v)}
               aria-expanded={plusOpen}
               aria-label={t('composer.plus')}
-              className={cn('w-11 h-11 rounded-2xl flex items-center justify-center transition-all text-xl leading-none', plusOpen ? 'bg-primary-500/15 text-primary-600' : 'bg-gray-100 dark:bg-gray-800 text-content-secondary hover:bg-gray-200 dark:hover:bg-gray-700')}
+              className={cn('w-11 h-11 rounded-2xl flex items-center justify-center transition-all leading-none', plusOpen ? 'bg-primary-500/15 text-primary-600' : 'bg-gray-100 dark:bg-gray-800 text-content-secondary hover:bg-gray-200 dark:hover:bg-gray-700')}
             >
-              +
+              {/* an icon, not the "+" character: the glyph sits off-centre inside its line box (owner: "not dead centre") */}
+              <Plus size={22} strokeWidth={2.2} aria-hidden="true" />
             </button>
             {plusOpen && (
               <>

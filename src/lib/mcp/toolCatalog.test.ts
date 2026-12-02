@@ -1,15 +1,28 @@
 import { describe, it, expect } from 'vitest'
-import { CATALOG, catalogTool, listTools, parseArgs, TOOL_CATALOG_VERSION } from './toolCatalog'
+import { CATALOG, catalogFingerprint, catalogTool, isJobTool, JOB_TOOLS, listTools, parseArgs, TOOL_CATALOG_VERSION } from './toolCatalog'
 import { CONNECTOR_TOOLS } from './connectorContract'
 import { TOOL_SERVICE } from './serviceMap'
 
 const SEARCH = ['search_places', 'search_restaurants', 'search_shopping', 'search_hotels', 'search_attractions'] as const
 
 describe('tool catalog (schemas v1.1)', () => {
-  it('publishes the six initial tools plus the four fallback job tools, and nothing else', () => {
-    expect(Object.keys(CATALOG).sort()).toEqual([...SEARCH, 'create_itinerary', 'create_itinerary_job', 'get_itinerary_job_status', 'get_itinerary_job_result', 'cancel_itinerary_job'].sort())
-    expect(listTools().length).toBe(10)
-    expect(TOOL_CATALOG_VERSION).toBe('mcp-tools.v1.2')
+  it('publishes the six initial tools, check_scam, search_deals, search_clips, search_coach and the four fallback job tools, and nothing else', () => {
+    expect(Object.keys(CATALOG).sort()).toEqual([...SEARCH, 'check_scam', 'search_deals', 'search_clips', 'search_coach', 'create_itinerary', 'create_itinerary_job', 'get_itinerary_job_status', 'get_itinerary_job_result', 'cancel_itinerary_job'].sort())
+    expect(listTools().length).toBe(14)
+    expect(TOOL_CATALOG_VERSION).toBe('mcp-tools.v1.4')
+  })
+  it('jobs off: the five searches, check_scam, search_deals, search_clips and search_coach are listed; every job-dependent tool (create_itinerary included) is hidden', () => {
+    expect(listTools({ jobs: false }).map(t => t.name).sort()).toEqual([...SEARCH, 'check_scam', 'search_deals', 'search_clips', 'search_coach'].sort())
+    expect(listTools({ jobs: true }).length).toBe(14)
+    expect(listTools().length).toBe(14)
+    expect([...JOB_TOOLS].sort()).toEqual(['cancel_itinerary_job', 'create_itinerary', 'create_itinerary_job', 'get_itinerary_job_result', 'get_itinerary_job_status'])
+    for (const n of JOB_TOOLS) expect(isJobTool(n)).toBe(true)
+    for (const n of SEARCH) expect(isJobTool(n)).toBe(false)
+    for (const n of ['__proto__', 'toString', 42, null, undefined]) expect(isJobTool(n)).toBe(false)
+  })
+  it('the job tool definitions are kept byte for byte: hiding them does not change the full catalog', () => {
+    expect(catalogFingerprint()).toBe(catalogFingerprint({ jobs: true }))
+    expect(catalogFingerprint({ jobs: false })).not.toBe(catalogFingerprint({ jobs: true }))
   })
   it('SYNC for the five searches, ASYNC for create_itinerary, JOB_CONTROL for the job tools', () => {
     for (const n of SEARCH) expect(CATALOG[n].mode).toBe('SYNC')
@@ -77,9 +90,12 @@ describe('tool catalog (schemas v1.1)', () => {
 })
 
 describe('service allowlist: each search tool maps to one fixed internal service', () => {
-  it('is frozen and covers exactly the five search tools', () => {
-    expect(Object.keys(TOOL_SERVICE).sort()).toEqual([...SEARCH].sort())
+  it('is frozen and covers exactly the five search tools plus search_deals, search_clips and search_coach (27/11/2026: market-wide data, no destination needed)', () => {
+    expect(Object.keys(TOOL_SERVICE).sort()).toEqual([...SEARCH, 'search_deals', 'search_clips', 'search_coach'].sort())
+    expect(TOOL_SERVICE.search_coach).toMatchObject({ service: 'coach.link', needsLocation: false })
     expect(Object.isFrozen(TOOL_SERVICE)).toBe(true)
+    expect(TOOL_SERVICE.search_deals).toMatchObject({ service: 'deals.search', needsLocation: false })
+    expect(TOOL_SERVICE.search_clips).toMatchObject({ service: 'clips.search', needsLocation: false })
     expect(TOOL_SERVICE.search_restaurants).toMatchObject({ service: 'places.search', placeType: 'restaurant' })
     expect(TOOL_SERVICE.search_attractions).toMatchObject({ service: 'places.search', placeType: 'attraction' })
     expect(TOOL_SERVICE.search_shopping.service).toBe('shopping.search')

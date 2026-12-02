@@ -114,6 +114,9 @@ import { FREE_DAILY_LIMIT, ANON_LIFETIME_LIMIT, vnToday } from '@/lib/config/pro
 import { accountQuotaFor, aiQuotaIdentity, consumeAiQuestion, consumeDeepResearch, peekDeepResearch, refundAiQuestion, type AiQuotaRefund } from '@/lib/ai/quota/aiQuestionQuota'
 import { nextMonthStartVn, DEEP_RESET_HEADER } from '@/lib/plans/deepResearchNotice'
 import { fileExportNoteFor } from '@/lib/chat/fileRequest'
+import { appGuideNoteFor } from '@/lib/chat/appGuide'
+import { sovereigntyNoteFor } from '@/lib/chat/sovereigntyNote'
+import { askedAboutUnreturnedVenue } from '@/lib/ai/placeLookupGuard'
 import { tierOf, modeForTier, TIER_HAS_TOOLS, deepResearchMonthlyLimit } from '@/lib/plans/tiers'
 import { costGateOn, reserveTurnCost, type CostTurn } from '@/lib/ai/cost/costGate'
 import { withinGlobalDeepCeiling } from '@/lib/ai/quota/globalCeiling'
@@ -136,7 +139,8 @@ import { createParallelTurnBudget, parallelExtract, parallelSearch } from '@/lib
 import { searchWithReads, createOnce, FOLLOW_UP_SYSTEM, S6_MAX_READS } from '@/lib/ai/consultative/searchReads'
 import { explainFeature } from '@/lib/features/explainFeature'
 import { toolsForFreePlan } from '@/lib/features/freeTools'
-import { ONE_BRAIN_CORE, EXPLAIN_FEATURE_DESCRIPTION, PRESENT_PLAN_DESCRIPTION, PRESENT_PLAN_FIELD_NOTES, THINK_DEEPER_DESCRIPTION, THINK_DEEPER_NOTE, ONE_BRAIN_CHAT_CAP_NOTE, ONE_BRAIN_FARE_NOTE, ONE_BRAIN_WEB_FALLBACK_NOTE, CHAT_SEARCH_BUDGET, SEARCH_DEPTH_DESCRIPTION, searchDepthOf, type SearchDepth, ONE_BRAIN_MAX_STEPS, ONE_BRAIN_MAX_TOKENS, oneBrainDynamic } from '@/lib/ai/consultative/oneBrain'
+import { runFreeLookup } from '@/lib/ai/tools/freeLookup'
+import { ONE_BRAIN_CORE, EXPLAIN_FEATURE_DESCRIPTION, FREE_LOOKUP_DESCRIPTION, PRESENT_PLAN_DESCRIPTION, PRESENT_PLAN_FIELD_NOTES, THINK_DEEPER_DESCRIPTION, THINK_DEEPER_NOTE, ONE_BRAIN_CHAT_CAP_NOTE, ONE_BRAIN_FARE_NOTE, ONE_BRAIN_WEB_FALLBACK_NOTE, CHAT_SEARCH_BUDGET, SEARCH_DEPTH_DESCRIPTION, searchDepthOf, type SearchDepth, ONE_BRAIN_MAX_STEPS, ONE_BRAIN_MAX_TOKENS, oneBrainDynamic } from '@/lib/ai/consultative/oneBrain'
 import { oneBrainMediaStream } from '@/lib/ai/consultative/oneBrainMedia'
 import { verifyDeclaredFacts } from '@/lib/ai/answerV4/factSense'
 import { oneBrainTurnTrace } from '@/lib/ai/consultative/turnTrace'
@@ -1297,7 +1301,8 @@ export async function POST(req: Request) {
       // A2: Pro was UNLIMITED — one paid account could run the model and Serper all day. A daily
       // ceiling far above any real use (PRO_DAILY_CHAT_CAP, default 1000 model turns since owner 01/11/2026; the value lives in lib/security/chatCaps.ts) bounds the
       // worst day of one account; canned turns ($0) are not counted.
-      if (isPro && !quotaExempt) {
+      // Tappy (Promax) has no question-count ceiling (owner 25/11/2026); the money gate below still bounds its day.
+      if (isPro && !quotaExempt && tierOf(quotaPlan) !== 'promax') {
         const proDay = await publicDailyRateLimit(`chat:pro:${user.id}`, PRO_DAILY_CHAT_CAP)
         if (!proDay.ok) {
           console.warn(JSON.stringify({ type: 'tappyai_rate_limit', limit: 'chat_pro_daily', scope: proDay.scope }))
@@ -2432,7 +2437,7 @@ Nguoi dung muon duoc GOI Y PHIM/SHOW de xem, KHONG phai tim rap hay lich chieu.
     wideShortlist: consultUnwindS3cOn() && !!consult && ['pick', 'more', 'reject'].includes(consult.turn),
     lang,
   }) + (consultUnwindS4aOn() && forcedTool ? unwindToolHint(forcedTool, lang) : '')
-  const legacyPrompt = (built ? built.dynamic : buildSystemSimple(lang, memoryBlock)) + styleBlock + voiceLayerBlock() + shareContextBlock + unwindWriting
+  const legacyPrompt = (built ? built.dynamic : buildSystemSimple(lang, memoryBlock)) + styleBlock + voiceLayerBlock() + shareContextBlock + unwindWriting + (sovereigntyNoteFor(lastText) ? `\n\n${sovereigntyNoteFor(lastText)}` : '')
   // Consult V2 lean prompt: small fixed core + this area's tool rules + the frame/state (leanConsultPrompt.ts).
   // Measured on uat 70667d3: the full rulebook made one pick turn 34k input tokens ($0.049).
   // An in-area knowledge question ("chốt, cần kiểm tra gì khi mua") is lean too — measured 30,970 input
@@ -2489,7 +2494,7 @@ Nguoi dung muon duoc GOI Y PHIM/SHOW de xem, KHONG phai tim rap hay lich chieu.
   const autoThinkEffortEnv = (process.env.CONSULT_AUTOTHINK_EFFORT ?? '').trim().toLowerCase()
   const autoThink: { on: boolean; effort: 'none' | 'low' | 'medium' } = { on: false, effort: autoThinkEffortEnv === 'none' || autoThinkEffortEnv === 'low' ? autoThinkEffortEnv : 'medium' }
   const chatLike = () => chatMode === 'chat' || (chatMode === 'auto' && !autoThink.on)
-  const oneBrainPrompt = oneBrain ? { shared: ONE_BRAIN_CORE, dynamic: oneBrainDynamic({ lang, now: new Date(), address: userLocation?.address ?? null, hasLocation: hasValidCurrentLocation(userLocation), blocks: [clipContext ? buildExploreClipBlock(clipContext, lang) : '', memoryBlock ?? '', prefBlock, styleBlock, shareContextBlock, fileExportNoteFor(lastText)], latestLang: replyLanguage.named, mode: chatMode === 'deep' ? 'think' : chatMode, ...(planHasTools ? {} : { noTools: true }), ...(presentBlocksOn ? {} : { noBlocks: true }) }) } : null
+  const oneBrainPrompt = oneBrain ? { shared: ONE_BRAIN_CORE, dynamic: oneBrainDynamic({ lang, now: new Date(), address: userLocation?.address ?? null, hasLocation: hasValidCurrentLocation(userLocation), blocks: [clipContext ? buildExploreClipBlock(clipContext, lang) : '', memoryBlock ?? '', prefBlock, styleBlock, shareContextBlock, fileExportNoteFor(lastText), appGuideNoteFor(lastText), sovereigntyNoteFor(lastText)], latestLang: replyLanguage.named, mode: chatMode === 'deep' ? 'think' : chatMode, ...(planHasTools ? {} : { noTools: true }), ...(presentBlocksOn ? {} : { noBlocks: true }) }) } : null
   if (oneBrain) console.log(JSON.stringify({ type: 'tappyai_chat_mode', mode: chatMode }))
   // CONSULT_ONE_BRAIN_MEDIA: what the pictures should show is read beside the answer (never before it, never for the answer) and used when the answer ends.
   // The Free plan (no tools) gets no picture lookups either: the model's own ability only
@@ -3004,8 +3009,12 @@ Nguoi dung muon duoc GOI Y PHIM/SHOW de xem, KHONG phai tim rap hay lich chieu.
           // filter has photos to fold in.
           if (ownsPlaceState) turnPlaceLocation = location
           const builtRecs = placeRecommendations(result, location, pickContext(pick))
+          // 1/12/2026 (owner, measured on production): a question that looks up ONE named venue ("Quán 5Ku Station còn hoạt động không, địa chỉ ở đâu?") whose name is in none of the returned rows must not show
+          // those rows as venue cards above the reply (three Hà Nội cards over a right answer about Sài Gòn). The model still reads the rows; only the cards are withheld (lib/ai/placeLookupGuard.ts).
+          const withholdCards = askedAboutUnreturnedVenue(lastText, (result as { results?: Array<{ name?: unknown }> }).results)
+          if (withholdCards) console.log(JSON.stringify({ type: 'tappyai_cards', step: 'lookup_venue_not_in_rows', rows: builtRecs?.length ?? 0 }))
           enrichment.setPlacesRecommendations(
-            builtRecs,
+            withholdCards ? [] : builtRecs,
             producerSubject('search_places', (result as Record<string, unknown>)._tappy_place_domain),
           )
           // The map destination the provider itself returned for this search.
@@ -3207,6 +3216,16 @@ Nguoi dung muon duoc GOI Y PHIM/SHOW de xem, KHONG phai tim rap hay lich chieu.
         description: EXPLAIN_FEATURE_DESCRIPTION,
         parameters: z.object({ topic: z.string().describe('what the person asks about, in a few words (e.g. "deep research", "share a trip plan", "upgrade my plan", "save a place")') }),
         execute: async ({ topic }) => explainFeature(String(topic ?? '').slice(0, 200), lang === 'en' ? 'en' : 'vi'),
+      }) } : {}),
+      // 28/11 (owner: a Free answer should at least give the name and address of a place, or a short list with sources): ONE light, capped lookup, registered only on a Free turn
+      // (a paid plan has the full tools). The model decides when; the server holds the daily cap and the one-request limit (lib/ai/tools/freeLookup.ts).
+      ...(oneBrain && !planHasTools ? { free_lookup: tool({
+        description: FREE_LOOKUP_DESCRIPTION,
+        parameters: z.object({
+          kind: z.enum(['places', 'web']).describe('"places": names and addresses of venues in an area. "web": a recent or disputed fact, with sources.'),
+          query: z.string().describe('the precise search text, with the area for places (e.g. "cơm tấm đường Phan Xích Long Phú Nhuận") or the exact question for the web'),
+        }),
+        execute: async ({ kind, query }) => runFreeLookup({ kind, query: String(query ?? ''), identity: authedUserId ?? clientIp(req) }),
       }) } : {}),
       ...(oneBrain ? { present_plan: tool({
         description: PRESENT_PLAN_DESCRIPTION,

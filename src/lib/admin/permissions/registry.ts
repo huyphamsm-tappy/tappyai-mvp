@@ -798,6 +798,44 @@ const DEFINITIONS: readonly PermissionDefinition[] = [
     defaultRoles: ['admin', 'super_admin'],
   }),
   def({
+    id: 'users.account.delete',
+    displayName: 'Delete a user account',
+    description:
+      'Permanently delete one consumer account and what the clean-up behind it removes (the same deletion the person can ask for themselves). Irreversible. Never an administrator or the Owner. Needs a reason and a typed confirmation.',
+    module: 'users',
+    capability: 'users.manage',
+    // `destructive`, the most severe a consumer-account operation gets, and `super_admin` alone (the Platform Owner bypasses): irreversible-in-effect
+    // for the person it lands on, unlike a ban, which an administrator can lift.
+    category: 'destructive',
+    riskLevel: 'critical',
+    defaultRoles: ['super_admin'],
+  }),
+  def({
+    id: 'users.plan.grant',
+    displayName: 'Grant a plan to a user',
+    description:
+      'Give a consumer account a paid plan for 1 to 12 months, or with no expiry, recorded with the actor and a reason (source "manual"). It stacks on a plan the person already holds. It grants ACCESS VALUE, never authority: no admin role, no permission. Also lets the holder SEE the grants made from the screen.',
+    module: 'users',
+    capability: 'users.manage',
+    // `write`, not `security`: that category is reserved for permissions that change who holds POWER over the platform. A plan changes what one
+    // consumer account can use. `critical` because it is worth money and cannot be seen from the outside (owner 26/11/2026: the Owner grants it,
+    // and may hand it to a manager by giving them the `admin` role).
+    category: 'write',
+    riskLevel: 'critical',
+    defaultRoles: ['admin', 'super_admin'],
+  }),
+  def({
+    id: 'users.plan.revoke',
+    displayName: 'Take back a granted plan',
+    description:
+      'Take back one plan that was granted from the admin screen: only its unused part is removed, time the person bought stays. Recorded with the actor and a reason. Never touches a purchase or a store period.',
+    module: 'users',
+    capability: 'users.manage',
+    category: 'write',
+    riskLevel: 'high',
+    defaultRoles: ['admin', 'super_admin'],
+  }),
+  def({
     id: 'users.date_of_birth.correct',
     displayName: 'Correct a date of birth',
     description:
@@ -926,6 +964,9 @@ export const PERMISSIONS = {
   USERS_BAN: 'users.account.ban',
   USERS_UNBAN: 'users.account.unban',
   USERS_DOB_CORRECT: 'users.date_of_birth.correct',
+  USERS_ACCOUNT_DELETE: 'users.account.delete',
+  USERS_PLAN_GRANT: 'users.plan.grant',
+  USERS_PLAN_REVOKE: 'users.plan.revoke',
 } as const
 
 export type KnownPermissionId = (typeof PERMISSIONS)[keyof typeof PERMISSIONS]

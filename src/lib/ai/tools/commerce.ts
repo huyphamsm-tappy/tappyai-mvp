@@ -31,6 +31,7 @@ import type { ResolveDeps } from '@/lib/providers/realtime/resolve'
 import { normalizeVN } from '@/lib/ai/intent'
 import { linkDepthClass } from '@/lib/commerce/linkDepth'
 import { buildCoachLandingLink, buildVexereFlightLink, buildVexereTrainLandingLink, PLAIN_PLATFORM_LANDINGS } from '@/lib/platformLinks/travel'
+import type { VexereFlightRoute } from '@/lib/platformLinks/vexereFlightRoute'
 import { entryFromCcp, landingEntry, merchantOfLink, orderLeadFirst, transportAsked, withoutPartnerSet, TRANSPORT_LEAD, HOTEL_LEAD, SHOPPING_LEAD, type PartnerEntry, type PartnerLink } from './partnerLinkSet'
 import { fetchEventPageText, scheduleFacts, scheduleIsPast, statedScheduleOf, type FetchTextFn } from './eventSchedule'
 
@@ -977,7 +978,8 @@ async function attachRouteLinks(toolName: 'get_flight_prices' | 'get_transport_o
     const request: CommerceRequest = { domain: 'travel', intentType, capability: capabilityForIntent(intentType), subject, configuration, ...(requested ? { constraints: { merchantAllowList: requested.merchantAllowList } } : {}), context }
     const out = (ctx.resolve ?? resolveCommerce)(request, { hints, now, enabled: true })
     // Trains (29 Oct 2026): the coach turn also asks for the dated train list of the same two places. Its own result, its own field.
-    const rail = flight ? { rows: [], page: null } : await railRouteRows(r, ctx, { configuration, subject, context, requested, assumed, now })
+    // Only when the person asked about trains: the search finds a train page for any two places (Hà Nội → Cao Bằng, 2/12/2026).
+    const rail = flight || !transportAsked(userTurns(ctx)).train ? { rows: [], page: null } : await railRouteRows(r, ctx, { configuration, subject, context, requested, assumed, now })
     const railRows = rail.rows
     if (railRows.length > 0) {
       r.train_booking_link = railRows[0].url
@@ -997,7 +999,11 @@ async function attachRouteLinks(toolName: 'get_flight_prices' | 'get_transport_o
       else r.vexere_link = projected[0].url
     }
     // 17/11 (owner): the row leads with Vexere and carries 2-3 other platforms (a named platform keeps the narrowed set above).
-    const partner = requested ? [] : routePartnerLinks({ flight, ctx, rows, routeLinks, railRows, trainResultsPresent: Array.isArray(r.train_search_results) && r.train_search_results.length > 0 })
+    // Flights: Vexere's own dated search for THIS route, date(s) and passengers (owner 2/12/2026), so its button opens the fare list, not a front door that remembers an old search.
+    const flightRoute = flight
+      ? { origin: originRef, destination: destinationRef, departDate, ...(returnDate && ISO_DATE.test(returnDate) && returnDate >= departDate ? { returnDate } : {}), ...(ctx.passengers && ctx.passengers > 0 ? { passengers: Math.floor(ctx.passengers) } : {}) }
+      : undefined
+    const partner = requested ? [] : routePartnerLinks({ flight, flightRoute, ctx, rows, routeLinks, railRows, trainResultsPresent: Array.isArray(r.train_search_results) && r.train_search_results.length > 0 })
     if (partner.length > 0) r.booking_links = partner
     if (rows.length > 0 || railRows.length > 0 || partner.length > 0) r._tappy_commerce = [...rows.map(routeFacts), ...railRows.map(routeFacts)]
     return r
@@ -1013,18 +1019,22 @@ async function attachRouteLinks(toolName: 'get_flight_prices' | 'get_transport_o
  *   train:  Vexere's dated train list (else its train landing page), then the railway's own site (dsvn.vn) and Baolau.
  * A coach+train answer carries both groups; a turn whose words ask only for one of them carries that group only. Empty = leave the result as it is.
  */
-function routePartnerLinks(a: { flight: boolean; ctx: CommerceAttachContext; rows: CommerceLinkRow[]; routeLinks: CommerceLinkRow[]; railRows: CommerceLinkRow[]; trainResultsPresent: boolean }): PartnerLink[] {
+function routePartnerLinks(a: { flight: boolean; flightRoute?: VexereFlightRoute; ctx: CommerceAttachContext; rows: CommerceLinkRow[]; routeLinks: CommerceLinkRow[]; railRows: CommerceLinkRow[]; trainResultsPresent: boolean }): PartnerLink[] {
   const { ctx } = a
   const en = /^en/i.test(ctx.locale ?? '')
   if (a.flight) {
-    const vexere = buildVexereFlightLink()
+    const vexere = buildVexereFlightLink(a.flightRoute)
     if (!vexere) return []
-    const lead: PartnerEntry = { merchant: TRANSPORT_LEAD, name: en ? 'See prices on Vexere (flights page)' : 'Xem giá trên Vexere (trang vé máy bay)', url: vexere, _partnerSet: true }
+    // The label claims a route only when the link carries one: the dated search says "See prices", the plain landing page says it is the flights page.
+    const dated = new URL(vexere).pathname.endsWith('/dat-ve-may-bay.vi')
+    const lead: PartnerEntry = { merchant: TRANSPORT_LEAD, name: dated ? (en ? 'See prices on Vexere' : 'Xem giá trên Vexere') : en ? 'See prices on Vexere (flights page)' : 'Xem giá trên Vexere (trang vé máy bay)', url: vexere, _partnerSet: true }
     const others: PartnerEntry[] = a.rows.map(l => ({ merchant: l.providerId, name: en ? `See prices on ${l.merchantName}` : `Xem giá trên ${l.merchantName}`, url: l.url }))
     return orderLeadFirst([lead, ...others], TRANSPORT_LEAD)
   }
   const asked = transportAsked(userTurns(ctx))
-  const trainAvailable = a.railRows.length > 0 || a.trainResultsPresent
+  // Trains are offered when a real Vexere / railway page for the two places was found. Search results alone are not proof of a railway (the search returns pages for any two places:
+  // Hà Nội - Cao Bằng got a "Vexere vé tàu" tile although there is no railway there, 2/12/2026), so they count only when the person asked for trains and nothing else.
+  const trainAvailable = a.railRows.length > 0 || (a.trainResultsPresent && !asked.coach)
   const wantCoach = asked.coach
   const wantTrain = asked.train && trainAvailable
   const groups: PartnerLink[] = []

@@ -212,25 +212,26 @@ describe('NavRail (the mockup rail)', () => {
 })
 
 describe('ProductHeader', () => {
-  it('shows the real plan badge, the name and the tagline, and no verification or partner element', async () => {
+  // owner 30/11/2026: "AI" is the brand blue, and the small yellow plan tag (TAPPY / PRO) beside the name means nothing to a reader: it is gone, whatever the plan.
+  it('writes Tappy in white and AI in the brand blue, with the tagline, and no verification or partner element', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ subscription: { state: 'ACTIVE', plan: { id: 'pro', name: 'Pro' } } }) })))
     const { container } = render(<ProductHeader />)
-    await waitFor(() => expect(screen.getByTestId('v206-plan-badge').textContent).toBe('PRO'))
+    await act(async () => { await Promise.resolve(); await Promise.resolve() })
     expect(container.textContent).toContain('TappyAI')
+    const ai = container.querySelector('[data-tappy-wordmark-ai]') as HTMLElement
+    expect(ai.textContent).toBe('AI')
+    expect(ai.style.color).toMatch(/#3391ff|rgb\(51, 145, 255\)/i)
     expect(container.textContent).toContain('Trợ lý Trí tuệ Toàn diện')
     expect(container.textContent).not.toMatch(/Evidence|ĐỐI TÁC|đối tác|Gate/i)
   })
-  it('no plan, no badge', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ subscription: { state: 'NONE', plan: null } }) })))
-    render(<ProductHeader />)
-    await act(async () => { await Promise.resolve(); await Promise.resolve() })
-    expect(screen.queryByTestId('v206-plan-badge')).toBeNull()
-  })
-  it('subscriptions off (404) is no badge either', async () => {
-    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) })))
-    render(<ProductHeader />)
-    await act(async () => { await Promise.resolve(); await Promise.resolve() })
-    expect(screen.queryByTestId('v206-plan-badge')).toBeNull()
+  it('never draws a plan tag, with an active plan, no plan or subscriptions off', async () => {
+    for (const body of [{ ok: true, status: 200, json: async () => ({ subscription: { state: 'ACTIVE', plan: { id: 'promax1m', name: 'Tappy' } } }) }, { ok: true, status: 200, json: async () => ({ subscription: { state: 'NONE', plan: null } }) }, { ok: false, status: 404, json: async () => ({}) }]) {
+      vi.stubGlobal('fetch', vi.fn(async () => body))
+      const { unmount } = render(<ProductHeader />)
+      await act(async () => { await Promise.resolve(); await Promise.resolve() })
+      expect(screen.queryByTestId('v206-plan-badge')).toBeNull()
+      unmount()
+    }
   })
 })
 

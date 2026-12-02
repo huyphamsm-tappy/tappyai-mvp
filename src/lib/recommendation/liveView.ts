@@ -192,7 +192,7 @@ const MAX_ITEMS = 8
  */
 const MAX_ACTIONS = 6
 
-const isHttpUrl = (u: unknown): u is string =>
+export const isHttpUrl = (u: unknown): u is string =>
   typeof u === 'string' && (u.startsWith('https://') || u.startsWith('http://'))
 
 /**
@@ -209,7 +209,7 @@ const isHttpUrl = (u: unknown): u is string =>
  * everything else must still be http(s), so a `tel:` smuggled onto a website
  * action is still refused.
  */
-const isUsableActionUrl = (kind: Action['kind'], url: unknown): url is string =>
+export const isUsableActionUrl = (kind: Action['kind'], url: unknown): url is string =>
   kind === 'call'
     ? typeof url === 'string' && url.startsWith('tel:') && url.length > 'tel:'.length
     : isHttpUrl(url)

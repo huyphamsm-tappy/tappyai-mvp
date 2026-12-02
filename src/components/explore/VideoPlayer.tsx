@@ -1,6 +1,6 @@
 'use client'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { Play } from 'lucide-react'
+import { Play, Volume2, VolumeX } from 'lucide-react'
 import { extractYouTubeId, placeholderFor } from '@/lib/links/platforms'
 import { DefaultPlaybackSession } from '@/lib/playback/PlaybackSession'
 import { createController } from '@/lib/playback/createController'
@@ -60,8 +60,8 @@ export type VideoPlayerHandle = PlaybackSession
    on iOS. Now only click triggers the notify, and every click re-notifies (no
    early return) so subsequent taps keep retrying if the first attempt fails.
    After the first successful unmuted play the page gains "audio permission" and
-   subsequent clips play with sound automatically. No mute button — sound is
-   always on once unlocked (owner's TikTok-style choice). */
+   subsequent clips play with sound automatically. Since 26/11/2026 the viewer can
+   turn the sound off, per clip, with the speaker button (see clipMuted in the player). */
 let feedAudioUnlocked = false
 
 /**
@@ -87,6 +87,11 @@ export function consumeAudioUnlockTap(): boolean {
 
 const audioSubs = new Set<() => void>()
 function notifyAudio() { audioSubs.forEach(fn => { try { fn() } catch {} }) }
+
+/* ── Viewer's own mute choice, PER CLIP (owner 26/11/2026: "watch without sound", one clip at a time) ─────
+   Separate from the browser's autoplay unlock above. Each player keeps its own `clipMuted` (below): while it is true THAT clip makes no
+   sound (its own audio, an attached sound's companion track, a YouTube embed), whatever the unlock state. Other clips keep their sound. */
+const mutedClips = new Set<string>()
 if (typeof window !== 'undefined') {
   window.addEventListener('click', () => {
     unlockTapPending = !feedAudioUnlocked
@@ -106,6 +111,27 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
   // Explore video pipeline: a post whose media_url is an HLS manifest is played through the playback endpoint + signed CDN cookie (native HLS on Safari/iOS, hls.js elsewhere).
   // For every other URL (old MP4 posts, YouTube) this hook does nothing at all and the <video> below keeps `src={url}` exactly as before.
   const hlsPlayback = useVideoPlayback({ url, videoRef })
+  // This clip's own mute (the speaker button). A ref too, because the audio effects below read it without re-running.
+  // Remembered per clip for the whole visit (module-level set keyed by the clip's url): the player is unmounted when the viewer swipes away, and coming back must keep it muted.
+  const [clipMuted, setClipMuted] = useState(() => mutedClips.has(url))
+  const clipMutedRef = useRef(clipMuted)
+  // The browser keeps every clip silent until the first tap on the page (autoplay rule). Until then the button must SAY it is silent, and its tap turns the sound on.
+  const [audioUnlocked, setAudioUnlocked] = useState(feedAudioUnlocked)
+  useEffect(() => {
+    const sync = () => setAudioUnlocked(feedAudioUnlocked)
+    audioSubs.add(sync)
+    sync()
+    return () => { audioSubs.delete(sync) }
+  }, [])
+  const shownMuted = clipMuted || !audioUnlocked
+  const toggleClipMuted = () => {
+    // What the button showed when it was tapped decides: silent -> sound on, sound -> silent.
+    const next = !shownMuted
+    clipMutedRef.current = next
+    if (next) mutedClips.add(url); else mutedClips.delete(url)
+    setClipMuted(next)
+    notifyAudio() // every clip's audio hooks re-read their own flag; only this one changed
+  }
   const startRef = useRef<number | null>(null)
   const watchedRef = useRef(0)
   const [playing, setPlaying] = useState(false)
@@ -160,6 +186,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
     if (sourceType !== 'youtube') return
     const applyAudio = () => {
       if (!ytActiveRef.current || !feedAudioUnlocked) return
+      if (clipMutedRef.current) { ytCmd('mute'); return }
       ytCmd('unMute'); ytCmd('setVolume', [100])
     }
     audioSubs.add(applyAudio)
@@ -209,7 +236,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
       // borrowed track carries the audio from the companion Audio. Otherwise:
       // if audio is unlocked (page gained permission from a prior click), try
       // playing unmuted, falling back to muted if the browser rejects.
-      v.muted = hasSoundRef.current && !soundFailedRef.current ? true : !feedAudioUnlocked
+      v.muted = hasSoundRef.current && !soundFailedRef.current ? true : (!feedAudioUnlocked || clipMutedRef.current)
       v.play().catch(() => {
         if (feedAudioUnlocked) {
           v.muted = true
@@ -238,7 +265,10 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
   useEffect(() => {
     const onChange = () => {
       const v = videoRef.current
-      if (!v || !activeRef.current || !feedAudioUnlocked) return
+      if (!v || !activeRef.current) return
+      // The viewer chose "no sound" for THIS clip: keep (or put) it on mute whatever the unlock state.
+      if (clipMutedRef.current) { if (!v.muted) v.muted = true; return }
+      if (!feedAudioUnlocked) return
       // Attached sound replaces the video's audio — keep the <video> muted; the
       // companion effect starts the borrowed track on this same unlock signal.
       if (hasSoundRef.current && !soundFailedRef.current) return
@@ -286,6 +316,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
     // Silent until the page's audio is unlocked (first tap) — matching a normal
     // clip's muted autoplay; then the sound plays whenever the video is playing.
     const syncPlay = () => {
+      if (clipMutedRef.current) { audio.pause(); return }
       if (soundFailedRef.current || !feedAudioUnlocked || v.paused) return
       audio.play().catch(() => {})
     }
@@ -300,7 +331,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
       soundFailedRef.current = true
       audio.pause()
       // Fall back to the clip's own audio so it is never silent.
-      if (feedAudioUnlocked && !userPausedRef.current) v.muted = false
+      if (feedAudioUnlocked && !clipMutedRef.current && !userPausedRef.current) v.muted = false
     }
     v.addEventListener('play', syncPlay)
     v.addEventListener('pause', onPause)
@@ -331,7 +362,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
     if (!hadSoundRef.current) return
     hadSoundRef.current = false
     const v = videoRef.current
-    if (v && activeRef.current && feedAudioUnlocked && !userPausedRef.current) {
+    if (v && activeRef.current && feedAudioUnlocked && !clipMutedRef.current && !userPausedRef.current) {
       v.muted = false
       v.play().catch(() => {
         v.muted = true
@@ -455,10 +486,11 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
             allow="autoplay; encrypted-media"
             allowFullScreen
             title="video"
-            onLoad={() => { if (feedAudioUnlocked) { ytCmd('unMute'); ytCmd('setVolume', [100]) } }}
+            onLoad={() => { if (feedAudioUnlocked && !clipMutedRef.current) { ytCmd('unMute'); ytCmd('setVolume', [100]) } }}
           />
         )}
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
+        <MuteButton muted={shownMuted} onToggle={toggleClipMuted} />
       </div>
     )
   }
@@ -535,8 +567,30 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
           </div>
         </div>
       )}
+      <MuteButton muted={shownMuted} onToggle={toggleClipMuted} />
     </div>
   )
 })
+
+/** The speaker button of ONE clip. Its tap never reaches the feed's gestures (no pause, no like). */
+function MuteButton({ muted, onToggle }: { muted: boolean; onToggle: () => void }) {
+  const { t } = useTranslation()
+  const label = t(muted ? 'video.player.soundOn' : 'video.player.soundOff')
+  return (
+    <button
+      type="button"
+      data-testid="video-mute-toggle"
+      aria-label={label}
+      aria-pressed={muted}
+      title={label}
+      onClick={e => { e.stopPropagation(); onToggle() }}
+      onPointerDown={e => e.stopPropagation()}
+      onTouchStart={e => e.stopPropagation()}
+      className="absolute right-3 top-14 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
+    >
+      {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+    </button>
+  )
+}
 
 export default VideoPlayer
