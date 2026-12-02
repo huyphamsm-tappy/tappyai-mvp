@@ -15,10 +15,9 @@ import kotlin.math.roundToInt
  * The TappyAI QR card (profile QR, and the "Mã QR" layout of an Explore post) — port of web
  * `src/lib/qr/brandedCard.ts` (UAT3-approved, sample #1). Lockup + tagline, the code module by
  * module with its full quiet zone and blue brackets OUTSIDE it, name + caption, the slogan banner
- * with the hoodie otter, the bottom panel ("Tải TappyAI ngay" + Google Play badge │ website pill —
- * owner SL2 29/09; no App Store), and the feature strip. Nothing is ever drawn inside the code.
+ * with the hoodie otter, the bottom panel (02/12, like iOS: "Tải ứng dụng TappyAI" with Google Play AND the App Store, each a logo chip + its own
+ * QR code │ website pill), and the feature strip. Nothing is ever drawn inside the code.
  */
-data class GooglePlayCopy(val badgeTop: String, val titlePre: String, val titlePost: String, val sub: String, val orWebsite: String)
 
 data class BrandedQrOptions(
     val text: String,
@@ -31,7 +30,7 @@ data class BrandedQrOptions(
     val websiteLabel: String? = null,
     val features: List<String> = emptyList(),
     val website: String? = null,
-    val googlePlay: GooglePlayCopy? = null,
+    val stores: StoreApps? = null,
     val qrPx: Int = 780,
     val quietModules: Int = 4,
 )
@@ -49,7 +48,7 @@ object BrandedQrCard {
     private const val BANNER_H = 210f
     private const val MASCOT_H = 360f
     private const val PANEL_H = 190f
-    private const val STORE_PANEL_H = 260f
+    private const val STORE_PANEL_H = 380f
     private const val WEBSITE_PX = 34f
     private const val FEATURE_PX = 21f
 
@@ -65,8 +64,8 @@ object BrandedQrCard {
         val website = o.website?.trim().orEmpty()
         val slogan = o.slogan?.trim().orEmpty()
         val features = o.features.map { it.trim() }.filter { it.isNotEmpty() }.take(4)
-        val play = if (website.isNotEmpty()) o.googlePlay else null
-        val panelH = if (play != null) STORE_PANEL_H else PANEL_H
+        val stores = if (website.isNotEmpty()) o.stores else null
+        val panelH = if (stores != null) STORE_PANEL_H else PANEL_H
         val width = max(WIDTH.toFloat(), qrSide + (PAD + BRACKET_GAP) * 2)
 
         val top = PAD
@@ -130,24 +129,25 @@ object BrandedQrCard {
             c.drawPath(panel, strokePaint(Light.panelBorder, 2f))
             var colX = px
             var colW = pw
-            if (play != null) {
-                val leftW = (pw * 0.52f).roundToInt().toFloat()
-                c.drawGetAppColumn(play, px + 40f, panelTop, leftW - 60f, panelH)
+            if (stores != null) {
+                val leftW = (pw * 0.62f).roundToInt().toFloat()
+                c.drawStoresColumn(stores, px + 20f, panelTop + 16f, leftW - 40f)
                 c.drawLine(px + leftW, panelTop + 36f, px + leftW, panelTop + panelH - 36f, strokePaint(Light.panelBorder, 2f).apply { strokeCap = Paint.Cap.BUTT })
                 colX = px + leftW
                 colW = pw - leftW
             }
             val cx = colX + colW / 2f
-            val label = (if (play != null) play.orWebsite else o.websiteLabel.orEmpty()).trim()
-            if (label.isNotEmpty()) c.text(label, cx, if (play != null) panelTop + 78f else panelTop + 46f, font(600, 27f, Light.ink), Align.CENTER, Baseline.MIDDLE, colW - 40f)
-            val sitePx = if (play != null) 29f else WEBSITE_PX
-            val inset = if (play != null) 38f else 48f
+            val mid = panelTop + panelH / 2f
+            val label = (if (stores != null) stores.orWebsite else o.websiteLabel.orEmpty()).trim()
+            if (label.isNotEmpty()) c.text(label, cx, if (stores != null) mid - 46f else panelTop + 46f, font(600, 27f, Light.ink), Align.CENTER, Baseline.MIDDLE, colW - 40f)
+            val sitePx = if (stores != null) 29f else WEBSITE_PX
+            val inset = if (stores != null) 38f else 48f
             val sp = font(700, sitePx, Light.blue)
             val tw = sp.measureText(website)
             val pillW = min(colW - 50f, tw + inset * 2 + 60f)
-            val pillH = if (play != null) 72f else 78f
+            val pillH = if (stores != null) 72f else 78f
             val pillX = (cx - pillW / 2f).roundToInt().toFloat()
-            val pillY = if (play != null) panelTop + 124f else panelTop + 82f
+            val pillY = if (stores != null) mid - 4f else panelTop + 82f
             val pill = roundRectPath(pillX, pillY, pillW, pillH, pillH / 2f)
             c.drawPath(pill, fillPaint(Light.sky))
             c.drawPath(pill, strokePaint(Light.pillBorder, 2f))
@@ -209,63 +209,5 @@ object BrandedQrCard {
                 }, p)
             }
         }
-    }
-
-    /** "Tải TappyAI ngay", the line under it and the Google Play badge — the panel's left column. */
-    private fun Canvas.drawGetAppColumn(play: GooglePlayCopy, x: Float, top: Float, w: Float, h: Float) {
-        val titleY = top + 58f
-        var tx = x
-        val pre = play.titlePre.trim()
-        if (pre.isNotEmpty()) {
-            val pp = font(700, 34f, Light.ink)
-            text(pre, tx, titleY, pp, baseline = Baseline.MIDDLE)
-            tx += pp.measureText("$pre ")
-        }
-        val bp = font(800, 40f, Light.blue)
-        text("Tappy", tx, titleY, bp, baseline = Baseline.MIDDLE)
-        tx += bp.measureText("Tappy")
-        bp.color = Light.brandBlue
-        text("AI", tx, titleY, bp, baseline = Baseline.MIDDLE)
-        tx += bp.measureText("AI ")
-        val post = play.titlePost.trim()
-        if (post.isNotEmpty()) text(post, tx, titleY, font(700, 34f, Light.ink), baseline = Baseline.MIDDLE, maxWidth = max(40f, x + w - tx))
-        text(play.sub, x, titleY + 46f, font(500, 23f, Light.muted), baseline = Baseline.MIDDLE, maxWidth = w)
-        drawGooglePlayBadge(play.badgeTop, x, top + h - 30f - 84f, 84f)
-    }
-
-    /** The Google Play badge after Google's badge guidelines. Returns its width. */
-    fun Canvas.drawGooglePlayBadge(top: String, x: Float, y: Float, bh: Float): Float {
-        val s = bh / 84f
-        val small = font(600, (15 * s).roundToInt().toFloat(), Color.WHITE)
-        val name = font(500, (36 * s).roundToInt().toFloat(), Color.WHITE)
-        val topW = small.measureText(top.uppercase())
-        val nameW = name.measureText("Google Play")
-        val logo = 44f * s
-        val bw = (22 * s + logo + 16 * s + max(topW, nameW) + 24 * s).roundToInt().toFloat()
-        val box = roundRectPath(x, y, bw, bh, 12f * s)
-        drawPath(box, fillPaint(Color.BLACK))
-        drawPath(box, strokePaint(Color.parseColor("#A6A6A6"), max(1.5f, 2f * s)))
-        drawPlayLogo(x + 22f * s, y + (bh - logo) / 2f, logo)
-        val textX = x + 22f * s + logo + 16f * s
-        text(top.uppercase(), textX, y + 31f * s, small)
-        text("Google Play", textX, y + 68f * s, name)
-        return bw
-    }
-
-    /** The four-colour Play triangle in a [size] box. */
-    private fun Canvas.drawPlayLogo(x: Float, y: Float, size: Float) {
-        val w = size * 0.88f
-        fun X(f: Float) = x + (size - w) / 2f + f * w
-        fun Y(f: Float) = y + f * size
-        fun poly(color: String, pts: List<Pair<Float, Float>>) {
-            drawPath(Path().apply { pts.forEachIndexed { i, (px, py) -> if (i == 0) moveTo(X(px), Y(py)) else lineTo(X(px), Y(py)) }; close() }, fillPaint(Color.parseColor(color)))
-        }
-        save()
-        clipPath(Path().apply { moveTo(X(0f), Y(0f)); lineTo(X(1f), Y(0.5f)); lineTo(X(0f), Y(1f)); close() })
-        poly("#00A0FF", listOf(0f to 0f, 0.6f to 0.5f, 0f to 1f))
-        poly("#00E676", listOf(0f to 0f, 0.78f to 0.39f, 0.6f to 0.5f))
-        poly("#FF3A44", listOf(0f to 1f, 0.6f to 0.5f, 0.78f to 0.61f))
-        poly("#FFD500", listOf(0.6f to 0.5f, 0.78f to 0.39f, 1f to 0.5f, 0.78f to 0.61f))
-        restore()
     }
 }
