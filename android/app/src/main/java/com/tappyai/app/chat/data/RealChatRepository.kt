@@ -45,6 +45,7 @@ class RealChatRepository @Inject constructor(
     private val tokenProvider: TokenProvider,
     private val guestAge: GuestAgeStore,
     private val location: ChatLocationSource,
+    private val responseStyle: ResponseStyleStore,
 ) : ChatRepository {
 
     /** A visitor with no account: no session at all, or a Supabase anonymous session. */
@@ -74,7 +75,7 @@ class RealChatRepository @Inject constructor(
         // any other question keeps sending the last known position.
         val asked = messages.lastOrNull { it.role == com.tappyai.core.designsystem.component.TappyChatRole.User }?.text.orEmpty()
         val userLocation = if (NearMeRequest.matches(asked)) location.fresh() else location.lastKnown()
-        val body = json.encodeToString(ChatRequest(dtoMessages, userLocation = userLocation, chatSessionId = chatSessionId?.takeIf(ChatSessionId::isValid), mode = mode.wire))
+        val body = json.encodeToString(ChatRequest(dtoMessages, userLocation = userLocation, chatSessionId = chatSessionId?.takeIf(ChatSessionId::isValid), mode = mode.wire, responseStyle = responseStyle.current()))
             .toRequestBody("application/json".toMediaType())
 
         val request = chatRequest(baseUrl, body, ageDeclared = if (isGuest()) guestAge.declared() else null)

@@ -27,6 +27,7 @@ import javax.inject.Inject
 class MemoryViewModel @Inject constructor(
     private val repository: MemoryRepository,
     private val logger: LoggerProvider,
+    private val styleStore: com.tappyai.app.chat.data.ResponseStyleStore,
 ) : ViewModel() {
 
     var memory by mutableStateOf<Memory?>(null)
@@ -49,6 +50,11 @@ class MemoryViewModel @Inject constructor(
 
     init {
         load()
+        // The saved style (sent with every chat turn) shows on the chips again after a restart.
+        viewModelScope.launch {
+            tone = ResponseTone.entries.firstOrNull { it.wire == styleStore.tone() }
+            length = ResponseLength.entries.firstOrNull { it.wire == styleStore.length() }
+        }
     }
 
     private fun load() {
@@ -95,10 +101,14 @@ class MemoryViewModel @Inject constructor(
 
     fun selectTone(value: ResponseTone) {
         tone = if (tone == value) null else value
+        val wire = tone?.wire
+        viewModelScope.launch { styleStore.setTone(wire) }
     }
 
     fun selectLength(value: ResponseLength) {
         length = if (length == value) null else value
+        val wire = length?.wire
+        viewModelScope.launch { styleStore.setLength(wire) }
     }
 
     fun removeLocation() = update { it.copy(locationBase = null) }

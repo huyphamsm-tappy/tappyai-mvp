@@ -27,6 +27,8 @@ data class ChatRequest(
      * still writes a set value). Absent = the server's `chat`.
      */
     val mode: String? = null,
+    /** The tone/length chosen in "Tappy biết" (`route.ts` reads an object `{tone, length}`). Null = nothing chosen = no field. */
+    val responseStyle: ResponseStyleDto? = null,
 )
 
 @Serializable

@@ -39,15 +39,15 @@ data class MemoryPreferences(
 data class BudgetItem(val category: String, val min: Int, val max: Int)
 
 /** Response-style personalization (web `tappy_response_style`) — user preference, not memory data. */
-enum class ResponseTone(@StringRes val labelRes: Int) {
-    Friendly(R.string.memory_tone_friendly),
-    Neutral(R.string.memory_tone_neutral),
-    Formal(R.string.memory_tone_formal),
+enum class ResponseTone(@StringRes val labelRes: Int, val wire: String) {
+    Friendly(R.string.memory_tone_friendly, "friendly"),
+    Neutral(R.string.memory_tone_neutral, "neutral"),
+    Formal(R.string.memory_tone_formal, "formal"),
 }
 
-enum class ResponseLength(@StringRes val labelRes: Int) {
-    Short(R.string.memory_length_short),
-    Detailed(R.string.memory_length_detailed),
+enum class ResponseLength(@StringRes val labelRes: Int, val wire: String) {
+    Short(R.string.memory_length_short, "short"),
+    Detailed(R.string.memory_length_detailed, "detailed"),
 }
 
 @Composable
