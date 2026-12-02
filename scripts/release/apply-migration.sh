@@ -154,6 +154,9 @@ policy_of() {
     # Cron diagnostics (owner 28/11/2026): one service-role-only table; the deal importer writes to it best effort and works without it. Rollback in supabase/migrations/rollback/.
     20261211_cron_diagnostics.sql)
       echo APPLY ;;
+    # Message-request locking (audit 2/12/2026): replaces the bodies of chat_request_gate and chat_start_direct only (same signatures and grants); re-apply 20261210 to roll back.
+    20261212_message_request_locking.sql)
+      echo APPLY ;;
     # H1 → M1 first, then the security-branch migrations in MIGRATION_ORDER.txt order (owner 30/09): 20260928b needs the
     # deal-click code (service role) on production; the others are code-independent but ride the same verified window.
     20260927_owner_update_column_privileges.sql|20260928_revoke_reviews_insert.sql|\
