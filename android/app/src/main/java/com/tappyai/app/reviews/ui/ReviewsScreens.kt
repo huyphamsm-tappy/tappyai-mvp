@@ -439,24 +439,47 @@ private fun FeedTopBar(
     onSearch: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    // iOS `ReviewsFeedView` (feedTabs + createButton): ONE row - the three text tabs centred, the 38dp "+" at the end,
-    // level with them. No logo, no search, no bell, no profile button (owner 30/11).
+    // iOS `ReviewsFeedView` (feedTabs, 0778a7e): the search bar sits ABOVE the three text tabs (owner 2/12); the 38dp "+" is in the
+    // top row beside it, and the search bar stops short of it. No logo, no bell, no profile button (owner 30/11).
     Column(modifier = modifier.fillMaxWidth()) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 8.dp),
     ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = ScreenIconColor)
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // The search bar on the screen itself - a 36 dp capsule, black 35 % with a white 25 % hairline; its end stops before the "+" (38 dp + 8 dp).
+            if (onSearch != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 46.dp)
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.35f))
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
+                        .clickable(onClickLabel = stringResource(R.string.reviews_search_label), onClick = onSearch)
+                        .padding(horizontal = 14.dp),
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
+                    Text(stringResource(R.string.reviews_feed_search_hint), color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 1)
+                }
+            }
+            Box(modifier = Modifier.fillMaxWidth().padding(top = if (onSearch != null) 4.dp else 0.dp)) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = ScreenIconColor)
+                    }
+                }
+                FeedTabs(selected = selected, onSelect = onSelect, modifier = Modifier.align(Alignment.Center))
             }
         }
-        FeedTabs(selected = selected, onSelect = onSelect, modifier = Modifier.align(Alignment.Center))
         // Create Post - opens the composer, as before.
         Box(
             modifier = Modifier
-                .align(Alignment.CenterEnd)
+                .align(Alignment.TopEnd)
                 .size(38.dp)
                 .clip(CircleShape)
                 .background(ExploreV3.Purple)
@@ -464,25 +487,6 @@ private fun FeedTopBar(
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-        }
-    }
-    // iOS (d48c5ff): the search bar sits on the screen itself - a 36 dp capsule, black 35 % with a white 25 % hairline, 16 dp from the sides.
-    if (onSearch != null) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, top = 8.dp)
-                .height(36.dp)
-                .clip(RoundedCornerShape(50))
-                .background(Color.Black.copy(alpha = 0.35f))
-                .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
-                .clickable(onClickLabel = stringResource(R.string.reviews_search_label), onClick = onSearch)
-                .padding(horizontal = 14.dp),
-        ) {
-            Icon(Icons.Filled.Search, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
-            Text(stringResource(R.string.reviews_feed_search_hint), color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 1)
         }
     }
     }
