@@ -51,7 +51,7 @@ fun UpdateRequiredScreen(modifier: Modifier = Modifier) {
     }
 }
 
-private fun openPlayStore(context: Context) {
+internal fun openPlayStore(context: Context) {
     val id = context.packageName
     val market = Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=$id")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
     try {

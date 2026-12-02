@@ -95,10 +95,12 @@ class MinimumVersionTest {
     }
 
     @Test
-    fun `the activity shows the update screen instead of the app only when the flag asks, and refreshes at start`() {
+    fun `the activity refreshes the flag at start and turns it into a soft suggestion, never a blocking screen (02-12, iOS suggest)`() {
         val src = File("src/main/java/com/tappyai/app/MainActivity.kt").readText()
-        assertTrue(src.contains("MinimumVersion.isUpdateRequired(minVersion, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME)"))
         assertTrue(src.contains("LaunchedEffect(Unit) { productFlags.refresh() }"))
-        assertTrue(src.contains("if (updateRequired) {") && src.contains("UpdateRequiredScreen()"))
+        assertTrue(src.contains("SoftUpdate.shouldSuggest(minVersion, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME,"))
+        assertFalse(src.contains("UpdateRequiredScreen()"))
+        // the rule behind the suggestion is still this file's comparison
+        assertTrue(File("src/main/java/com/tappyai/app/config/SoftUpdate.kt").readText().contains("MinimumVersion.isUpdateRequired(minRaw, versionCode, versionName)"))
     }
 }

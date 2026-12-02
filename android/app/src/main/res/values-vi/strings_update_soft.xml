@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Gợi ý cập nhật mềm: GET /api/config yêu cầu bản mới hơn bản này (flags.androidMinVersion); ứng dụng vẫn dùng được. -->
+    <string name="update_soft_title">Đã có phiên bản mới</string>
+    <string name="update_soft_body">Tappy có phiên bản mới hơn trên Google Play. Bạn vẫn dùng ứng dụng bình thường và có thể cập nhật sau.</string>
+    <string name="update_soft_now">Cập nhật</string>
+    <string name="update_soft_later">Để sau</string>
+</resources>
