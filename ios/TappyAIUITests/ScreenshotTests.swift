@@ -678,7 +678,7 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Bún chả Hương Liên"].exists)
         XCTAssertTrue(app.buttons["Xem bản đồ"].exists, "action: map")
         XCTAssertTrue(app.buttons["Trang web"].exists, "action: website")
-        XCTAssertTrue(app.buttons["Tìm review trên Google"].exists, "action: find reviews")
+        XCTAssertTrue(app.buttons["Link review"].exists, "action: find reviews")
         XCTAssertTrue(app.buttons["Gọi"].exists, "action: call")
         shot("56-places")
 

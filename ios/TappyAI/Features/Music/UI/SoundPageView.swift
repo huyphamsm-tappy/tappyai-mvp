@@ -315,7 +315,7 @@ struct SoundPageView: View {
 
     private func videoThumbnail(_ video: SoundVideo) -> some View {
         ZStack(alignment: .bottomLeading) {
-            if let thumb = video.thumbnail, let url = URL(string: thumb) {
+            if let thumb = video.thumbnail, let url = safeImageURL(thumb) {
                 AsyncImage(url: url) { phase in
                     switch phase {
                     case .success(let image):

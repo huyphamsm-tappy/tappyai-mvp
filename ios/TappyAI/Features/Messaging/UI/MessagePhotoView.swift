@@ -12,8 +12,7 @@ struct MessagePhotoView: View {
     @State private var copy: UIImage?
 
     private var link: URL? {
-        guard let raw = media.url, raw.lowercased().hasPrefix("https://") else { return nil }
-        return URL(string: raw)
+        safeImageURL(media.url)
     }
 
     private var ratio: CGFloat {

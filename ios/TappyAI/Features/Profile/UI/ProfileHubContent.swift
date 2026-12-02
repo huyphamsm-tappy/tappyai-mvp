@@ -98,8 +98,8 @@ struct ProfileHeroView: View {
             ZStack {
                 LinearGradient(colors: [Color(hex: 0x8B5CF6, alpha: 0.5), TappyColor.primary.opacity(0.5), TappyColor.surface],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
-                if let raw = profile?.coverUrl, !raw.isEmpty, let url = URL(string: raw) {
-                    AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.clear }
+                if let raw = profile?.coverUrl, !raw.isEmpty, let url = safeImageURL(raw) {
+AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.clear }
                 }
             }
             .frame(height: 96).frame(maxWidth: .infinity).clipped()
@@ -146,7 +146,7 @@ struct ProfileHeroView: View {
     private var avatar: some View {
         ZStack {
             Circle().fill(TappyColor.cardBackground).frame(width: 84, height: 84)
-            if let raw = profile?.avatarUrl, !raw.isEmpty, let url = URL(string: raw) {
+            if let raw = profile?.avatarUrl, !raw.isEmpty, let url = safeImageURL(raw) {
                 AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { TappyColor.surface }
                     .frame(width: 76, height: 76).clipShape(Circle())
             } else {
@@ -327,7 +327,7 @@ struct ProfileHubContentPanel: View {
         Color.clear.aspectRatio(3.0 / 4.0, contentMode: .fit).overlay {
         ZStack(alignment: .topLeading) {
             Rectangle().fill(TappyColor.surface)
-            if let thumb, let url = URL(string: thumb) {
+            if let thumb, let url = safeImageURL(thumb) {
                 AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.clear }
             } else {
                 Text(body ?? "").font(.system(size: 11)).foregroundStyle(TappyColor.textSecondary).lineLimit(4).padding(6)

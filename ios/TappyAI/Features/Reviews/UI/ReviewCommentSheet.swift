@@ -260,7 +260,7 @@ struct ReviewCommentSheet: View {
 
     @ViewBuilder
     private func avatar(url: String?, size: CGFloat) -> some View {
-        if let url, let imageURL = URL(string: url) {
+        if let url, let imageURL = safeImageURL(url) {
             AsyncImage(url: imageURL) { phase in
                 switch phase {
                 case .success(let image):

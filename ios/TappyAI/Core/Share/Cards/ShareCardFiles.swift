@@ -62,7 +62,7 @@ enum CardImageLoader {
     }
 
     private static func allowed(_ url: URL) -> Bool {
-        if url.scheme == "https" { return true }
+        if url.scheme == "https" { return safeImageURL(url.absoluteString) != nil }
         #if DEBUG
         return url.scheme == "http" && (url.host == "127.0.0.1" || url.host == "localhost")
         #else

@@ -32363,13 +32363,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Find reviews on %@"
+            "value": "Review link"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tìm review trên %@"
+            "value": "Link review"
           }
         }
       }

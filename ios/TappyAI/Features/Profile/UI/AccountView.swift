@@ -36,7 +36,7 @@ struct AccountView: View {
     @ViewBuilder
     private func avatarCard(_ p: UserProfile) -> some View {
         VStack(spacing: Spacing.md) {
-            if let url = URL(string: p.avatarUrl), !p.avatarUrl.isEmpty {
+            if let url = safeImageURL(p.avatarUrl), !p.avatarUrl.isEmpty {
                 AsyncImage(url: url) { img in
                     img.resizable().aspectRatio(contentMode: .fill)
                 } placeholder: {

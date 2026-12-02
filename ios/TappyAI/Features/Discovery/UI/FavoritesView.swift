@@ -327,7 +327,7 @@ struct FavoritesView: View {
             if index > 0 { Divider() }
             Button { router.push(ReviewsDestination.reviewDetail(id: s.id), on: .profile) } label: {
                 HStack(spacing: 12) {
-                    if let thumb = s.thumbnail ?? s.photos?.first, let url = URL(string: thumb) {
+                    if let thumb = s.thumbnail ?? s.photos?.first, let url = safeImageURL(thumb) {
                         AsyncImage(url: url) { img in
                             img.resizable().aspectRatio(contentMode: .fill)
                         } placeholder: {

@@ -137,6 +137,7 @@ enum TripPdfPictures {
     }
 
     private static func fetch(_ url: URL) async -> UIImage? {
+        guard safeImageURL(url.absoluteString) != nil else { return nil }
         var request = URLRequest(url: url)
         request.timeoutInterval = 8
         guard let (data, response) = try? await URLSession.shared.data(for: request),

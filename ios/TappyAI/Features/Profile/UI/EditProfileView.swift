@@ -60,7 +60,7 @@ struct EditProfileView: View {
     private var avatarSection: some View {
         VStack(spacing: Spacing.sm) {
             ZStack(alignment: .bottomTrailing) {
-                if let url = URL(string: avatarUrl), !avatarUrl.isEmpty {
+                if let url = safeImageURL(avatarUrl), !avatarUrl.isEmpty {
                     AsyncImage(url: url) { img in
                         img.resizable().aspectRatio(contentMode: .fill)
                     } placeholder: {
