@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { pw, type PwLang } from '@/lib/priceWatch/messages'
 import type { ActionPolicy } from './runAction'
+import { normalizeVN } from '@/lib/ai/intent'
 
 // ── P0-2: the first AI write action to go through the boundary ───────────────
 //
@@ -36,6 +37,16 @@ const MAX_PRODUCT_NAME = 200
 const MAX_SEARCH_QUERY = 300
 
 const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '')
+
+/**
+ * Did the PERSON ask, in their own typed words, for a price watch? A write the person did not ask for is never run on the model's say-so: text in a picture, a document or a fetched page can talk the
+ * model into calling the tool (2/12/2026 audit). Pure; the caller passes what the person typed (never an attachment's text).
+ */
+export function typedAskedForPriceWatch(typed: unknown): boolean {
+  if (typeof typed !== 'string' || !typed.trim()) return false
+  const t = normalizeVN(typed.toLowerCase())
+  return /theo doi (gia|san pham)|bao (minh |toi |em |cho minh |cho toi )?(khi|neu|luc|ngay khi).{0,40}gia|canh bao gia|thong bao.{0,40}gia|nhac.{0,30}gia|\balert\b|price (watch|alert|track)|track.{0,30}price|(notify|tell|let) (me|us).{0,40}price|price.{0,30}(drops?|falls?|below)|gia.{0,20}(xuong|giam|duoi|thap hon)/.test(t)
+}
 
 /**
  * @param lang     the language of THIS message, as the route already detected it

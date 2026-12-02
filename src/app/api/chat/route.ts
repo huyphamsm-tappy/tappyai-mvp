@@ -93,7 +93,7 @@ import { sealIdentity } from '@/lib/ccp/tracking/clickLink'
 import { rendersDecisionCard as rendersDecisionCardFor, rendersAskBlock } from '@/lib/ai/decisionSurface'
 import { normalizePwLang } from '@/lib/priceWatch/messages'
 import { runAiWriteAction } from '@/lib/ai/actions/runAction'
-import { savePriceWatchPolicy } from '@/lib/ai/actions/savePriceWatch'
+import { savePriceWatchPolicy, typedAskedForPriceWatch } from '@/lib/ai/actions/savePriceWatch'
 import { type Budget, extractBudget, extractPlanTotalBudget, applyBudgetFilter, LUXURY_PRICE_FLOOR, applyLuxuryStreamFilter } from '@/lib/ai/budget'
 import { detectPlaceConstraints, applyPlaceConstraints, NO_PLACE_CONSTRAINTS } from '@/lib/ai/placeConstraintFilter'
 import { usesEveningFrame, eveningLocation, eveningStagesFor, pickStageStop, buildEveningPlanBlock, eveningIntroInstruction, eveningIntro, fixedPlanStream, type EveningStop } from '@/lib/ai/eveningPlan'
@@ -3501,7 +3501,11 @@ Nguoi dung muon duoc GOI Y PHIM/SHOW de xem, KHONG phai tim rap hay lich chieu.
           // NOTHING THE MODEL OR THE CLIENTS SEE HAS CHANGED: same parameters, same limit, same
           // messages, same returned object. `authedUserId` is passed as the ACTOR — resolved from
           // the verified session far above — and the model has no way to name an owner.
-          execute: async (rawArgs) => {
+          execute: async (rawArgs, execOpts) => {
+            // A write only on the person's own typed ask (2/12/2026 audit): text in a picture, a document or a page cannot save a watch for them. The model is told to ask.
+            // The agent path's own confirmation ("xác nhận" in the turn right after the request) is run by code with a `confirmed_` call id and passes.
+            const confirmedByCode = typeof execOpts?.toolCallId === 'string' && execOpts.toolCallId.startsWith('confirmed_')
+            if (!confirmedByCode && !typedAskedForPriceWatch(lastText)) return { error: 'not_asked_by_user', note: 'Nothing was saved: the person did not ask for a price watch in their own message. Ask whether they want one before saving.' }
             const outcome = await runAiWriteAction({
               tool: 'save_price_watch',
               actor: { userId: authedUserId },
