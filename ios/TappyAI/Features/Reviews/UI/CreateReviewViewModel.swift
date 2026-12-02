@@ -786,6 +786,9 @@ final class CreateReviewViewModel: AppObservableObject {
                     switch appError {
                     case .network(status: let s, code: _) where s == 409:
                         self.error = NSLocalizedString("review.error.alreadyReviewed", comment: "")
+                    case .validation where ReviewPostMessage.serverSentence(appError) != nil:
+                        // Web 02/12: a picture or video that is not from our own store is refused with 400 `invalid_media` and a sentence.
+                        self.error = ReviewPostMessage.serverSentence(appError)
                     default:
                         self.error = NSLocalizedString("review.error.post", comment: "")
                     }
@@ -797,6 +800,18 @@ final class CreateReviewViewModel: AppObservableObject {
             }
             submitting = false
         }
+    }
+}
+
+/// The server's own sentence for a refused post (400 with a `message`), shown as it is; nil when the refusal carries none (then the generic line).
+enum ReviewPostMessage {
+    /// `APIClient.mapHTTP` gives a 400 without a message the text "Invalid request": that is not a sentence for a person.
+    static func serverSentence(_ error: AppError) -> String? {
+        guard case .validation(let message) = error else { return nil }
+        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Without a `message`, `mapHTTP` falls back to the machine code in `error` («invalid_media»): a code is not a sentence either.
+        let isCode = text.range(of: #"^[a-z0-9_]+$"#, options: .regularExpression) != nil
+        return text.isEmpty || text == "Invalid request" || isCode ? nil : text
     }
 }
 
