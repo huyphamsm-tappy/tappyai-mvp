@@ -14,7 +14,7 @@ import { classifyEmergency } from '@/lib/safety/emergencyClassifier'
 import { buildEmergencyTurn, emergencyDataStreamResponse } from '@/lib/safety/emergencyResponse'
 import { attachmentOnlyTask, attachmentTaskSystemLine } from '@/lib/attachments/routeTask'
 import { resolveRequestMarket, wrapToolsWithMarketGate } from '@/lib/market/routeGate'
-import { memoryMessageText } from '@/lib/p8/costWins'
+import { memoryMessageText, typedTextOnly } from '@/lib/p8/costWins'
 import { timeClientEmit } from './emitTiming'
 import { getAccountRestriction, accountRestrictionMessage, accountRestrictionCode, accountRestrictionStatus } from '@/lib/account/accountStatus'
 import { getAgeEligibility, ageEligibilityCode } from '@/lib/account/ageEligibility'
@@ -346,6 +346,10 @@ export async function POST(req: Request) {
   if (pdfRead.docs.length) console.log(JSON.stringify({ type: 'tappyai_pdf_attachments', docs: pdfRead.docs }))
   validated.messages = pdfRead.messages
   const messages = validated.messages
+  // What the PERSON typed for a message of this turn: its attachment text (anyone may have written the document) is not part of it. Memory extraction and the
+  // "URLs the user typed" allowance read this, never the fenced document text, so a document cannot write memory or hand the model a URL to open (2/12/2026 audit).
+  // The two arrays are 1:1 (pdfPartsToText maps every message); a message it did not change is the same object.
+  const typedOf = <M extends { role: string; content: unknown }>(m: M): M => (typedMessages[(messages as readonly unknown[]).indexOf(m)] as M | undefined) ?? m
   const rawUserPrefs = validated.preferences
   const { userLocation: rawUserLocation, responseStyle: rawResponseStyle, shareSlug: rawShareSlug } = (rawBody ?? {}) as {
     userLocation?: { lat?: unknown; lng?: unknown; address?: string }
@@ -484,7 +488,7 @@ export async function POST(req: Request) {
   const isFirstReply = userMessages.length <= 1
   // CCP Phase 8 (P1-2): the commerce seam reads the capability and the reservation party/time/date
   // from the last few USER turns, so a reply to Tappy's clarifying question keeps them. Text only.
-  const recentUserTexts: string[] = userMessages.slice(-3).map((m: { content?: unknown }) => {
+  const recentUserTexts: string[] = userMessages.slice(-3).map(typedOf).map((m: { content?: unknown }) => {
     const c = m.content
     return typeof c === 'string' ? c : Array.isArray(c) ? c.map((p: { text?: string }) => p.text || '').join(' ') : ''
   })
@@ -4345,7 +4349,8 @@ Nguoi dung muon duoc GOI Y PHIM/SHOW de xem, KHONG phai tim rap hay lich chieu.
             ...trimmedMessages.map((m: { role: string; content: unknown }) => ({
               role: m.role,
               // Task 02: with p8_cost_memory_text an image part's base64 no longer goes into the prompt as text.
-              content: memoryMessageText(m.content),
+              // The typed message, text parts only, whatever the p8 flag says: its file parts hold the attachment's bytes, which are never memory.
+              content: m.role === 'user' ? typedTextOnly(typedOf(m as { role: string; content: unknown }).content) : memoryMessageText(m.content),
             })),
             { role: 'assistant', content: text },
           ]

@@ -39,8 +39,9 @@ describe('p8_cost_memory_text (C1)', () => {
   })
   it('wiring: the chat route builds the memory prompt through memoryMessageText', () => {
     const route = readFileSync('src/app/api/chat/route.ts', 'utf8')
-    expect(route).toContain("import { memoryMessageText } from '@/lib/p8/costWins'")
-    expect(route).toMatch(/role: m\.role,\s*\n\s*\/\/[^\n]*\n\s*content: memoryMessageText\(m\.content\),/)
+    expect(route).toContain("import { memoryMessageText, typedTextOnly } from '@/lib/p8/costWins'")
+    // 2/12/2026: a USER message goes in as the words the person typed (typedTextOnly, text parts of the message as sent, flag-independent); every other role still goes through memoryMessageText.
+    expect(route).toMatch(/role: m\.role,\s*\n\s*\/\/[^\n]*\n\s*\/\/[^\n]*\n\s*content: m\.role === 'user' \? typedTextOnly\(typedOf\(m as \{ role: string; content: unknown \}\)\.content\) : memoryMessageText\(m\.content\),/)
   })
 })
 
