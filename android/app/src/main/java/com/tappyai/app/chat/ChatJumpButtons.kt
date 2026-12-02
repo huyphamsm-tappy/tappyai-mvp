@@ -17,6 +17,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.platform.testTag
@@ -26,7 +27,7 @@ import com.tappyai.app.R
 
 /**
  * iOS `ChatScrollMarks` + `jumpButtons`: the up arrow of the chat (jump to the first row) is shown only while that row is off screen, the down
- * arrow (jump to the last row) only while the last row is. 38 dp circle on the surface colour with a 1 dp border, bottom-right, 16 dp from the edges.
+ * arrow (jump to the last row) only while the last row is. 30 dp circle (82 % opaque; touch target 44 dp) on the surface colour with a 1 dp border, bottom-right, 16 dp from the edges.
  */
 @Composable
 internal fun ChatJumpButtons(
@@ -44,16 +45,24 @@ internal fun ChatJumpButtons(
 
 @Composable
 private fun JumpButton(icon: androidx.compose.ui.graphics.vector.ImageVector, label: String, tag: String, onClick: () -> Unit) {
+    // iOS 9e8114c: the circle is 30 dp and 82 % opaque so it does not cover the last words of a line; the touch target stays 44 dp.
     Box(
         modifier = Modifier
-            .size(38.dp)
-            .clip(CircleShape)
-            .background(MaterialTheme.colorScheme.surface)
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape)
+            .size(44.dp)
             .clickable(role = Role.Button, onClickLabel = label, onClick = onClick)
             .testTag(tag),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(22.dp))
+        Box(
+            modifier = Modifier
+                .size(30.dp)
+                .alpha(0.82f)
+                .clip(CircleShape)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = label, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+        }
     }
 }

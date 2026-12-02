@@ -70,14 +70,15 @@ class ReviewFollowTest {
 
     @Test
     fun `the avatar opens the profile, the badge follows, and the badge is absent on the viewer's own post`() {
-        // 01/12 (iOS creator row): the follow control is the "Theo dõi" capsule after the name (not a "+" badge on a rail avatar); same two callbacks.
+        // 02/12 (iOS 67c3200, owner UAT): the word "Theo dõi" beside the name hid the creator's name, so follow is a small «+» on the avatar's corner
+        // (a tick when you already follow); the photo and the name open the profile; same two callbacks.
         val avatar = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewFeedOverlay.kt")
         val avatarTap = avatar.indexOf("onClick = onAuthorClick")
         val badge = avatar.indexOf("if (!isMe && onFollow != null) {")
-        val badgeTap = avatar.indexOf(".clickable(onClick = onFollow)")
+        val badgeTap = avatar.indexOf("onClickLabel = followLabel, onClick = onFollow")
         assertTrue("avatar tap → profile callback; follow tap → follow callback, in that order", avatarTap in 1 until badge && badge < badgeTap)
-        assertTrue("Follow / Following by the author's state", avatar.contains("if (review.isFollowingAuthor) R.string.reviews_profile_following else R.string.reviews_profile_follow"))
-        assertTrue("the capsule is the iOS one: 12 sp semibold on white 20 %", avatar.contains("fontSize = 12.sp") && avatar.contains("Color.White.copy(alpha = 0.2f)"))
+        assertTrue("Follow / Following by the author's state", avatar.contains("if (following) R.string.reviews_profile_following else R.string.reviews_profile_follow"))
+        assertTrue("a small plus badge (18 dp inside a 32 dp target), no capsule word beside the name", avatar.contains(".size(18.dp)") && avatar.contains(".size(32.dp)") && !avatar.contains("Color.White.copy(alpha = 0.2f)"))
         val pager = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewClipPager.kt")
         assertTrue(pager.contains("onFollow = { viewModel.toggleFollow(review) },") && pager.contains("onAvatarClick = { onAuthorClick(review.userId) },"))
     }

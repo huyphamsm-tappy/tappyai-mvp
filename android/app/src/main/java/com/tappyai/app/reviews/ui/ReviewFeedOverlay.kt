@@ -1,7 +1,12 @@
 package com.tappyai.app.reviews.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.offset
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -85,22 +90,43 @@ internal fun ReviewInfoColumn(
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val tap = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onAuthorClick)
-            TappyAvatar(name = name, imageUrl = review.profiles?.avatarUrl, size = TappyAvatarSize.HeaderUser, modifier = Modifier.size(36.dp).clip(CircleShape).then(tap))
+            // iOS 67c3200 (owner UAT 02/12): follow is a small «+» on the avatar's corner, not a word beside the name — the word hid the
+            // creator's name. Tapping the «+» follows (and a tick says you do, tapping again unfollows); the photo and the name open the profile.
+            Box {
+                TappyAvatar(name = name, imageUrl = review.profiles?.avatarUrl, size = TappyAvatarSize.HeaderUser, modifier = Modifier.size(36.dp).clip(CircleShape).then(tap))
+                if (!isMe && onFollow != null) {
+                    val following = review.isFollowingAuthor
+                    val followLabel = stringResource(if (following) R.string.reviews_profile_following else R.string.reviews_profile_follow)
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomEnd)
+                            .offset(x = 8.dp, y = 8.dp)
+                            .size(32.dp) // a finger-sized target around the small badge
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = followLabel, onClick = onFollow),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .background(if (following) Color(0xFF34C759) else MaterialTheme.colorScheme.primary)
+                                .border(1.5.dp, Color.White, CircleShape),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Icon(
+                                imageVector = if (following) Icons.Filled.Check else Icons.Filled.Add,
+                                contentDescription = followLabel,
+                                tint = Color.White,
+                                modifier = Modifier.size(11.dp),
+                            )
+                        }
+                    }
+                }
+            }
             Text(
                 text = name, color = FeedTextPrimary, fontSize = 17.sp, fontWeight = FontWeight.SemiBold,
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false).then(tap),
             )
-            if (!isMe && onFollow != null) {
-                Text(
-                    text = stringResource(if (review.isFollowingAuthor) R.string.reviews_profile_following else R.string.reviews_profile_follow),
-                    color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Color.White.copy(alpha = 0.2f))
-                        .clickable(onClick = onFollow)
-                        .padding(horizontal = 12.dp, vertical = 4.dp),
-                )
-            }
             val ago = formatRelativeTime(review.createdAt, System.currentTimeMillis())
             if (ago.isNotBlank()) Text(text = ago, color = FeedTextSecondary, fontSize = 12.sp, maxLines = 1)
         }
