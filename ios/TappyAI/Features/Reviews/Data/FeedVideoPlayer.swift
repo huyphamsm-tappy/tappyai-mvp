@@ -366,9 +366,12 @@ final class FeedVideoPlayer: AppObservableObject {
     /// does not pause (the button is not a play gesture).
     func toggleClipMute() {
         guard let url = currentURL else { return }
-        userMuted.toggle()
-        if userMuted { Self.clipMutedURLs.insert(url) } else { Self.clipMutedURLs.remove(url) }
-        applyMute(userMuted)
+        // Decided from the sound the clip REALLY has (`isMuted`), not from the «I muted it» flag: a clip that starts muted (autoplay) has
+        // `userMuted == false`, and flipping the flag left it silent while the icon claimed sound was on («bấm không có tác dụng», owner 2/12).
+        let next = ClipMuteRule.toggled(isMuted: isMuted)
+        userMuted = next.userMuted
+        if next.userMuted { Self.clipMutedURLs.insert(url) } else { Self.clipMutedURLs.remove(url) }
+        if next.muted { applyMute(true) } else { setMuted(false) }   // turning sound on also unlocks the feed's sound for the clips that follow
     }
 
     /// Mutes or unmutes the player only. Turning sound ON re-asserts the playback audio session, as `setMuted` does.

@@ -461,17 +461,19 @@ struct ReviewPostView: View {
             HStack {
                 Spacer()
                 Button { videoPlayer.toggleClipMute() } label: {
-                    Image(systemName: videoPlayer.userMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                    Image(systemName: videoPlayer.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundStyle(.white)
                         .frame(width: 40, height: 40)
                         .background(.black.opacity(0.45), in: Circle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: videoPlayer.userMuted ? "Bật tiếng" : "Tắt tiếng"))
+                .accessibilityLabel(Text(verbatim: videoPlayer.isMuted ? "Bật tiếng" : "Tắt tiếng"))
                 .accessibilityIdentifier("feed-clip-mute")
             }
-            .padding(.top, Spacing.md)
+            // Below the feed's «+» button (top right, 38 pt, from `Spacing.xxl - 4`): at `Spacing.md` they shared the same column and the «+» sat
+            // over the speaker's lower edge, so a tap near it opened the composer instead of changing the sound.
+            .padding(.top, Spacing.xxl - 4 + 38 + Spacing.sm)
             .padding(.trailing, Spacing.md)
             Spacer()
         }

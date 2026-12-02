@@ -238,14 +238,8 @@ struct ReviewsFeedView: View {
 
     private var feedTabs: some View {
         VStack {
-            HStack(spacing: Spacing.lg) {
-                tabButton(NSLocalizedString("feed.tab.following", comment: ""), tab: .following)
-                tabButton(NSLocalizedString("feed.tab.forYou", comment: ""), tab: .forYou)
-                tabButton(NSLocalizedString("feed.tab.latest", comment: ""), tab: .latest)
-            }
-            .padding(.top, Spacing.xxl)
-
-            // The search bar sits on the screen itself (posts and people), not behind a profile menu: a tap opens the search with the keyboard up.
+            // The search bar sits ABOVE the tabs (owner 2/12), on the screen itself (posts and people), not behind a profile menu: a tap opens
+            // the search with the keyboard up. Its right end stops short of the «+» button, which sits in the same top row.
             Button { showSearch = true } label: {
                 HStack(spacing: Spacing.xs) {
                     Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold))
@@ -259,9 +253,17 @@ struct ReviewsFeedView: View {
                 .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
             }
             .buttonStyle(.plain)
-            .padding(.horizontal, Spacing.md)
-            .padding(.top, Spacing.xs)
+            .padding(.leading, Spacing.md)
+            .padding(.trailing, Spacing.md + 38 + Spacing.sm)
+            .padding(.top, Spacing.xxl - 3)
             .accessibilityIdentifier("feed-search")
+
+            HStack(spacing: Spacing.lg) {
+                tabButton(NSLocalizedString("feed.tab.following", comment: ""), tab: .following)
+                tabButton(NSLocalizedString("feed.tab.forYou", comment: ""), tab: .forYou)
+                tabButton(NSLocalizedString("feed.tab.latest", comment: ""), tab: .latest)
+            }
+            .padding(.top, Spacing.sm)
 
             Spacer()
         }
