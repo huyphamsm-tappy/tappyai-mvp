@@ -21,11 +21,20 @@ class SafetyModelsTest {
     )
 
     @Test
-    fun `the six reasons are exactly the ones asked for, in order`() {
+    fun `the ten reasons are the web's list in the web's order, by wire value`() {
         assertEquals(
-            listOf("Spam", "Harassment", "Sensitive", "Scam", "Copyright", "Other"),
-            ReportReason.values().map { it.name },
+            listOf("spam", "harassment", "hate", "sexual", "violence", "self_harm", "scam", "misinformation", "impersonation", "other"),
+            ReportReason.values().map { it.reportsWire() },
         )
+    }
+
+    @Test
+    fun `every reason has a vi and an en label`() {
+        for (dir in listOf("values", "values-vi")) {
+            val x = File("src/main/res/$dir/strings_safety.xml").readText()
+            listOf("spam", "harassment", "hate", "sexual", "violence", "self_harm", "scam", "misinformation", "impersonation", "other")
+                .forEach { assertTrue("$dir $it", x.contains("name=\"safety_reason_$it\"")) }
+        }
     }
 
     @Test
@@ -36,7 +45,7 @@ class SafetyModelsTest {
     @Test
     fun `every reason maps to a value the phase 8 reports route accepts`() {
         ReportReason.values().forEach { assertTrue("${it.name} -> ${it.reportsWire()}", it.reportsWire() in reportsRouteReasons) }
-        assertEquals("copyright", ReportReason.Copyright.reportsWire())
+        assertEquals("self_harm", ReportReason.SelfHarm.reportsWire())
     }
 
     @Test
@@ -104,9 +113,12 @@ class SafetyModelsTest {
     }
 
     @Test
-    fun `the six reasons read as the owner listed them`() {
+    fun `the ten reasons read as iOS words them`() {
         val vi = strings("values-vi")
-        listOf("Spam", "Quấy rối hoặc bắt nạt", "Nội dung nhạy cảm", "Lừa đảo", "Vi phạm bản quyền", "Khác").forEach {
+        listOf(
+            "Spam", "Quấy rối hoặc bắt nạt", "Ngôn từ thù ghét", "Nội dung khiêu dâm", "Bạo lực hoặc hành vi nguy hiểm",
+            "Tự làm hại bản thân", "Lừa đảo", "Thông tin sai sự thật", "Mạo danh", "Lý do khác",
+        ).forEach {
             assertTrue(it, vi.contains(">$it</string>"))
         }
     }

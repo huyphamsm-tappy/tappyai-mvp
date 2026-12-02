@@ -13,13 +13,20 @@ data class SafetyFlags(val reports: Boolean = false, val userBlocks: Boolean = f
     }
 }
 
-/** The six reasons the person can pick. Order is the order on screen. */
+/**
+ * The ten reasons the person can pick, in the web's order (`src/lib/safety/safetyClient.ts` REPORT_REASONS, iOS
+ * `SafetyReportReason`): spam, harassment, hate, sexual, violence, self_harm, scam, misinformation, impersonation, other.
+ */
 enum class ReportReason(val labelRes: Int) {
     Spam(R.string.safety_reason_spam),
     Harassment(R.string.safety_reason_harassment),
-    Sensitive(R.string.safety_reason_sensitive),
+    Hate(R.string.safety_reason_hate),
+    Sexual(R.string.safety_reason_sexual),
+    Violence(R.string.safety_reason_violence),
+    SelfHarm(R.string.safety_reason_self_harm),
     Scam(R.string.safety_reason_scam),
-    Copyright(R.string.safety_reason_copyright),
+    Misinformation(R.string.safety_reason_misinformation),
+    Impersonation(R.string.safety_reason_impersonation),
     Other(R.string.safety_reason_other),
 }
 
@@ -32,9 +39,13 @@ enum class ReportReason(val labelRes: Int) {
 fun ReportReason.reviewWire(): String = when (this) {
     ReportReason.Spam -> "spam"
     ReportReason.Harassment -> "harassment"
-    ReportReason.Sensitive -> "inappropriate"
+    ReportReason.Hate -> "harassment"
+    ReportReason.Sexual -> "inappropriate"
+    ReportReason.Violence -> "violence"
+    ReportReason.SelfHarm -> "violence"
     ReportReason.Scam -> "misinformation"
-    ReportReason.Copyright -> "copyright"
+    ReportReason.Misinformation -> "misinformation"
+    ReportReason.Impersonation -> "other"
     ReportReason.Other -> "other"
 }
 
@@ -45,9 +56,13 @@ fun ReportReason.reviewWire(): String = when (this) {
 fun ReportReason.reportsWire(): String = when (this) {
     ReportReason.Spam -> "spam"
     ReportReason.Harassment -> "harassment"
-    ReportReason.Sensitive -> "sexual"
+    ReportReason.Hate -> "hate"
+    ReportReason.Sexual -> "sexual"
+    ReportReason.Violence -> "violence"
+    ReportReason.SelfHarm -> "self_harm"
     ReportReason.Scam -> "scam"
-    ReportReason.Copyright -> "copyright"
+    ReportReason.Misinformation -> "misinformation"
+    ReportReason.Impersonation -> "impersonation"
     ReportReason.Other -> "other"
 }
 

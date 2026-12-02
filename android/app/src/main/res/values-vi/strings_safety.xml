@@ -18,10 +18,14 @@
 
     <string name="safety_reason_spam">Spam</string>
     <string name="safety_reason_harassment">Quấy rối hoặc bắt nạt</string>
-    <string name="safety_reason_sensitive">Nội dung nhạy cảm</string>
+    <string name="safety_reason_hate">Ngôn từ thù ghét</string>
+    <string name="safety_reason_sexual">Nội dung khiêu dâm</string>
+    <string name="safety_reason_violence">Bạo lực hoặc hành vi nguy hiểm</string>
+    <string name="safety_reason_self_harm">Tự làm hại bản thân</string>
     <string name="safety_reason_scam">Lừa đảo</string>
-    <string name="safety_reason_copyright">Vi phạm bản quyền</string>
-    <string name="safety_reason_other">Khác</string>
+    <string name="safety_reason_misinformation">Thông tin sai sự thật</string>
+    <string name="safety_reason_impersonation">Mạo danh</string>
+    <string name="safety_reason_other">Lý do khác</string>
 
     <string name="safety_block_action">Chặn người dùng</string>
     <string name="safety_block_title">Chặn %1$s?</string>
