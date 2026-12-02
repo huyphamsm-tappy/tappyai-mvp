@@ -25,6 +25,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Phone
@@ -192,10 +199,32 @@ data class GroupedActions(
     /** UAT4 P1-b: order / delivery / booking / reservation / ticket / purchase — rendered BEFORE Maps. */
     val books: List<PlaceCardAction>,
     val others: List<PlaceCardAction>,
+    /** iOS 62549dd: every usable action in the SERVER's order — the card draws one wrapping row of these. */
+    val ordered: List<PlaceCardAction> = emptyList(),
 )
 
 /** Web `BOOK_KINDS` (PlaceDecision.tsx): the actions that DO the thing. */
 internal val BOOK_KINDS = setOf("order", "delivery", "booking", "reservation", "ticket", "purchase")
+
+/**
+ * iOS `PlaceActionStyle.icon`: a symbol per KIND the server stated (it derives the kind from what the search returned: a phone → call,
+ * a site → website, a booking page → booking …); an unknown kind gets the globe a website has. Nothing is keyed to a place.
+ */
+internal fun placeActionIcon(kind: String): androidx.compose.ui.graphics.vector.ImageVector = when (kind) {
+    "maps" -> Icons.Filled.Place
+    "directions" -> Icons.Filled.Directions
+    "call" -> Icons.Filled.Call
+    "review" -> Icons.Filled.StarBorder
+    "order", "delivery" -> Icons.Filled.ShoppingBag
+    "booking", "reservation" -> Icons.Filled.CalendarMonth
+    "ticket" -> Icons.Filled.ConfirmationNumber
+    "purchase" -> Icons.Filled.ShoppingCart
+    "social" -> Icons.Filled.People
+    else -> Icons.Filled.Language
+}
+
+/** iOS `PlaceActionStyle.isLead`: when the card's FIRST action finishes a plan (order, book, buy, tickets) it is the filled button. */
+internal fun isLeadAction(first: PlaceCardAction?): Boolean = first != null && (first.kind in BOOK_KINDS || first.commerce?.primary == true)
 
 /**
  * An action with no URL is not a button — it is a lie, and the live projection drops it for the
@@ -207,7 +236,7 @@ internal fun groupActions(actions: List<PlaceCardAction>): GroupedActions {
     val maps = usable.firstOrNull { it !== lead && (it.kind == "maps" || it.kind == "directions") }
     val books = usable.filter { it !== lead && it !== maps && it.kind in BOOK_KINDS }
     val others = usable.filter { it !== lead && it !== maps && it !in books }
-    return GroupedActions(lead, maps, books, others)
+    return GroupedActions(lead, maps, books, others, ordered = usable)
 }
 
 /** Web `actionLabel.ts` HOST_BRAND: the platform a URL's host names, when the action did not say. */
@@ -883,64 +912,31 @@ private fun PlaceCard(facts: PlaceCardFacts, commerce: CommerceActionCallbacks =
             grouped.lead?.commerce?.let(commerce.onRendered)
             (grouped.books + grouped.others).forEach { a -> a.commerce?.let(commerce.onRendered) }
         }
-        if (grouped.lead != null || grouped.maps != null || grouped.books.isNotEmpty() || grouped.others.isNotEmpty()) {
-            Column(
+        // iOS 62549dd / c74c5a1: ONE wrapping row of the actions in the order the server sent them (no fixed two-per-line), an icon per
+        // KIND, the label unchanged (shared strings with the web); when the FIRST action finishes a plan (order, book, buy, tickets) it is the
+        // filled main button. The server builds the buttons from what the search returned (phone → call, site → website, always maps …).
+        if (grouped.ordered.isNotEmpty()) {
+            val leadFilled = isLeadAction(grouped.ordered.first())
+            FlowRow(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = TappySpacing.md, end = TappySpacing.md, bottom = TappySpacing.md),
+                horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
                 verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
             ) {
-                grouped.lead?.let { lead ->
+                grouped.ordered.forEachIndexed { i, a ->
+                    val filled = i == 0 && leadFilled
                     ActionButton(
-                        label = actionLabel(lead),
-                        icon = Icons.Filled.ShoppingCart,
-                        border = colors.primary.copy(alpha = 0.6f),
-                        tint = colors.primary,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { commerce.onCardTap(facts.domain); openPlaceAction(context, lead, commerce) },
+                        label = actionLabel(a),
+                        icon = placeActionIcon(a.kind),
+                        border = if (filled) colors.primary else colors.outlineVariant,
+                        tint = if (filled) colors.onPrimary else colors.onSurface,
+                        fill = if (filled) colors.primary else null,
+                        onClick = {
+                            commerce.onCardTap(facts.domain)
+                            if (a.kind == "maps" || a.kind == "directions") openUrl(context, a.url) else openPlaceAction(context, a, commerce)
+                        },
                     )
-                }
-                if (grouped.books.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-                    ) {
-                        grouped.books.forEach { a ->
-                            ActionButton(
-                                label = actionLabel(a),
-                                icon = if (a.kind == "order" || a.kind == "delivery") Icons.Filled.Restaurant else Icons.Filled.ShoppingCart,
-                                border = tappyCategoryColors.red.accent.copy(alpha = 0.6f),
-                                tint = tappyCategoryColors.red.accent,
-                                onClick = { commerce.onCardTap(facts.domain); openPlaceAction(context, a, commerce) },
-                            )
-                        }
-                    }
-                }
-                grouped.maps?.let { maps ->
-                    ActionButton(
-                        label = actionLabel(maps),
-                        icon = Icons.Filled.Map,
-                        border = colors.outlineVariant,
-                        tint = colors.onSurface,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { commerce.onCardTap(facts.domain); openUrl(context, maps.url) },
-                    )
-                }
-                if (grouped.others.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-                    ) {
-                        grouped.others.forEach { a ->
-                            ActionButton(
-                                label = actionLabel(a),
-                                icon = if (a.kind == "call") Icons.Filled.Call else null,
-                                border = colors.outlineVariant,
-                                tint = colors.onSurface,
-                                onClick = { commerce.onCardTap(facts.domain); openPlaceAction(context, a, commerce) },
-                            )
-                        }
-                    }
                 }
             }
         }
@@ -977,10 +973,13 @@ private fun ActionButton(
     tint: Color,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    /** A filled background for the main button (iOS: the card's first action when it finishes a plan). */
+    fill: Color? = null,
 ) {
     Row(
         modifier = modifier
             .clip(TappyShapes.chip)
+            .then(if (fill != null) Modifier.background(fill) else Modifier)
             .border(1.dp, border, TappyShapes.chip)
             .clickable(onClick = onClick)
             .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),

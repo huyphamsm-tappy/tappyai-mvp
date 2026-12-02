@@ -469,12 +469,23 @@ class PlaceDecisionSectionTest {
         assertEquals(listOf("website"), g.others.map { it.kind })
     }
 
+    // ── iOS 62549dd / c74c5a1: one wrapping row in the server's order, an icon per kind, the first action filled when it finishes a plan ──
     @Test
-    fun `UAT4 - the card draws the book row before the map button`() {
+    fun `the card draws one wrapping row of the actions in the order the server sent them`() {
         val src = java.io.File(generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.first { java.io.File(it, "android/app/src/main").isDirectory },
             "android/app/src/main/java/com/tappyai/app/chat/PlaceCard.kt").readText()
-        val books = src.indexOf("if (grouped.books.isNotEmpty())")
-        val maps = src.indexOf("grouped.maps?.let { maps ->")
-        assertTrue(books in 1 until maps)
+        assertTrue(src.contains("grouped.ordered.forEachIndexed"))
+        assertTrue("no fixed lead/books/maps/others rows any more", !src.contains("grouped.maps?.let { maps ->"))
+        val actions = listOf("website", "call", "maps", "booking").map { PlaceCardAction(kind = it, urlKind = "direct", url = "https://x.example/$it", labelKey = "v3.action.$it") } +
+            PlaceCardAction(kind = "review", urlKind = "direct", url = "", labelKey = "v3.action.review")
+        assertEquals(listOf("website", "call", "maps", "booking"), groupActions(actions).ordered.map { it.kind })
+    }
+
+    @Test
+    fun `the first action is the filled button only when it finishes a plan`() {
+        fun a(kind: String) = PlaceCardAction(kind = kind, urlKind = "direct", url = "https://x.example", labelKey = "v3.action.$kind")
+        for (k in listOf("order", "delivery", "booking", "reservation", "ticket", "purchase")) assertTrue(k, isLeadAction(a(k)))
+        for (k in listOf("maps", "directions", "call", "website", "review", "social")) assertTrue(k, !isLeadAction(a(k)))
+        assertTrue(!isLeadAction(null))
     }
 }
