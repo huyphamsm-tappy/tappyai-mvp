@@ -95,6 +95,9 @@ class RealChatRepository @Inject constructor(
         val call = streamingClient.newCall(request)
 
         launch(Dispatchers.IO) {
+            // iOS `StreamWatchdog`: once words have arrived, 25 s without a byte ends the stream as stalled (not the 130/320 s of the
+            // thinking stretch before the first words).
+            var sawText = false
             try {
                 val response = call.execute()
                 if (!response.isSuccessful) {
@@ -120,6 +123,10 @@ class RealChatRepository @Inject constructor(
                         close(ChatException.AiError(""))
                         return@launch
                     }
+                    if (!sawText && line.startsWith("0:")) {
+                        sawText = true
+                        source.timeout().timeout(STALL_AFTER_TEXT_SECONDS, TimeUnit.SECONDS)
+                    }
                     ChatStreamFrames.events(line).forEach { trySend(it) }
                 }
                 // Closed cleanly with no `d:`/`3:` frame: half an answer (web streamCut.ts) — say so.
@@ -127,7 +134,13 @@ class RealChatRepository @Inject constructor(
                 close()
             } catch (e: IOException) {
                 // A cancelled call throws IOException — close cleanly rather than as an error.
-                if (call.isCanceled()) close() else {
+                if (call.isCanceled()) close()
+                else if (isStreamStall(e, sawText)) {
+                    // The words already shown stay and the person is told the answer was cut (same as a body that closed early).
+                    logger.e(TAG, "Chat stream stalled after the first words", e)
+                    trySend(ChatStreamEvent.Cut)
+                    close()
+                } else {
                     logger.e(TAG, "Chat stream IO error", e)
                     close(e)
                 }
@@ -209,6 +222,12 @@ internal const val CAPS_ANDROID = "ask"
  * TURN_DEADLINE_MS 110 s, Deep Research maxDuration 300 s), so the server always ends a turn first and says why.
  */
 internal fun streamReadTimeoutSeconds(mode: ChatMode): Long = if (mode == ChatMode.Deep) 320L else 130L
+
+/** Seconds with no byte after the first text frame before the stream is ended as stalled (iOS `StreamWatchdog.idleAfterText`). */
+internal const val STALL_AFTER_TEXT_SECONDS = 25L
+
+/** A read timeout AFTER the first words is a stall; before them it is the server's silent thinking stretch (a real network error). */
+internal fun isStreamStall(e: java.io.IOException, sawText: Boolean): Boolean = sawText && e is java.net.SocketTimeoutException
 
 /** What a history turn sends as content: an assistant turn's raw reply (markers kept), else its text. */
 internal fun historyBody(role: String, text: String, raw: String): String =
