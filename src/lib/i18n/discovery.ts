@@ -140,10 +140,10 @@ export const vi: Record<string, string> = {
   'about.cta': 'Hỏi Tappy ngay',
 
   // G1 free-acquisition — browser extension landing / welcome / privacy pages
-  'ext.title': 'Tiện ích TappyAI cho Chrome & Edge — hỏi Tappy về bất kỳ trang nào',
+  'ext.title': 'Tiện ích TappyAI cho Chrome, Cốc Cốc & Edge — hỏi Tappy về bất kỳ trang nào',
   'ext.description': 'Bôi đen văn bản, chuột phải, hỏi Tappy. Kiểm tra link lừa đảo với Scam Shield ngay từ trình duyệt. Không theo dõi lịch sử, chỉ 3 quyền tối thiểu, miễn phí.',
   'ext.h1': 'Hỏi Tappy ngay trong trình duyệt',
-  'ext.intro': 'Tiện ích TappyAI cho Chrome, Edge và các trình duyệt Chromium: bôi đen bất kỳ đoạn văn nào, chuột phải và hỏi Tappy; hoặc kiểm tra link đáng ngờ với Scam Shield mà không cần rời trang.',
+  'ext.intro': 'Tiện ích TappyAI cho Chrome, Cốc Cốc, Edge và các trình duyệt Chromium (cài từ cửa hàng Chrome): bôi đen bất kỳ đoạn văn nào, chuột phải và hỏi Tappy; hoặc kiểm tra link đáng ngờ với Scam Shield mà không cần rời trang.',
   'ext.installChrome': 'Cài cho Chrome',
   'ext.installEdge': 'Cài cho Edge',
   'ext.installFirefox': 'Cài cho Firefox',
@@ -329,10 +329,10 @@ export const en: Record<string, string> = {
   'about.cta': 'Ask Tappy now',
 
   // G1 free-acquisition — browser extension landing / welcome / privacy pages
-  'ext.title': 'TappyAI extension for Chrome & Edge — ask Tappy about any page',
+  'ext.title': 'TappyAI extension for Chrome, Cốc Cốc & Edge — ask Tappy about any page',
   'ext.description': 'Select text, right-click, ask Tappy. Check suspicious links with Scam Shield from the browser. No browsing history, three minimal permissions, free.',
   'ext.h1': 'Ask Tappy from your browser',
-  'ext.intro': 'The TappyAI extension for Chrome, Edge and other Chromium browsers: select any text, right-click and ask Tappy; or check a suspicious link with Scam Shield without leaving the page.',
+  'ext.intro': 'The TappyAI extension for Chrome, Cốc Cốc, Edge and other Chromium browsers (install from the Chrome Web Store): select any text, right-click and ask Tappy; or check a suspicious link with Scam Shield without leaving the page.',
   'ext.installChrome': 'Add to Chrome',
   'ext.installEdge': 'Add to Edge',
   'ext.installFirefox': 'Add to Firefox',

@@ -113,7 +113,7 @@ npm run extension:package
 | Edge Add-ons | READY (same) | Partner Center (free), upload same zip; then `NEXT_PUBLIC_EXTENSION_URL_EDGE` | none |
 | Firefox AMO | READY (manifest carries `browser_specific_settings.gecko`) | Developer Hub (free), upload same zip; then `NEXT_PUBLIC_EXTENSION_URL_FIREFOX` | none |
 | Cốc Cốc browser (Vietnam) | covered by the Chrome listing (Chromium; installs CWS extensions — verify at publication) | — | — |
-| Safari | NOT APPLICABLE now (Xcode + Apple Developer Program) | — | US$99/yr |
+| Safari | NOT BUILT: needs a Mac, Xcode and the Apple Developer Program; converter steps in docs/growth/BROWSER_EXTENSION.md | Apple Developer account, build, App Store review | US$99/yr |
 
 ## Owner actions (not done by this repo)
 
