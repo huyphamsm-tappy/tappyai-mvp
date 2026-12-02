@@ -64,6 +64,7 @@ class ChatLayoutWidthTest {
             "ChatScreen.kt", // staged attachments strip above the composer, the mode chips row
             "PlaceCard.kt", // the place carousel and its chips
             "PresentationBlocksView.kt", // wide comparison table
+            "MediaBlocksView.kt", // the strip of news pictures (200 dp cards, as iOS)
             "ShoppingComparisonSheet.kt", // the comparison sheet
             "TripPlanCard.kt", // the day tabs
             "TappyMarkdown.kt", // a code block and a table wider than the column

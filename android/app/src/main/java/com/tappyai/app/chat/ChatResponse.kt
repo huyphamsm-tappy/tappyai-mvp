@@ -191,6 +191,8 @@ data class ParsedAssistantReply(
     val places: List<PersistedPlace> = emptyList(),
     /** Consult V2 ASK questions (`[TAPPY_ASK]`), rendered as [AskCard]. Empty on every other turn. */
     val ask: List<AskQuestion> = emptyList(),
+    /** The server's `[TAPPY_MEDIA]` blocks (news pictures, Wikipedia subject cards, option cards, topic banner), re-validated. Empty on every other turn. */
+    val mediaBlocks: List<MediaBlock> = emptyList(),
 )
 
 /**
@@ -347,6 +349,10 @@ object ChatResponseParser {
         val ask = AskBlock.parse(text)
         text = ask.text
 
+        // 0b. The server's media block ([TAPPY_MEDIA]): news pictures, Wikipedia subject cards, option cards, a topic banner. Always stripped, like every marker.
+        val media = MediaBlocks.parse(text)
+        text = media.text
+
         // 1. Trip/evening plan.
         val planMatch = PLAN_RE.find(text)
         val plan = planMatch?.let {
@@ -500,6 +506,7 @@ object ChatResponseParser {
             shopping = shopping,
             places = places,
             ask = ask.questions,
+            mediaBlocks = media.blocks,
         )
     }
 

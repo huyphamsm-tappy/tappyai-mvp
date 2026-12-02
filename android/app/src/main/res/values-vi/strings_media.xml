@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thẻ [TAPPY_MEDIA] (web MediaBlocks.tsx, iOS MediaBlocksView) -->
+    <string name="media_quick_facts">Thông tin nhanh</string>
+    <string name="media_wikipedia">Wikipedia</string>
+    <string name="media_topic_banner_a11y">Ảnh chủ đề</string>
+</resources>

@@ -376,6 +376,13 @@ fun ChatScreen(
                                     }
                                 }
                             }
+                            // The server's media block ([TAPPY_MEDIA]): news pictures, Wikipedia subject cards, option cards, topic banner. The subject cards the model
+                            // declared (presentation profiles) replace the server's own subject row: one look, never both (web `entities && !profilesNode`).
+                            if (message.mediaBlocks.isNotEmpty() && !isResponding && !message.isError) {
+                                val hasProfiles = message.presentation?.blocks?.any { it is com.tappyai.app.chat.data.PresentationBlock.Profiles } == true
+                                val shown = if (hasProfiles) message.mediaBlocks.filterNot { it is MediaBlock.Entities } else message.mediaBlocks
+                                if (shown.isNotEmpty()) MediaBlocksView(shown, modifier = Modifier.padding(top = 4.dp))
+                            }
                             // "Sources · N": the links the answer cites, once it is finished; a deep-research report keeps its own list in the card
                             if (!isResponding && !message.isError && message.research == null) ReaderLinkScope { SourcesFooter(message.text) }
                             message.turnStatus?.let { TurnStatusLine(it) }

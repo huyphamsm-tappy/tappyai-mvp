@@ -21,6 +21,8 @@ data class ChatMessage(
     val followups: List<String> = emptyList(),
     /** Consult V2 ASK questions of this turn (see [AskBlock]); shown as [AskCard] on the last reply. */
     val ask: List<AskQuestion> = emptyList(),
+    /** The server's `[TAPPY_MEDIA]` blocks of this reply (news pictures, Wikipedia subject cards, option cards, topic banner); rebuilt from the stored text on reopen. */
+    val mediaBlocks: List<MediaBlock> = emptyList(),
     // Structured cards parsed out of an assistant reply (web parity — see [ChatResponseParser]).
     val plan: TappyPlan? = null,
     // The plan block verbatim — the payload a plan share publishes (see ParsedAssistantReply.planJson).
