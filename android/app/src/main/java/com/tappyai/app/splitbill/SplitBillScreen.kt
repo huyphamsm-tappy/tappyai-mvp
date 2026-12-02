@@ -209,7 +209,7 @@ fun SplitBillScreen(onBack: () -> Unit) {
             ToolTextField(
                 value = customTip,
                 // A non-empty custom field already wins over the presets (SplitBillMath.activeTip, and the highlight above tests customTip.isBlank()).
-                onValueChange = { customTip = it; tip = -1 },
+                onValueChange = { customTip = SplitBillMath.cleanTipInput(it); tip = -1 },
                 placeholder = stringResource(R.string.split_tip_custom_placeholder),
                 singleLine = true,
                 keyboardType = KeyboardType.Decimal,

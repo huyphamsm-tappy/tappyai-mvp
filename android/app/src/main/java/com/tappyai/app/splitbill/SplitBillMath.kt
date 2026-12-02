@@ -26,6 +26,20 @@ object SplitBillMath {
         if (customTip.isNotEmpty()) maxOf(0.0, parseLoose(customTip.replace(',', '.')) ?: 0.0)
         else maxOf(0, presetTip).toDouble()
 
+    /**
+     * What the custom tip field keeps of what was typed or pasted: digits, one decimal mark (dot or comma) and nothing else, so a minus sign never
+     * stays in the box while the sum treats the tip as 0 (Samsung 02/12 showed "-5").
+     */
+    fun cleanTipInput(text: String): String {
+        var seenMark = false
+        val sb = StringBuilder()
+        for (c in text) {
+            if (c.isDigit()) sb.append(c)
+            else if ((c == '.' || c == ',') && !seenMark) { seenMark = true; sb.append(c) }
+        }
+        return sb.toString()
+    }
+
     /** The bill typed by the person: only digits and dots are read (web `replace(/[^0-9.]/g, '')`). */
     fun total(text: String): Double = parseLoose(text.filter { it.isDigit() || it == '.' }) ?: 0.0
 
