@@ -116,10 +116,13 @@ final class ChatHistoryPicturesTests: XCTestCase {
 
     func testAStreamedMediaAnnotationAlsoGivesItsRecord() {
         let line = ##"8:[{"kind":"tappy.doc_media.v1","v":1,"items":[{"title":"A","src":"https://img.example/a.jpg","source":"web"}]}]"##
-        let frames = DataStreamLineParser.frames(line: line)
-        XCTAssertEqual(frames.count, 2)
-        if case .docMedia = frames[0] {} else { XCTFail("the reader's frame comes first") }
-        if case .mediaRecord(let kind, _) = frames[1] { XCTAssertEqual(kind, "tappy.doc_media.v1") } else { XCTFail("then the record") }
+        // `frames(line:)` keeps giving exactly what the screens draw; the records come from their own function.
+        XCTAssertEqual(DataStreamLineParser.frames(line: line).count, 1)
+        let records = DataStreamLineParser.mediaRecords(line: line)
+        XCTAssertEqual(records.count, 1)
+        if case .mediaRecord(let kind, _) = records[0] { XCTAssertEqual(kind, "tappy.doc_media.v1") } else { XCTFail("a record") }
+        XCTAssertTrue(DataStreamLineParser.mediaRecords(line: "0:\"hello\"").isEmpty)
+        XCTAssertTrue(DataStreamLineParser.mediaRecords(line: #"8:[{"kind":"tappy.progress.v1","text":"x"}]"#).isEmpty, "only the saved kinds")
     }
 
     func testAPictureWithoutBytesIsNotSentToTheModelAgain() {

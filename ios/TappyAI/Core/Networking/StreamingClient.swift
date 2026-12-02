@@ -143,14 +143,18 @@ enum DataStreamLineParser {
     /// the research frames (`tappy.research.v1`, `tappy.research_charts.v1`), as the web writes them.
     private static func annotationFrames(_ payload: Data) -> [StreamFrame] {
         guard let elements = (try? JSONSerialization.jsonObject(with: payload)) as? [Any] else { return [] }
-        return elements.flatMap { element -> [StreamFrame] in
-            guard let item = element as? [String: Any] else { return [] }
-            var frames: [StreamFrame] = []
-            if let frame = frame(forAnnotation: item) { frames.append(frame) }
-            // The pictures and place cards of a reply are SAVED with the conversation (web 6c060e3): the element itself, as received, is carried too.
-            if let record = mediaRecord(item) { frames.append(record) }
-            return frames
+        return elements.compactMap { element -> StreamFrame? in
+            guard let item = element as? [String: Any] else { return nil }
+            return frame(forAnnotation: item)
         }
+    }
+
+    /// The pictures and place cards of a reply are SAVED with the conversation (web 6c060e3): for an `8:` line, the elements of those kinds as
+    /// received, one `.mediaRecord` each. Separate from `frames(line:)` so that one keeps giving exactly the frames the screens draw.
+    static func mediaRecords(line: String) -> [StreamFrame] {
+        guard line.hasPrefix("8:"),
+              let elements = (try? JSONSerialization.jsonObject(with: Data(line.dropFirst(2).utf8))) as? [Any] else { return [] }
+        return elements.compactMap { ($0 as? [String: Any]).flatMap(mediaRecord) }
     }
 
     /// The annotation kinds the server stores with a reply and sends back when the conversation is reopened (`media` of a message).
@@ -324,7 +328,7 @@ final class URLSessionStreamingClient: StreamingClient {
                         if line.isEmpty { continue }
                         var finished = false
                         // A line that is not a frame (the JSON line the server may write after `d:`) gives no frame and is skipped.
-                        for frame in DataStreamLineParser.frames(line: line) {
+                        for frame in DataStreamLineParser.frames(line: line) + DataStreamLineParser.mediaRecords(line: line) {
                             if case .text = frame { activity.textBegan() }
                             activity.countedFrame(frame)
                             continuation.yield(frame)
