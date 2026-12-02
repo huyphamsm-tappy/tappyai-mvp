@@ -337,7 +337,14 @@ final class ScreenshotTests: XCTestCase {
     /// A session that cannot be renewed: guest + the plain «đăng nhập đã hết» notice.
     func testExpiredSessionShowsNotice() {
         let app = launch(route: "hub", extra: ["-uitest-expired", "-uitest-theme", "dark"])
-        XCTAssertTrue(app.alerts["Đăng nhập lại nhé"].waitForExistence(timeout: 60), "the session-ended notice")
+        let notice = app.alerts["Đăng nhập lại nhé"]
+        let found = notice.waitForExistence(timeout: 60)
+        if !found {
+            // What was on screen instead (the failed run left no picture): the log lines start with EXPIRED-DIAG.
+            shot("72-session-expired-MISSING")
+            for line in app.debugDescription.split(separator: "\n").prefix(160) { print("EXPIRED-DIAG \(line)") }
+        }
+        XCTAssertTrue(found, "the session-ended notice")
         shot("72-session-expired")
     }
 
