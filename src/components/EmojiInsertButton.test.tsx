@@ -92,4 +92,8 @@ describe('the comment box uses it', () => {
     const src = readFileSync(join(process.cwd(), 'src/app/reviews/feedShared.tsx'), 'utf8')
     expect(src).toMatch(/<EmojiInsertButton inputRef=\{inputRef\}/)
   })
+  it('the review detail page comment box has it too (2/12/2026: only the feed box had it)', () => {
+    const src = readFileSync(join(process.cwd(), 'src/app/reviews/[id]/ReviewCommentButton.tsx'), 'utf8')
+    expect(src).toMatch(/<EmojiInsertButton inputRef=\{inputRef\}/)
+  })
 })
