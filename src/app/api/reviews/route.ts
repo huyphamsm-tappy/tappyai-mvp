@@ -194,7 +194,7 @@ export async function POST(req: NextRequest) {
     source_url: serverOwnsMedia ? '' : source_url,
   })
   if (!mediaCheck.ok) {
-    return NextResponse.json({ error: 'invalid_media', field: mediaCheck.field, message: serverMessage('review.contentRequired', requestLocale(req)) }, { status: 400 })
+    return NextResponse.json({ error: 'invalid_media', field: mediaCheck.field, message: serverMessage('review.invalidMedia', requestLocale(req)) }, { status: 400 })
   }
   if (parsedVideo.id && videoDeps) {
     const inspected = await inspectVideoForPost({ assetId: parsedVideo.id, ownerId: user.id }, videoDeps)

@@ -1,4 +1,5 @@
 import { isSafeHttpsUrl } from '@/lib/security/urlGuard'
+import { isTrustedMediaUrl } from '@/lib/media/trustedHosts'
 import { SUPPORTED_LINK_SOURCES, type LinkSource } from '@/lib/links/platforms'
 
 /** The hosts a provider's links live on. Keyed by LinkSource, so adding a provider without its hosts is a compile error.
@@ -38,10 +39,29 @@ function acceptableUrl(value: string): boolean {
   return OWN_PLACEHOLDER.test(value) || isSafeHttpsUrl(value)
 }
 
-export function checkPostMediaFields(f: PostMediaFields): PostMediaCheck {
-  if (!f.photos.every(acceptableUrl)) return { ok: false, field: 'photos' }
-  if (!acceptableUrl(f.media_url)) return { ok: false, field: 'media_url' }
-  if (!acceptableUrl(f.thumbnail)) return { ok: false, field: 'thumbnail' }
+/**
+ * What a post may DISPLAY (photos, media_url, thumbnail) is narrower than any safe https URL: our own storage (Cloud Storage bucket, Vercel Blob), our video CDN host,
+ * a YouTube poster or watch address, or a placeholder. An image on someone else's host would let the author see every viewer's IP and browser (a tracking pixel) and swap the picture later.
+ * Measured on production 2/12/2026 before this was turned on: every existing post uses storage.googleapis.com/<bucket> or the video CDN host.
+ */
+function ownedMediaUrl(value: string, env: NodeJS.ProcessEnv): boolean {
+  if (value === '') return true
+  if (value !== value.trim()) return false
+  if (OWN_PLACEHOLDER.test(value)) return true
+  if (!isSafeHttpsUrl(value)) return false
+  if (isTrustedMediaUrl(value, env)) return true
+  let host: string
+  try { host = new URL(value).hostname.toLowerCase() } catch { return false }
+  const cdn = env.VIDEO_CDN_HOST?.trim().toLowerCase()
+  if (cdn && host === cdn) return true
+  if (host === 'i.ytimg.com' || host === 'img.youtube.com') return true
+  return (SUPPORTED_LINK_SOURCES as readonly string[]).some(p => belongsToProvider(value, p))
+}
+
+export function checkPostMediaFields(f: PostMediaFields, env: NodeJS.ProcessEnv = process.env): PostMediaCheck {
+  if (!f.photos.every(p => ownedMediaUrl(p, env))) return { ok: false, field: 'photos' }
+  if (!ownedMediaUrl(f.media_url, env)) return { ok: false, field: 'media_url' }
+  if (!ownedMediaUrl(f.thumbnail, env)) return { ok: false, field: 'thumbnail' }
   if (!acceptableUrl(f.source_url) || OWN_PLACEHOLDER.test(f.source_url)) return { ok: false, field: 'source_url' }
 
   if (f.source_type !== 'upload') {
