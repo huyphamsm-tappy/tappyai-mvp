@@ -319,7 +319,8 @@ struct ChatMessageList: View {
             if !atTop { jumpButton("chevron.up", id: "top", anchor: .top, proxy: proxy) }
             if !atBottom { jumpButton("chevron.down", id: "bottom", anchor: .bottom, proxy: proxy) }
         }
-        .padding(Spacing.md)
+        .padding(.trailing, Spacing.xxs)
+        .padding(.bottom, Spacing.xs)
     }
 
     private func jumpButton(_ symbol: String, id: String, anchor: UnitPoint, proxy: ScrollViewProxy) -> some View {
@@ -327,11 +328,14 @@ struct ChatMessageList: View {
             withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(id, anchor: anchor) }
         } label: {
             Image(systemName: symbol)
-                .font(.system(size: 14, weight: .bold))
+                .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(TappyColor.primary)
-                .frame(width: 38, height: 38)
-                .background(TappyColor.surface, in: Circle())
-                .overlay(Circle().stroke(TappyColor.border, lineWidth: 1))
+                .frame(width: 30, height: 30)
+                // Smaller and see-through: at 38 pt and solid the arrows hid the end of the answer's lines (owner UAT 02/12).
+                .background(TappyColor.surface.opacity(0.82), in: Circle())
+                .overlay(Circle().stroke(TappyColor.border.opacity(0.7), lineWidth: 1))
+                .frame(width: 44, height: 44)   // the touch target stays finger-sized
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("chat-jump-\(id)")
