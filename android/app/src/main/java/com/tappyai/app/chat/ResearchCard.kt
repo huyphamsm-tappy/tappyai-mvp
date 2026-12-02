@@ -112,14 +112,18 @@ internal fun ResearchCard(status: ResearchStatus, report: String?, charts: List<
         if (status.links.isNotEmpty()) {
             HorizontalDivider(color = line, modifier = Modifier.padding(vertical = 4.dp))
             Text(stringResource(R.string.chat_research_sources), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            status.links.forEach { l ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("${l.id}.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        l.title.ifBlank { runCatching { URI(l.url).host }.getOrNull() ?: l.url },
-                        fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.clickable { runCatching { uri.openUri(l.url) } },
-                    )
+            // 02/12: a source link opens the quick-read sheet like a link in the answer (web READER_SCOPE, iOS readerLinks); the handler is read INSIDE the scope
+            com.tappyai.app.chat.reader.ReaderLinkScope {
+                val readerUri = LocalUriHandler.current
+                status.links.forEach { l ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("${l.id}.", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(
+                            l.title.ifBlank { runCatching { URI(l.url).host }.getOrNull() ?: l.url },
+                            fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.clickable { runCatching { readerUri.openUri(l.url) } },
+                        )
+                    }
                 }
             }
         }

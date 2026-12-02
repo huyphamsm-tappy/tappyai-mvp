@@ -43,7 +43,7 @@ class HowToUseGuidanceTest {
     /** The thirteen sections the screen renders, in order (Khám phá right after Chat, as on the web). */
     private val sections = listOf(
         "chat", "explore", "food", "travel", "product", "readaloud", "notifications",
-        "tappysound", "reviews", "saves", "tools", "account", "limits",
+        "tappysound", "reviews", "deals", "saves", "tools", "account", "limits",
     )
 
     // ---- locale parity ------------------------------------------------------
@@ -99,7 +99,7 @@ class HowToUseGuidanceTest {
     fun `sections that teach a flow carry numbered steps`() {
         val en = strings(stringsEn)
         val vi = strings(stringsVi)
-        val withSteps = listOf("chat", "explore", "food", "travel", "product", "readaloud", "notifications", "tappysound", "reviews", "saves")
+        val withSteps = listOf("chat", "explore", "food", "travel", "product", "readaloud", "notifications", "tappysound", "reviews", "deals", "saves")
         for (section in withSteps) {
             for ((label, map) in listOf("en" to en, "vi" to vi)) {
                 val body = map.getValue("guide_${section}_body")
@@ -112,6 +112,22 @@ class HowToUseGuidanceTest {
     // ---- 02/12: the guide follows the web (Khám phá, the tools that are on, account) ----
 
     private fun allText(map: Map<String, String>) = map.values.joinToString("\n")
+
+    @Test
+    fun `the Deals section follows the posting section, in both languages, with the partner page and the price disclaimer`() {
+        val source = screen.readText()
+        assertTrue(source.indexOf("guide_deals_title") in (source.indexOf("guide_reviews_title") + 1) until source.indexOf("guide_saves_title"))
+        val en = strings(stringsEn)
+        val vi = strings(stringsVi)
+        assertEquals("Deals", en.getValue("guide_deals_title"))
+        assertEquals("Ưu đãi", vi.getValue("guide_deals_title"))
+        assertTrue(en.getValue("guide_deals_body").contains("Deals tab"))
+        assertTrue(vi.getValue("guide_deals_body").contains("tab Ưu đãi"))
+        assertTrue(en.getValue("guide_deals_body").contains("may change"))
+        assertTrue(vi.getValue("guide_deals_body").contains("có thể thay đổi"))
+        // the old keys stay: nothing renamed
+        for (k in listOf("guide_reviews_title", "guide_reviews_body", "guide_saves_title")) assertTrue(k, en.containsKey(k) && vi.containsKey(k))
+    }
 
     @Test
     fun `Khám phá comes right after Chat and says what the feed is and what a person can do in it`() {

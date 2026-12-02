@@ -65,6 +65,11 @@ fun HowToUseScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.guide_reviews_title),
                 body = stringResource(R.string.guide_reviews_body),
             ),
+            // 02/12 (web + iOS guide): the Deals tab, right after the Khám phá posting section
+            LegalSection(
+                title = stringResource(R.string.guide_deals_title),
+                body = stringResource(R.string.guide_deals_body),
+            ),
             LegalSection(
                 title = stringResource(R.string.guide_saves_title),
                 body = stringResource(R.string.guide_saves_body),

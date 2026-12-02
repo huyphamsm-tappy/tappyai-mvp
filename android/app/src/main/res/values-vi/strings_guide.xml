@@ -36,6 +36,9 @@
     <string name="guide_reviews_title">Đăng bài của bạn</string>
     <string name="guide_reviews_body">Chia sẻ bài đánh giá hoặc video của riêng bạn về một địa điểm.\n\n1. Mở Khám phá và bấm Đăng bài.\n2. Thêm nội dung bạn muốn chia sẻ và địa điểm nó nói về.\n3. Tìm lại bài của bạn trong trang cá nhân.\n\nTrải nghiệm của bạn hiện trong dòng video, cạnh những gì mọi người đã đăng. Đăng bài cần có tài khoản, và bài đăng tuân theo quy tắc cộng đồng.</string>
 
+    <string name="guide_deals_title">Ưu đãi</string>
+    <string name="guide_deals_body">Các ưu đãi hiện có từ những đối tác.\n\n1. Mở tab Ưu đãi.\n2. Chọn một ưu đãi để xem điều kiện ngay trên trang của đối tác.\n\nGiá và ưu đãi theo công bố của từng nền tảng, có thể thay đổi.</string>
+
     <string name="guide_saves_title">Lưu lại để xem sau</string>
     <string name="guide_saves_body">Giữ lại địa điểm và nội dung bạn muốn quay lại.\n\n1. Bấm nút lưu trên thứ bạn thích.\n2. Tìm lại nó trong mục Đã lưu ở trang cá nhân.\n\nLưu cần có tài khoản, để danh sách theo bạn qua các thiết bị.</string>
 
