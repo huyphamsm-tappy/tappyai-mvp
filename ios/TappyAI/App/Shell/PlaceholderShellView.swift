@@ -22,6 +22,8 @@ struct PlaceholderShellView: View {
     /// The account the screens were built for (nil for a guest); compared on each change of `session.userId`.
     @State private var lastAccountId: String?
     @State private var showDiagnostics = false
+    /// The «session ended» alert is shown a moment after the notice is raised (see the `.onChange(of: session.notice)` below).
+    @State private var showExpiredNotice = false
 
     var body: some View {
         TabView(selection: $router.selectedTab) {
@@ -177,9 +179,19 @@ struct PlaceholderShellView: View {
         .fullScreenCover(isPresented: $router.showLogin) {
             AuthFlowView(repo: deps.authRepository, config: deps.configService) { router.loginFinished(signedIn: session.state.isAuthenticated) }
         }
+        // The notice is raised in the same instant the person falls back to guest, and that instant also rebuilds every tab root (accountEpoch,
+        // resetAfterSignOut): an alert presented inside that rebuild was dropped and the notice cleared with it, so the person landed on the guest
+        // screen with no word of why (CI: the hierarchy showed the guest hub and no alert). Show it once the screens have settled.
+        .onChange(of: session.notice) { notice in
+            guard notice == .sessionExpired else { showExpiredNotice = false; return }
+            Task { @MainActor in
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                if session.notice == .sessionExpired { showExpiredNotice = true }
+            }
+        }
         .alert(Text("auth.sessionExpired.title"), isPresented: Binding(
-            get: { session.notice == .sessionExpired },
-            set: { if !$0 { session.clearNotice() } }
+            get: { showExpiredNotice && session.notice == .sessionExpired },
+            set: { if !$0 { showExpiredNotice = false; session.clearNotice() } }
         )) {
             Button { session.clearNotice(); router.requestLogin() } label: { Text("auth.signIn") }
             Button(role: .cancel) { session.clearNotice() } label: { Text("common.close") }
