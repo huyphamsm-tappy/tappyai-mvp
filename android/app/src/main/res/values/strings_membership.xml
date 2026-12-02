@@ -20,6 +20,8 @@
     <string name="membership_free_sign_in">Sign in for free</string>
 
     <string name="membership_choose_title">Choose your Tappy plan</string>
+    <string name="membership_change_title">Change or upgrade your plan</string>
+    <string name="membership_manage">Manage plan</string>
     <string name="membership_choose_sub">Works for every Tappy AI feature</string>
     <string name="membership_plan_momo_name">MoMo</string>
     <string name="membership_plan_momo_desc">7-day trial, like the Coco plan</string>

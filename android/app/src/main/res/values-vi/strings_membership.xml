@@ -20,6 +20,8 @@
     <string name="membership_free_sign_in">Đăng nhập miễn phí</string>
 
     <string name="membership_choose_title">Chọn gói Tappy</string>
+    <string name="membership_change_title">Đổi hoặc nâng hạng gói</string>
+    <string name="membership_manage">Quản lý gói</string>
     <string name="membership_choose_sub">Dùng cho mọi tính năng AI của Tappy</string>
     <string name="membership_plan_momo_name">MoMo</string>
     <string name="membership_plan_momo_desc">Dùng thử 7 ngày, như gói Coco</string>

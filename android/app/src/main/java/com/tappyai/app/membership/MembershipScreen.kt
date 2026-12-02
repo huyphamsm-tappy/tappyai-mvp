@@ -96,6 +96,7 @@ fun MembershipScreen(
 
             Hero()
             FreeCard(signedIn = state.signedIn, isPro = state.isPro, onSignIn = onSignIn)
+            if (state.signedIn && state.isPro) ManagePlanRow()
             if (onSale) {
                 PlansBlock(
                     state = state,
@@ -271,6 +272,42 @@ private fun FreeCard(signedIn: Boolean, isPro: Boolean, onSignIn: () -> Unit) {
     }
 }
 
+/** Google Play's own subscription screen, where a plan is cancelled or switched (web `SubscriptionFlow` links the store's). */
+const val PLAY_SUBSCRIPTIONS_URL = "https://play.google.com/store/account/subscriptions"
+
+/** A subscriber sees "Change or upgrade your plan" over the plan rows (iOS `sub.change.title`); everyone else "Choose your plan". */
+internal fun planBlockTitleRes(subscriber: Boolean): Int =
+    if (subscriber) R.string.membership_change_title else R.string.membership_choose_title
+
+/** "Manage plan": opens Google Play's subscription page; shown to every signed-in subscriber (iOS `sub.manage`). */
+@Composable
+private fun ManagePlanRow() {
+    val context = LocalContext.current
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(TappyShapes.input)
+            .border(1.dp, MaterialTheme.colorScheme.outline, TappyShapes.input)
+            .clickable {
+                runCatching {
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(PLAY_SUBSCRIPTIONS_URL))
+                            .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+                    )
+                }
+            }
+            .padding(vertical = TappySpacing.lg),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = stringResource(R.string.membership_manage),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.primary,
+        )
+    }
+}
+
 @Composable
 private fun PlansBlock(state: MembershipUiState, purchasesOn: Boolean, onSignIn: () -> Unit, onBuy: (PlanRow) -> Unit) {
     val rows = visiblePlanRows(signedIn = state.signedIn, pipUsed = state.pipUsed)
@@ -285,7 +322,7 @@ private fun PlansBlock(state: MembershipUiState, purchasesOn: Boolean, onSignIn:
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xs)) {
             Text(
-                text = stringResource(R.string.membership_choose_title),
+                text = stringResource(planBlockTitleRes(state.signedIn && state.isPro)),
                 style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.Black,
                 color = onBrand,
