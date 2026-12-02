@@ -124,8 +124,12 @@ data class LivePlace(
     val address: String? = null,
     val rating: Double? = null,
     val ratingCount: Int? = null,
-    /** Hotel CLASS, 1-5 — never a guest rating. Carried separately so the card cannot confuse them. */
-    val stars: Int? = null,
+    /**
+     * Hotel CLASS, 1-5 — never a guest rating. Carried separately so the card cannot confuse them.
+     * A number on the wire, NOT an integer (web `LivePlace.stars: number`, a provider may say 4.5): as an Int a
+     * half star made the decode of the WHOLE card set fail, so the cards of a reopened chat vanished.
+     */
+    val stars: Double? = null,
     val openingHours: String? = null,
     val openNow: Boolean? = null,
     val phone: String? = null,
@@ -318,7 +322,7 @@ fun LivePlace.toCardView(): PlaceCardView = PlaceCardView(
     address = address,
     rating = rating,
     ratingCount = ratingCount,
-    stars = stars,
+    stars = stars?.toInt(),
     openingHours = openingHours,
     openNow = openNow,
     priceLevel = priceLevel,
