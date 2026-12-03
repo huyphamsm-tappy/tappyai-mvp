@@ -48,7 +48,7 @@ jobs:
           mkdir -p "$HOME/private_keys"
           key="$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
           printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > "$key"
-          head -1 "$key" | grep -qx -- '-----BEGIN PRIVATE KEY-----' || { echo "::error::ASC key did not decode to a PEM private key"; exit 1; }
+          head -1 "$key" | grep -qx -- '-----BEGIN PRIVATE KEY-----' || { echo "::error::ASC key did not decode to a PEM private key"; exit 1; } # secret-scan:allow header check only, no key on this line
           echo "ASC_KEY_PATH=$key" >> "$GITHUB_ENV"
 
       - name: Fetch certificates and create the two Mac App Store profiles
