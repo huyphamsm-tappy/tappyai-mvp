@@ -57,6 +57,32 @@ export function normalizeSerperLocation(location: string | null | undefined): st
 const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
 
 /**
+ * 3/12/2026: a casual question ("Coi phú yên có cái resort nào ngon lành ko") reached Maps almost word for word and found nothing, while the tidy form ("resort đẹp ở Tuy Hòa Phú Yên") found
+ * eight. Maps searches by keywords, so the spoken filler (coi, có cái, nào, ngon lành, ko, nhỉ...) is dropped BEFORE the search; the words that name the thing and the place stay untouched.
+ * Whole words only, matched as written (an unaccented "co" or "di" is a real word or a name, so only the accented forms count there); a query left with fewer than two words is returned as written.
+ */
+const SPOKEN_FILLER = new Set(['coi', 'có','cái', 'nào', 'nao', 'ko', 'không', 'khong', 'hông', 'vậy', 'vay', 'nhỉ', 'nhi', 'nhé', 'nha', 'ạ', 'ơi', 'giúp', 'dùm','ngon lành', 'ngon lanh', 'cho anh', 'cho em', 'cho mình', 'cho tôi'])
+export function stripSpokenFiller(query: string): string {
+  const words = query.trim().split(/\s+/).filter(Boolean)
+  if (words.length < 3) return query
+  const bare = (w: string) => w.toLowerCase().replace(/[?!.,]+$/g, '')
+  const kept: string[] = []
+  for (let i = 0; i < words.length; i++) {
+    const one = bare(words[i])
+    if (i + 1 < words.length && SPOKEN_FILLER.has(`${one} ${bare(words[i + 1])}`)) { i++; continue }
+    if (SPOKEN_FILLER.has(one)) continue
+    kept.push(words[i].replace(/[?!]+$/g, ''))
+  }
+  return kept.length >= 2 ? kept.join(' ') : query
+}
+
+/** The head of a descriptive query: what comes before the first comma / semicolon / dash, at most three words. '' when there is nothing usable. */
+export function coreMapsQuery(query: string): string {
+  const head = stripSpokenFiller(query).split(/[,;]| [-–—] /)[0]?.trim() ?? ''
+  return head.split(/\s+/).filter(Boolean).slice(0, 3).join(' ')
+}
+
+/**
  * `query + normalised location`, or the query alone when there is no location.
  *
  * Phase 7 (2026-09-22, golden G1b): the model's query already ended in the area ("rạp chiếu phim
@@ -65,7 +91,8 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/
  * tại / quanh / khu vực <area>" whose area the location already names is dropped — the location
  * carries it once, in the form `/maps` answers best.
  */
-export function serperMapsQuery(query: string, location: string | null | undefined): string {
+export function serperMapsQuery(rawQuery: string, location: string | null | undefined): string {
+  const query = stripSpokenFiller(rawQuery)
   const loc = normalizeSerperLocation(location)
   if (!loc) return query
   const m = query.match(/^(.*?)\s+(?:gần|gan|ở|o|tại|tai|quanh|khu vực|khu vuc)\s+(.+)$/i)

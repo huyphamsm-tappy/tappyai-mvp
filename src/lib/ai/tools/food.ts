@@ -24,7 +24,7 @@ import { cityForName, cityInText, isSameCity, type VietnamCity } from './vietnam
 import { usableOverpass } from './overpassResponse'
 import { classifyEvidence } from '@/lib/ai/consultative/evidenceProvenance'
 import { serperPlaces, serperPlaceToRow } from './serperPlaces'
-import { serperMapsQuery } from './serperLocation'
+import { serperMapsQuery, coreMapsQuery } from './serperLocation'
 import { placesProvider } from './placesProvider'
 import { SERPER_PLACES_SOURCE } from '@/lib/recommendation/buildEntity'
 import { consultV3Enabled } from '@/lib/ai/consultV3Flag'
@@ -616,25 +616,32 @@ async function searchPlacesSerper(
 
   // The place string is normalised (city alias → Maps name, no commas) so `/maps` answers with
   // `priceLevel` consistently — see serperLocation.ts for the measurement. Serper only.
-  const sq = serperMapsQuery(query, location)
-  const records = await serperPlaces(sq, centre, { priceRetry })
-  if (!records || records.length === 0) return null
-
-  const rows = records
-    .map(rec => serperPlaceToRow(rec, {
-      ratingText: (r, c) => messages.places.googleRating(lang, r, c),
-      userAt: centeredOnUser ? locationBias : null,
-      distanceKm: haversineKmLocal,
-    }))
-    // BUG-011 (D3), applied BEFORE the slice so an out-of-scope row does not
-    // consume a result slot. Every `/maps` row carries coordinates, so the
-    // judgement here is exact rather than address-shaped.
-    .filter(r => belongsToDestination(
-      destination,
-      typeof r.lat === 'number' && typeof r.lng === 'number' ? [r.lat as number, r.lng as number] : null,
-      typeof r.address === 'string' ? r.address : undefined,
-    ))
-
+  const runMaps = async (mapsQuery: string) => {
+    const found = await serperPlaces(mapsQuery, centre, { priceRetry })
+    if (!found || found.length === 0) return { found: found ?? [], rows: [] as Record<string, unknown>[] }
+    const mapped = found
+      .map(rec => serperPlaceToRow(rec, {
+        ratingText: (r, c) => messages.places.googleRating(lang, r, c),
+        userAt: centeredOnUser ? locationBias : null,
+        distanceKm: haversineKmLocal,
+      }))
+      // BUG-011 (D3), applied BEFORE the slice so an out-of-scope row does not
+      // consume a result slot. Every `/maps` row carries coordinates, so the
+      // judgement here is exact rather than address-shaped.
+      .filter(r => belongsToDestination(
+        destination,
+        typeof r.lat === 'number' && typeof r.lng === 'number' ? [r.lat as number, r.lng as number] : null,
+        typeof r.address === 'string' ? r.address : undefined,
+      ))
+    return { found, rows: mapped }
+  }
+  let { found: records, rows } = await runMaps(serperMapsQuery(query, location))
+  // 3/12/2026 (measured on production: "resort nghỉ dưỡng tốt ven biển, hồ bơi, cảnh đẹp" + Phú Yên -> 0 rows; "resort Phú Yên" -> 8): Maps answers a keyword search, not a brief. A search that finds nothing is
+  // asked ONCE more with just the head of the query (before the first comma / dash, at most three words); the place is still carried by `location` and the centre.
+  if (rows.length === 0) {
+    const core = coreMapsQuery(query)
+    if (core && core !== query.trim()) ({ found: records, rows } = await runMaps(serperMapsQuery(core, location)))
+  }
   if (rows.length === 0) return null
   console.log(JSON.stringify({
     type: 'tappyai_places_debug', provider: 'serper_maps',
