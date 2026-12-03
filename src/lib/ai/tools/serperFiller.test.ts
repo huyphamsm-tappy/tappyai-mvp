@@ -22,6 +22,14 @@ describe('stripSpokenFiller', () => {
     expect(stripSpokenFiller('xem phim ở Huế')).toBe('xem phim ở Huế')
     expect(stripSpokenFiller('chỗ đi chơi Đà Nẵng')).toBe('chỗ đi chơi Đà Nẵng')
   })
+  it('does not eat place or topic words that look like filler (reviewer finding 3/12)', () => {
+    expect(stripSpokenFiller('hải sản ngon ở Nha Trang')).toBe('hải sản ngon ở Nha Trang')
+    expect(stripSpokenFiller('hải sản ngon ở nha trang')).toBe('hải sản ngon ở nha trang')
+    expect(stripSpokenFiller('bệnh viện nhi khoa ở Hà Nội')).toBe('bệnh viện nhi khoa ở Hà Nội')
+    expect(stripSpokenFiller('chợ nổi Cái Răng Cần Thơ')).toBe('chợ nổi Cái Răng Cần Thơ')
+    expect(stripSpokenFiller('cho vay tiền uy tín')).toBe('cho vay tiền uy tín')
+    expect(serperMapsQuery('hải sản ngon ở Nha Trang', 'Nha Trang')).toBe('hải sản ngon Nha Trang')
+  })
   it('never empties a query: short ones and ones left under two words come back as written', () => {
     expect(stripSpokenFiller('resort nào')).toBe('resort nào')
     expect(stripSpokenFiller('có nào ko')).toBe('có nào ko')
