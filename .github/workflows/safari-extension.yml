@@ -31,7 +31,7 @@ jobs:
           xcrun safari-web-extension-converter extensions/browser \
             --project-location "$RUNNER_TEMP/safari" \
             --app-name TappyAI \
-            --bundle-identifier com.tappyai.extension \
+            --bundle-identifier com.tappyai.TappyAI \
             --macos-only \
             --no-open \
             --no-prompt \
