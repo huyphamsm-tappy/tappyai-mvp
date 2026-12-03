@@ -84,7 +84,7 @@ async function dispatch(
       break
 
     case 'fcm': {
-      const { token } = subscriptionData as { token?: string }
+      const { token, platform } = subscriptionData as { token?: string; platform?: unknown }
       if (!token) {
         console.warn('[notifications] FCM subscription has no token')
         break
@@ -96,7 +96,7 @@ async function dispatch(
         console.warn('[notifications] FCM not configured; skipping Android delivery')
         break
       }
-      await send(token, payload)
+      await send(token, payload, platform === 'ios' || platform === 'android' ? platform : undefined)
       break
     }
 
