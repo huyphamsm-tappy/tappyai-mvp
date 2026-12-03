@@ -461,10 +461,6 @@ struct TripStopSheet: View {
     }
 }
 
-private extension String {
-    var nilIfEmpty: String? { isEmpty ? nil : self }
-}
-
 private extension Array {
     /// The element at `index`, or nil when there is none.
     subscript(safe index: Int) -> Element? { indices.contains(index) ? self[index] : nil }
