@@ -1,0 +1,148 @@
+name: safari-sign
+
+# Signs the Safari extension app for the Mac App Store and, only when asked, uploads it to App Store Connect.
+# Manual only. Uses the repository secrets the iOS TestFlight job already uses (ASC_*, APPLE_TEAM_ID, DIST_CERT_P12_*) plus
+# MAC_INSTALLER_KEY_BASE64 (the private key of the Mac Installer Distribution certificate; the certificate itself and the
+# two provisioning profiles are fetched with the App Store Connect API at run time, so nothing is downloaded by hand).
+#
+#   upload = false  -> sign, export a signed .pkg, keep it as an artifact (nothing is sent to Apple)
+#   upload = true   -> the same, then upload the .pkg to App Store Connect (it appears under the macOS app's builds)
+
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: "Upload the signed package to App Store Connect"
+        type: boolean
+        default: false
+
+concurrency:
+  group: safari-sign-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  sign:
+    name: Convert, sign, export${{ inputs.upload && ' and upload' || '' }}
+    runs-on: macos-latest
+    timeout-minutes: 60
+    env:
+      APP_ID: com.tappyai.TappyAI
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Write the App Store Connect API key
+        env:
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          for v in ASC_KEY_P8_BASE64 ASC_KEY_ID ASC_ISSUER_ID APPLE_TEAM_ID; do
+            [ -n "${!v}" ] || { echo "::error::secret $v is not set"; exit 1; }
+          done
+          mkdir -p "$HOME/private_keys"
+          key="$HOME/private_keys/AuthKey_${ASC_KEY_ID}.p8"
+          printf '%s' "$ASC_KEY_P8_BASE64" | base64 --decode > "$key"
+          head -1 "$key" | grep -qx -- '-----BEGIN PRIVATE KEY-----' || { echo "::error::ASC key did not decode to a PEM private key"; exit 1; }
+          echo "ASC_KEY_PATH=$key" >> "$GITHUB_ENV"
+
+      - name: Fetch certificates and create the two Mac App Store profiles
+        env:
+          MAC_INSTALLER_KEY_BASE64: ${{ secrets.MAC_INSTALLER_KEY_BASE64 }}
+          DIST_CERT_P12_BASE64: ${{ secrets.DIST_CERT_P12_BASE64 }}
+          DIST_CERT_P12_PASSWORD: ${{ secrets.DIST_CERT_P12_PASSWORD }}
+          SAFARI_APP_BUNDLE_ID: ${{ env.APP_ID }}
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet pyjwt cryptography
+          python3 scripts/safari/prepare_signing.py
+
+      - name: Import the certificates into a temporary keychain
+        env:
+          DIST_CERT_P12_PASSWORD: ${{ secrets.DIST_CERT_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          kc="$RUNNER_TEMP/safari.keychain-db"
+          kcpw=$(uuidgen)
+          echo "::add-mask::$kcpw"
+          security create-keychain -p "$kcpw" "$kc"
+          security set-keychain-settings -lut 3600 "$kc"
+          security unlock-keychain -p "$kcpw" "$kc"
+          security import "$DIST_P12" -k "$kc" -P "$DIST_CERT_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild -T /usr/bin/security
+          security import "$INSTALLER_P12" -k "$kc" -P "$INSTALLER_P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/productbuild -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$kcpw" "$kc" > /dev/null
+          security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v "$kc" | sed -E 's/[0-9A-F]{40}/<hash>/'
+
+      - name: Convert the extension and sign each target by hand
+        run: |
+          set -euo pipefail
+          xcrun safari-web-extension-converter extensions/browser \
+            --project-location "$RUNNER_TEMP/safari" --app-name TappyAI --bundle-identifier "$APP_ID" \
+            --macos-only --no-open --no-prompt --force
+          project=$(find "$RUNNER_TEMP/safari" -maxdepth 3 -name '*.xcodeproj' | head -1)
+          test -n "$project"
+          echo "PROJECT=$project" >> "$GITHUB_ENV"
+          python3 scripts/safari/patch_signing.py "$project/project.pbxproj" "$APP_ID" "$APPLE_TEAM_ID" "$PROFILE_APP_NAME" "$PROFILE_EXT_NAME"
+
+      - name: Archive
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/build"
+          xcodebuild -project "$PROJECT" -scheme TappyAI -configuration Release -destination 'generic/platform=macOS' \
+            -archivePath "$RUNNER_TEMP/build/TappyAI.xcarchive" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            INFOPLIST_KEY_LSApplicationCategoryType=public.app-category.productivity \
+            INFOPLIST_KEY_ITSAppUsesNonExemptEncryption=NO \
+            archive 2>&1 | tee "$RUNNER_TEMP/build/archive.log" | tail -40
+
+      - name: Export a signed package${{ inputs.upload && ' and upload it' || '' }}
+        env:
+          UPLOAD: ${{ inputs.upload }}
+        run: |
+          set -euo pipefail
+          plist="$RUNNER_TEMP/build/ExportOptions.plist"
+          dest=export; [ "$UPLOAD" = "true" ] && dest=upload
+          /usr/libexec/PlistBuddy \
+            -c "Add :method string app-store-connect" \
+            -c "Add :destination string $dest" \
+            -c "Add :teamID string $APPLE_TEAM_ID" \
+            -c "Add :signingStyle string manual" \
+            -c "Add :signingCertificate string Apple Distribution" \
+            -c "Add :installerSigningCertificate string Mac Installer Distribution" \
+            -c "Add :provisioningProfiles dict" \
+            -c "Add :provisioningProfiles:$APP_ID string $PROFILE_APP_NAME" \
+            -c "Add :provisioningProfiles:$APP_ID.Extension string $PROFILE_EXT_NAME" \
+            -c "Add :manageAppVersionAndBuildNumber bool false" \
+            -c "Add :uploadSymbols bool true" "$plist" > /dev/null
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/build/TappyAI.xcarchive" \
+            -exportOptionsPlist "$plist" -exportPath "$RUNNER_TEMP/build/out" \
+            -authenticationKeyPath "$ASC_KEY_PATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" \
+            2>&1 | tee "$RUNNER_TEMP/build/export.log" | tail -40
+          ls -la "$RUNNER_TEMP/build/out" || true
+          echo "### Safari: build $BUILD_NUMBER, destination $dest" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Error summary
+        if: failure()
+        run: |
+          for f in "$RUNNER_TEMP"/build/archive.log "$RUNNER_TEMP"/build/export.log; do
+            [ -f "$f" ] || continue
+            echo "--- $f"
+            grep -E "(error:|\*\* (ARCHIVE|EXPORT) FAILED|No profiles|No signing certificate|requires a provisioning profile|doesn't match|doesn't include|errSecInternalComponent)" "$f" | sort -u | head -40 || true
+          done
+
+      - name: Keep the signed package
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: safari-signed
+          path: |
+            ${{ runner.temp }}/build/out
+            ${{ runner.temp }}/build/*.log
+          retention-days: 7
+          if-no-files-found: ignore
