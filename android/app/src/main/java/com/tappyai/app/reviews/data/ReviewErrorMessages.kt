@@ -3,6 +3,7 @@ package com.tappyai.app.reviews.data
 import com.tappyai.app.R
 import com.tappyai.core.common.StringProvider
 import com.tappyai.core.network.NetworkError
+import com.tappyai.core.network.moderationMessage
 import javax.inject.Inject
 
 /**
@@ -15,7 +16,7 @@ import javax.inject.Inject
 class ReviewErrorMessages @Inject constructor(
     private val stringProvider: StringProvider,
 ) {
-    fun toUserMessage(error: NetworkError): String = when (error) {
+    fun toUserMessage(error: NetworkError): String = error.moderationMessage() ?: when (error) {
         is NetworkError.NoConnectivity -> stringProvider.get(R.string.reviews_error_no_connectivity)
         is NetworkError.ServerUnreachable -> stringProvider.get(R.string.network_error_server_unreachable)
         is NetworkError.Timeout -> stringProvider.get(R.string.reviews_error_timeout)
@@ -29,7 +30,7 @@ class ReviewErrorMessages @Inject constructor(
     }
 
     /** Create-review has extra meaningful status codes the generic mapper doesn't cover. */
-    fun toPostFailureMessage(error: NetworkError): String = when (error) {
+    fun toPostFailureMessage(error: NetworkError): String = error.moderationMessage() ?: when (error) {
         is NetworkError.Http -> when (error.code) {
             // 02/12 web: a photo/video/thumbnail that is not from our own store is refused with {error:'invalid_media', message}; show that sentence.
             400 -> error.serverMessage?.takeIf { error.serverCode == "invalid_media" }

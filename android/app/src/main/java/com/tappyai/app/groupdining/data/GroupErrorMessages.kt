@@ -3,6 +3,7 @@ package com.tappyai.app.groupdining.data
 import com.tappyai.app.R
 import com.tappyai.core.common.StringProvider
 import com.tappyai.core.network.NetworkError
+import com.tappyai.core.network.moderationMessage
 import javax.inject.Inject
 
 /**
@@ -23,7 +24,7 @@ class GroupErrorMessages @Inject constructor(
     /** The one sentence for any failure of the group picture (too big, unreadable, refused). */
     fun avatarFailure(): String = stringProvider.get(R.string.groupdining_avatar_error)
 
-    fun toUserMessage(error: NetworkError, action: GroupAction): String = when (error) {
+    fun toUserMessage(error: NetworkError, action: GroupAction): String = error.moderationMessage() ?: when (error) { // moderation first: its 403 is not "creator only"
         is NetworkError.NoConnectivity -> stringProvider.get(R.string.groupdining_error_no_connectivity)
         is NetworkError.ServerUnreachable -> stringProvider.get(R.string.network_error_server_unreachable)
         is NetworkError.Timeout -> stringProvider.get(R.string.groupdining_error_timeout)

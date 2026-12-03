@@ -27,6 +27,7 @@ import com.tappyai.app.safety.SafetySession
 import com.tappyai.core.logging.LoggerProvider
 import com.tappyai.core.network.NetworkError
 import com.tappyai.core.network.NetworkResult
+import com.tappyai.core.network.moderationMessage
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -75,6 +76,9 @@ class ThreadViewModel @Inject constructor(
         private set
     /** Null = fine; otherwise the screen shows the caller's i18n text for it. */
     var failed by mutableStateOf<ThreadFailure?>(null)
+
+    /** The sentence the server wrote when its moderation refused this send or upload (content_blocked / moderation_*): shown instead of the generic line. */
+    var failedSentence by mutableStateOf<String?>(null)
         private set
     var draft by mutableStateOf("")
         private set
@@ -208,7 +212,7 @@ class ThreadViewModel @Inject constructor(
     fun pickPhoto(uri: Uri) {
         // A waiting request I sent is text only: no picture is even uploaded (the server would refuse the message with request_text_only).
         if (uploading || sending || locked || composer != RequestComposer.Open) return
-        uploading = true; failed = null
+        uploading = true; failed = null; failedSentence = null
         viewModelScope.launch {
             val picked = imageReader.read(uri)
             val prepared = picked?.let { photoPreparer.prepare(it.bytes, it.mimeType) }
@@ -224,7 +228,7 @@ class ThreadViewModel @Inject constructor(
                         val status = (result.error as? NetworkError.Http)?.code
                         if (status == 404) locked = true
                         // 403 ai_consent_required: the consent sheet opens for THIS picture; agree uploads it again, "no" sends nothing
-                        if (result.error.isAiConsentRequired()) consentPhoto = uri else failed = uploadFailureFor(status)
+                        if (result.error.isAiConsentRequired()) consentPhoto = uri else { failed = uploadFailureFor(status); failedSentence = result.error.moderationMessage() }
                     }
                 }
             }
@@ -250,7 +254,7 @@ class ThreadViewModel @Inject constructor(
         val pending = photo
         if ((body.isEmpty() && pending == null) || sending || uploading || locked || composer == RequestComposer.Waiting) return
         if (pending != null && composer != RequestComposer.Open) { photo = null; failed = ThreadFailure.SendRequestTextOnly; return }
-        sending = true; failed = null
+        sending = true; failed = null; failedSentence = null
         // the attempt is tied to the exact text AND picture it was made for
         val key = "$body\u0000${pending?.media?.path.orEmpty()}"
         val current = attempt
@@ -273,6 +277,7 @@ class ThreadViewModel @Inject constructor(
                     if (status == 403 && reason == RequestReason.LIMIT) serverSaysWaiting = true
                     if (status == 403 && reason == RequestReason.TEXT_ONLY) { serverSaysTextOnly = true; photo = null }
                     failed = sendFailureFor(status, reason)
+                    failedSentence = result.error.moderationMessage() // the server's own sentence when moderation refused the text (web 03/12)
                 }
             }
             sending = false

@@ -251,7 +251,7 @@ fun ThreadScreen(onBack: () -> Unit, viewModel: ThreadViewModel = hiltViewModel(
                 }
 
                 viewModel.failed?.takeIf { it != ThreadViewModel.ThreadFailure.Load }?.let { failure ->
-                    Text(text = stringResource(failureTextRes(failure)), color = V3Tone.Rose, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                    Text(text = viewModel.failedSentence ?: stringResource(failureTextRes(failure)), color = V3Tone.Rose, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
                 }
 
                 // A request addressed to ME: "not following each other - reply to start chatting, or ignore". A reply accepts it; ignoring tells the sender nothing.
