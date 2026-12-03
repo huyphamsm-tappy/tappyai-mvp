@@ -49,11 +49,14 @@ class AppNavHostViewModel @Inject constructor(
     private val authDeepLinkParser: DeepLinkParser,
     private val stringProvider: StringProvider,
     private val pushRegistration: PushRegistration,
-    accountRequiredSignal: AccountRequiredSignal,
+    private val accountRequiredSignal: AccountRequiredSignal,
     sessionDataResetter: com.tappyai.app.session.SessionDataResetter,
 ) : ViewModel() {
     /** The server said "this needs an account" (login_required / account_required); the host opens sign-in over the current screen. */
     val accountRequired: Flow<Unit> = accountRequiredSignal.events
+
+    /** Sign-in has been opened for the last raise; a collector that starts later (rotation, a new host) must not open it again. */
+    fun onAccountRequiredHandled() = accountRequiredSignal.acknowledge()
 
     val sessionState: StateFlow<AuthSessionState> = authRepository.sessionState
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AuthSessionState.Loading)

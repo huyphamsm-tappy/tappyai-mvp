@@ -106,11 +106,14 @@ class GroupDetailViewModel @Inject constructor(
 
     fun load() {
         loadJob?.cancel()
-        uiState = UiState.Loading
+        // A refresh after join / suggest / vote must not blank the group behind a spinner: the screen stays as it is until the new data lands.
+        val showing = uiState as? UiState.Success<Group>
+        if (showing == null) uiState = UiState.Loading
         loadJob = viewModelScope.launch {
             uiState = when (val result = repository.getGroup(groupId)) {
                 is NetworkResult.Success -> UiState.Success(result.data)
                 is NetworkResult.Error -> {
+                    if (showing != null && (result.error as? NetworkError.Http)?.code != 404) { logger.e(TAG, "refresh failed: ${result.error}"); return@launch }
                     // 404 = no such group → the web's "Không tìm thấy nhóm này" (rendered from Empty).
                     if ((result.error as? NetworkError.Http)?.code == 404) {
                         UiState.Empty

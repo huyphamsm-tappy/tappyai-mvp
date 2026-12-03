@@ -20,8 +20,13 @@ class AccountRequiredSignal(
 ) {
     @Inject constructor() : this({ System.currentTimeMillis() })
 
-    private val mutableEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    private val mutableEvents = MutableSharedFlow<Unit>(replay = 1, extraBufferCapacity = 1, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+
+    /** Replays the last raise to a collector that starts late (a 401 can arrive before the host is listening); [acknowledge] clears it once handled. */
     val events: SharedFlow<Unit> = mutableEvents
+
+    /** The host has opened sign-in for the raise it received: a later collector must not open it a second time. */
+    fun acknowledge() = mutableEvents.resetReplayCache()
 
     private var lastRaisedAt: Long? = null
 

@@ -257,7 +257,7 @@
     <string name="place_action_delivery_on">Đặt giao hàng trên %1$s</string>
     <string name="place_action_delivery_login_on">Đặt giao hàng trên %1$s · cần đăng nhập</string>
     <string name="place_action_delivery_app_on">Xem trên %1$s · đặt giao trong ứng dụng</string>
-    <string name="place_card_stars">Khách sạn %1$d sao</string>
+    <string name="place_card_stars">Khách sạn %1$s sao</string>
     <string name="place_card_reference_price">Giá tham khảo</string>
     <string name="shopping_decision_price_watch">Theo dõi giá</string>
     <string name="place_card_flag_wifi">Có Wi-Fi</string>

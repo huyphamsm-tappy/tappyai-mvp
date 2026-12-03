@@ -239,9 +239,9 @@ class PlaceDecisionSectionTest {
 
     @Test
     fun `a hotel class shows only without a guest rating, and a count never shows without a rating`() {
-        val stay = PlaceCardView(name = "Hotel", rank = 0, stars = 4, ratingCount = 10)
+        val stay = PlaceCardView(name = "Hotel", rank = 0, stars = 4.0, ratingCount = 10)
         val f = placeCardFacts(stay, 0, true)
-        assertEquals(4, f.stars)
+        assertEquals(4.0, f.stars!!, 0.0)
         assertNull(f.rating)
         assertNull("a count without a rating is a number about nothing", f.ratingCount)
         val rated = placeCardFacts(stay.copy(rating = 4.2), 0, true)

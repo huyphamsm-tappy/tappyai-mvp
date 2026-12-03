@@ -382,7 +382,7 @@ data class PlaceCardFacts(
     /** Shown only next to a rating, as on web. */
     val ratingCount: Int?,
     /** Shown only when there is no rating, as on web. */
-    val stars: Int?,
+    val stars: Double?,
     /** TappyAI's own aggregate — a second, labelled rating (web `tappy-rating`). */
     val tappyRating: LiveTappyRating?,
     val address: String?,
@@ -764,7 +764,8 @@ private fun PlaceCard(facts: PlaceCardFacts, commerce: CommerceActionCallbacks =
             facts.stars?.let { stars ->
                 FactRow(icon = Icons.Filled.Star, tint = tappyCategoryColors.amber.accent) {
                     Text(
-                        text = stringResource(R.string.place_card_stars, stars),
+                        // 4.5 stays "4.5" (a provider may say a half star); a whole class reads "4", never "4.0"
+                        text = stringResource(R.string.place_card_stars, if (stars % 1.0 == 0.0) stars.toInt().toString() else stars.toString()),
                         style = MaterialTheme.typography.bodyMedium,
                         fontWeight = FontWeight.Medium,
                         color = colors.onSurface,

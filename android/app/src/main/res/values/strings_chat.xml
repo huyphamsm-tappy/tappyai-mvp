@@ -260,7 +260,7 @@
     <string name="place_action_delivery_on">Order delivery on %1$s</string>
     <string name="place_action_delivery_login_on">Order delivery on %1$s · login required</string>
     <string name="place_action_delivery_app_on">View on %1$s · order in the app</string>
-    <string name="place_card_stars">%1$d-star hotel</string>
+    <string name="place_card_stars">%1$s-star hotel</string>
     <string name="place_card_reference_price">Reference price</string>
     <string name="shopping_decision_price_watch">Track this price</string>
     <string name="place_card_flag_wifi">Wi-Fi</string>

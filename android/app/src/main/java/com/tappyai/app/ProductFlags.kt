@@ -81,4 +81,10 @@ internal object ProductFlags {
      * the repository sends nothing. Flip with the web flag.
      */
     const val SHOW_RECOMMENDATIONS = false
+
+    /**
+     * Home's five "Gợi ý cho bạn / Hỏi Tappy thử" prompt cards — HIDDEN, NOT DELETED (owner 03/12: "bỏ"). Home goes
+     * hero → ask bar → Smart Tools → recent chats. Flip to bring them back.
+     */
+    const val SHOW_HOME_SUGGESTIONS = false
 }

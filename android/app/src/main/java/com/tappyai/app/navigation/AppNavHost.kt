@@ -99,6 +99,7 @@ fun AppNavHost(
                 gateOverlayOpen = true
                 navController.navigate(AuthRoute.Login)
             }
+            viewModel.onAccountRequiredHandled()
         }
     }
 

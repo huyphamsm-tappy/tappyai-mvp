@@ -1,5 +1,7 @@
 package com.tappyai.app.home
 
+import com.tappyai.app.ProductFlags
+
 import androidx.compose.ui.draw.drawBehind
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -215,7 +217,8 @@ fun HomeScreen(
                 // 29/11 (iOS, owner "Home = the web's Home"): the discovery banner, the Scam Shield
                 // section (reachable from Smart Tools), the community videos and the category row are
                 // no longer drawn on Home. Their composables stay below, as the iOS views do.
-                SuggestionsSection(onOpenChatWithPrefill = onOpenChatWithPrefill)
+                // 03/12 (owner): the five "Gợi ý cho bạn / Hỏi Tappy thử" cards are gone from Home. HIDDEN, NOT DELETED (see ProductFlags.SHOW_HOME_SUGGESTIONS).
+                if (ProductFlags.SHOW_HOME_SUGGESTIONS) SuggestionsSection(onOpenChatWithPrefill = onOpenChatWithPrefill)
                 RecentActivitySection(state = recentActivity, onOpenConversation = onOpenConversation)
             }
         }

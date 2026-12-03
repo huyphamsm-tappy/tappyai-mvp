@@ -41,18 +41,25 @@ import java.util.Locale
 
 private fun mark(status: String) = when (status) { "pending" -> "○"; "running" -> "◌"; "done" -> "✓"; else -> "–" }
 
+/** Lives as long as the app: a report being written is finished even when the person has already left the screen. */
+private val SAVE_SCOPE = kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.SupervisorJob() + Dispatchers.Default)
+
 /**
  * Writes a report to the place the person chose, off the main thread, and says how it went (review 02/11: every failure was swallowed and
  * success said nothing). The system's save dialog has already created the file, so a failed write removes the empty file it left.
  */
 internal fun saveReport(context: android.content.Context, scope: kotlinx.coroutines.CoroutineScope, target: android.net.Uri, write: (java.io.OutputStream) -> Unit) {
-    scope.launch {
+    // Not the screen's scope: leaving the screen straight after "Save" would cancel the write half-way and swallow the toast (bug review 02/12).
+    val app = context.applicationContext
+    SAVE_SCOPE.launch {
         val ok = withContext(Dispatchers.IO) {
-            val written = runCatching { (context.contentResolver.openOutputStream(target) ?: error("no output stream")).use(write) }.isSuccess
-            if (!written) runCatching { android.provider.DocumentsContract.deleteDocument(context.contentResolver, target) }
+            val written = runCatching { (app.contentResolver.openOutputStream(target) ?: error("no output stream")).use(write) }.isSuccess
+            if (!written) runCatching { android.provider.DocumentsContract.deleteDocument(app.contentResolver, target) }
             written
         }
-        android.widget.Toast.makeText(context, if (ok) R.string.chat_research_saved else R.string.chat_research_save_failed, android.widget.Toast.LENGTH_SHORT).show()
+        withContext(Dispatchers.Main) {
+            android.widget.Toast.makeText(app, if (ok) R.string.chat_research_saved else R.string.chat_research_save_failed, android.widget.Toast.LENGTH_SHORT).show()
+        }
     }
 }
 
