@@ -697,7 +697,8 @@ final class ScreenshotTests: XCTestCase {
         let app = launch(route: "profile-card", extra: ["-uitest-theme", "dark"])
         sleep(4)
         shot("119-subject-card")
-        XCTAssertTrue(any(app, "present-profile-card").waitForExistence(timeout: 40), "the subject card")
+        let named = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Elon Musk'")).firstMatch
+        XCTAssertTrue(named.waitForExistence(timeout: 40), "the subject card")
     }
 
     // MARK: - Home V3 (Android L12), dark like the Android reference
