@@ -136,3 +136,4 @@ Only: P0 / security / outage fixes · genuine release blockers · keeping measur
 
 - 2026-09-19 — ledger created from the G1 close-out; production probed; all release-dependent rows PREPARED; L4.8 tracked but out of scope.
 - 2026-09-19 — owner decisions: Home footer Option A (implemented, L4.7); fast-forward `feat/g1-completion` into `rc/web-uat` approved; `/kiem-tra` branch stays separate for independent review.
+- 2026-12-03 — Search Console: domain `tappyai.com` verified (Cloudflare TXT), `sitemap.xml` submitted. Bing Webmaster: `https://www.tappyai.com/` verified (Cloudflare CNAME to `verify.bing.com`, DNS only), `sitemap.xml` submitted (status "Processing"). IndexNow: `INDEXNOW_KEY` set on Vercel Production; the key file serves only after the next production deploy (this commit triggers it). Chrome Web Store: developer account signed in, $5 registration and the final submit are the owner's step.
