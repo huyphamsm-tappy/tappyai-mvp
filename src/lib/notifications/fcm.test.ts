@@ -167,6 +167,25 @@ describe('FCM details.errorCode is surfaced (3/12/2026)', () => {
   })
 })
 
+describe('403 handling (3/12/2026)', () => {
+  const run = async (status: number, error: unknown) => {
+    const fetchImpl = (async () => new Response(JSON.stringify({ error }), { status })) as unknown as typeof fetch
+    return sendFcmMessage(TOKEN, payload(), { getAccessToken: async () => 't', config: readFcmConfig(ENV)!, fetchImpl })
+      .then(() => new Error('expected reject'), (e: unknown) => e as Error)
+  }
+  it('a bare 403 PERMISSION_DENIED is OUR problem: not gone, device stays subscribed', async () => {
+    const err = await run(403, { status: 'PERMISSION_DENIED' })
+    expect(err).toBeInstanceOf(FcmSendError)
+    expect(err).not.toBeInstanceOf(FcmTokenGoneError)
+    expect(err.message).toBe('FCM send rejected with status 403 PERMISSION_DENIED')
+  })
+  it('403 with SENDER_ID_MISMATCH or UNREGISTERED is token-specific: gone', async () => {
+    for (const code of ['SENDER_ID_MISMATCH', 'UNREGISTERED']) {
+      expect(await run(403, { status: 'PERMISSION_DENIED', details: [{ errorCode: code }] })).toBeInstanceOf(FcmTokenGoneError)
+    }
+  })
+})
+
 describe('the identity sound is structural, never spoken', () => {
   it('names an Android resource, not a phrase to synthesise', () => {
     expect(IDENTITY_SOUND_ANDROID).toBe('tappy_identity')
@@ -211,7 +230,8 @@ describe('sending', () => {
   it('treats a deleted token as permanently gone, matching the existing pruning contract', async () => {
     // send.ts prunes on statusCode 404/410; reusing that shape means dead Android tokens are
     // disabled by the code that already does it for web push.
-    for (const status of [404, 403]) {
+    // (a 403 is gone only when FCM names a token-specific errorCode: see the "403 handling" tests below)
+    for (const status of [404]) {
       const fetchImpl = (async () => new Response('{}', { status })) as unknown as typeof fetch
       await expect(sendFcmMessage(TOKEN, payload(), deps(fetchImpl))).rejects.toBeInstanceOf(
         FcmTokenGoneError
