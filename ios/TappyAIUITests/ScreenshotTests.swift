@@ -696,7 +696,6 @@ final class ScreenshotTests: XCTestCase {
     func testSubjectCardLayout() {
         let app = launch(route: "profile-card", extra: ["-uitest-theme", "dark"])
         XCTAssertTrue(any(app, "present-profile-card").waitForExistence(timeout: 40), "the subject card")
-        XCTAssertTrue(any(app, "present-profile-chips").exists, "short facts as chips")
         shot("56c-subject-card")
     }
 

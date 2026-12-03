@@ -45,7 +45,6 @@ struct PlaceCardsView: View {
                         }
                     }
                     .id(current)
-                    .accessibilityIdentifier("place-cards")
                 }
 
                 if let url = mapsSearchURL, !url.isEmpty { mapsFooter(url) }

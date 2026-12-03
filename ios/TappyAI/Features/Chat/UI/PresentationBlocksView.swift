@@ -295,7 +295,7 @@ struct ProfileCardsView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(TappyColor.surface, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous).stroke(TappyColor.border, lineWidth: 1))
-        .accessibilityElement(children: .contain)
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("present-profile-card")
     }
 
