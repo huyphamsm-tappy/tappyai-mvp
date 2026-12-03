@@ -7,6 +7,14 @@ import Foundation
 enum PresentedBlock: Equatable, Sendable {
     case block(MarkdownBlock)
     case dataBox(title: String?, rows: [[String]], caption: String?)
+    /// Three or more bullets that each open with a year («**1995:** …»): drawn as a timeline of cards, like the mockup's «Dòng thời gian nổi bật».
+    case timeline(entries: [TimelineEntry])
+}
+
+/// One point of a timeline: the year (or years) the bullet opens with, and the rest of the bullet as written (inline Markdown kept).
+struct TimelineEntry: Equatable, Sendable {
+    let label: String
+    let text: String
 }
 
 enum MarkdownPresentation {
@@ -37,12 +45,43 @@ enum MarkdownPresentation {
                     i += 1
                 }
                 out.append(.dataBox(title: title, rows: rows, caption: caption))
+            } else if case .bullet(0, _) = block, let run = timelineRun(numbered, from: i) {
+                out.append(.timeline(entries: run))
+                i += run.count - 1
             } else {
                 out.append(.block(block))
             }
             i += 1
         }
         return out
+    }
+
+    /// The fewest year-opening bullets in a row that make a timeline.
+    static let minTimelineEntries = 3
+    private static let timelineLine = try? NSRegularExpression(
+        pattern: #"^\**\s*((?:1[0-9]|20)\d{2}(?:\s*[–—-]\s*(?:(?:1[0-9]|20)\d{2}|nay|hiện tại|present))?)\s*\**\s*[:：–—-]\s*\**\s*(\S.*)$"#,
+        options: [.caseInsensitive])
+
+    /// A bullet's text as a timeline point: it must open with a year (or a span of years) followed by «:» or a dash. Nil otherwise.
+    static func timelineEntry(_ text: String) -> TimelineEntry? {
+        guard let re = timelineLine else { return nil }
+        let t = text.trimmingCharacters(in: .whitespaces)
+        let ns = t as NSString
+        guard let m = re.firstMatch(in: t, range: NSRange(location: 0, length: ns.length)), m.numberOfRanges == 3 else { return nil }
+        let label = ns.substring(with: m.range(at: 1)).trimmingCharacters(in: .whitespaces)
+        let rest = ns.substring(with: m.range(at: 2)).trimmingCharacters(in: .whitespaces)
+        return rest.isEmpty ? nil : TimelineEntry(label: label, text: rest)
+    }
+
+    /// The year-opening top-level bullets that start at `index` and follow each other, when there are at least `minTimelineEntries`; nil otherwise.
+    static func timelineRun(_ blocks: [MarkdownBlock], from index: Int) -> [TimelineEntry]? {
+        var entries: [TimelineEntry] = []
+        var j = index
+        while j < blocks.count, case .bullet(0, let text) = blocks[j], let entry = timelineEntry(text) {
+            entries.append(entry)
+            j += 1
+        }
+        return entries.count >= minTimelineEntries ? entries : nil
     }
 
     /// Numbers the unnumbered level-2 headings «1. Tiêu đề» when there are at least two of them; a heading the model numbered keeps its number.

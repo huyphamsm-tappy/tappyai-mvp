@@ -31,10 +31,45 @@ struct MarkdownBlocksView: View {
                                 .fixedSize(horizontal: false, vertical: true)
                         }
                     }
+                case .timeline(let entries):
+                    MarkdownTimelineView(entries: entries)
                 }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// «Dòng thời gian»: the year-opening bullets of an answer as a row of cards on a line, scrolling sideways (mockup 03/01, Elon Musk).
+private struct MarkdownTimelineView: View {
+    let entries: [TimelineEntry]
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(alignment: .top, spacing: Spacing.xs) {
+                ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        HStack(spacing: 0) {
+                            Circle().fill(TappyColor.primary).frame(width: 9, height: 9)
+                            Rectangle().fill(TappyColor.border).frame(height: 2)
+                        }
+                        Text(verbatim: entry.label)
+                            .font(TappyFont.bodyEmphasis)
+                            .foregroundStyle(TappyColor.primary)
+                        Text(ContentParser.renderMarkdown(entry.text))
+                            .font(TappyFont.footnote)
+                            .foregroundStyle(TappyColor.textPrimary)
+                            .lineLimit(8)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .padding(Spacing.sm)
+                    .frame(width: 176, alignment: .topLeading)
+                    .background(TappyColor.surface)
+                    .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+                }
+            }
+        }
+        .accessibilityIdentifier("answer-timeline")
     }
 }
 

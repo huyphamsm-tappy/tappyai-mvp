@@ -9,6 +9,36 @@ final class MarkdownPresentationTests: XCTestCase {
         MarkdownPresentation.items(MarkdownBlocks.parse(markdown))
     }
 
+    // MARK: Timeline (mockup «Dòng thời gian nổi bật»)
+
+    func testThreeBulletsThatOpenWithAYearAreATimeline() {
+        let result = items("- **1995:** Đồng sáng lập Zip2.\n- **1999–2002:** Lập X.com.\n- **2022** — Mua Twitter.")
+        XCTAssertEqual(result, [.timeline(entries: [
+            TimelineEntry(label: "1995", text: "Đồng sáng lập Zip2."),
+            TimelineEntry(label: "1999–2002", text: "Lập X.com."),
+            TimelineEntry(label: "2022", text: "Mua Twitter."),
+        ])])
+    }
+
+    func testTwoYearBulletsAreStillABulletList() {
+        let result = items("- 1995: A\n- 2002: B")
+        XCTAssertEqual(result.count, 2)
+        if case .timeline = result[0] { XCTFail("two points are not a timeline") }
+    }
+
+    func testABulletListThatDoesNotOpenWithYearsStaysBullets() {
+        let result = items("- Giá 2024 tăng\n- Có 1995 người\n- Mở cửa 8h")
+        XCTAssertEqual(result.count, 3)
+        for item in result { if case .timeline = item { XCTFail("not a timeline") } }
+    }
+
+    func testAYearBulletRunKeepsTheTextAroundItAndStopsAtTheFirstOtherBullet() {
+        let result = items("Mốc chính:\n\n- 1995: A\n- 2000: B\n- 2005: C\n- Ghi chú khác\n\nHết.")
+        XCTAssertEqual(result.count, 4)
+        if case .timeline(let e) = result[1] { XCTAssertEqual(e.map(\.label), ["1995", "2000", "2005"]) } else { XCTFail("timeline second") }
+        XCTAssertEqual(result[2], .block(.bullet(depth: 0, text: "Ghi chú khác")))
+    }
+
     // MARK: Data box
 
     func testAShortLineEndingWithAColonAboveATableIsItsTitleAndTheShortLineBelowIsItsCaption() {
