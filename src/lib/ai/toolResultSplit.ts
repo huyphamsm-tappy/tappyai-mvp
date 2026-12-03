@@ -208,6 +208,8 @@ export interface EnrichmentCollector {
   presentation?: import('@/lib/presentation/contract').Presentation
   /** CONSULT_PRESENT_BLOCKS: the partner link of each booking block (by block id), taken from the partner layer's rows on the tool result the booking points at. */
   presentationLinks?: Record<string, import('@/lib/presentation/declare').BookingLink>
+  /** 3/12/2026: the frame as it was actually SENT (after the fact check), so a later frame of the same turn (the server-built entity `profiles`) can be merged into it instead of replacing it: a client reads the last frame only. */
+  sentPresentation?: { presentation: import('@/lib/presentation/contract').Presentation; links: Record<string, import('@/lib/presentation/declare').BookingLink> }
   /** 16/11 (owner: real data only): called with the declared blocks just before they are sent; returns them with every card point this turn's lookups do not support removed (answerV4/factSense.ts), or null. Absent = sent as declared. */
   verifyPresentation?: (p: import('@/lib/presentation/contract').Presentation) => Promise<import('@/lib/presentation/contract').Presentation | null>
   /** Phase 8 (TAPPY_AGENT=2) run trace: called with every settle-path stage that CHANGED the reply text (observation only). */

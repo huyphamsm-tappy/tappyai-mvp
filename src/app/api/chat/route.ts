@@ -90,7 +90,7 @@ import { dropLoginWallRows } from '@/lib/ai/tools/loginWallHosts'
 import { commerceActorHash, PROVIDER_REGISTRY } from '@/lib/ccp'
 import { ResultLedger, withResultIds, validateDeclared, resolveBookingLinks, mergePresentations, makeProviderOfUrl, PRESENT_BLOCKS_DESCRIPTION, presentBlocksParameters } from '@/lib/presentation/declare'
 import { sealIdentity } from '@/lib/ccp/tracking/clickLink'
-import { rendersDecisionCard as rendersDecisionCardFor, rendersAskBlock } from '@/lib/ai/decisionSurface'
+import { rendersDecisionCard as rendersDecisionCardFor, rendersAskBlock, rendersServerProfiles } from '@/lib/ai/decisionSurface'
 import { normalizePwLang } from '@/lib/priceWatch/messages'
 import { runAiWriteAction } from '@/lib/ai/actions/runAction'
 import { savePriceWatchPolicy, typedAskedForPriceWatch } from '@/lib/ai/actions/savePriceWatch'
@@ -4805,6 +4805,8 @@ ${finalWriteInstruction(lang)}` },
     subjects: () => (enrichment.presentation?.blocks ?? []).flatMap(b => (b.type === 'profiles' ? b.items.map(i => ({ name: i.name, hint: b.title })) : [])),
     gallery: () => (enrichment.presentation?.blocks ?? []).flatMap(b => (b.type === 'gallery' ? b.items : [])),
     declared: () => (enrichment.presentation?.blocks ?? []).map(b => b.type),
+    serverProfiles: rendersServerProfiles(req.headers.get('x-tappy-caps')),
+    sentPresentation: () => enrichment.sentPresentation,
     log: l => console.log(JSON.stringify(l)) }) : timedBody
   // HOTLINE_CLAIM_GUARD (R13, off by default): the FINAL text (after every guard above) loses an hours/cost claim about 113/114/115 - the owner's list does not establish them; 111 and 112 are verified and stay.
   // Flag off: the stream is returned exactly as it was.

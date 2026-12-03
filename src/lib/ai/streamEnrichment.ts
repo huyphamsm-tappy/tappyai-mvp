@@ -4307,6 +4307,7 @@ export function applyPlaceEnrichmentStreamFilter(
     if (collector?.oneBrain === true && collector.presentation && !agentViolation) {
       const sent = await verifiedPresentation(collector)
       if (sent) {
+        collector.sentPresentation = { presentation: sent, links: collector.presentationLinks ?? {} }
         controller.enqueue(encoder.encode('8:' + JSON.stringify([presentationAnnotation(sent, collector.presentationLinks)]) + '\n'))
         console.log(JSON.stringify({ type: 'tappyai_present_blocks', blocks: sent.blocks.map(b => b.type) }))
       }
@@ -4815,6 +4816,7 @@ export function applyPlaceEnrichmentStreamFilter(
           if (!bufferMode && collector?.oneBrain === true && collector.presentation) {
             const sent = await verifiedPresentation(collector)
             if (sent) {
+              collector.sentPresentation = { presentation: sent, links: collector.presentationLinks ?? {} }
               controller.enqueue(encoder.encode('8:' + JSON.stringify([presentationAnnotation(sent, collector.presentationLinks)]) + '\n'))
               console.log(JSON.stringify({ type: 'tappyai_present_blocks', blocks: sent.blocks.map(b => b.type), live: true }))
             }
