@@ -38,7 +38,7 @@ struct MarkdownBlocksView: View {
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("answer-section-header")
-                        .accessibilityValue(folded.contains(index) ? "collapsed" : "expanded")
+                        .accessibilityAddTraits(.isHeader)
                         if !folded.contains(index) {
                             ForEach(Array(section.body.enumerated()), id: \.offset) { _, item in itemView(item) }
                         }

@@ -304,12 +304,28 @@ struct ProfileCardsView: View {
     private func profilePicture(for name: String) -> some View {
         if let url = picture(for: name) {
             AsyncImage(url: url) { phase in
-                if let image = phase.image { image.resizable().scaledToFill() } else { Rectangle().fill(TappyColor.textSecondary.opacity(0.15)) }
+                switch phase {
+                case .success(let image):
+                    image.resizable().scaledToFill()
+                        .frame(width: 96, height: 96).clipped()
+                        .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+                case .failure:
+                    initialTile(name)   // a picture that cannot load: the initial, not a grey block that stays forever
+                default:
+                    Rectangle().fill(TappyColor.textSecondary.opacity(0.15))
+                        .frame(width: 96, height: 96)
+                        .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+                }
             }
-            .frame(width: 96, height: 96).clipped()
-            .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
             .accessibilityHidden(true)
-        } else if let initial = name.trimmingCharacters(in: .whitespaces).first {
+        } else {
+            initialTile(name)
+        }
+    }
+
+    @ViewBuilder
+    private func initialTile(_ name: String) -> some View {
+        if let initial = name.trimmingCharacters(in: .whitespaces).first {
             Text(verbatim: String(initial).uppercased())
                 .font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
                 .frame(width: 96, height: 96)

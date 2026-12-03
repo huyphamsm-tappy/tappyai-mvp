@@ -1,8 +1,8 @@
 import SwiftUI
 
-/// The place decision on the phone (web `PlaceDecision.tsx`, Android `PlaceDecisionSection`), drawn as the step-1 carousel: an optional header
-/// («Gợi ý chỗ ở (8)» with the «1/8» marker), the filter chips the data allows, a row of ~280 pt cards with the next one peeking, «Xem thêm N chỗ»
-/// as the last card, and the Maps footer. The rules are the old ones and unchanged: ordering is the server's `rank`, a chip is offered only
+/// The place decision on the phone (web `PlaceDecision.tsx`, Android `PlaceDecisionSection`), drawn as mockup 05: an optional header
+/// («Gợi ý chỗ ở (8)»), the filter chips the data allows, a vertical list of cards (picture on the left), «Xem thêm N chỗ» as the last row,
+/// and the Maps footer. The rules are the old ones and unchanged: ordering is the server's `rank`, a chip is offered only
 /// when it changes the result, and the fold is the server's `shown`.
 struct PlaceCardsView: View {
     let places: [PlaceCardView]
@@ -16,7 +16,6 @@ struct PlaceCardsView: View {
 
     @State private var active: PlaceFilterId = .all
     @State private var expanded = false
-    @State private var leading = 0
 
     var body: some View {
         if places.isEmpty {
@@ -26,7 +25,7 @@ struct PlaceCardsView: View {
             let current = filters.contains(active) ? active : .all
             let folded = foldedPlaces(places, shown: shown, expanded: expanded, filter: current)
             VStack(alignment: .leading, spacing: Spacing.sm) {
-                if let title { header(title, count: places.count, pages: folded.pages.count) }
+                if let title { header(title, count: places.count) }
 
                 if showsPlaceFilterRow(places, filters: filters) {
                     ScrollView(.horizontal, showsIndicators: false) {
@@ -52,7 +51,7 @@ struct PlaceCardsView: View {
         }
     }
 
-    private func header(_ title: String, count: Int, pages: Int) -> some View {
+    private func header(_ title: String, count: Int) -> some View {
         HStack(spacing: Spacing.xs) {
             Image(systemName: symbol).font(.title3).foregroundStyle(AnswerStyle.accent).accessibilityHidden(true)
             Text("\(title) (\(count))").font(.headline).foregroundStyle(AnswerStyle.text)
@@ -61,7 +60,7 @@ struct PlaceCardsView: View {
     }
 
     private func chip(_ f: PlaceFilterId, selected: Bool) -> some View {
-        Button { active = f; expanded = false; leading = 0 } label: {
+        Button { active = f; expanded = false } label: {
             AnswerChip(text: f == .all
                        ? String(format: String(localized: "place.filter.all"), places.count)
                        : NSLocalizedString(f.labelKey, comment: ""),

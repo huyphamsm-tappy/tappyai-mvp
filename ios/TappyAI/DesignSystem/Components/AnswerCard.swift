@@ -15,8 +15,7 @@ enum AnswerStyle {
     static let imageRadius: CGFloat = 8
     /// A stop's thumbnail (mockup: 56 × 56).
     static let thumb: CGFloat = 56
-    /// A carousel card (mockup: about 280 wide, a 16:9 picture ≈ 158 high).
-    static let carouselCardWidth: CGFloat = 280
+    /// A 16:9 picture ≈ 158 high.
     static let carouselImageHeight: CGFloat = 158
 
     // Mockup colour table → the tokens the app has: surface #111B2E ≈ ChatTheme.panel, outline #22324A ≈ ChatTheme.border, text #FFFFFF ≈ ChatTheme.text,

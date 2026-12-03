@@ -214,6 +214,9 @@ final class MessengerParityTests: XCTestCase {
         XCTAssertEqual(handler.target(for: "/profile/notifications"), .notificationsInbox, "no thread: the Inbox itself")
         XCTAssertEqual(handler.target(for: "/notifications"), .notificationsInbox, "a general notification's link")
         XCTAssertEqual(handler.target(for: "https://www.tappyai.com/notifications"), .notificationsInbox)
+        XCTAssertEqual(handler.target(for: "/notifications/"), .notificationsInbox, "a trailing slash")
+        XCTAssertEqual(handler.target(for: "tappyai://notifications"), .notificationsInbox, "the custom scheme")
+        XCTAssertNotEqual(handler.target(for: "/notifications-x"), .notificationsInbox, "only that page")
         XCTAssertEqual(handler.target(for: "/users/abc"), .userProfile(id: "abc"), "other links are unchanged")
     }
 

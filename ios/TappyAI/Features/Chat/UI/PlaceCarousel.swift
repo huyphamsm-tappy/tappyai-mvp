@@ -5,25 +5,6 @@ import SwiftUI
 // and nothing of its own: a field that is missing is not drawn, a picture that is missing or fails leaves no area, and a hotel's price and its
 // «Đặt» chip appear only with a `stayOffer` and a link.
 
-/// The position of each card in the carousel's own space, so the «1/N» marker knows which card leads.
-struct PlaceCardMinXKey: PreferenceKey {
-    static var defaultValue: [Int: CGFloat] = [:]
-    static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
-        value.merge(nextValue()) { _, new in new }
-    }
-}
-
-extension View {
-    /// One card at a time settles at the left edge (iOS 17+; on iOS 16 the row scrolls freely).
-    @ViewBuilder func carouselSnapping() -> some View {
-        if #available(iOS 17.0, *) { self.scrollTargetBehavior(.viewAligned) } else { self }
-    }
-
-    @ViewBuilder func carouselTargets() -> some View {
-        if #available(iOS 17.0, *) { self.scrollTargetLayout() } else { self }
-    }
-}
-
 struct PlaceCarouselCard: View {
     let place: PlaceCardView
 
@@ -51,13 +32,6 @@ struct PlaceCarouselCard: View {
         }
         if let stars = place.stars { return String(format: String(localized: "place.card.stars"), PlaceStars.text(stars)) }
         return nil
-    }
-
-    private var hoursLine: String? {
-        let hours = place.openingHours.flatMap { $0.isEmpty ? nil : $0 }
-        let state = place.openNow.map { $0 ? String(localized: "place.card.openNow") : String(localized: "place.card.closedNow") }
-        let parts = [hours, state].compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
     /// Mockup 05: the picture on the left (or a quiet «Chưa có ảnh» tile), the name, the rating with the open/closed badge, the address, the price,

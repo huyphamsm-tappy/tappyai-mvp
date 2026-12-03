@@ -76,7 +76,9 @@ struct DeepLinkHandler {
     func target(forPath path: String) -> DeepLinkTarget? {
         let normalized = path.hasPrefix("/") ? path : "/" + path
         if normalized == "/" { return .tab(.home) }
-        if normalized == "/notifications" || normalized == "/profile/notifications" { return .notificationsInbox }
+        // A trailing slash or capital letters name the same page («/Notifications/»).
+        let page = normalized.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if page == "notifications" || page == "profile/notifications" { return .notificationsInbox }
 
         // Content links are matched BEFORE the tab prefixes. `/reviews/{id}` also has the Explore
         // tab's `/reviews` prefix, and whichever is checked first wins — checking the tab first is
