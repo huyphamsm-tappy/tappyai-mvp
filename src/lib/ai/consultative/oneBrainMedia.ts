@@ -16,7 +16,10 @@ import { pickTopicVariant } from '@/lib/media/topicImages'
 import { docMediaFrame, sanitizeDocMedia } from '@/lib/answerDoc/media'
 import { resolveSubjectImages, resolveGalleryImages, resolveStopImages, planStopsWithoutPhoto, type SubjectToIllustrate, type SubjectImageDeps, type GalleryShot } from '@/lib/ai/answerV4/subjectImages'
 import { wikiLangOf } from '@/lib/ai/answerV4/docMedia'
-import { SUBJECT_IMAGES_KIND, sanitizeSubjectImages, subjectImagesFrame } from '@/lib/answerDoc/subjectImages'
+import { SUBJECT_IMAGES_KIND, sanitizeSubjectImages, subjectImagesFrame, type SubjectImage } from '@/lib/answerDoc/subjectImages'
+import { entityProfilesFromCard, type EntityProfilesDeps } from './entityProfilesBlock'
+import { presentationAnnotation, mergePresentations, type BookingLink } from '@/lib/presentation/declare'
+import type { Presentation } from '@/lib/presentation/contract'
 
 export interface OneBrainMediaOptions {
   /** The understanding call, started when the answer started. */
@@ -33,6 +36,11 @@ export interface OneBrainMediaOptions {
   subjectDeps?: SubjectImageDeps
   /** 16/11: the kinds of block the model declared this turn (trace only: how often a comparison gets its cards). */
   declared?: () => readonly string[]
+  /** 3/12/2026: the client asked for the server-built `profiles` block of an entity card (`x-tappy-caps: profiles`). */
+  serverProfiles?: boolean
+  profileDeps?: EntityProfilesDeps
+  /** 3/12/2026: the presentation frame this turn already sent (checked), to merge the server-built `profiles` into. */
+  sentPresentation?: () => { presentation: Presentation; links: Record<string, BookingLink> } | null | undefined
   /** Which of a topic's pictures is shown: a random number in [0, 1) (default Math.random). */
   random?: () => number
   /** Test seam. */
@@ -102,9 +110,18 @@ export function oneBrainMediaStream(body: ReadableStream<Uint8Array>, o: OneBrai
             shots.length ? resolveGalleryImages(shots, o.subjectDeps).catch(() => []) : Promise.resolve([]),
             stops.length ? resolveStopImages(stops, o.subjectDeps).catch(() => []) : Promise.resolve([]),
           ])
+          const block = dm.block ? sanitizeMediaBlock(dm.block) : null
+          // 3/12/2026: for a client that asks (`x-tappy-caps: profiles`) the entity card is ALSO sent as the contract's own `profiles` block (facts from Wikidata), unless the model declared one itself
+          const entityProfiles = o.serverProfiles && !(o.declared?.() ?? []).includes('profiles') ? await entityProfilesFromCard(block, wikiLangOf(r.u), o.profileDeps).catch(() => null) : null
+          if (entityProfiles) {
+            const have = new Set(subjectImages.map(i => i.name.toLowerCase()))
+            for (const img of entityProfiles.images) if (!have.has(img.name.toLowerCase())) (subjectImages as SubjectImage[]).push(img)
+            // a client reads the LAST presentation frame only: the blocks already sent this turn (a gallery, questions, a booking) are carried into this one
+            const merged = mergePresentations(o.sentPresentation?.() ?? null, { presentation: entityProfiles.presentation, links: {} })
+            frames += '8:' + JSON.stringify([presentationAnnotation(merged.presentation, merged.links)]) + '\n'
+          }
           const subjectAnn = subjectImages.length || galleryImages.length || stopImages.length ? sanitizeSubjectImages({ kind: SUBJECT_IMAGES_KIND, v: 1, images: subjectImages, gallery: galleryImages, stops: stopImages }) : null
           if (subjectAnn) frames += subjectImagesFrame(subjectAnn)
-          const block = dm.block ? sanitizeMediaBlock(dm.block) : null
           const ann = dm.annotation ? sanitizeDocMedia(dm.annotation) : null
           // 16/11 (owner's fixed pictures): a LIVE-information topic of the closed list gets its banner, only when the turn has no subject card of its own (the card is the picture then)
           // 2/12/2026: a banner is for LIVE information only. An answer that explains what a thing IS ("Lãi kép là gì", what a stock is) needs no fresh data and gets none, whatever topic the model named.
