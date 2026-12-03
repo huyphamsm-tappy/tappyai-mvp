@@ -156,6 +156,17 @@ describe('a rejected token names the reason (3/12/2026)', () => {
   })
 })
 
+describe('FCM details.errorCode is surfaced (3/12/2026)', () => {
+  it('names status + errorCode, ignores free text', async () => {
+    const body = JSON.stringify({ error: { status: 'PERMISSION_DENIED', message: `x ${TOKEN}`, details: [{ '@type': 't', errorCode: 'SENDER_ID_MISMATCH' }, { errorCode: 'bad value with spaces' }] } })
+    const fetchImpl = (async () => new Response(body, { status: 403 })) as unknown as typeof fetch
+    const err = await sendFcmMessage(TOKEN, payload(), { getAccessToken: async () => 't', config: readFcmConfig(ENV)!, fetchImpl })
+      .then(() => new Error('expected reject'), (e: unknown) => e as Error)
+    expect(err.message).toBe('FCM token rejected with status 403 PERMISSION_DENIED SENDER_ID_MISMATCH')
+    expect(err.message).not.toContain(TOKEN)
+  })
+})
+
 describe('the identity sound is structural, never spoken', () => {
   it('names an Android resource, not a phrase to synthesise', () => {
     expect(IDENTITY_SOUND_ANDROID).toBe('tappy_identity')
