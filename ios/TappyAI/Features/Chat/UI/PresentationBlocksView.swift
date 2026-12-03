@@ -195,6 +195,9 @@ private struct ProfileCardsView: View {
 
     /// One subject: the picture 104 pt on the left when the server found one (none when it did not), the name and the rest on the right.
     private func card(_ item: PresentationBlock.ProfileItem) -> some View {
+        let timeline = PresentationRules.profileTimeline(item.points)
+        let shownPoints = timeline == nil ? item.points : item.points.filter { point in !(timeline ?? []).contains { $0.label == point.lead } }
+        return VStack(alignment: .leading, spacing: Spacing.sm) {
         HStack(alignment: .top, spacing: Spacing.sm) {
             if let url = picture(for: item.name) {
                 AsyncImage(url: url) { phase in
@@ -218,7 +221,7 @@ private struct ProfileCardsView: View {
                 if let subtitle = item.subtitle {
                     Text(subtitle).font(TappyFont.footnote).foregroundStyle(TappyColor.textSecondary)
                 }
-                ForEach(Array(item.points.enumerated()), id: \.offset) { _, point in
+                ForEach(Array(shownPoints.enumerated()), id: \.offset) { _, point in
                     Group {
                         if let lead = point.lead { Text(verbatim: lead + ": ").bold() + Text(verbatim: point.text) } else { Text(verbatim: point.text) }
                     }
@@ -231,6 +234,12 @@ private struct ProfileCardsView: View {
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        if let timeline {
+            Text(NSLocalizedString("chat.present.timeline", comment: ""))
+                .font(TappyFont.bodyEmphasis).foregroundStyle(TappyColor.textPrimary)
+            TimelineCardsView(entries: timeline)
+        }
         }
         .padding(Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)

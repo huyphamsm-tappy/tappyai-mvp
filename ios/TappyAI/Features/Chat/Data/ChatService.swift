@@ -293,7 +293,9 @@ enum ChatClientDeclaration {
     static let surfaceHeader = "x-tappy-surface"
     static let surface = "ios"
     static let capsHeader = "x-tappy-caps"
-    static let caps = "card"
+    /// `card` draws the decision card; `profiles` (web ff2f59c, 03/12) draws the entity block the server builds for a person / place in the
+    /// news (`presentation.blocks` type `profiles`: name, one-line description, dated facts as a timeline, sources). Without it the server sends none.
+    static let caps = "card,profiles"
 }
 
 private struct MemoryCheckResponse: Decodable {

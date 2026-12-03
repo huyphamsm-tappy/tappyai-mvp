@@ -6902,6 +6902,13 @@
         "vi": { "stringUnit": { "state": "translated", "value": "Tappy chọn" } }
       }
     },
+    "chat.present.timeline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Key moments" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Dòng thời gian nổi bật" } }
+      }
+    },
     "chat.present.sources": {
       "extractionState": "manual",
       "localizations": {

@@ -45,6 +45,23 @@ final class PresentationFrameTests: XCTestCase {
         XCTAssertTrue(f.hasProfiles)
     }
 
+    /// The block the server builds for a person (web ff2f59c): one «Giới thiệu» point and dated facts first = key moments.
+    func testTheServersEntityBlockReadsAndItsDatedPointsAreATimeline() throws {
+        let b = #"[{"id":"entity-profiles","type":"profiles","items":[{"name":"Elon Musk","subtitle":"Doanh nhân","points":[{"lead":"Giới thiệu","text":"Doanh nhân sinh tại Nam Phi."},{"lead":"1995","text":"Đồng sáng lập Zip2."},{"lead":"2002","text":"Sáng lập SpaceX."},{"lead":"2004","text":"Tham gia Tesla."},{"lead":"Nơi sinh","text":"Pretoria"}],"sources":["Wikipedia","Wikidata"]}]}]"#
+        let f = try XCTUnwrap(try frame(b))
+        guard case .profiles(_, _, let items) = f.blocks[0] else { return XCTFail("profiles") }
+        XCTAssertEqual(items[0].points.count, 5)
+        let timeline = try XCTUnwrap(PresentationRules.profileTimeline(items[0].points))
+        XCTAssertEqual(timeline.map(\.label), ["1995", "2002", "2004"])
+        XCTAssertEqual(timeline[0].text, "Đồng sáng lập Zip2.")
+    }
+
+    func testOneDatedPointOrNoneIsNotATimeline() {
+        typealias P = PresentationBlock.ProfilePoint
+        XCTAssertNil(PresentationRules.profileTimeline([P(lead: "1995", text: "A"), P(lead: "Nghề", text: "B")]))
+        XCTAssertNil(PresentationRules.profileTimeline([P(lead: nil, text: "A")]))
+    }
+
     // MARK: gallery
 
     func testAGalleryNeedsTwoShotsAndNoAddressInTheQuery() throws {

@@ -40,7 +40,7 @@ final class IOSArchitectureFreezeTests: XCTestCase {
         XCTAssertEqual(ChatClientDeclaration.surfaceHeader, "x-tappy-surface")
         XCTAssertEqual(ChatClientDeclaration.surface, "ios")
         XCTAssertEqual(ChatClientDeclaration.capsHeader, "x-tappy-caps")
-        XCTAssertEqual(ChatClientDeclaration.caps, "card")
+        XCTAssertEqual(ChatClientDeclaration.caps, "card,profiles")  // 03/12: web ff2f59c added `profiles`; `card` is still declared first
     }
 
     func testAttachmentsAreAPictureOrAPdfUpTo3MB() {

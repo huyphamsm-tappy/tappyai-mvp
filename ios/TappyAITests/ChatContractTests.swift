@@ -41,7 +41,7 @@ final class ChatContractTests: XCTestCase {
         XCTAssertEqual(ChatClientDeclaration.surface, "ios")
         XCTAssertEqual(ChatClientDeclaration.capsHeader, "x-tappy-caps")
         // The one-brain server reads `card` as "this client draws the decision card"; the ASK block no longer exists.
-        XCTAssertEqual(ChatClientDeclaration.caps, "card")
+        XCTAssertEqual(ChatClientDeclaration.caps, "card,profiles", "web ff2f59c: `profiles` asks the server for the entity block")
     }
 
     // MARK: - Old ASK block stays hidden

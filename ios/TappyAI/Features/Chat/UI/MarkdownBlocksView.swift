@@ -74,13 +74,14 @@ struct MarkdownBlocksView: View {
                         }
                     }
                 case .timeline(let entries):
-                    MarkdownTimelineView(entries: entries)
+                    TimelineCardsView(entries: entries)
                 }
     }
 }
 
-/// «Dòng thời gian»: the year-opening bullets of an answer as a row of cards on a line, scrolling sideways (mockup 03/01, Elon Musk).
-private struct MarkdownTimelineView: View {
+/// «Dòng thời gian»: the year-opening bullets of an answer, or the dated points of a subject card, as a row of cards on a line, scrolling
+/// sideways (mockup 03/01, Elon Musk).
+struct TimelineCardsView: View {
     let entries: [TimelineEntry]
 
     var body: some View {

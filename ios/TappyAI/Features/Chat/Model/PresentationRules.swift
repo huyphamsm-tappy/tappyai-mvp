@@ -48,6 +48,17 @@ enum PresentationRules {
         items.count >= 3 && items.allSatisfy { $0.points.count <= 1 }
     }
 
+    /// The dated points of one subject card (web ff2f59c: the server puts the points whose lead is a year first = key moments), as a timeline:
+    /// at least two points whose lead is a year or a span of years. Nil otherwise, and the card keeps all its points as lines.
+    static func profileTimeline(_ points: [PresentationBlock.ProfilePoint]) -> [TimelineEntry]? {
+        let dated = points.compactMap { point -> TimelineEntry? in
+            guard let lead = point.lead?.trimmingCharacters(in: .whitespaces), !lead.isEmpty,
+                  let entry = MarkdownPresentation.timelineEntry("\(lead): \(point.text)"), entry.label == lead else { return nil }
+            return entry
+        }
+        return dated.count >= 2 ? dated : nil
+    }
+
     /// The gallery's layout by how many pictures were found: 1 = a wide picture, 2 = side by side, 3 = one large and two small.
     enum GalleryLayout: Equatable {
         case none, wide, pair, trio
