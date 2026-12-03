@@ -45,7 +45,10 @@ final class AuthRepository {
         if let tokens = await auth.currentTokens(), let uid = await auth.currentUserId() {
             // The SDK also persists the GUEST session: that is a guest, not an account (no profile gate, no sign-out).
             if tokens.isAnonymousSession {
-                session.didAuthenticate(tokens, onboarded: true)
+                // 03/12: through `adoptAnonymousSession`, never `didAuthenticate`: this runs a moment AFTER the Keychain bootstrap, and a guest
+                // session the SDK still held replaced the account the person was signed in with — or wiped the «session ended» notice a failed
+                // renewal had just raised (UI test testExpiredSessionShowsNotice). A guest never overrides an account.
+                session.adoptAnonymousSession(tokens, anonymousId: tokens.claims?.subject ?? "unknown")
                 return
             }
             let onboarded = await gate.isOnboarded(userId: uid)
