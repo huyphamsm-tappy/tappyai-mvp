@@ -680,7 +680,7 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons["Trang web"].firstMatch.exists, "action: website")
         shot("56-places")
         XCTAssertTrue(any(app, "place-show-more").waitForExistence(timeout: 10), "five places, three above the fold")
-        shot("56b-places-more")
+        shot("118-places-more")
         XCTAssertTrue(app.buttons["Link review"].firstMatch.exists || app.buttons["Gọi"].firstMatch.exists, "other actions on the cards")
 
         any(app, "place-filter-open").tap()
@@ -696,7 +696,7 @@ final class ScreenshotTests: XCTestCase {
     func testSubjectCardLayout() {
         let app = launch(route: "profile-card", extra: ["-uitest-theme", "dark"])
         sleep(4)
-        shot("56c-subject-card")
+        shot("119-subject-card")
         XCTAssertTrue(any(app, "present-profile-card").waitForExistence(timeout: 40), "the subject card")
     }
 
