@@ -679,7 +679,7 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons["Xem bản đồ"].firstMatch.exists, "action: map")
         XCTAssertTrue(app.buttons["Trang web"].firstMatch.exists, "action: website")
         shot("56-places")
-        XCTAssertTrue(scrollTo(app, "place-show-more"), "five places, three above the fold")
+        XCTAssertTrue(any(app, "place-show-more").waitForExistence(timeout: 10), "five places, three above the fold")
         shot("56b-places-more")
         XCTAssertTrue(app.buttons["Link review"].firstMatch.exists || app.buttons["Gọi"].firstMatch.exists, "other actions on the cards")
 

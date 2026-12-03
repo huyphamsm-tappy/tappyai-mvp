@@ -16,7 +16,7 @@ struct TappyAIApp: App {
                 .environmentObject(deps.localization)
                 // Injected on its own: a store nested in `deps` would not re-render the tab badge when its count changes.
                 .environmentObject(deps.notificationCenter)
-                .overlay { UITestOverlay() }
+                .overlay { UITestOverlay().environmentObject(deps) }
                 .task {
                     StallStackSampler.install() // on the main thread: lets the stall watch read where a frozen main thread is stuck
                     deps.bootstrap()
