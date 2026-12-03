@@ -184,6 +184,7 @@ export async function sendFcmMessage(
   // The reason, so a failed send can be read in the log: ONLY Google's status word (INVALID_ARGUMENT,
   // UNAUTHENTICATED, THIRD_PARTY_AUTH_ERROR...) is taken from the body, never the body itself.
   let reason = ''
+  let tokenSpecific403 = false
   try {
     const err = ((await res.json()) as { error?: { status?: unknown; details?: unknown } })?.error
     const word = (v: unknown) => (typeof v === 'string' && /^[A-Z_]{3,40}$/.test(v) ? v : '')
@@ -193,11 +194,14 @@ export async function sendFcmMessage(
       ? (err!.details as { errorCode?: unknown }[]).map((d) => word(d?.errorCode)).filter(Boolean)
       : []
     reason = [word(err?.status), ...codes].filter(Boolean).map((w) => ` ${w}`).join('')
+    tokenSpecific403 = codes.includes('SENDER_ID_MISMATCH') || codes.includes('UNREGISTERED')
   } catch { /* no readable body: the status code alone */ }
 
-  // 404 = the token was deleted; 403 with this API most often means the app was uninstalled or the
-  // token belongs to another project. Both are permanent for THIS token.
-  if (res.status === 404 || res.status === 403) {
+  // 404 = the token was deleted. A 403 is permanent for THIS token only when FCM says so
+  // (SENDER_ID_MISMATCH: the token belongs to another project; UNREGISTERED). A bare 403
+  // PERMISSION_DENIED is OUR side (missing role / wrong project): it must not switch the device off,
+  // or a server misconfiguration silently unsubscribes every user it touches.
+  if (res.status === 404 || (res.status === 403 && tokenSpecific403)) {
     throw new FcmTokenGoneError(`FCM token rejected with status ${res.status}${reason}`)
   }
   // 400 is a malformed message — our bug, not a transient one. Retrying cannot fix it, so it is
