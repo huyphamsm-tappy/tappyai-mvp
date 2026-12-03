@@ -31,12 +31,15 @@ jobs:
           xcrun safari-web-extension-converter extensions/browser \
             --project-location "$RUNNER_TEMP/safari" \
             --app-name TappyAI \
-            --bundle-identifier com.tappyai.extension \
+            --bundle-identifier com.tappyai.TappyAI \
             --macos-only \
             --no-open \
             --no-prompt \
             --force
           ls -R "$RUNNER_TEMP/safari" | head -60
+
+      - name: Show the bundle identifiers the converter wrote
+        run: grep -rhn "PRODUCT_BUNDLE_IDENTIFIER" "$RUNNER_TEMP/safari" --include=project.pbxproj | sort -u
 
       - name: Build for macOS without signing
         run: |
@@ -47,6 +50,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 
       - name: Keep the generated project
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: safari-xcode-project
