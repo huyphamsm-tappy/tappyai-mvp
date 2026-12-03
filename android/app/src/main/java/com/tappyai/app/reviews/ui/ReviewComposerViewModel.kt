@@ -614,8 +614,19 @@ class ReviewComposerViewModel @Inject constructor(
          * server-side, and a matcher here.
          */
         private val LINK_MATCHERS: Map<String, (String) -> Boolean> = mapOf(
-            "youtube" to { u: String -> u.contains("youtube.com") || u.contains("youtu.be") },
+            "youtube" to { u: String -> isYoutubeUrl(u) },
         )
+
+        /**
+         * A YouTube address by its REAL host (web 03/12: the server now accepts source_url only on the provider's own host). The old test
+         * `contains("youtube.com")` let `https://evil.com/?youtube.com` and `https://youtube.com.evil.com/` through the composer.
+         */
+        internal fun isYoutubeUrl(raw: String): Boolean {
+            val u = runCatching { java.net.URI(raw.trim()) }.getOrNull() ?: return false
+            if (u.scheme?.lowercase() !in setOf("https", "http") || u.rawUserInfo != null) return false
+            val host = u.host?.lowercase()?.removePrefix("www.") ?: return false
+            return host == "youtube.com" || host == "m.youtube.com" || host == "music.youtube.com" || host == "youtu.be"
+        }
         // Matches the web's MAX_PHOTOS_PER_REVIEW (src/lib/config/product.ts) and the backend's
         // photos.slice(0, 6) cap; and the per-file limit the upload route enforces.
         //
