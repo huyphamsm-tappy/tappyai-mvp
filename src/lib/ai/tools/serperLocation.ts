@@ -61,15 +61,19 @@ const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/
  * eight. Maps searches by keywords, so the spoken filler (coi, có cái, nào, ngon lành, ko, nhỉ...) is dropped BEFORE the search; the words that name the thing and the place stay untouched.
  * Whole words only, matched as written (an unaccented "co" or "di" is a real word or a name, so only the accented forms count there); a query left with fewer than two words is returned as written.
  */
-const SPOKEN_FILLER = new Set(['coi', 'có','cái', 'nào', 'nao', 'ko', 'không', 'khong', 'hông', 'vậy', 'vay', 'nhỉ', 'nhi', 'nhé', 'nha', 'ạ', 'ơi', 'giúp', 'dùm','ngon lành', 'ngon lanh', 'cho anh', 'cho em', 'cho mình', 'cho tôi'])
+// The unaccented look-alikes of real words/names (nha = "Nha Trang", nhi = "nhi khoa", vay = "vay tiền", nao, khong) are NOT in the set: dropping them cut "hải sản ngon ở Nha Trang" to "… ở Trang".
+const SPOKEN_FILLER = new Set(['coi', 'có','cái', 'nào', 'ko', 'không', 'hông', 'vậy', 'nhỉ', 'nhé', 'ạ', 'ơi', 'giúp', 'dùm','ngon lành', 'ngon lanh', 'cho anh', 'cho em', 'cho mình', 'cho tôi'])
 export function stripSpokenFiller(query: string): string {
   const words = query.trim().split(/\s+/).filter(Boolean)
   if (words.length < 3) return query
   const bare = (w: string) => w.toLowerCase().replace(/[?!.,]+$/g, '')
+  // A capitalised word after the first is a name ("Cái Răng", "Nhà Bè"): it is never filler.
+  const isName = (i: number) => i > 0 && /^\p{Lu}/u.test(words[i])
   const kept: string[] = []
   for (let i = 0; i < words.length; i++) {
     const one = bare(words[i])
-    if (i + 1 < words.length && SPOKEN_FILLER.has(`${one} ${bare(words[i + 1])}`)) { i++; continue }
+    if (isName(i)) { kept.push(words[i].replace(/[?!]+$/g, '')); continue }
+    if (i + 1 < words.length && !isName(i + 1) && SPOKEN_FILLER.has(`${one} ${bare(words[i + 1])}`)) { i++; continue }
     if (SPOKEN_FILLER.has(one)) continue
     kept.push(words[i].replace(/[?!]+$/g, ''))
   }
