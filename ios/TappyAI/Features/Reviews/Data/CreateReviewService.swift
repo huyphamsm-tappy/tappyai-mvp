@@ -146,7 +146,8 @@ struct CreateReviewService: Sendable {
     func processContent(thumbnailUrl: String?, caption: String?) async throws -> AIProcessResponse {
         try await requireConsent()
         var payload: [String: String] = [:]
-        if let t = thumbnailUrl, !t.isEmpty { payload["thumbnail_url"] = t }
+        // 03/12: the server drops (silently) a picture that is not on its own storage or a YouTube poster: do not send it.
+        if let t = ReviewMediaPolicy.sendableThumbnail(thumbnailUrl) { payload["thumbnail_url"] = t }
         if let c = caption, !c.isEmpty { payload["caption"] = c }
 
         let body = try JSONEncoder().encode(payload)

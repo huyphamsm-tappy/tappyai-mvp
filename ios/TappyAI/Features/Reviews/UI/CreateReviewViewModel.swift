@@ -751,10 +751,11 @@ final class CreateReviewViewModel: AppObservableObject {
                         body: trimmedBody,
                         photos: nil,
                         contentType: "video",
-                        mediaUrl: sourceURL,
-                        thumbnail: urlMeta?.thumbnailUrl ?? "",
+                        // 03/12: the server keeps only addresses of its own storage, a YouTube poster or a YouTube link (`ReviewMediaPolicy`).
+                        mediaUrl: ReviewMediaPolicy.withScheme(sourceURL),
+                        thumbnail: ReviewMediaPolicy.sendableThumbnail(urlMeta?.thumbnailUrl) ?? "",
                         sourceType: sourceType.rawValue,
-                        sourceUrl: sourceURL,
+                        sourceUrl: ReviewMediaPolicy.withScheme(sourceURL),
                         hashtags: aiHashtags.isEmpty ? nil : aiHashtags,
                         music: musicPayload,
                         duration: nil

@@ -61,9 +61,8 @@ enum ExternalSource: String, CaseIterable, Sendable {
     /// 2026-07-26 decision, still permitted by the DB CHECK) decode and render; they have no
     /// matcher, so they can never be attached to a NEW post.
     static func detect(url: String) -> ExternalSource? {
-        let lower = url.lowercased()
-        if lower.contains("youtube.com") || lower.contains("youtu.be") { return .youtube }
-        return nil
+        // 03/12: by HOST, like the server (a substring match took `https://evil.example/?x=youtube.com`, which the server then refuses).
+        ReviewMediaPolicy.isYouTubeURL(url) ? .youtube : nil
     }
 
     static func extractYouTubeId(_ url: String) -> String? {
