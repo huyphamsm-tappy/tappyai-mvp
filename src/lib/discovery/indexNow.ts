@@ -10,6 +10,7 @@
 // on those answer engines' freshness. It is NOT a ranking or citation lever.
 //
 // Cost: $0 — no account, no fee, one outbound POST per new public page.
+// Live since 3/12/2026: INDEXNOW_KEY is set on Vercel Production only (Bing Webmaster is verified for www.tappyai.com).
 // Safety: env-gated (no key → no-op), never awaited on the request path
 // (fire-and-forget with a short timeout), never throws, only ever sends URLs
 // of public, indexable pages — user share pages (/r/, /plan/) are noindex and are
