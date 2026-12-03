@@ -294,6 +294,17 @@ struct TripItinerarySheet: View {
         NavigationStack {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
+                    // Mockup 04: the title with its place and length under it (only what the plan says).
+                    HStack(spacing: Spacing.sm) {
+                        Image(systemName: "calendar").font(.title2).foregroundStyle(AnswerStyle.accent).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("trip.itinerary").font(.title3.weight(.semibold)).foregroundStyle(AnswerStyle.text)
+                            if let sub = [card.destination, card.duration].compactMap({ $0 }).filter({ !$0.isEmpty }).joined(separator: " • ").nilIfEmpty {
+                                Text(sub).font(.footnote).foregroundStyle(AnswerStyle.secondary)
+                            }
+                        }
+                    }
+                    .padding(.top, Spacing.xs)
                     Section {
                         if let day = card.days[safe: dayIndex] {
                             ForEach(Array(day.stops.enumerated()), id: \.element.id) { i, stop in
@@ -356,18 +367,22 @@ struct TripItinerarySheet: View {
             Button { detail = stop } label: {
                 HStack(alignment: .top, spacing: Spacing.sm) {
                     // A thumbnail only when the stop has a picture; otherwise a small symbol of its category sits with the name.
-                    if let photo { StopThumbnail(url: photo) }
+                    // Mockup 04: a picture, or an icon tile of the stop's category (never an invented picture).
+                    if let photo {
+                        StopThumbnail(url: photo)
+                    } else {
+                        Image(systemName: TripStopIcon.symbol(category: stop.category)).font(.title3)
+                            .foregroundStyle(AnswerStyle.accent)
+                            .frame(width: AnswerStyle.thumb, height: AnswerStyle.thumb)
+                            .background(AnswerStyle.accent.opacity(0.12),
+                                        in: RoundedRectangle(cornerRadius: AnswerStyle.imageRadius, style: .continuous))
+                            .accessibilityHidden(true)
+                    }
                     VStack(alignment: .leading, spacing: 2) {
-                        HStack(alignment: .firstTextBaseline, spacing: 6) {
-                            if photo == nil {
-                                Image(systemName: TripStopIcon.symbol(category: stop.category)).font(.footnote)
-                                    .foregroundStyle(AnswerStyle.accent).accessibilityHidden(true)
-                            }
-                            Text(stop.name).font(.subheadline.weight(.semibold)).foregroundStyle(AnswerStyle.text).lineLimit(2)
-                                .multilineTextAlignment(.leading)
-                        }
+                        Text(stop.name).font(.subheadline.weight(.semibold)).foregroundStyle(AnswerStyle.text).lineLimit(2)
+                            .multilineTextAlignment(.leading)
                         if let d = stop.description {
-                            Text(d).font(.footnote).foregroundStyle(AnswerStyle.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                            Text(d).font(.footnote).foregroundStyle(AnswerStyle.secondary).lineLimit(3).multilineTextAlignment(.leading)
                         }
                     }
                     Spacer(minLength: 0)
@@ -444,6 +459,10 @@ struct TripStopSheet: View {
             .toolbar { ToolbarItem(placement: .navigationBarTrailing) { Button { dismiss() } label: { Text("common.close") } } }
         }
     }
+}
+
+private extension String {
+    var nilIfEmpty: String? { isEmpty ? nil : self }
 }
 
 private extension Array {

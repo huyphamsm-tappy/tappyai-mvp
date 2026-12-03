@@ -37,30 +37,13 @@ struct PlaceCardsView: View {
                 }
 
                 if !folded.pages.isEmpty {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(alignment: .top, spacing: Spacing.sm) {
-                            ForEach(Array(folded.pages.enumerated()), id: \.element.id) { index, place in
-                                PlaceCarouselCard(place: place)
-                                    .background(GeometryReader { proxy in
-                                        Color.clear.preference(key: PlaceCardMinXKey.self,
-                                                               value: [index: proxy.frame(in: .named("placeCarousel")).minX])
-                                    })
-                            }
-                            if let shown, shown > 0, places.count > shown, current == .all, folded.hidden > 0 || expanded {
-                                moreCard(hidden: folded.hidden)
-                            }
+                    // Mockup 05: a vertical list of horizontal cards (picture left), not a sideways carousel.
+                    VStack(spacing: Spacing.sm) {
+                        ForEach(folded.pages) { place in PlaceCarouselCard(place: place) }
+                        if let shown, shown > 0, places.count > shown, current == .all, folded.hidden > 0 || expanded {
+                            moreRow(hidden: folded.hidden)
                         }
-                        .carouselTargets()
-                        .padding(.trailing, AnswerStyle.margin)
                     }
-                    .carouselSnapping()
-                    .coordinateSpace(name: "placeCarousel")
-                    .onPreferenceChange(PlaceCardMinXKey.self) { positions in
-                        // The leading card is the one whose left edge is nearest the carousel's own left edge.
-                        if let nearest = positions.min(by: { abs($0.value) < abs($1.value) })?.key, nearest != leading { leading = nearest }
-                    }
-                    // The row runs to the screen edge so the next card peeks in; the cards themselves keep the 16 pt margin.
-                    .padding(.trailing, -AnswerStyle.margin)
                     .id(current)
                     .accessibilityIdentifier("place-cards")
                 }
@@ -75,12 +58,6 @@ struct PlaceCardsView: View {
             Image(systemName: symbol).font(.title3).foregroundStyle(AnswerStyle.accent).accessibilityHidden(true)
             Text("\(title) (\(count))").font(.headline).foregroundStyle(AnswerStyle.text)
             Spacer(minLength: 0)
-            if pages > 1 {
-                Text("\(min(leading, pages - 1) + 1)/\(pages)").font(.footnote).foregroundStyle(AnswerStyle.secondary)
-                    .padding(.horizontal, Spacing.xs).padding(.vertical, 4)
-                    .background(AnswerStyle.surface, in: Capsule())
-                    .accessibilityIdentifier("place-marker")
-            }
         }
     }
 
@@ -96,18 +73,17 @@ struct PlaceCardsView: View {
     }
 
     /// «Xem thêm N chỗ» as the last card of the row (and «Thu gọn» once open).
-    private func moreCard(hidden: Int) -> some View {
+    private func moreRow(hidden: Int) -> some View {
         Button { expanded.toggle() } label: {
-            VStack(spacing: Spacing.xs) {
-                Image(systemName: expanded ? "chevron.left" : "chevron.right").font(.title3)
+            HStack(spacing: Spacing.xs) {
                 Text(expanded ? String(localized: "place.showLess") : String(format: String(localized: "place.showMore"), hidden))
-                    .font(.footnote.weight(.semibold)).multilineTextAlignment(.center)
+                    .font(.footnote.weight(.semibold))
+                Image(systemName: expanded ? "chevron.up" : "chevron.down").font(.footnote)
             }
             .foregroundStyle(AnswerStyle.accent)
-            .frame(width: 120)
-            .frame(maxHeight: .infinity)
+            .frame(maxWidth: .infinity)
             .padding(Spacing.sm)
-            .answerSurface()
+            .answerSurface(radius: AnswerStyle.chipRadius)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("place-show-more")

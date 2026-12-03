@@ -16688,6 +16688,23 @@
         }
       }
     },
+    "place.card.noPhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No photo"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa có ảnh"
+          }
+        }
+      }
+    },
     "place.card.openNow": {
       "extractionState": "manual",
       "localizations": {

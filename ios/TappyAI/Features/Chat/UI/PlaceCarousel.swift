@@ -60,55 +60,112 @@ struct PlaceCarouselCard: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
+    /// Mockup 05: the picture on the left (or a quiet «Chưa có ảnh» tile), the name, the rating with the open/closed badge, the address, the price,
+    /// then the action buttons along the bottom with the first (booking) one filled. Every line is drawn only when the server sent its value.
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            AnswerImage(url: place.image.flatMap { $0.isEmpty ? nil : safeWebURL($0) })
-            VStack(alignment: .leading, spacing: 4) {
-                Text(place.name).font(.headline).foregroundStyle(AnswerStyle.text).lineLimit(2)
-                if let ratingLine { Text(ratingLine).font(.footnote).foregroundStyle(AnswerStyle.secondary) }
-                if let address = place.address, !address.isEmpty {
-                    Text(address).font(.footnote).foregroundStyle(AnswerStyle.secondary).lineLimit(1)
-                }
-                if let hoursLine { Text(hoursLine).font(.footnote).foregroundStyle(AnswerStyle.secondary) }
-                // The provider's own price band, and a hotel's reference price from the realtime check with its platform and time (web `stayOfferLine`).
-                if let band = PriceBand.format(place.priceRangeText, lang: LocalizationManager.currentLanguageCode) {
-                    Text(band).font(.footnote).foregroundStyle(AnswerStyle.secondary)
-                }
-                if let offer = place.stayOffer, let line = StayOfferLine.text(offer, lang: LocalizationManager.currentLanguageCode) {
-                    Text(line).font(.footnote.weight(.semibold)).foregroundStyle(AnswerStyle.text)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityIdentifier("place-stay-offer")
-                }
-                if !place.categories.isEmpty {
-                    Text(place.categories.prefix(2).joined(separator: " · ")).font(.footnote).foregroundStyle(AnswerStyle.secondary)
-                }
-                // Why the server ranked it here, and what it costs you: shown only when it said so.
-                ForEach(place.reasons, id: \.self) { reason in
-                    Text(reason).font(.footnote).foregroundStyle(AnswerStyle.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                if let tradeOff = place.tradeOff {
-                    Text(String(localized: "place.card.tradeOff") + ": " + tradeOff).font(.footnote).foregroundStyle(TappyColor.warning)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if !actions.isEmpty {
-                    ChatFlowLayout(spacing: Spacing.xs) {
-                        ForEach(actions) { action in
-                            Button { openPlaceAction(action) } label: { AnswerChip(text: label(for: action), symbol: symbol(for: action)) }
-                                .buttonStyle(.plain)
-                        }
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack(alignment: .top, spacing: Spacing.sm) {
+                thumbnail
+                details.frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !actions.isEmpty {
+                ChatFlowLayout(spacing: Spacing.xs) {
+                    ForEach(Array(actions.enumerated()), id: \.element.id) { index, action in
+                        let lead = index == 0 && PlaceActionStyle.isLead(kind: action.kind)
+                        Button { openPlaceAction(action) } label: { AnswerChip(text: label(for: action), symbol: symbol(for: action), selected: lead) }
+                            .buttonStyle(.plain)
                     }
-                    .padding(.top, Spacing.xxs)
-                    .onAppear {
-                        // «commerce action rendered», once per card appearance — the distinction web keeps.
-                        let sink = DIContainer.shared.resolve(CommerceEventSink.self)
-                        for a in actions { if let c = a.commerce { CommerceHandoffReporter.rendered(c, sink: sink) } }
-                    }
+                }
+                .onAppear {
+                    // «commerce action rendered», once per card appearance — the distinction web keeps.
+                    let sink = DIContainer.shared.resolve(CommerceEventSink.self)
+                    for a in actions { if let c = a.commerce { CommerceHandoffReporter.rendered(c, sink: sink) } }
                 }
             }
-            .padding(Spacing.sm)
         }
-        .frame(width: AnswerStyle.carouselCardWidth, alignment: .topLeading)
+        .padding(Spacing.sm)
+        .frame(maxWidth: .infinity, alignment: .topLeading)
         .answerSurface()
         .accessibilityElement(children: .contain)
+    }
+
+    private static let thumbSize: CGFloat = 104
+
+    @ViewBuilder private var thumbnail: some View {
+        let shape = RoundedRectangle(cornerRadius: AnswerStyle.chipRadius, style: .continuous)
+        if let url = place.image.flatMap({ $0.isEmpty ? nil : safeWebURL($0) }) {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .success(let image):
+                    image.resizable().aspectRatio(contentMode: .fill)
+                        .frame(width: Self.thumbSize, height: Self.thumbSize).clipped().clipShape(shape)
+                case .failure:
+                    noPhotoTile
+                default:
+                    shape.fill(AnswerStyle.secondary.opacity(0.18)).frame(width: Self.thumbSize, height: Self.thumbSize)
+                }
+            }
+            .accessibilityHidden(true)
+        } else {
+            noPhotoTile
+        }
+    }
+
+    private var noPhotoTile: some View {
+        VStack(spacing: 4) {
+            Image(systemName: "photo").font(.title3)
+            Text(String(localized: "place.card.noPhoto")).font(.caption2)
+        }
+        .foregroundStyle(AnswerStyle.secondary)
+        .frame(width: Self.thumbSize, height: Self.thumbSize)
+        .background(AnswerStyle.secondary.opacity(0.12), in: RoundedRectangle(cornerRadius: AnswerStyle.chipRadius, style: .continuous))
+        .accessibilityHidden(true)
+    }
+
+    private var details: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(place.name).font(.headline).foregroundStyle(AnswerStyle.text).lineLimit(2)
+            HStack(spacing: 6) {
+                if let ratingLine {
+                    if place.rating != nil { Image(systemName: "star.fill").font(.caption).foregroundStyle(Color.yellow).accessibilityHidden(true) }
+                    Text(ratingLine).font(.footnote).foregroundStyle(AnswerStyle.secondary).lineLimit(1)
+                }
+                if let open = place.openNow {
+                    Text(open ? String(localized: "place.card.openNow") : String(localized: "place.card.closedNow"))
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(open ? Color.green : Color.red)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background((open ? Color.green : Color.red).opacity(0.15), in: Capsule())
+                }
+            }
+            if let address = place.address, !address.isEmpty {
+                Label { Text(address).lineLimit(2) } icon: { Image(systemName: "mappin.and.ellipse") }
+                    .font(.footnote).foregroundStyle(AnswerStyle.secondary)
+            }
+            if let hours = place.openingHours, !hours.isEmpty {
+                Label { Text(hours).lineLimit(1) } icon: { Image(systemName: "clock") }
+                    .font(.footnote).foregroundStyle(AnswerStyle.secondary)
+            }
+            // The provider's own price band, and a hotel's reference price from the realtime check with its platform and time (web `stayOfferLine`).
+            if let band = PriceBand.format(place.priceRangeText, lang: LocalizationManager.currentLanguageCode) {
+                Label { Text(band) } icon: { Image(systemName: "banknote") }.font(.footnote).foregroundStyle(AnswerStyle.secondary)
+            }
+            if let offer = place.stayOffer, let line = StayOfferLine.text(offer, lang: LocalizationManager.currentLanguageCode) {
+                Label { Text(line).fixedSize(horizontal: false, vertical: true) } icon: { Image(systemName: "bed.double") }
+                    .font(.footnote.weight(.semibold)).foregroundStyle(AnswerStyle.text)
+                    .accessibilityIdentifier("place-stay-offer")
+            }
+            if !place.categories.isEmpty {
+                Text(place.categories.prefix(2).joined(separator: " · ")).font(.footnote).foregroundStyle(AnswerStyle.secondary)
+            }
+            // Why the server ranked it here, and what it costs you: shown only when it said so.
+            ForEach(place.reasons, id: \.self) { reason in
+                Text(reason).font(.footnote).foregroundStyle(AnswerStyle.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            if let tradeOff = place.tradeOff {
+                Text(String(localized: "place.card.tradeOff") + ": " + tradeOff).font(.footnote).foregroundStyle(TappyColor.warning)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
     }
 }
