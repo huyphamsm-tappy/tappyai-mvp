@@ -185,8 +185,14 @@ export async function sendFcmMessage(
   // UNAUTHENTICATED, THIRD_PARTY_AUTH_ERROR...) is taken from the body, never the body itself.
   let reason = ''
   try {
-    const status = ((await res.json()) as { error?: { status?: unknown } })?.error?.status
-    if (typeof status === 'string' && /^[A-Z_]{3,40}$/.test(status)) reason = ` ${status}`
+    const err = ((await res.json()) as { error?: { status?: unknown; details?: unknown } })?.error
+    const word = (v: unknown) => (typeof v === 'string' && /^[A-Z_]{3,40}$/.test(v) ? v : '')
+    // FCM puts the precise cause in details[].errorCode (SENDER_ID_MISMATCH, UNREGISTERED,
+    // THIRD_PARTY_AUTH_ERROR...): a 403 PERMISSION_DENIED alone cannot tell a wrong project from a missing role.
+    const codes = Array.isArray(err?.details)
+      ? (err!.details as { errorCode?: unknown }[]).map((d) => word(d?.errorCode)).filter(Boolean)
+      : []
+    reason = [word(err?.status), ...codes].filter(Boolean).map((w) => ` ${w}`).join('')
   } catch { /* no readable body: the status code alone */ }
 
   // 404 = the token was deleted; 403 with this API most often means the app was uninstalled or the
