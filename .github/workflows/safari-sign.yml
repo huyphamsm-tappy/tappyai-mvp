@@ -59,8 +59,9 @@ jobs:
           SAFARI_APP_BUNDLE_ID: ${{ env.APP_ID }}
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet pyjwt cryptography
-          python3 scripts/safari/prepare_signing.py
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
+          "$RUNNER_TEMP/venv/bin/python" scripts/safari/prepare_signing.py
 
       - name: Import the certificates into a temporary keychain
         env:
