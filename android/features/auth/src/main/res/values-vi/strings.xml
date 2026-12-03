@@ -60,4 +60,5 @@
     <string name="auth_create_account">Tạo tài khoản</string>
     <string name="auth_continue_guest">Tiếp tục với tư cách Khách</string>
     <string name="auth_signin_failed">Email hoặc mật khẩu không đúng.</string>
+    <string name="auth_session_expired">Phiên đăng nhập đã hết hạn. Anh/chị vui lòng đăng nhập lại.</string>
 </resources>

@@ -28,6 +28,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import javax.inject.Named
@@ -112,10 +114,22 @@ class AuthRepository @Inject constructor(
      * state — this blocks any emission until restoration is attempted, preventing a spurious
      * Unauthenticated→Login flash when the user was previously signed in.
      */
+    private val _sessionExpired = MutableStateFlow(false)
+
+    /** True once, after a cold start whose saved real-account session could not be restored. */
+    val sessionExpired: StateFlow<Boolean> = _sessionExpired.asStateFlow()
+
+    fun acknowledgeSessionExpired() {
+        _sessionExpired.value = false
+    }
+
     val sessionState: Flow<AuthSessionState> = flow {
         if (!sessionRestored.getAndSet(true)) {
             val accessToken = tokenProvider.getAccessToken()
             val refreshToken = tokenProvider.getRefreshToken()
+            // A stored token of a REAL account (not a guest): if restoring it fails we must not
+            // quietly swap the person for a fresh guest. They land on Login with a notice instead.
+            var realAccountLost = false
             if (accessToken != null && refreshToken != null) {
                 runCatching {
                     val expiresAt = JwtDecoder.decode(accessToken)?.expiresAt ?: 0L
@@ -131,15 +145,20 @@ class AuthRepository @Inject constructor(
                 }.onFailure { e ->
                     if (e is CancellationException) throw e
                     logger.w(TAG, "Session restoration failed: ${e.message}")
+                    realAccountLost = shouldNotifySessionLost(accessToken)
                     tokenProvider.clearTokens()
                 }
             }
-            // First run, or a launch with nothing restorable: get an anonymous session before
-            // the first emission, so the nav host resolves straight to the shell instead of
-            // flashing Login and then jumping. A no-op when a session was restored just above,
-            // and a no-op (fail-open) if the endpoint is unavailable — in which case this flow
-            // emits Unauthenticated and the app behaves exactly as it does today.
-            ensureAnonymousSession()
+            if (realAccountLost) {
+                _sessionExpired.value = true
+            } else {
+                // First run, or a launch with nothing restorable: get an anonymous session before
+                // the first emission, so the nav host resolves straight to the shell instead of
+                // flashing Login and then jumping. A no-op when a session was restored just above,
+                // and a no-op (fail-open) if the endpoint is unavailable — in which case this flow
+                // emits Unauthenticated and the app behaves exactly as it does today.
+                ensureAnonymousSession()
+            }
         }
         // sessionStatus is a StateFlow — replays the current value immediately, so there is no
         // gap between importSession completing and the first AuthSessionState emission.

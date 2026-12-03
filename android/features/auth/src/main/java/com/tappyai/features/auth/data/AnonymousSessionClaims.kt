@@ -14,6 +14,18 @@ import com.tappyai.core.security.JwtDecoder
  * user in the 5/day anonymous quota, whereas the opposite mistake is caught immediately by the
  * server, which re-derives everything from the verified token.
  */
+/**
+ * After a failed cold-start restore: true when the stored token belonged to a real account (so the
+ * app must show "session expired" instead of silently becoming a guest). A guest token, or no
+ * readable token, gives false and the normal guest bootstrap runs. A token that decodes but is not
+ * anonymous counts as a real account.
+ */
+internal fun shouldNotifySessionLost(storedAccessToken: String?): Boolean {
+    if (storedAccessToken.isNullOrBlank()) return false
+    val claims = JwtDecoder.decode(storedAccessToken) ?: return false
+    return !claims.isAnonymous
+}
+
 internal fun isAnonymousSession(accessToken: String?): Boolean {
     if (accessToken.isNullOrBlank()) return false
     return JwtDecoder.decode(accessToken)?.isAnonymous == true

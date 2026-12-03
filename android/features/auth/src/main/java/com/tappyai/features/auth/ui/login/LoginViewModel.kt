@@ -50,6 +50,15 @@ class LoginViewModel @Inject constructor(
     private val _uiState = MutableStateFlow<UiState<Unit>>(UiState.Idle)
     val uiState: StateFlow<UiState<Unit>> = _uiState.asStateFlow()
 
+    init {
+        // A saved account session that could not be restored on launch: say so once, instead of
+        // the person silently becoming a guest.
+        if (authRepository.sessionExpired.value) {
+            _uiState.value = UiState.Error(stringProvider.get(R.string.auth_session_expired))
+            authRepository.acknowledgeSessionExpired()
+        }
+    }
+
     fun onEmailChange(value: String) {
         email = value
     }
