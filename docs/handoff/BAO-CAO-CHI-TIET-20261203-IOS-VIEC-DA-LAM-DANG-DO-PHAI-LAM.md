@@ -70,5 +70,7 @@ Người đọc: phiên iOS sau. Chủ sản phẩm: anh Huy (không phải lậ
 - `gh run view --log-failed` chỉ dùng được khi run đã xong; tìm run iOS bằng `gh run list --workflow iOS`.
 - Run bị huỷ đúng phút 15 hai lần = lỗi máy chạy → `gh run rerun`.
 
-## 8. Kết quả build tối 03/12
+## 8A. BẢN MỚI NHẤT (đọc trước 8): TestFlight **402** = commit **9d351f7**, run workflow_dispatch 47138987197 (run_number 402), job "Archive + upload" = **success** lúc 15:56 UTC (22:56 VN); job "Build + TappyAI Tests" của run này bị cancelled (lần thứ 5 kiểu này, nghi lỗi máy chạy; cùng commit XANH ở run push 47134577091 #401). CHƯA kiểm: Apple xử lý xong chưa. Bản 402 gồm mọi thứ của 400 + sửa: link thông báo chịu dấu gạch cuối/hoa-thường, ảnh nhân vật lỗi tải → ô chữ cái đầu, bỏ accessibilityValue tiếng Anh, gỡ code carousel thừa. Anh Huy bảo build lúc tối 03/12 rồi tắt máy nghỉ. Mọi chỗ dưới đây nói "bản 400" thì đọc là 402.
+
+## 8. Kết quả build tối 03/12 (bản 400, đã bị 402 thay)
 Run 47129117936 (workflow_dispatch từ 632a6a5), run_number **400** → TestFlight build **400** (số build = run_number, suy từ 381 ↔ run_number 381). Job "Archive + upload to TestFlight" = **success** lúc 15:02 UTC (22:02 VN). Job "Build + TappyAITests" của run này bị **cancelled** (đã thấy 3 lần trên 632a6a5 trước đó cũng cancelled ở ~15 phút rồi xanh khi chạy lại → nghi lỗi máy chạy; cùng commit đã XANH ở run push 47116060690). CHƯA kiểm: Apple đã xử lý xong build 400 chưa (xem App Store Connect/TestFlight); anh cài bản 400 rồi mới mở mục 5.1.
