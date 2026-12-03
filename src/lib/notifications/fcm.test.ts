@@ -110,9 +110,36 @@ describe('the Android payload contract', () => {
   })
 
   it('identity notifications are delivered promptly, normal ones need not wake the device', () => {
-    expect(buildFcmMessage(TOKEN, payload({ data: { kind: 'tappy_identity' } })).message.android.priority)
+    expect((buildFcmMessage(TOKEN, payload({ data: { kind: 'tappy_identity' } })).message as any).android.priority)
       .toBe('high')
-    expect(buildFcmMessage(TOKEN, payload()).message.android.priority).toBe('normal')
+    expect((buildFcmMessage(TOKEN, payload()).message as any).android.priority).toBe('normal')
+  })
+})
+
+describe('the iOS payload (3/12/2026: data-only is silent on an iPhone)', () => {
+  it('carries an APNs alert, default sound and high priority, and keeps data', () => {
+    const msg = buildFcmMessage(TOKEN, payload({ data: { link: '/chat' } }), 'ios') as any
+    expect(msg.message.apns.payload.aps.alert).toEqual({ title: 'Deal gần bạn', body: 'Giảm 30% phở tối nay' })
+    expect(msg.message.apns.payload.aps.sound).toBe('default')
+    expect(msg.message.apns.headers['apns-priority']).toBe('10')
+    expect(msg.message.apns.headers['apns-push-type']).toBe('alert')
+    expect(msg.message.data.link).toBe('/chat')
+    expect(msg.message).not.toHaveProperty('android')
+  })
+  it('android and unknown platforms stay data-only, unchanged', () => {
+    for (const p of ['android', undefined] as const) {
+      const msg = buildFcmMessage(TOKEN, payload(), p) as any
+      expect(msg.message).not.toHaveProperty('apns')
+      expect(msg.message.android.priority).toBe('normal')
+    }
+  })
+  it('a rejected send names Google\'s status word, never the body', async () => {
+    const body = JSON.stringify({ error: { status: 'INVALID_ARGUMENT', message: `bad ${TOKEN}` } })
+    const fetchImpl = (async () => new Response(body, { status: 400 })) as unknown as typeof fetch
+    const err = await sendFcmMessage(TOKEN, payload(), { getAccessToken: async () => 't', config: readFcmConfig(ENV)!, fetchImpl }, 'ios')
+      .then(() => new Error('expected reject'), (e: unknown) => e as Error)
+    expect(err.message).toBe('FCM send rejected with status 400 INVALID_ARGUMENT')
+    expect(err.message).not.toContain(TOKEN)
   })
 })
 
