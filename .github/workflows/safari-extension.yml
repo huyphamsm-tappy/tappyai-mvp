@@ -1,0 +1,54 @@
+name: safari-extension
+
+# Converts the browser extension (extensions/browser) into a Safari Web Extension Xcode project on a GitHub macOS runner and
+# proves it BUILDS for macOS. Nothing is signed or uploaded to Apple: signing + App Store Connect need the owner's Apple
+# Developer account and are a separate, owner-run step. The generated project is attached as an artifact so it can be opened
+# in Xcode or fed to a signing job later.
+#
+# Runs only when asked (manual run). No secrets are used.
+
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: safari-extension-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  convert-and-build:
+    name: Safari conversion and unsigned macOS build
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - name: Convert the extension to an Xcode project
+        run: |
+          set -euo pipefail
+          xcrun safari-web-extension-converter extensions/browser \
+            --project-location "$RUNNER_TEMP/safari" \
+            --app-name TappyAI \
+            --bundle-identifier com.tappyai.extension \
+            --macos-only \
+            --no-open \
+            --no-prompt \
+            --force
+          ls -R "$RUNNER_TEMP/safari" | head -60
+
+      - name: Build for macOS without signing
+        run: |
+          set -euo pipefail
+          project=$(find "$RUNNER_TEMP/safari" -maxdepth 3 -name '*.xcodeproj' | head -1)
+          test -n "$project"
+          xcodebuild -project "$project" -scheme TappyAI -configuration Release \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+
+      - name: Keep the generated project
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: safari-xcode-project
+          path: ${{ runner.temp }}/safari
+          retention-days: 14
