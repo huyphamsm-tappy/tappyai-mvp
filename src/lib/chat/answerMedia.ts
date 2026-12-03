@@ -15,8 +15,14 @@ import { sanitizeSubjectImages, type SubjectImagesAnnotation } from '@/lib/answe
 import { PLACES_ANNOTATION_KIND, readPlacesLiveView, isUsableActionUrl, isHttpUrl, type PlacesLiveView, type LivePlace } from '@/lib/recommendation/liveView'
 import { isSafeHttpsUrl } from '@/lib/security/urlGuard'
 import { persistPlacesAnnotation } from '@/lib/config/product'
+import { readPresentationFrame } from '@/lib/presentation/read'
+import { presentationAnnotation } from '@/lib/presentation/declare'
 
-export type AnswerMediaAnnotation = DocMediaAnnotation | SubjectImagesAnnotation | PlacesLiveView
+export type PresentationAnnotation = ReturnType<typeof presentationAnnotation>
+export type AnswerMediaAnnotation = DocMediaAnnotation | SubjectImagesAnnotation | PlacesLiveView | PresentationAnnotation
+
+/** The declared blocks (tappy.presentation.v1) of one message never take more than this. */
+export const PRESENTATION_MAX_MESSAGE_BYTES = 32 * 1024
 
 /** The conversation row cap enforced by /api/conversations (POST and PUT). */
 export const CONVERSATION_PAYLOAD_BYTES = 512 * 1024
@@ -103,7 +109,19 @@ export function sanitizeAnswerMedia(raw: unknown, opts: { places?: boolean } = {
     const places = storablePlacesView(raw)
     if (places) out.push(places)
   }
+  // 3/12/2026 (owner: pictures, cards and "Đặt qua đối tác" vanished when a conversation was reopened): the blocks the model declared (subject cards, comparison, questions, booking) were only kept
+  // in a tab's memory. They are now saved too, as the SAME frame the live renderers read, re-validated by that reader (contract + https booking links), and held to their own cap.
+  const presentation = storablePresentation(raw)
+  if (presentation) out.push(presentation)
   return out
+}
+
+/** The message's presentation frame, re-read by the live reader (so nothing it would not draw is saved) and rebuilt in its canonical shape; null when empty or over the cap. */
+function storablePresentation(raw: unknown): PresentationAnnotation | null {
+  const frame = readPresentationFrame(raw)
+  if (!frame) return null
+  const a = presentationAnnotation(frame.presentation, frame.links)
+  return size(a) <= PRESENTATION_MAX_MESSAGE_BYTES ? a : null
 }
 
 /**
