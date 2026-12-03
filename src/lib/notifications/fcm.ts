@@ -192,7 +192,7 @@ export async function sendFcmMessage(
   // 404 = the token was deleted; 403 with this API most often means the app was uninstalled or the
   // token belongs to another project. Both are permanent for THIS token.
   if (res.status === 404 || res.status === 403) {
-    throw new FcmTokenGoneError()
+    throw new FcmTokenGoneError(`FCM token rejected with status ${res.status}${reason}`)
   }
   // 400 is a malformed message — our bug, not a transient one. Retrying cannot fix it, so it is
   // reported without a retry-worthy status.

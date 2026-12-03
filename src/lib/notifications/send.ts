@@ -164,6 +164,9 @@ export async function sendNotificationToUser(
     const status = (r.reason as { statusCode?: number })?.statusCode
     if (status === 404 || status === 410) {
       goneIds.push(subs[i].id as string)
+      // Why the row is being switched off (e.g. "FCM token rejected with status 403 SENDER_ID_MISMATCH"):
+      // only a status code and Google's status word, never the token or the body.
+      console.warn(`[notifications] Sub ${subs[i].id} gone:`, (r.reason as Error)?.message)
     } else {
       failed++
       if (!firstError) firstError = String((r.reason as Error)?.message ?? r.reason)
