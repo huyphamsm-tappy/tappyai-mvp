@@ -158,7 +158,7 @@ enum DataStreamLineParser {
     }
 
     /// The annotation kinds the server stores with a reply and sends back when the conversation is reopened (`media` of a message).
-    static let storedMediaKinds: Set<String> = [docMediaAnnotationKind, subjectImagesAnnotationKind, placesAnnotationKind]
+    static let storedMediaKinds: Set<String> = [docMediaAnnotationKind, subjectImagesAnnotationKind, placesAnnotationKind, presentationAnnotationKind]
 
     private static func mediaRecord(_ item: [String: Any]) -> StreamFrame? {
         guard let kind = item["kind"] as? String, storedMediaKinds.contains(kind),

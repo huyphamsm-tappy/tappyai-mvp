@@ -571,6 +571,7 @@ extension Conversation.ConversationMessage {
                 case .docMedia(let items)?: message.docMedia = items
                 case .subjectImages(let frame)?: message.subjectImages = frame
                 case .places(let view)?: message.livePlaces = view
+                case .presentation(let frame)?: message.presentation = frame
                 default: break
                 }
             }
