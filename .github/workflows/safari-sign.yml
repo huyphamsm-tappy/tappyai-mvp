@@ -59,8 +59,9 @@ jobs:
           SAFARI_APP_BUNDLE_ID: ${{ env.APP_ID }}
         run: |
           set -euo pipefail
-          python3 -m pip install --quiet pyjwt cryptography
-          python3 scripts/safari/prepare_signing.py
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyjwt cryptography
+          "$RUNNER_TEMP/venv/bin/python" scripts/safari/prepare_signing.py
 
       - name: Import the certificates into a temporary keychain
         env:
@@ -114,7 +115,7 @@ jobs:
             -c "Add :teamID string $APPLE_TEAM_ID" \
             -c "Add :signingStyle string manual" \
             -c "Add :signingCertificate string Apple Distribution" \
-            -c "Add :installerSigningCertificate string Mac Installer Distribution" \
+            -c "Add :installerSigningCertificate string 3rd Party Mac Developer Installer" \
             -c "Add :provisioningProfiles dict" \
             -c "Add :provisioningProfiles:$APP_ID string $PROFILE_APP_NAME" \
             -c "Add :provisioningProfiles:$APP_ID.Extension string $PROFILE_EXT_NAME" \

@@ -88,7 +88,12 @@ def main():
     sh("openssl", "x509", "-inform", "der", "-in", cer, "-out", pem)
     pw = base64.b16encode(os.urandom(12)).decode()
     inst_p12 = os.path.join(work, "installer.p12")
-    sh("openssl", "pkcs12", "-export", "-inkey", key, "-in", pem, "-out", inst_p12, "-passout", "pass:" + pw)
+    # macOS `security import` cannot read the AES-based p12 that OpenSSL 3 writes by default; ask for the old 3DES/SHA1 form.
+    try:
+        sh("openssl", "pkcs12", "-export", "-inkey", key, "-in", pem, "-out", inst_p12, "-passout", "pass:" + pw,
+           "-certpbe", "PBE-SHA1-3DES", "-keypbe", "PBE-SHA1-3DES", "-macalg", "sha1")
+    except subprocess.CalledProcessError:  # LibreSSL already writes the old form and rejects these flags
+        sh("openssl", "pkcs12", "-export", "-inkey", key, "-in", pem, "-out", inst_p12, "-passout", "pass:" + pw)
     print(f"::add-mask::{pw}")
     out["INSTALLER_P12"] = inst_p12
     out["INSTALLER_P12_PASSWORD"] = pw
