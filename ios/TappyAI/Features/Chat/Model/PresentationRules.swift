@@ -59,6 +59,37 @@ enum PresentationRules {
         return dated.count >= 2 ? dated : nil
     }
 
+    /// How one subject card is arranged (mockup 03/01, Elon Musk): the intro in its own box, short labelled facts as chips under the name
+    /// («Nơi sinh · Pretoria»), the dated points as the timeline panel, and every other point as a row. Decided from the points' own shape
+    /// (lead + text length), never from the subject. Each point lands in exactly one place.
+    struct ProfileLayout: Equatable {
+        var intro: [PresentationBlock.ProfilePoint] = []
+        var chips: [PresentationBlock.ProfilePoint] = []
+        var timeline: [TimelineEntry]?
+        var rows: [PresentationBlock.ProfilePoint] = []
+    }
+
+    static let maxChipText = 28
+    static let introLeads: Set<String> = ["giới thiệu", "tổng quan", "overview", "about", "introduction"]
+
+    static func profileLayout(_ points: [PresentationBlock.ProfilePoint]) -> ProfileLayout {
+        var layout = ProfileLayout()
+        layout.timeline = profileTimeline(points)
+        let datedLeads = Set((layout.timeline ?? []).map(\.label))
+        for point in points {
+            let lead = point.lead?.trimmingCharacters(in: .whitespaces) ?? ""
+            if !lead.isEmpty, datedLeads.contains(lead) { continue }
+            if lead.isEmpty || introLeads.contains(lead.lowercased()) {
+                layout.intro.append(point)
+            } else if point.text.count <= maxChipText {
+                layout.chips.append(point)
+            } else {
+                layout.rows.append(point)
+            }
+        }
+        return layout
+    }
+
     /// The gallery's layout by how many pictures were found: 1 = a wide picture, 2 = side by side, 3 = one large and two small.
     enum GalleryLayout: Equatable {
         case none, wide, pair, trio

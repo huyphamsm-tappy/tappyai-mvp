@@ -62,6 +62,31 @@ final class PresentationFrameTests: XCTestCase {
         XCTAssertNil(PresentationRules.profileTimeline([P(lead: nil, text: "A")]))
     }
 
+    /// Mockup 01: intro in a box, short facts as chips, dated points as the timeline, the rest as rows; every point lands in exactly one place.
+    func testProfileLayoutPutsEachPointInExactlyOnePlace() {
+        typealias P = PresentationBlock.ProfilePoint
+        let points = [
+            P(lead: "Giới thiệu", text: "Doanh nhân sinh tại Nam Phi."),
+            P(lead: "1995", text: "Đồng sáng lập Zip2."), P(lead: "2002", text: "Sáng lập SpaceX."),
+            P(lead: "Nơi sinh", text: "Pretoria"),
+            P(lead: "Giải thưởng", text: "Một câu mô tả dài hơn hai mươi tám ký tự rất nhiều."),
+            P(lead: nil, text: "Một dòng không có nhãn"),
+        ]
+        let layout = PresentationRules.profileLayout(points)
+        XCTAssertEqual(layout.intro.map(\.text), ["Doanh nhân sinh tại Nam Phi.", "Một dòng không có nhãn"])
+        XCTAssertEqual(layout.timeline?.map(\.label), ["1995", "2002"])
+        XCTAssertEqual(layout.chips.map(\.lead), ["Nơi sinh"])
+        XCTAssertEqual(layout.rows.map(\.lead), ["Giải thưởng"])
+        XCTAssertEqual(layout.intro.count + (layout.timeline?.count ?? 0) + layout.chips.count + layout.rows.count, points.count)
+    }
+
+    func testProfileLayoutWithoutDatesHasNoTimeline() {
+        typealias P = PresentationBlock.ProfilePoint
+        let layout = PresentationRules.profileLayout([P(lead: "Nghề", text: "Ca sĩ"), P(lead: "1995", text: "Một mốc")])
+        XCTAssertNil(layout.timeline)
+        XCTAssertEqual(layout.chips.count, 2)
+    }
+
     // MARK: gallery
 
     func testAGalleryNeedsTwoShotsAndNoAddressInTheQuery() throws {

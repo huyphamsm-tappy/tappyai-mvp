@@ -195,58 +195,123 @@ private struct ProfileCardsView: View {
 
     /// One subject: the picture 104 pt on the left when the server found one (none when it did not), the name and the rest on the right.
     private func card(_ item: PresentationBlock.ProfileItem) -> some View {
-        let timeline = PresentationRules.profileTimeline(item.points)
-        let shownPoints = timeline == nil ? item.points : item.points.filter { point in !(timeline ?? []).contains { $0.label == point.lead } }
+        let layout = PresentationRules.profileLayout(item.points)
         return VStack(alignment: .leading, spacing: Spacing.sm) {
-        HStack(alignment: .top, spacing: Spacing.sm) {
-            if let url = picture(for: item.name) {
-                AsyncImage(url: url) { phase in
-                    if let image = phase.image { image.resizable().scaledToFill() } else { Rectangle().fill(TappyColor.textSecondary.opacity(0.15)) }
-                }
-                .frame(width: 104, height: 104).clipped()
-                .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                .accessibilityHidden(true)
-            } else if let initial = item.name.trimmingCharacters(in: .whitespaces).first {
-                // No picture found anywhere: the subject's initial on a quiet tile, never an invented picture.
-                Text(verbatim: String(initial).uppercased())
-                    .font(.system(size: 36, weight: .bold)).foregroundStyle(.white)
-                    .frame(width: 104, height: 104)
-                    .background(LinearGradient(colors: [TappyColor.primary, Color(red: 99/255, green: 102/255, blue: 241/255)],
-                                               startPoint: .topLeading, endPoint: .bottomTrailing),
-                                in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-                    .accessibilityHidden(true)
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                Text(item.name).font(TappyFont.headline).foregroundStyle(TappyColor.textPrimary)
-                if let subtitle = item.subtitle {
-                    Text(subtitle).font(TappyFont.footnote).foregroundStyle(TappyColor.textSecondary)
-                }
-                ForEach(Array(shownPoints.enumerated()), id: \.offset) { _, point in
-                    Group {
-                        if let lead = point.lead { Text(verbatim: lead + ": ").bold() + Text(verbatim: point.text) } else { Text(verbatim: point.text) }
+            // Header: the picture, the name with its tick, the one-line description.
+            HStack(alignment: .top, spacing: Spacing.sm) {
+                profilePicture(for: item.name)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 6) {
+                        Text(item.name).font(TappyFont.title).foregroundStyle(TappyColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Image(systemName: "checkmark.seal.fill").font(.callout).foregroundStyle(TappyColor.primary)
+                            .accessibilityHidden(true)
                     }
-                    .font(TappyFont.footnote).foregroundStyle(TappyColor.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                    if let subtitle = item.subtitle {
+                        Text(subtitle).font(TappyFont.callout).foregroundStyle(TappyColor.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
-                if !item.sources.isEmpty {
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            // Short labelled facts as chips («Nơi sinh · Pretoria»).
+            if !layout.chips.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: Spacing.xs) {
+                        ForEach(Array(layout.chips.enumerated()), id: \.offset) { _, chip in
+                            VStack(alignment: .leading, spacing: 2) {
+                                if let lead = chip.lead { Text(verbatim: lead).font(.caption2).foregroundStyle(TappyColor.textSecondary) }
+                                Text(verbatim: chip.text).font(TappyFont.footnote.weight(.semibold)).foregroundStyle(TappyColor.textPrimary)
+                            }
+                            .padding(.horizontal, Spacing.sm).padding(.vertical, 8)
+                            .background(TappyColor.cardBackground, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).stroke(TappyColor.border, lineWidth: 1))
+                        }
+                    }
+                }
+                .accessibilityIdentifier("present-profile-chips")
+            }
+            // The intro in a box of its own.
+            if !layout.intro.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(Array(layout.intro.enumerated()), id: \.offset) { _, point in
+                        Text(verbatim: point.text).font(TappyFont.footnote).foregroundStyle(TappyColor.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(Spacing.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(TappyColor.cardBackground, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).stroke(TappyColor.border, lineWidth: 1))
+            }
+            // The timeline panel.
+            if let timeline = layout.timeline {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "clock").foregroundStyle(TappyColor.primary).accessibilityHidden(true)
+                        Text(NSLocalizedString("chat.present.timeline", comment: "")).font(TappyFont.bodyEmphasis).foregroundStyle(TappyColor.textPrimary)
+                    }
+                    TimelineCardsView(entries: timeline)
+                }
+                .padding(Spacing.sm)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(TappyColor.cardBackground, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).stroke(TappyColor.border, lineWidth: 1))
+            }
+            // Every other point as a row.
+            if !layout.rows.isEmpty {
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(Array(layout.rows.enumerated()), id: \.offset) { index, point in
+                        if index > 0 { Divider().overlay(TappyColor.separator) }
+                        VStack(alignment: .leading, spacing: 2) {
+                            if let lead = point.lead { Text(verbatim: lead).font(TappyFont.footnote.weight(.semibold)).foregroundStyle(TappyColor.textPrimary) }
+                            Text(verbatim: point.text).font(TappyFont.footnote).foregroundStyle(TappyColor.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .padding(.vertical, Spacing.xs)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.horizontal, Spacing.sm)
+                .background(TappyColor.cardBackground, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: Radius.md, style: .continuous).stroke(TappyColor.border, lineWidth: 1))
+            }
+            // Sources as a labelled row of names.
+            if !item.sources.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "link").foregroundStyle(TappyColor.primary).accessibilityHidden(true)
                     Text(String(format: NSLocalizedString("chat.present.sources", comment: ""), item.sources.joined(separator: ", ")))
-                        .font(.system(size: 11)).foregroundStyle(TappyColor.textSecondary)
+                        .font(.caption).foregroundStyle(TappyColor.textSecondary)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        if let timeline {
-            Text(NSLocalizedString("chat.present.timeline", comment: ""))
-                .font(TappyFont.bodyEmphasis).foregroundStyle(TappyColor.textPrimary)
-            TimelineCardsView(entries: timeline)
-        }
         }
         .padding(Spacing.sm)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(TappyColor.surface, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 16, style: .continuous).stroke(TappyColor.border, lineWidth: 1))
-        .accessibilityElement(children: .combine)
+        .background(TappyColor.surface, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous).stroke(TappyColor.border, lineWidth: 1))
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("present-profile-card")
+    }
+
+    /// The subject's picture 96 pt (Wikipedia's, else the server's), or its initial on a quiet tile — never an invented picture.
+    @ViewBuilder
+    private func profilePicture(for name: String) -> some View {
+        if let url = picture(for: name) {
+            AsyncImage(url: url) { phase in
+                if let image = phase.image { image.resizable().scaledToFill() } else { Rectangle().fill(TappyColor.textSecondary.opacity(0.15)) }
+            }
+            .frame(width: 96, height: 96).clipped()
+            .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            .accessibilityHidden(true)
+        } else if let initial = name.trimmingCharacters(in: .whitespaces).first {
+            Text(verbatim: String(initial).uppercased())
+                .font(.system(size: 34, weight: .bold)).foregroundStyle(.white)
+                .frame(width: 96, height: 96)
+                .background(LinearGradient(colors: [TappyColor.primary, Color(red: 99/255, green: 102/255, blue: 241/255)],
+                                           startPoint: .topLeading, endPoint: .bottomTrailing),
+                            in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+                .accessibilityHidden(true)
+        }
     }
 }
 
