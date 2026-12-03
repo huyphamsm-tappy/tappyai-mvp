@@ -103,6 +103,14 @@ final class ChatHistoryPicturesTests: XCTestCase {
         for p in plain { XCTAssertFalse(String(decoding: try ChatService.plainEncoder.encode(p), as: UTF8.self).contains("media")) }
     }
 
+    func testTheDiagnosticLineNamesTheKindsWithoutAnyContent() {
+        let docs = JSONValue.object(["kind": .string("tappy.doc_media.v1"), "secret": .string("SECRET")])
+        let places = JSONValue.object(["kind": .string("tappy.places.v1")])
+        XCTAssertEqual(ChatViewModel.mediaSummary([docs, places, places]), "doc_media:1,places:2")
+        XCTAssertEqual(ChatViewModel.mediaSummary([]), "none")
+        XCTAssertFalse(ChatViewModel.mediaSummary([docs]).contains("SECRET"))
+    }
+
     func testTheLatestElementOfAKindWinsAndAnEmptyPlaceDecisionRemovesIt() {
         var message = ChatMessage(role: .assistant, content: "x")
         let first = JSONValue.object(["kind": .string("tappy.places.v1"), "v": .number(1), "shown": .number(1)])

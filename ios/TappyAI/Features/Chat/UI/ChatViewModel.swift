@@ -433,7 +433,7 @@ final class ChatViewModel: AppObservableObject {
         do {
             let conversation = try await service.loadConversation(id: id)
             let history = conversation.messages.enumerated().map { idx, m in m.chatMessage(id: String(idx)) }
-            DiagnosticSnapshot.shared.record("chat history loaded messages=\(history.count) pictures=\(history.reduce(0) { $0 + $1.attachments.count }) withLink=\(history.reduce(0) { $0 + $1.attachments.filter { !$0.isGone }.count }) reports=\(history.filter { $0.reportDocument != nil }.count)")
+            DiagnosticSnapshot.shared.record("chat history loaded messages=\(history.count) pictures=\(history.reduce(0) { $0 + $1.attachments.count }) withLink=\(history.reduce(0) { $0 + $1.attachments.filter { !$0.isGone }.count }) reports=\(history.filter { $0.reportDocument != nil }.count) media=\(Self.mediaSummary(conversation.messages.flatMap(\.media))) drawnDocMedia=\(history.filter { !$0.docMedia.isEmpty }.count) drawnPlaces=\(history.filter { $0.livePlaces != nil }.count)")
             // The stored history goes IN FRONT of whatever is already on screen: a question sent while it
             // was loading must not be overwritten when it arrives.
             messages = history + messages
@@ -1124,6 +1124,13 @@ final class ChatViewModel: AppObservableObject {
 
     // MARK: - Conversation persistence
 
+    /// Kinds and counts of the media elements a save sends or a reopened chat brings (diagnostics only; no content): `doc_media:1,places:2`, or `none`.
+    nonisolated static func mediaSummary(_ elements: [JSONValue]) -> String {
+        var counts: [String: Int] = [:]
+        for element in elements { counts[(element.kind ?? "?").replacingOccurrences(of: "tappy.", with: "").replacingOccurrences(of: ".v1", with: ""), default: 0] += 1 }
+        return counts.isEmpty ? "none" : counts.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: ",")
+    }
+
     /// Asks for the conversation to be saved. The save runs in a Task of its own (not the turn's `streamTask`, which
     /// Stop cancels) and one save at a time: a request that comes while a save is out is folded into ONE more save
     /// that runs when it returns, so two quick turns never create two conversations and an older PUT never lands
@@ -1155,7 +1162,7 @@ final class ChatViewModel: AppObservableObject {
         // A picture is saved as a REFERENCE to the copy the server holds; a PDF or other document is not saved (a question that was only a
         // file is saved as the note naming it).
         let payloads = MessagePayload.saved(from: stored)
-        DiagnosticSnapshot.shared.record("chat save messages=\(payloads.count) pictureRefs=\(payloads.reduce(0) { $0 + $1.refs.count })")
+        DiagnosticSnapshot.shared.record("chat save messages=\(payloads.count) pictureRefs=\(payloads.reduce(0) { $0 + $1.refs.count }) media=\(Self.mediaSummary(payloads.flatMap(\.media)))")
         let title = payloads.first(where: { $0.role == MessageRole.user.rawValue })?.content.prefix(50).description ?? "Chat"
 
         do {
