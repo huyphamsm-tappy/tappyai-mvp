@@ -695,8 +695,9 @@ final class ScreenshotTests: XCTestCase {
     /// Mockup 01: the subject card (header, chips, intro box, timeline panel, rows, sources).
     func testSubjectCardLayout() {
         let app = launch(route: "profile-card", extra: ["-uitest-theme", "dark"])
-        XCTAssertTrue(any(app, "present-profile-card").waitForExistence(timeout: 40), "the subject card")
+        sleep(4)
         shot("56c-subject-card")
+        XCTAssertTrue(any(app, "present-profile-card").waitForExistence(timeout: 40), "the subject card")
     }
 
     // MARK: - Home V3 (Android L12), dark like the Android reference
