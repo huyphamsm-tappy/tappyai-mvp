@@ -10,6 +10,8 @@ struct UITestOverlay: View {
             PlanCardGalleryView(area: area)
         } else if UITestLaunch.placesRoute {
             PlaceCardsGalleryView()
+        } else if UITestLaunch.profileRoute {
+            ProfileCardGalleryView()
         } else if let state = UITestLaunch.voiceRoute {
             VoiceGalleryView(state: state)
         }
@@ -70,6 +72,9 @@ enum UITestLaunch {
 
     /// The `places` route shows the place decision (chips, paged cards, fold, Maps footer) with a fixture of five places.
     static var placesRoute: Bool { value("-uitest-route") == "places" }
+
+    /// The `profile-card` route shows the subject card with a fixture person.
+    static var profileRoute: Bool { value("-uitest-route") == "profile-card" }
 
     static func apply(_ deps: AppDependencies) {
         // Fixture tests are not about the AI-sharing sheet: they start agreed. The consent tests ask for the

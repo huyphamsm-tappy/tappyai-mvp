@@ -129,13 +129,19 @@ private struct CompareTableView: View {
 
 // MARK: - Subject cards
 
-private struct ProfileCardsView: View {
+struct ProfileCardsView: View {
     let title: String?
     let items: [PresentationBlock.ProfileItem]
     let images: [String: URL]
     @EnvironmentObject private var deps: AppDependencies
     /// Wikipedia's picture of each subject, asked once for the whole block (`/api/entity-profile`); empty until it answers or when none is found.
     @State private var wikiImages: [String: URL] = [:]
+
+    init(title: String?, items: [PresentationBlock.ProfileItem], images: [String: URL]) {
+        self.title = title
+        self.items = items
+        self.images = images
+    }
 
     /// The picture order of the spec: Wikipedia's, then the server's subject picture, else none (the card then shows the initial tile).
     private func picture(for name: String) -> URL? {

@@ -674,13 +674,14 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertTrue(any(app, "place-filter-rated").exists, "top-rated splits 2/5")
         XCTAssertTrue(any(app, "place-filter-wifi").exists, "wifi splits 2/5")
         XCTAssertFalse(any(app, "place-filter-outdoor").exists, "no row has outdoor seating: no chip")
-        XCTAssertTrue(any(app, "place-show-more").exists, "five places, three above the fold")
-        XCTAssertTrue(app.staticTexts["Bún chả Hương Liên"].exists)
-        XCTAssertTrue(app.buttons["Xem bản đồ"].exists, "action: map")
-        XCTAssertTrue(app.buttons["Trang web"].exists, "action: website")
-        XCTAssertTrue(app.buttons["Link review"].exists, "action: find reviews")
-        XCTAssertTrue(app.buttons["Gọi"].exists, "action: call")
+        // The cards are a vertical list now (mockup 05), so a row can be below the screen: look for it by scrolling.
+        XCTAssertTrue(app.staticTexts["Bún chả Hương Liên"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Xem bản đồ"].firstMatch.exists, "action: map")
+        XCTAssertTrue(app.buttons["Trang web"].firstMatch.exists, "action: website")
         shot("56-places")
+        XCTAssertTrue(scrollTo(app, "place-show-more"), "five places, three above the fold")
+        shot("56b-places-more")
+        XCTAssertTrue(app.buttons["Link review"].firstMatch.exists || app.buttons["Gọi"].firstMatch.exists, "other actions on the cards")
 
         any(app, "place-filter-open").tap()
         XCTAssertFalse(any(app, "place-show-more").exists, "a chip shows every admitted row, no fold")
@@ -689,6 +690,14 @@ final class ScreenshotTests: XCTestCase {
         any(app, "place-filter-all").tap()
         XCTAssertTrue(scrollTo(app, "place-explore-map"), "«Xem tất cả trên bản đồ»")
         shot("58-places-footer")
+    }
+
+    /// Mockup 01: the subject card (header, chips, intro box, timeline panel, rows, sources).
+    func testSubjectCardLayout() {
+        let app = launch(route: "profile-card", extra: ["-uitest-theme", "dark"])
+        XCTAssertTrue(any(app, "present-profile-card").waitForExistence(timeout: 40), "the subject card")
+        XCTAssertTrue(any(app, "present-profile-chips").exists, "short facts as chips")
+        shot("56c-subject-card")
     }
 
     // MARK: - Home V3 (Android L12), dark like the Android reference
