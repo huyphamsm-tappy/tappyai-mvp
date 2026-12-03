@@ -115,7 +115,7 @@ jobs:
             -c "Add :teamID string $APPLE_TEAM_ID" \
             -c "Add :signingStyle string manual" \
             -c "Add :signingCertificate string Apple Distribution" \
-            -c "Add :installerSigningCertificate string Mac Installer Distribution" \
+            -c "Add :installerSigningCertificate string 3rd Party Mac Developer Installer" \
             -c "Add :provisioningProfiles dict" \
             -c "Add :provisioningProfiles:$APP_ID string $PROFILE_APP_NAME" \
             -c "Add :provisioningProfiles:$APP_ID.Extension string $PROFILE_EXT_NAME" \
