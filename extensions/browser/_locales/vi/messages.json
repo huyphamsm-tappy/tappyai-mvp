@@ -3,7 +3,7 @@
     "message": "TappyAI — Hỏi Tappy về trang này"
   },
   "extDescription": {
-    "message": "Hỏi Tappy về đoạn văn bạn bôi đen hoặc trang đang mở, và kiểm tra link lừa đảo với Scam Shield. Không theo dõi lịch sử duyệt web."
+    "message": "Hỏi Tappy về đoạn bạn bôi đen hoặc trang đang mở, kiểm tra link lừa đảo bằng Scam Shield. Không theo dõi."
   },
   "actionTitle": {
     "message": "Hỏi Tappy"
