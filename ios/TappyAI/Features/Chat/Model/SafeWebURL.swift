@@ -6,7 +6,7 @@ import Foundation
 /// `isOpenableLink`. Review 02/11 (iOS): markdown links, place cards, the seller line, media blocks and plan links opened whatever
 /// scheme they carried.
 /// The door for a picture the app FETCHES by itself (nobody taps it): https only, a public host, no credentials — `safeWebURL`'s
-/// host rules without cleartext http. Security review 02/12: an `AsyncImage` of a forged address leaks the device IP to its owner.
+/// host rules without cleartext http. Every `AsyncImage` and card/PDF picture loader goes through it. Security review 02/12: an `AsyncImage` of a forged address leaks the device IP to its owner.
 func safeImageURL(_ s: String?) -> URL? {
     guard let s, s.lowercased().hasPrefix("https://") else { return nil }
     return safeWebURL(s)
