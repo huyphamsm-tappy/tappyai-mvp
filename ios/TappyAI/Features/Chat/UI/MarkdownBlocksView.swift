@@ -7,11 +7,53 @@ import SwiftUI
 /// the system as they always did for the plain text view.
 struct MarkdownBlocksView: View {
     let blocks: [MarkdownBlock]
+    /// An answer with three or more level-2 headings is drawn as sections the person can fold (mockup «Tuổi trẻ và học tập ▾»). Every section
+    /// starts OPEN (nothing is hidden by itself), and the chat passes `true` for the whole life of a reply so the view's shape never changes
+    /// at the moment the reply finishes (the 27/11 freeze came from such a switch).
+    var foldable = false
+
+    /// The sections the person folded, by their position.
+    @State private var folded: Set<Int> = []
 
     var body: some View {
+        let items = MarkdownPresentation.items(blocks)
         VStack(alignment: .leading, spacing: Spacing.xs) {
-            ForEach(Array(MarkdownPresentation.items(blocks).enumerated()), id: \.offset) { _, item in
-                switch item {
+            if foldable, let split = MarkdownPresentation.sections(items) {
+                ForEach(Array(split.lead.enumerated()), id: \.offset) { _, item in itemView(item) }
+                ForEach(Array(split.sections.enumerated()), id: \.offset) { index, section in
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        Button {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                if folded.contains(index) { folded.remove(index) } else { folded.insert(index) }
+                            }
+                        } label: {
+                            HStack(alignment: .firstTextBaseline, spacing: Spacing.xs) {
+                                MarkdownBlockView(block: section.heading)
+                                Spacer(minLength: 0)
+                                Image(systemName: "chevron.down")
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(TappyColor.textSecondary)
+                                    .rotationEffect(.degrees(folded.contains(index) ? -90 : 0))
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("answer-section-header")
+                        .accessibilityValue(folded.contains(index) ? "collapsed" : "expanded")
+                        if !folded.contains(index) {
+                            ForEach(Array(section.body.enumerated()), id: \.offset) { _, item in itemView(item) }
+                        }
+                    }
+                }
+            } else {
+                ForEach(Array(items.enumerated()), id: \.offset) { _, item in itemView(item) }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder
+    private func itemView(_ item: PresentedBlock) -> some View {
+        switch item {
                 case .block(let block):
                     MarkdownBlockView(block: block)
                 case .dataBox(let title, let rows, let caption):
@@ -34,9 +76,6 @@ struct MarkdownBlocksView: View {
                 case .timeline(let entries):
                     MarkdownTimelineView(entries: entries)
                 }
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 

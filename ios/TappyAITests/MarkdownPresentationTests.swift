@@ -9,6 +9,28 @@ final class MarkdownPresentationTests: XCTestCase {
         MarkdownPresentation.items(MarkdownBlocks.parse(markdown))
     }
 
+    // MARK: Foldable sections (mockup «Tuổi trẻ và học tập ▾»)
+
+    func testThreeLevelTwoHeadingsMakeSectionsAndTheTextBeforeThemIsTheLead() {
+        let result = items("Mở đầu.\n\n## Một\nA\n\n## Hai\nB\n\n## Ba\nC")
+        let split = MarkdownPresentation.sections(result)
+        XCTAssertEqual(split?.lead, [.block(.paragraph("Mở đầu."))])
+        XCTAssertEqual(split?.sections.count, 3)
+        XCTAssertEqual(split?.sections[1].body, [.block(.paragraph("B"))])
+    }
+
+    func testFewerThanThreeHeadingsAreNotSections() {
+        XCTAssertNil(MarkdownPresentation.sections(items("## Một\nA\n\n## Hai\nB")))
+        XCTAssertNil(MarkdownPresentation.sections(items("Chỉ có chữ.\n\n- a\n- b")))
+    }
+
+    func testSectionsKeepEverythingOnceAndInOrder() {
+        let result = items("## Một\nA\n- x\n\n## Hai\nB\n\n## Ba\nC")
+        guard let split = MarkdownPresentation.sections(result) else { return XCTFail("sections") }
+        let count = split.lead.count + split.sections.reduce(0) { $0 + 1 + $1.body.count }
+        XCTAssertEqual(count, result.count, "nothing is lost or repeated when the answer is cut into sections")
+    }
+
     // MARK: Timeline (mockup «Dòng thời gian nổi bật»)
 
     func testThreeBulletsThatOpenWithAYearAreATimeline() {

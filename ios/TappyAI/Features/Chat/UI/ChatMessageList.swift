@@ -726,7 +726,7 @@ private struct AssistantBubble: View {
     private func articlePartView(_ part: ArticlePart) -> some View {
         switch part {
         case .blocks(let blocks):
-            MarkdownBlocksView(blocks: blocks)
+            MarkdownBlocksView(blocks: blocks, foldable: true)
         case .chart(let chart):
             // Deep Research: the report's chart under the section it names
             ResearchChartView(chart: chart, lang: chartLang)
