@@ -212,6 +212,87 @@ struct PlacesLiveView: Codable, Equatable, Sendable {
     var pickUnmatched: Bool = false
 }
 
+// A STORED place decision (a reopened conversation: `message.media`) is the live one cut down to the keys the server keeps (web answerMedia.ts):
+// an action is only `{kind, url}`, a view has no `picked` / `pickUnmatched`, a card may lack any of the optional rows. The synthesized decoder
+// requires every non-optional key, so a stored view failed whole and the cards never came back (owner UAT 03/12, build 381). These read every
+// key leniently: a missing or odd one is its default, a bad card or action is dropped, the rest stays.
+
+extension LivePlaceAction {
+    enum CodingKeys: String, CodingKey { case kind, urlKind, url, labelKey, platform, attributed, commerce }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = c.lenient(String.self, forKey: .kind, default: "")
+        urlKind = c.lenient(String.self, forKey: .urlKind, default: "")
+        url = c.lenient(String.self, forKey: .url, default: "")
+        labelKey = c.lenient(String.self, forKey: .labelKey, default: "")
+        platform = c.lenient(String.self, forKey: .platform)
+        attributed = c.lenient(Bool.self, forKey: .attributed)
+        commerce = c.lenient(LiveCommerceFacts.self, forKey: .commerce)
+    }
+}
+
+extension LivePlaceReason {
+    enum CodingKeys: String, CodingKey { case attribute, evidence, params }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        attribute = c.lenient(String.self, forKey: .attribute, default: "")
+        evidence = c.lenient(String.self, forKey: .evidence, default: "")
+        params = c.lenient(ReasonParams.self, forKey: .params)
+    }
+}
+
+extension LivePlace {
+    enum CodingKeys: String, CodingKey {
+        case id, domain, kind, name, image, address, rating, ratingCount, stars, openingHours, openNow, phone, priceLevel, priceSignal
+        case priceRangeText, stayOffer, distanceKm, categories, flags, rank, shortlistPosition, recommended, matchVerdict, reasons, tradeOff, actions
+    }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = (try? c.requiredId(forKey: .id)) ?? ""
+        domain = c.lenient(String.self, forKey: .domain, default: "")
+        kind = c.lenient(String.self, forKey: .kind, default: "")
+        name = c.lenient(String.self, forKey: .name, default: "")
+        image = c.lenient(String.self, forKey: .image)
+        address = c.lenient(String.self, forKey: .address)
+        rating = c.lenientDouble(forKey: .rating)
+        ratingCount = c.lenientInt(forKey: .ratingCount)
+        stars = c.lenientDouble(forKey: .stars)
+        openingHours = c.lenient(String.self, forKey: .openingHours)
+        openNow = c.lenient(Bool.self, forKey: .openNow)
+        phone = c.lenient(String.self, forKey: .phone)
+        priceLevel = c.lenientInt(forKey: .priceLevel)
+        priceSignal = c.lenient(String.self, forKey: .priceSignal)
+        priceRangeText = c.lenient(String.self, forKey: .priceRangeText)
+        stayOffer = c.lenient(LenientStayOffer.self, forKey: .stayOffer)
+        distanceKm = c.lenientDouble(forKey: .distanceKm)
+        categories = c.lossyArray(String.self, forKey: .categories)
+        flags = c.lossyArray(String.self, forKey: .flags)
+        rank = c.lenientInt(forKey: .rank) ?? 0
+        shortlistPosition = c.lenientInt(forKey: .shortlistPosition)
+        recommended = c.lenient(Bool.self, forKey: .recommended)
+        matchVerdict = c.lenient(String.self, forKey: .matchVerdict)
+        reasons = c.lossyArray(LivePlaceReason.self, forKey: .reasons)
+        tradeOff = c.lenient(LivePlaceReason.self, forKey: .tradeOff)
+        actions = c.lossyArray(LivePlaceAction.self, forKey: .actions)
+    }
+}
+
+extension PlacesLiveView {
+    enum CodingKeys: String, CodingKey { case kind, v, domain, ranked, items, mapsSearchUrl, picked, shown, pickUnmatched }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = c.lenient(String.self, forKey: .kind, default: "")
+        v = c.lenientInt(forKey: .v) ?? 1
+        domain = c.lenient(String.self, forKey: .domain, default: "")
+        ranked = c.lenient(Bool.self, forKey: .ranked)
+        items = c.lossyArray(LivePlace.self, forKey: .items)
+        mapsSearchUrl = c.lenient(String.self, forKey: .mapsSearchUrl)
+        picked = c.lossyArray(String.self, forKey: .picked)
+        shown = c.lenientInt(forKey: .shown)
+        pickUnmatched = c.lenient(Bool.self, forKey: .pickUnmatched, default: false)
+    }
+}
+
 extension PlacesLiveView {
     /// Web `placesRenderOrder`: the model's picks first, then the engine's order for the rest. Never mutates `items`.
     func renderOrder() -> [LivePlace] {

@@ -103,6 +103,28 @@ final class ChatHistoryPicturesTests: XCTestCase {
         for p in plain { XCTAssertFalse(String(decoding: try ChatService.plainEncoder.encode(p), as: UTF8.self).contains("media")) }
     }
 
+    /// Owner UAT 03/12 (build 381): the server keeps a place card cut down (an action is only {kind,url}, the view has no picked/pickUnmatched,
+    /// a card has only the rows it had). The strict decoder failed the whole view and a reopened chat lost its cards.
+    func testAStoredPlaceCardWithOnlyTheKeysTheServerKeepsComesBackAndIsDrawn() throws {
+        let json = ##"{"role":"assistant","content":"Gợi ý","media":[{"kind":"tappy.places.v1","v":1,"domain":"food","ranked":true,"shown":5,"items":[{"id":"p1","name":"Gà Hấp Muối Lão Mã","image":"https://img.example/a.jpg","address":"418/3E Trần Phú","rating":4.5,"actions":[{"kind":"maps","url":"https://maps.example/x"},{"kind":"call","url":"tel:+84901234567"}]},{"name":"Quán B","actions":[]}]}]}"##
+        let message = try decode(json).chatMessage(id: "1")
+        let view = try XCTUnwrap(message.livePlaces, "the stored cards must come back")
+        XCTAssertEqual(view.items.count, 2)
+        XCTAssertEqual(view.items[0].name, "Gà Hấp Muối Lão Mã")
+        XCTAssertEqual(view.items[0].actions.map(\.kind), ["maps", "call"])
+        XCTAssertEqual(view.items[0].actions.first?.url, "https://maps.example/x")
+        XCTAssertEqual(view.shown, 5)
+        XCTAssertEqual(view.renderOrder().count, 2)
+    }
+
+    func testAStoredPlaceViewWithOneBadCardKeepsTheOthers() throws {
+        let json = ##"{"role":"assistant","content":"x","media":[{"kind":"tappy.places.v1","v":1,"items":[{"id":"a","name":"A","rating":"not a number","actions":"oops"},{"id":"b","name":"B"}]}]}"##
+        let view = try XCTUnwrap(try decode(json).chatMessage(id: "1").livePlaces)
+        XCTAssertEqual(view.items.map(\.name), ["A", "B"])
+        XCTAssertNil(view.items[0].rating)
+        XCTAssertTrue(view.items[0].actions.isEmpty)
+    }
+
     func testTheDiagnosticLineNamesTheKindsWithoutAnyContent() {
         let docs = JSONValue.object(["kind": .string("tappy.doc_media.v1"), "secret": .string("SECRET")])
         let places = JSONValue.object(["kind": .string("tappy.places.v1")])
