@@ -106,6 +106,9 @@ final class AppRouter: AppObservableObject {
         case .messageThread(let id):
             open(MessagingDestination.thread(id: id), on: .profile)
 
+        case .notificationsInbox:
+            open(ProfileDestination.notificationsInbox, on: .profile)
+
         case .groupCreate:
             open(ProfileDestination.groupDining, on: .profile)
 

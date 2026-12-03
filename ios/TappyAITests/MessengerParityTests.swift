@@ -211,7 +211,9 @@ final class MessengerParityTests: XCTestCase {
         let handler = DeepLinkHandler()
         XCTAssertEqual(handler.target(for: "/profile/notifications?tab=messages&thread=\(id)"), .messageThread(id: id))
         XCTAssertEqual(handler.target(for: "https://www.tappyai.com/profile/notifications?tab=messages&thread=\(id)"), .messageThread(id: id))
-        XCTAssertEqual(handler.target(for: "/profile/notifications"), .tab(.profile), "no thread: the Profile tab, as before")
+        XCTAssertEqual(handler.target(for: "/profile/notifications"), .notificationsInbox, "no thread: the Inbox itself")
+        XCTAssertEqual(handler.target(for: "/notifications"), .notificationsInbox, "a general notification's link")
+        XCTAssertEqual(handler.target(for: "https://www.tappyai.com/notifications"), .notificationsInbox)
         XCTAssertEqual(handler.target(for: "/users/abc"), .userProfile(id: "abc"), "other links are unchanged")
     }
 

@@ -22,6 +22,8 @@ enum DeepLinkTarget: Equatable {
     case group(id: String)
     /// `/profile/notifications?tab=messages&thread={id}` — a Messenger conversation (a message notification's link).
     case messageThread(id: String)
+    /// `/notifications` or `/profile/notifications` (no thread) — the Inbox («Tin nhắn | Thông báo»), what a general notification opens.
+    case notificationsInbox
     /// `/group/new` — the create-a-group screen.
     case groupCreate
     /// `/copyright` — the music copyright policy.
@@ -74,6 +76,7 @@ struct DeepLinkHandler {
     func target(forPath path: String) -> DeepLinkTarget? {
         let normalized = path.hasPrefix("/") ? path : "/" + path
         if normalized == "/" { return .tab(.home) }
+        if normalized == "/notifications" || normalized == "/profile/notifications" { return .notificationsInbox }
 
         // Content links are matched BEFORE the tab prefixes. `/reviews/{id}` also has the Explore
         // tab's `/reviews` prefix, and whichever is checked first wins — checking the tab first is
