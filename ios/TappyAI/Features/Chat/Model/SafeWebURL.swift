@@ -8,15 +8,25 @@ import Foundation
 /// The door for a picture the app FETCHES by itself (nobody taps it): https only, a public host, no credentials — `safeWebURL`'s
 /// host rules without cleartext http. Every `AsyncImage` and card/PDF picture loader goes through it. Security review 02/12: an `AsyncImage` of a forged address leaks the device IP to its owner.
 func safeImageURL(_ s: String?) -> URL? {
-    guard let s, s.lowercased().hasPrefix("https://") else { return nil }
-    return safeWebURL(s)
+    guard let s, s.lowercased().hasPrefix("https://"), let url = safeWebURL(s), let host = url.host?.lowercased() else { return nil }
+    // Same as Android (03/12): a real DNS name — at least one dot, not a home-network suffix.
+    guard host.contains("."), !host.hasSuffix(".lan"), !host.hasSuffix(".home"), !host.hasSuffix(".corp") else { return nil }
+    return url
 }
 
-/// A picture written by the MODEL in the answer text (`![](…)`). Beyond `safeImageURL` it carries no query string or fragment and is
-/// short, because a prompt-injected model can smuggle the conversation out in `?d=…` of a picture the app loads without a tap.
+/// The picture hosts whose real server-written addresses carry a query (`encrypted-tbn0.gstatic.com/images?q=tbn:…`, `images.unsplash.com/…?w=600`);
+/// a model-written picture may keep its query only there. Same list as Android.
+private let modelImageQueryHosts = ["gstatic.com", "googleusercontent.com", "ggpht.com", "unsplash.com", "wikimedia.org"]
+
+/// A picture written by the MODEL in the answer text (`![](…)`). Beyond `safeImageURL` it carries no fragment and is short, and no query
+/// string except on the known picture CDNs, because a prompt-injected model can smuggle the conversation out in `?d=…` of a picture the
+/// app loads without a tap.
 func safeModelImageURL(_ s: String) -> URL? {
-    guard s.count <= 400, !s.contains("?"), !s.contains("#") else { return nil }
-    return safeImageURL(s)
+    guard s.count <= 400, !s.contains("#"), let url = safeImageURL(s), let host = url.host?.lowercased() else { return nil }
+    if s.contains("?") {
+        guard modelImageQueryHosts.contains(where: { host == $0 || host.hasSuffix("." + $0) }) else { return nil }
+    }
+    return url
 }
 
 func safeWebURL(_ s: String) -> URL? {

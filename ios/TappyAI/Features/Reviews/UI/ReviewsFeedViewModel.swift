@@ -255,7 +255,7 @@ final class ReviewsFeedViewModel: AppObservableObject {
                 }
             } catch {
                 commentText = savedText
-                commentError = NSLocalizedString("review.comments.error.post", comment: "")
+                commentError = ServerSentence.of(error, else: NSLocalizedString("review.comments.error.post", comment: ""))
                 log.error("post comment failed: \(error)")
             }
             isPostingComment = false

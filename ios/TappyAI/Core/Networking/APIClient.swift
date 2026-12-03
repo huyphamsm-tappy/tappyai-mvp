@@ -214,6 +214,9 @@ final class URLSessionAPIClient: APIClient {
         // Web 28/11: «everything but chatting with Tappy needs an account». `login_required` = no session, `account_required` = a guest session.
         case (401, "login_required"), (403, "account_required"):
             return .authentication(reason: .accountRequired(message: serverMessage(from: data)))
+        // Web 03/12: the moderation gate's refusals (422 / 429 / 503) keep the server's sentence, as a 400 does (`ServerSentence`).
+        case (_, let moderation?) where ServerSentence.moderationCodes.contains(moderation):
+            return .validation(message: serverMessage(from: data) ?? moderation)
         case (400, _): return .validation(message: errorMessage(from: data) ?? "Invalid request")
         case (401, _): return .authentication(reason: .unauthenticated)
         case (403, let code?) where AgeGateCode(rawValue: code) != nil:

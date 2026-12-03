@@ -313,7 +313,7 @@ struct EditProfileView: View {
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 router.pop(on: .profile)
             } catch {
-                self.error = NSLocalizedString("editprofile.error.save", comment: "")
+                self.error = ServerSentence.of(error, else: NSLocalizedString("editprofile.error.save", comment: ""))
             }
             saving = false
         }
@@ -346,9 +346,9 @@ struct EditProfileView: View {
                 coverUrl = url
             }
         } catch {
-            self.error = UploadUnavailable.matches(error)
+            self.error = ServerSentence.of(error) ?? (UploadUnavailable.matches(error)
                 ? NSLocalizedString("editprofile.error.uploadUnavailable", comment: "")
-                : NSLocalizedString("editprofile.error.upload", comment: "")
+                : NSLocalizedString("editprofile.error.upload", comment: ""))
         }
     }
 
@@ -392,9 +392,9 @@ struct EditProfileView: View {
                 avatarUrl = url
             }
         } catch {
-            self.error = UploadUnavailable.matches(error)
+            self.error = ServerSentence.of(error) ?? (UploadUnavailable.matches(error)
                 ? NSLocalizedString("editprofile.error.uploadUnavailable", comment: "")
-                : NSLocalizedString("editprofile.error.upload", comment: "")
+                : NSLocalizedString("editprofile.error.upload", comment: ""))
         }
     }
 }

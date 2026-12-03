@@ -196,9 +196,9 @@ final class GroupDetailViewModel: AppObservableObject {
                 try await service.uploadAvatar(groupId: groupId, jpeg: jpeg)
                 await load()
             } catch {
-                errorMessage = UploadUnavailable.matches(error)
+                errorMessage = ServerSentence.of(error) ?? (UploadUnavailable.matches(error)
                     ? NSLocalizedString("editprofile.error.uploadUnavailable", comment: "")
-                    : NSLocalizedString("group.avatar.error", comment: "")
+                    : NSLocalizedString("group.avatar.error", comment: ""))
                 log.error("group avatar failed: \(error)")
             }
             isUploadingAvatar = false

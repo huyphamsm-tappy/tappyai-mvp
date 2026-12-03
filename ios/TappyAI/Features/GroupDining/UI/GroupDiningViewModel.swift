@@ -71,6 +71,8 @@ enum GroupErrorMessages {
     enum Action { case create, join, suggest, manage, leave, delete, vote, bill }
 
     static func text(for error: Error, action: Action) -> String {
+        // Web 03/12: the moderation gate (a group name, a suggestion, a picture) answers with a sentence of its own; the group's own 400s are codes.
+        if let sentence = ServerSentence.of(error) { return sentence }
         guard let appError = error as? AppError else {
             return NSLocalizedString("group.error.generic", comment: "")
         }

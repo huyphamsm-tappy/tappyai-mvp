@@ -189,7 +189,8 @@ final class CreateReviewViewModel: AppObservableObject {
                     let url = try await service.uploadPhoto(data: compressed, filename: "photo_\(Int(Date().timeIntervalSince1970 * 1000)).jpg")
                     uploaded.append(url)
                 } catch {
-                    self.error = NSLocalizedString("review.error.photoUpload", comment: "")
+                    // Web 03/12: a picture the moderation gate refuses comes back with its own sentence.
+                    self.error = ServerSentence.of(error, else: NSLocalizedString("review.error.photoUpload", comment: ""))
                     log.error("photo upload failed: \(error)")
                 }
             }
@@ -807,13 +808,7 @@ final class CreateReviewViewModel: AppObservableObject {
 /// The server's own sentence for a refused post (400 with a `message`), shown as it is; nil when the refusal carries none (then the generic line).
 enum ReviewPostMessage {
     /// `APIClient.mapHTTP` gives a 400 without a message the text "Invalid request": that is not a sentence for a person.
-    static func serverSentence(_ error: AppError) -> String? {
-        guard case .validation(let message) = error else { return nil }
-        let text = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        // Without a `message`, `mapHTTP` falls back to the machine code in `error` («invalid_media»): a code is not a sentence either.
-        let isCode = text.range(of: #"^[a-z0-9_]+$"#, options: .regularExpression) != nil
-        return text.isEmpty || text == "Invalid request" || isCode ? nil : text
-    }
+    static func serverSentence(_ error: AppError) -> String? { ServerSentence.of(error) }
 }
 
 // MARK: - Video Transferable for PhotosPicker

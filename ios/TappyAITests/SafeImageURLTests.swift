@@ -19,6 +19,15 @@ final class SafeImageURLTests: XCTestCase {
         XCTAssertNotNil(safeModelImageURL("https://upload.wikimedia.org/wikipedia/commons/a/ab/Foo_(bar).jpg"))
         XCTAssertNil(safeModelImageURL("https://evil.example/p.png?d=the+whole+conversation"))
         XCTAssertNil(safeModelImageURL("https://evil.example/p.png#secret"))
+        // the picture CDNs whose real addresses carry a query (shopping photos) — same list as Android
+        XCTAssertNotNil(safeModelImageURL("https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQabc"))
+        XCTAssertNotNil(safeModelImageURL("https://images.unsplash.com/photo-1?w=600"))
+        XCTAssertNil(safeModelImageURL("https://gstatic.com.evil.example/a.png?q=1"))
+        XCTAssertNil(safeModelImageURL("https://evil.example/a.png?x=gstatic.com"))
+        XCTAssertNil(safeModelImageURL("https://encrypted-tbn0.gstatic.com/images?q=1#frag"))
+        // a name that is not on the public internet
+        XCTAssertNil(safeImageURL("https://printer/a.png"))
+        XCTAssertNil(safeImageURL("https://nas.lan/a.png"))
         XCTAssertNil(safeModelImageURL("https://evil.example/" + String(repeating: "a", count: 500) + ".png"))
     }
 
