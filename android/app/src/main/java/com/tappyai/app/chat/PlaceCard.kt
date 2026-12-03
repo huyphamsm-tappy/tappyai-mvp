@@ -923,8 +923,8 @@ private fun PlaceCard(facts: PlaceCardFacts, commerce: CommerceActionCallbacks =
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = TappySpacing.md, end = TappySpacing.md, bottom = TappySpacing.md),
-                horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-                verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(TappySpacing.xs),
+                verticalArrangement = Arrangement.spacedBy(TappySpacing.xs),
             ) {
                 grouped.ordered.forEachIndexed { i, a ->
                     val filled = i == 0 && leadFilled
@@ -986,7 +986,7 @@ private fun ActionButton(
             .then(if (fill != null) Modifier.background(fill) else Modifier)
             .border(1.dp, border, TappyShapes.chip)
             .clickable(onClick = onClick)
-            .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
+            .padding(horizontal = TappySpacing.sm, vertical = 5.dp),
         horizontalArrangement = Arrangement.spacedBy(TappySpacing.xs, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
