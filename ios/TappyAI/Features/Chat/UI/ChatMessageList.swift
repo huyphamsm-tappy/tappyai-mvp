@@ -491,6 +491,9 @@ private struct AssistantBubble: View {
                 .background(Color.clear.sheet(item: $readerLink) { LinkReaderSheet(target: $0).presentationDetents([.medium, .large]) })
 
             VStack(alignment: .leading, spacing: Spacing.xs) {
+                // Unified answer (step 3, switch OFF by default): the composer's model of this reply, or nil, and then every section below is
+                // drawn exactly as it always was.
+                let unified = unifiedModel
                 // Deep Research: the card above its report (web: the card before the message content)
                 if let research {
                     ResearchCardView(status: research, report: isStreaming ? nil : content, charts: charts, lang: chartLang,
@@ -498,7 +501,13 @@ private struct AssistantBubble: View {
                                      onRetry: onRegenerate)
                 }
 
-                if isUnreadable {
+                if let unified {
+                    UnifiedAnswerView(model: unified, links: presentation?.links ?? [:], onSend: { onFollowup($0) }, disabled: !isLastMessage,
+                                      subjectImages: subjectImages?.images ?? [:], galleryImages: subjectImages?.gallery ?? [:],
+                                      onReaderLink: { readerLink = $0 }) { ref in
+                        unifiedAttachment(ref)
+                    }
+                } else if isUnreadable {
                     UnreadableMessageView(onRetry: onRegenerate, onCopy: onCopy)
                 } else if research != nil || reportDocument != nil, !isStreaming, !content.isEmpty {
                     // web: a finished research report shows as a summary card; the full text opens from it. A reopened conversation draws
@@ -529,24 +538,24 @@ private struct AssistantBubble: View {
                 }
 
                 // The partner links as tiles (owner UAT 27/11), once the reply is complete.
-                if !isStreaming, !(partnerLinks.isEmpty && moreLinks.isEmpty) {
+                if unified == nil, !isStreaming, !(partnerLinks.isEmpty && moreLinks.isEmpty) {
                     PartnerLinkTiles(partners: partnerLinks, more: moreLinks)
                 }
 
                 // "Nguồn · N": the pages the finished answer links to (web SourcesFooter). A research report lists its own sources on its card.
-                if research == nil, reportDocument == nil, !isStreaming, status == .complete {
+                if unified == nil, research == nil, reportDocument == nil, !isStreaming, status == .complete {
                     SourcesFooterView(sources: AnswerSources.of(content))
                         .readerLinks { readerLink = $0 }
                 }
 
                 // «Dùng gói Pro…» under a finished answer of a Free account, while the plans are on sale (web ProUpsellNote).
-                if !isStreaming, status == .complete {
+                if unified == nil, !isStreaming, status == .complete {
                     ProUpsellNote()
                 }
 
                 // The blocks the model declared: comparison table, subject cards, gallery, questions, booking (web `PresentationBlocks`).
                 // Drawn once the reply is complete; an older answer's questions send nothing.
-                if let presentation, !isStreaming {
+                if unified == nil, let presentation, !isStreaming {
                     PresentationBlocksView(frame: PresentationRules.framed(presentation, hasPlaces: !places.isEmpty,
                                                                           textHasTable: PresentationRules.textHasTable(content)),
                                            onSend: { onFollowup($0) }, disabled: !isLastMessage,
@@ -554,13 +563,13 @@ private struct AssistantBubble: View {
                 }
 
                 // The emergency hotlines, one tap each (web: the safety card under the reply)
-                if !safetyCards.isEmpty {
+                if unified == nil, !safetyCards.isEmpty {
                     EmergencyCardView(cards: safetyCards)
                 }
 
                 // The trip answer (step 1 of the layout rework): overview card, the stays carousel, the itinerary row, the accordions, the PDF.
                 // It spans the whole width (the 16 pt margin, not the avatar column). The places ride inside it, once the reply is complete.
-                if let plan {
+                if unified == nil, let plan {
                     TripAnswerView(plan: plan, stopImages: subjectImages?.stops ?? [:],
                                    places: isStreaming ? [] : places, placesTitle: tripPlacesTitle,
                                    mapsSearchURL: placesMapsURL, placesShown: placesShown)
@@ -574,7 +583,7 @@ private struct AssistantBubble: View {
                 // structured block: a half-arrived card is not a card, and showing one mid-stream
                 // is how partial JSON reached users in the first place.
                 // A reply that carries its plan draws its places INSIDE the trip answer (above); a reply without a plan draws them here.
-                if !places.isEmpty, !isStreaming, plan == nil {
+                if unified == nil, !places.isEmpty, !isStreaming, plan == nil {
                     PlaceCardsView(places: places, mapsSearchURL: placesMapsURL, shown: placesShown)
                         .answerFullBleed(!content.isEmpty)
                 }
@@ -582,11 +591,7 @@ private struct AssistantBubble: View {
                 // News pictures / Wikipedia subject cards (CONSULT_V3 / ANSWER_V4): only validated blocks, only
                 // once the reply is complete. Empty on every default turn.
                 // The subject cards the model declared replace the server's own subject row: one look, never both (web `entities && !profilesNode`).
-                let shownMedia = (presentation?.hasProfiles ?? false) ? media.filter { block in
-                    if case .entities = block { return false }
-                    return true
-                } : media
-                if !shownMedia.isEmpty, !isStreaming {
+                if unified == nil, !shownMedia.isEmpty, !isStreaming {
                     MediaBlocksView(blocks: shownMedia)
                         .readerLinks { readerLink = $0 }
                 }
@@ -699,6 +704,69 @@ private struct AssistantBubble: View {
 
     private var attributedContent: AttributedString {
         ContentParser.renderMarkdown(content)
+    }
+
+    /// The `[TAPPY_MEDIA]` blocks drawn under the answer: the subject cards the model declared replace the server's own subject row (web
+    /// `entities && !profilesNode`): one look, never both.
+    private var shownMedia: [MediaBlock] {
+        (presentation?.hasProfiles ?? false) ? media.filter { block in
+            if case .entities = block { return false }
+            return true
+        } : media
+    }
+
+    /// Unified answer (step 3): the composer's model of this reply when the switch is ON and the reply is eligible; nil otherwise (then the
+    /// answer is drawn exactly as before). Pure and cheap: a few passes over the text.
+    private var unifiedModel: AnswerModel? {
+        guard UnifiedAnswerFlag.isOn() else { return nil }
+        let inlinePictures = !images.isEmpty || !charts.isEmpty || segments.contains { segment in
+            if case .images = segment { return true } else { return false }
+        }
+        let facts = UnifiedAnswerFacts(
+            text: content, isStreaming: isStreaming, isUnreadable: isUnreadable,
+            hasResearchOrReport: research != nil || reportDocument != nil, hasInlinePictures: inlinePictures,
+            presentation: presentation, places: places, hasPlan: plan != nil, hasSafety: !safetyCards.isEmpty,
+            docMedia: docMedia, hasMedia: !shownMedia.isEmpty,
+            hasPartnerLinks: !(partnerLinks.isEmpty && moreLinks.isEmpty),
+            hasSources: status == .complete && !AnswerSources.of(content).isEmpty,
+            showsProNote: status == .complete)
+        guard UnifiedAnswer.isEligible(facts) else { return nil }
+        return AnswerComposer.compose(UnifiedAnswer.input(facts))
+    }
+
+    /// The views of the channels the unified answer places (each is the same view the old drawing used).
+    @ViewBuilder
+    private func unifiedAttachment(_ ref: AttachmentRef) -> some View {
+        switch ref.kind {
+        case .safety:
+            EmergencyCardView(cards: safetyCards)
+        case .plan:
+            if let plan {
+                TripAnswerView(plan: plan, stopImages: subjectImages?.stops ?? [:], places: places, placesTitle: tripPlacesTitle,
+                               mapsSearchURL: placesMapsURL, placesShown: placesShown)
+                    .answerFullBleed(!content.isEmpty)
+            }
+        case .places:
+            PlaceCardsView(places: places, mapsSearchURL: placesMapsURL, shown: placesShown)
+                .answerFullBleed(!content.isEmpty)
+        case .media:
+            MediaBlocksView(blocks: shownMedia)
+                .readerLinks { readerLink = $0 }
+        case .pictures:
+            if let index = Int(ref.id.dropFirst(4)), docMedia.indices.contains(index) {
+                ArticlePictureView(item: docMedia[index], onZoom: onZoomImage)
+            }
+        case .partnerLinks:
+            PartnerLinkTiles(partners: partnerLinks, more: moreLinks)
+        case .sources:
+            SourcesFooterView(sources: AnswerSources.of(content))
+                .readerLinks { readerLink = $0 }
+        case .proNote:
+            ProUpsellNote()
+        case .researchCard, .reportSummary, .chart, .shopping:
+            // never produced for an eligible reply (research, report, charts and shopping keep their own drawing)
+            EmptyView()
+        }
     }
 
     /// Layout step 2 (spec §D): a reply that has text on the wire but nothing the phone can show (every part of it is a marker or a block that
