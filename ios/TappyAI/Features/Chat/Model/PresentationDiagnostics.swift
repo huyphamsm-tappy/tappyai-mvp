@@ -63,7 +63,7 @@ struct PresentationDrop: Equatable, Sendable {
         // JSONSerialization only writes a container at the top: a lone string or number is wrapped
         let object: Any = (value is [String: Any] || value is [Any]) ? value : ["value": value]
         guard JSONSerialization.isValidJSONObject(object),
-              let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys]) else { return (nil, 0, false) }
+              let data = try? JSONSerialization.data(withJSONObject: object, options: [.sortedKeys, .withoutEscapingSlashes]) else { return (nil, 0, false) }
         let truncated = data.count > rawLimit
         return (String(decoding: data.prefix(rawLimit), as: UTF8.self), data.count, truncated)
     }
