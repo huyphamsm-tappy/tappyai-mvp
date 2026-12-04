@@ -44,19 +44,69 @@ final class ChatLayoutUITests: XCTestCase {
         input.tap()
         input.typeText("Kiem tra bo cuc")
         any(app, "chat-send").tap()
-        Thread.sleep(forTimeInterval: 10)
-        if let unified {
+        // Step 4 evidence: shoot only a FINISHED reply (no fixed sleep: a long article was still streaming after 10 s on the runner).
+        let finished = waitUntilReplyFinished(app, tag: tag)
+        if finished, let unified {
             let inUse = any(app, "unified-answer").exists
             XCTAssertEqual(inUse, unified, "\(tag) the unified drawing is \(unified ? "in use" : "absent")")
         }
+        // The list follows a reply to its end; go back to the start of the conversation so the shots cover the whole answer top to bottom.
+        for _ in 0..<8 { app.swipeDown() }
+        Thread.sleep(forTimeInterval: 0.6)
         attach("\(tag)-top")
         check(app, tag: "\(tag) top")
-        for step in 1...3 {
+        for step in 1...(kind == "article" ? 6 : 3) {
             app.swipeUp()
             Thread.sleep(forTimeInterval: 0.6)
             attach("\(tag)-scroll-\(step)")
             check(app, tag: "\(tag) scroll \(step)")
         }
+    }
+
+    /// Waits until the reply has finished AND its drawing has settled, then returns true. While a reply streams the round send button is replaced by
+    /// the stop button (`chat-send` is absent); when the reply is done `chat-send` is back. After that the screen's content must be the same in two
+    /// samples 1.5 s apart (the drawing of a finished reply follows the last word). On timeout it attaches a screenshot and the element tree, fails
+    /// the test with the reason, and returns false.
+    private func waitUntilReplyFinished(_ app: XCUIApplication, tag: String, timeout: TimeInterval = 150) -> Bool {
+        let send = any(app, "chat-send")
+        let deadline = Date().addingTimeInterval(timeout)
+        // 1. the reply starts: the send button goes away (when it never does, the reply was already over before we looked)
+        let startDeadline = Date().addingTimeInterval(20)
+        while send.exists, Date() < startDeadline { Thread.sleep(forTimeInterval: 0.25) }
+        // 2. the reply ends: the send button is back
+        while !send.exists, Date() < deadline { Thread.sleep(forTimeInterval: 0.5) }
+        guard send.exists else { return failedToFinish(app, tag: tag, why: "the stop button never went away (reply still streaming after \(Int(timeout)) s)") }
+        // 3. the drawing settles
+        var last = screenSignature(app)
+        var steady = 0
+        while steady < 2, Date() < deadline {
+            Thread.sleep(forTimeInterval: 1.5)
+            let now = screenSignature(app)
+            steady = (now == last && now != nil) ? steady + 1 : 0
+            last = now
+        }
+        guard steady >= 2 else { return failedToFinish(app, tag: tag, why: "the content kept changing after the reply finished") }
+        return true
+    }
+
+    private func failedToFinish(_ app: XCUIApplication, tag: String, why: String) -> Bool {
+        attach("\(tag)-TIMEOUT")
+        let tree = XCTAttachment(string: String(app.debugDescription.split(separator: "\n").prefix(400).joined(separator: "\n")))
+        tree.name = "\(tag)-TIMEOUT-element-tree"
+        tree.lifetime = .keepAlways
+        add(tree)
+        XCTFail("\(tag): \(why)")
+        return false
+    }
+
+    /// What is on screen, as one string (every label and the number of elements), to tell a settled screen from one that is still changing.
+    private func screenSignature(_ app: XCUIApplication) -> String? {
+        guard let root = try? app.snapshot() else { return nil }
+        var count = 0
+        var labels: [String] = []
+        func walk(_ s: XCUIElementSnapshot) { count += 1; if !s.label.isEmpty { labels.append(s.label) }; s.children.forEach(walk) }
+        walk(root)
+        return "\(count)|" + labels.joined(separator: "¦")
     }
 
     /// Everything with a label that shows on screen must start inside the screen's left edge, and no text may be wider than the screen.
