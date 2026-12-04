@@ -102,6 +102,17 @@ describe('the Android payload contract', () => {
     expect(buildFcmMessage(TOKEN, payload()).message.data).not.toHaveProperty('link')
   })
 
+  it('the link emitNotification puts in data.url (the web service worker key) reaches the phone as `link` (4/12/2026: a tap opened Home)', () => {
+    expect(buildFcmMessage(TOKEN, payload({ data: { url: '/notifications' } }), 'ios').message.data.link).toBe('/notifications')
+    expect(buildFcmMessage(TOKEN, payload({ data: { url: '/notifications' } })).message.data.link).toBe('/notifications')
+  })
+
+  it('`link` wins over `url`, and an empty or non-string url is no link', () => {
+    expect(buildFcmMessage(TOKEN, payload({ data: { link: '/a', url: '/b' } })).message.data.link).toBe('/a')
+    expect(buildFcmMessage(TOKEN, payload({ data: { url: '' } })).message.data).not.toHaveProperty('link')
+    expect(buildFcmMessage(TOKEN, payload({ data: { url: 42 } })).message.data).not.toHaveProperty('link')
+  })
+
   it('every data value is a string, as FCM requires', () => {
     const msg = buildFcmMessage(TOKEN, payload({ data: { kind: 'tappy_identity', link: 'x://y' } }))
     for (const [k, v] of Object.entries(msg.message.data)) {

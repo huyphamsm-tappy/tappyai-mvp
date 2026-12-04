@@ -104,7 +104,10 @@ export class FcmSendError extends Error {
 export function buildFcmMessage(token: string, payload: NotificationPayload, platform?: PushPlatform) {
   // Takes the whole data object, not the kind value — it does the unknown-degrades-to-normal work.
   const kind = notificationKindFrom(payload.data)
-  const link = typeof payload.data?.link === 'string' ? payload.data.link : undefined
+  // 4/12/2026: emitNotification stores the deep link as `data.url` (the key the web push service worker opens), so a push with no explicit `link` reached the phone with no destination and a tap opened Home.
+  // `link` still wins when a caller sets it; `url` is the fallback; only a non-empty string counts.
+  const pick = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v : undefined)
+  const link = pick(payload.data?.link) ?? pick(payload.data?.url)
 
   const data: Record<string, string> = {
     kind,
