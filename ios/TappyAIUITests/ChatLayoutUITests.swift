@@ -26,6 +26,8 @@ final class ChatLayoutUITests: XCTestCase {
     func testOldVsNewSubjectCardsWithPlaces() { compare(shape: "places3", kind: "entities") }
     /// Blocks with missing data (a thin subject card, a gallery with no pictures, unknown blocks, a booking with no link): no blank area in either.
     func testOldVsNewBlocksWithMissingData() { compare(shape: "none", kind: "partial") }
+    /// Step 5: every block of the frame is unknown; the old drawing shows none of it, the new drawing one neutral card for the one with words.
+    func testOldVsNewOnlyUnknownBlocks() { compare(shape: "none", kind: "unknownonly") }
 
     private func compare(shape: String, kind: String) {
         scenario(shape: shape, kind: kind, unified: false)
@@ -51,6 +53,21 @@ final class ChatLayoutUITests: XCTestCase {
         if finished, let unified {
             let inUse = any(app, "unified-answer").exists
             XCTAssertEqual(inUse, unified, "\(tag) the unified drawing is \(unified ? "in use" : "absent")")
+        }
+        // Step 5: a block the app does not know, with words, becomes ONE neutral card in the new drawing only; the one with only an address
+        // makes none, and no address or field name ever shows.
+        if finished, let unified, kind == "partial" || kind == "unknownonly" {
+            let cards = app.descendants(matching: .any).matching(identifier: "unified-neutral-card").count
+            // (an identifier on a container may be reported on its children too, so «one card» is checked by its title below, «none» by count)
+            if unified {
+                XCTAssertGreaterThan(cards, 0, "\(tag) a neutral card is on screen")
+                let titles = app.staticTexts.matching(NSPredicate(format: "label == %@", "Giá vàng")).count
+                XCTAssertEqual(titles, 1, "\(tag) the card's title shows once")
+            } else {
+                XCTAssertEqual(cards, 0, "\(tag) no neutral card in the old drawing")
+            }
+            let leaks = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "example.com", "mystery")).count
+            XCTAssertEqual(leaks, 0, "\(tag) no address or block name shows")
         }
         // The list follows a reply to its end; go back to the start of the conversation so the shots cover the whole answer top to bottom.
         for _ in 0..<8 { app.swipeDown() }

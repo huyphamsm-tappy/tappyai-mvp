@@ -50,6 +50,13 @@ struct PresentationBookingLink: Equatable, Sendable {
 struct PresentationFrame: Equatable, Sendable {
     let blocks: [PresentationBlock]
     let links: [String: PresentationBookingLink]
+    /// What `PresentationFrames.decode` left out of THIS reply, kept with the message (unified answer, step 5): the composer turns a block it does
+    /// not know, but that carried safe words, into a neutral card. Never drawn by the old drawing. A frame with no blocks and only drops is a reply
+    /// whose every block was refused; the old drawing treats it as «no frame» (`hasBlocks`).
+    var drops: [PresentationDrop] = []
+
+    /// Whether the frame holds anything the old drawing could draw.
+    var hasBlocks: Bool { !blocks.isEmpty }
 
     /// The subject cards the model declared replace the server's own subject row (web: `entities && !profilesNode`): one look, never both.
     var hasProfiles: Bool { blocks.contains { if case .profiles = $0 { return true } else { return false } } }

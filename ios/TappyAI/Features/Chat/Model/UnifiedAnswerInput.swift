@@ -71,7 +71,7 @@ enum UnifiedAnswer {
         if facts.hasPartnerLinks { refs.append(AttachmentRef(kind: .partnerLinks, id: "partners")) }
         if facts.hasSources { refs.append(AttachmentRef(kind: .sources, id: "sources")) }
         if facts.showsProNote { refs.append(AttachmentRef(kind: .proNote, id: "pro")) }
-        return AnswerInput(text: facts.text, frame: facts.presentation, drops: [], attachments: refs, places: facts.places.map(digest(of:)))
+        return AnswerInput(text: facts.text, frame: facts.presentation, drops: facts.presentation?.drops ?? [], attachments: refs, places: facts.places.map(digest(of:)))
     }
 
     /// The visible words of a place card, joined (what a subject card is compared against).

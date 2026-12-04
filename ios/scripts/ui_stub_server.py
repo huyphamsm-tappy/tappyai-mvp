@@ -519,8 +519,16 @@ class Handler(BaseHTTPRequestHandler):
                 {"id": "u1", "type": "metrics", "title": "Giá vàng", "items": [{"label": "SJC", "value": "80 triệu/lượng"}]},
                 {"id": "u2", "type": "mystery", "url": "https://example.com/x"},
                 {"id": "b1", "type": "booking", "kind": "hotel", "title": "Đặt phòng", "ref": "r1"}]}, "links": {}}], ensure_ascii=False))
+        if kind == "unknownonly":
+            # Step 5: EVERY block of the frame is of a kind the app does not know (one with words, one with only an address): the old drawing shows
+            # nothing for them; the unified drawing shows one neutral card for the one with words and none for the other.
+            line("8:" + json.dumps([{"kind": "tappy.presentation.v1", "v": 1, "presentation": {"v": 1, "blocks": [
+                {"id": "u1", "type": "metrics", "title": "Giá vàng", "items": [{"label": "SJC", "value": "80 triệu/lượng"}]},
+                {"id": "u2", "type": "mystery", "url": "https://example.com/x"}]}, "links": {}}], ensure_ascii=False))
         time.sleep(1.0)
-        if kind == "partial":
+        if kind == "unknownonly":
+            body = "Giá vàng hôm nay khá ổn định.\n\n[FOLLOWUPS]Hỏi về giá bạc|Hỏi về tỷ giá\n"
+        elif kind == "partial":
             body = ("Mở đầu về chuyến đi.\n\n## Hà Nội\nHà Nội là thủ đô, nhiều quán ngon và phố cổ.\n\n## Huế\nHuế có cố đô và ẩm thực cung đình.\n\n"
                     "[FOLLOWUPS]Hỏi về Huế|Hỏi về Đà Nẵng\n")
         elif kind == "entities":

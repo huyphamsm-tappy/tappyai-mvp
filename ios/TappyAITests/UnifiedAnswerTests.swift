@@ -98,6 +98,77 @@ final class UnifiedAnswerTests: XCTestCase {
         XCTAssertEqual(kinds, ["prose", "profiles", "places"], "the old rule would have dropped the subject cards")
     }
 
+    // MARK: blocks the app does not know (step 5)
+
+    private func carriedFrame(_ blocks: String) throws -> PresentationFrame {
+        let json = #"{"kind":"tappy.presentation.v1","v":1,"presentation":{"v":1,"blocks":\#(blocks)},"links":{}}"#
+        let item = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        return try XCTUnwrap(PresentationFrames.decode(item).carried)
+    }
+
+    private func neutralCards(_ model: AnswerModel) -> [NeutralCard] {
+        model.visibleNodes.compactMap { if case .neutral(let card) = $0.content { return card } else { return nil } }
+    }
+
+    func testAnUnknownBlockWithWordsBecomesOneNeutralCard() throws {
+        let frame = try carriedFrame(#"[{"id":"p","type":"profiles","items":[{"name":"Hà Nội","points":[{"text":"Thủ đô"}]}]},{"id":"u1","type":"metrics","title":"Giá vàng","items":[{"label":"SJC","value":"80 triệu/lượng"}]}]"#)
+        let model = AnswerComposer.compose(UnifiedAnswer.input(UnifiedAnswerFacts(text: "Mở đầu.", presentation: frame)))
+        let cards = neutralCards(model)
+        XCTAssertEqual(cards.count, 1)
+        XCTAssertEqual(cards.first?.title, "Giá vàng")
+        XCTAssertTrue(cards.first?.lines.contains("80 triệu/lượng") == true)
+    }
+
+    func testAnUnknownBlockWithOnlyAnAddressMakesNoCardAndSaysSo() throws {
+        let frame = try carriedFrame(#"[{"id":"u2","type":"mystery","url":"https://example.com/x"}]"#)
+        let model = AnswerComposer.compose(UnifiedAnswer.input(UnifiedAnswerFacts(text: "Một câu trả lời.", presentation: frame)))
+        XCTAssertTrue(neutralCards(model).isEmpty, "no empty card")
+        XCTAssertTrue(model.diagnostics.contains { $0.code == "unknownBlockNoSafeText" })
+        XCTAssertEqual(model.proseRangeIds, model.ranges.map(\.id), "the text is whole")
+    }
+
+    func testAReplyWhoseEveryBlockIsUnknownStillGetsItsCard() throws {
+        let frame = try carriedFrame(#"[{"id":"u1","type":"metrics","title":"Giá vàng","items":[{"label":"SJC","value":"80 triệu/lượng"}]}]"#)
+        XCTAssertFalse(frame.hasBlocks)
+        let facts = UnifiedAnswerFacts(text: "Giá vàng ổn định.", presentation: frame)
+        XCTAssertTrue(UnifiedAnswer.isEligible(facts))
+        XCTAssertEqual(neutralCards(AnswerComposer.compose(UnifiedAnswer.input(facts))).count, 1)
+    }
+
+    func testABookingWithoutItsLinkAndAWrongVersionNeverBecomeCards() throws {
+        let booking = try carriedFrame(#"[{"id":"p","type":"profiles","items":[{"name":"A","points":[{"text":"x"}]}]},{"id":"b","type":"booking","kind":"hotel","title":"Đặt phòng","ref":"r1"}]"#)
+        XCTAssertTrue(neutralCards(AnswerComposer.compose(UnifiedAnswer.input(UnifiedAnswerFacts(text: "Gợi ý.", presentation: booking)))).isEmpty)
+        let json = #"{"kind":"tappy.presentation.v1","v":2,"presentation":{"v":1,"blocks":[{"id":"u","type":"metrics","title":"Giá"}]}}"#
+        let item = try XCTUnwrap(try JSONSerialization.jsonObject(with: Data(json.utf8)) as? [String: Any])
+        // a wrong version keeps NOTHING with the message (its drop can never become a card), so there is no frame to carry
+        let decoded = PresentationFrames.decode(item)
+        XCTAssertEqual(decoded.drops.map(\.reason), [.unsupportedVersion(2)], "still reported to the diagnostics")
+        XCTAssertNil(decoded.carried)
+        XCTAssertTrue(neutralCards(AnswerComposer.compose(UnifiedAnswer.input(UnifiedAnswerFacts(text: "Gợi ý.", presentation: decoded.carried)))).isEmpty)
+    }
+
+    func testAnUnknownBlockOfOneMessageNeverAppearsInAnother() throws {
+        let first = try carriedFrame(#"[{"id":"u1","type":"metrics","title":"Giá vàng"}]"#)
+        let second = try carriedFrame(#"[{"id":"u1","type":"timeline","title":"Lịch sử"}]"#)
+        func titles(_ frame: PresentationFrame?) -> [String?] {
+            neutralCards(AnswerComposer.compose(UnifiedAnswer.input(UnifiedAnswerFacts(text: "Một câu trả lời.", presentation: frame)))).map(\.title)
+        }
+        XCTAssertEqual(titles(first), ["Giá vàng"])
+        XCTAssertEqual(titles(second), ["Lịch sử"], "the same block id in another message is that message's own block")
+        XCTAssertEqual(titles(nil), [], "a message with no frame has none, whatever was composed before")
+        XCTAssertEqual(titles(first), ["Giá vàng"], "composing the others changed nothing")
+    }
+
+    func testTheTextAndThePlaceCardsAreUnchangedByTheDrops() throws {
+        let frame = try carriedFrame(#"[{"id":"u1","type":"metrics","title":"Giá vàng"}]"#)
+        let text = "Mở đầu.\n\n## Mục một\nNội dung một.\n\n## Mục hai\nNội dung hai."
+        let places = [PlaceCardView(id: "a", name: "Phở Thìn", rank: 1)]
+        let with = AnswerComposer.compose(UnifiedAnswer.input(UnifiedAnswerFacts(text: text, presentation: frame, places: places)))
+        let without = AnswerComposer.compose(UnifiedAnswer.input(UnifiedAnswerFacts(text: text, places: places)))
+        XCTAssertEqual(with.ranges.map(\.text), without.ranges.map(\.text))
+        XCTAssertEqual(with.visibleNodes.count, without.visibleNodes.count + 1, "exactly the one neutral card more")
+    }
+
     // MARK: heading numbers are decided on the whole text
 
     private func headingTexts(_ model: AnswerModel) -> [String] {

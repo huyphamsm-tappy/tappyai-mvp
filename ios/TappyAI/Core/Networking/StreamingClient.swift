@@ -187,7 +187,7 @@ enum DataStreamLineParser {
                 // Never dropped silently: what was left out and why goes to the diagnostics (PresentationDiagnostics.swift)
                 let decoded = PresentationFrames.decode(item)
                 PresentationDiagnostics.record(decoded)
-                return decoded.frame.map { .presentation($0) }
+                return decoded.carried.map { .presentation($0) }
             case subjectImagesAnnotationKind:
                 return SubjectImages.frame(item).map { .subjectImages($0) }
             case placesAnnotationKind:

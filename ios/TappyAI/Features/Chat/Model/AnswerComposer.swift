@@ -290,10 +290,7 @@ enum AnswerComposer {
     /// A block that was refused for one of these reasons may still have words worth showing; the others (no link, wrong version, a frame with no
     /// blocks) are never turned into a card.
     private static func neutralReasons(_ reason: PresentationDropReason) -> Bool {
-        switch reason {
-        case .unknownType, .invalidField, .missingRequired, .overLimit: return true
-        case .bookingNoLink, .unsupportedVersion, .malformedFrame, .noBlockLeft: return false
-        }
+        reason.canBecomeNeutralCard
     }
 }
 
@@ -332,7 +329,12 @@ enum NeutralCardFields {
     static let maxLines = 12
     private static let maxText = 300
     private static let titleKeys = ["title", "name", "caption", "label"]
-    private static let skipKeys: Set<String> = ["id", "type", "ref", "kind", "v", "providerid", "url", "link", "href", "src", "image", "query"]
+    /// An ALLOWLIST: only a string under one of these field names is ever shown, and the reader only walks into the containers named here. Any
+    /// other field (ids, references, addresses, provider names, booking data, tokens, anything new the server adds) is never read, so a block can
+    /// not put a word on screen by choosing a field name we did not list.
+    private static let textKeys: Set<String> = ["title", "name", "caption", "label", "text", "lead", "subtitle", "description", "summary", "detail",
+                                                "details", "note", "value", "content"]
+    private static let containerKeys: Set<String> = ["items", "points", "rows", "cells", "lines", "entries", "facts", "values"]
 
     static func extract(raw: String?) -> NeutralCard? {
         guard let raw, let data = raw.data(using: .utf8),
@@ -352,12 +354,13 @@ enum NeutralCardFields {
     }
 
     private static func collect(_ value: Any, depth: Int, into lines: inout [String]) {
-        guard depth <= 2 else { return }
+        guard depth <= 4 else { return }   // rows -> row -> cells -> cell
         if let object = value as? [String: Any] {
-            for key in object.keys.sorted() where !skipKeys.contains(key.lowercased()) {
-                if let text = object[key] as? String {
+            for key in object.keys.sorted() {
+                let name = key.lowercased()
+                if textKeys.contains(name), let text = object[key] as? String {
                     if let line = safe(text) { lines.append(line) }
-                } else {
+                } else if containerKeys.contains(name) {
                     collect(object[key] as Any, depth: depth + 1, into: &lines)
                 }
             }

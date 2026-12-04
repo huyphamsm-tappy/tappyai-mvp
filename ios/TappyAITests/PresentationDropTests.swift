@@ -100,6 +100,107 @@ final class PresentationDropTests: XCTestCase {
         XCTAssertLessThanOrEqual(drop.raw?.utf8.count ?? 0, PresentationDrop.rawLimit + 4)
     }
 
+    // MARK: the drops stay with the message (step 5)
+
+    func testTheCarriedFrameHoldsTheBlocksAndTheDropsOfTheReply() throws {
+        let unknown = #"{"id":"f1","type":"metrics","title":"Giá vàng"}"#
+        let decoded = PresentationFrames.decode(try item("[\(compare),\(unknown)]"))
+        let carried = try XCTUnwrap(decoded.carried)
+        XCTAssertEqual(carried.blocks, decoded.frame?.blocks, "the blocks are exactly the ones the old drawing draws")
+        XCTAssertEqual(carried.links, decoded.frame?.links)
+        XCTAssertEqual(carried.drops, decoded.drops)
+        XCTAssertTrue(carried.hasBlocks)
+    }
+
+    func testAReplyWhoseEveryBlockWasRefusedStillCarriesItsDrops() throws {
+        let decoded = PresentationFrames.decode(try item(#"[{"id":"x","type":"metrics","title":"Giá vàng"}]"#))
+        XCTAssertNil(decoded.frame, "the old drawing still sees no frame")
+        let carried = try XCTUnwrap(decoded.carried)
+        XCTAssertFalse(carried.hasBlocks, "and nothing for it to draw")
+        XCTAssertEqual(carried.drops.map(\.rawType), ["metrics"])
+    }
+
+    func testNothingIsCarriedWhenNothingWasDroppedAndNothingIsDrawable() {
+        XCTAssertNil(PresentationFrames.decode(["kind": "tappy.places.v1", "v": 1]).carried)
+    }
+
+    func testAFrameWithNoDropsCarriesNone() throws {
+        let carried = try XCTUnwrap(PresentationFrames.decode(try item("[\(compare)]")).carried)
+        XCTAssertTrue(carried.drops.isEmpty)
+        XCTAssertEqual(carried, PresentationFrames.frame(try item("[\(compare)]")), "a clean frame is the same value as before")
+    }
+
+    func testTheStreamHandsOverTheDropsWithTheFrame() throws {
+        let unknown = #"{"id":"f1","type":"metrics","title":"Giá vàng"}"#
+        let line = "8:" + String(decoding: try JSONSerialization.data(withJSONObject: [try item("[\(compare),\(unknown)]")]), as: UTF8.self)
+        guard case .presentation(let frame)? = DataStreamLineParser.frames(line: line).first else { return XCTFail("a presentation frame") }
+        XCTAssertEqual(frame.blocks.count, 1)
+        XCTAssertEqual(frame.drops.map(\.rawType), ["metrics"])
+    }
+
+    // MARK: what one message keeps is bounded (overflow)
+
+    private func unknownBlock(_ id: Int, padding: Int = 0) -> String {
+        #"{"id":"u\#(id)","type":"metrics","title":"Khối \#(id)","note":"\#(String(repeating: "x", count: padding))"}"#
+    }
+
+    private func carriedBytes(_ frame: PresentationFrame?) -> Int {
+        (frame?.drops ?? []).reduce(0) { $0 + ($1.raw?.utf8.count ?? 0) }
+    }
+
+    func testAMessageKeepsAtMostSixUnknownBlocksWhateverTheServerSends() throws {
+        let hundred = (1...100).map { unknownBlock($0) }.joined(separator: ",")
+        let decoded = PresentationFrames.decode(try item("[\(hundred)]"))
+        XCTAssertEqual(decoded.drops.count, 100, "the diagnostics still see every one")
+        let carried = try XCTUnwrap(decoded.carried)
+        XCTAssertEqual(carried.drops.count, PresentationDecode.maxCarriedDrops)
+        XCTAssertEqual(carried.drops.map(\.blockId), ["u1", "u2", "u3", "u4", "u5", "u6"], "the first ones, in the server's order")
+    }
+
+    func testTheCarriedPayloadsOfOneMessageStayWithinTheTotalCap() throws {
+        // ten blocks of about 12 KB each: each one is allowed alone, together they are not
+        let big = (1...10).map { unknownBlock($0, padding: 12 * 1024) }.joined(separator: ",")
+        let carried = try XCTUnwrap(PresentationFrames.decode(try item("[\(big)]")).carried)
+        XCTAssertLessThanOrEqual(carriedBytes(carried), PresentationDecode.maxCarriedTotalBytes)
+        XCTAssertEqual(carried.drops.count, 3, "3 x about 12 KB fit in 48 KB, the fourth does not")
+    }
+
+    func testABlockOverThePerBlockCapIsNotKeptAndOneThatIsCutOffNeitherButTheNextIs() throws {
+        let over = unknownBlock(1, padding: PresentationDecode.maxCarriedRawBytes + 10)
+        let huge = unknownBlock(2, padding: PresentationDrop.rawLimit + 10)
+        let small = unknownBlock(3)
+        let decoded = PresentationFrames.decode(try item("[\(over),\(huge),\(small)]"))
+        XCTAssertEqual(decoded.drops.count, 3)
+        XCTAssertTrue(decoded.drops[1].rawTruncated)
+        XCTAssertEqual(try XCTUnwrap(decoded.carried).drops.map(\.blockId), ["u3"])
+    }
+
+    func testTheWorstCaseOfOneMessageIsTheTotalCapNotSixtyFourKilobytesPerBlock() throws {
+        // 50 blocks of 15 KB: the largest allowed one each
+        let blocks = (1...50).map { unknownBlock($0, padding: 15 * 1024) }.joined(separator: ",")
+        let carried = try XCTUnwrap(PresentationFrames.decode(try item("[\(blocks)]")).carried)
+        XCTAssertLessThanOrEqual(carried.drops.count, PresentationDecode.maxCarriedDrops)
+        XCTAssertLessThanOrEqual(carriedBytes(carried), PresentationDecode.maxCarriedTotalBytes)
+    }
+
+    func testDropsThatCanNeverBecomeACardAreNotKeptWithTheMessage() throws {
+        let booking = #"{"id":"b1","type":"booking","kind":"hotel","title":"Đặt phòng","ref":"r1"}"#
+        let decoded = PresentationFrames.decode(try item("[\(compare),\(booking)]"))
+        XCTAssertEqual(decoded.drops.map(\.reason), [.bookingNoLink], "reported to the diagnostics")
+        XCTAssertTrue(try XCTUnwrap(decoded.carried).drops.isEmpty, "but nothing of it stays with the message")
+        XCTAssertNil(PresentationFrames.decode(try item("[\(compare)]", v: "2")).carried)
+        XCTAssertNil(PresentationFrames.decode(["kind": "tappy.presentation.v1", "v": 1]).carried)
+    }
+
+    func testTheLogLineOfABigFrameStillHasNoPayloadAndTheStoreIsStillCapped() throws {
+        let blocks = (1...30).map { unknownBlock($0, padding: 5000) }.joined(separator: ",")
+        let decoded = PresentationFrames.decode(try item("[\(blocks)]"))
+        XCTAssertFalse(PresentationDiagnostics.logLine(decoded).contains("xxxx"), "a log line never carries a payload")
+        let store = PresentationDropStore()
+        PresentationDiagnostics.record(decoded, store: store, log: { _ in })
+        XCTAssertEqual(store.all.count, PresentationDropStore.capacity)
+    }
+
     // MARK: the log line carries only allowlisted words
 
     func testTheLogLineHasNoServerWordsAndNamesAnUnknownTypeAsOther() throws {

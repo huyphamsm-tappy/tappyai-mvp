@@ -80,6 +80,55 @@ struct PresentationDecode: Equatable, Sendable {
     let frame: PresentationFrame?
     let drops: [PresentationDrop]
     let keptTypes: [String]
+
+    /// What the stream hands to the chat: the frame WITH its drops, or, when every block was refused, a frame with no blocks that only carries the
+    /// drops. Nil when nothing was dropped and nothing is drawable. `frame` keeps meaning «what the old drawing draws».
+    var carried: PresentationFrame? {
+        let kept = Self.boundedForTheMessage(drops)
+        if var frame {
+            frame.drops = kept
+            return frame
+        }
+        guard !kept.isEmpty else { return nil }
+        var empty = PresentationFrame(blocks: [], links: [:])
+        empty.drops = kept
+        return empty
+    }
+
+    // The memory a message keeps for blocks it does not draw is BOUNDED (the full list, with raw, goes to `PresentationDropStore`, which has its own
+    // cap of 20 drops):
+    //  - only drops that can become a neutral card are kept (a booking without a link, a wrong version, a malformed frame never can: nothing is kept);
+    //  - at most `maxCarriedDrops` of them, in the order the server sent them;
+    //  - a payload larger than `maxCarriedRawBytes` is not kept at all (a card is never made from a cut-off payload anyway);
+    //  - and the payloads of one message together stay within `maxCarriedTotalBytes`.
+    // So one message holds at most `maxCarriedTotalBytes` of server payload, whatever the server sends.
+    static let maxCarriedDrops = 6
+    static let maxCarriedRawBytes = 16 * 1024
+    static let maxCarriedTotalBytes = 48 * 1024
+
+    static func boundedForTheMessage(_ all: [PresentationDrop]) -> [PresentationDrop] {
+        var out: [PresentationDrop] = []
+        var total = 0
+        for drop in all where drop.reason.canBecomeNeutralCard {
+            guard out.count < maxCarriedDrops else { break }
+            guard let raw = drop.raw, !drop.rawTruncated else { continue }
+            let size = raw.utf8.count
+            guard size <= maxCarriedRawBytes, total + size <= maxCarriedTotalBytes else { continue }
+            total += size
+            out.append(drop)
+        }
+        return out
+    }
+}
+
+extension PresentationDropReason {
+    /// A block refused for one of these reasons may still have words worth showing. The composer uses the same list (`AnswerComposer.neutralReasons`).
+    var canBecomeNeutralCard: Bool {
+        switch self {
+        case .unknownType, .invalidField, .missingRequired, .overLimit: return true
+        case .bookingNoLink, .unsupportedVersion, .malformedFrame, .noBlockLeft: return false
+        }
+    }
 }
 
 extension PresentationBlock {

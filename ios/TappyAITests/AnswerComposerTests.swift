@@ -223,11 +223,23 @@ final class AnswerComposerTests: XCTestCase {
         let address = card(#"{"id":"a","type":"x","title":"Xem https://evil.com ngay","note":"ok"}"#)
         XCTAssertNil(address?.title, "a title with an address is not shown")
         XCTAssertEqual(address?.lines, ["ok"])
-        XCTAssertEqual(card(#"{"id":"m","type":"x","note":"[TAPPY_PLAN] hack","other":"fine"}"#)?.lines, ["fine"], "a protocol marker never shows")
+        XCTAssertEqual(card(#"{"id":"m","type":"x","note":"[TAPPY_PLAN] hack","text":"fine"}"#)?.lines, ["fine"], "a protocol marker never shows")
         XCTAssertNil(card(#"{"title":"cut off"#), "a truncated payload is not read")
         XCTAssertNil(card("not json"))
-        let many = (1...20).map { String(format: #""k%02d":"v%02d""#, $0, $0) }.joined(separator: ",")
-        XCTAssertEqual(card("{\(many)}")?.lines.count, NeutralCardFields.maxLines)
+        let many = (1...20).map { String(format: #"{"text":"v%02d"}"#, $0) }.joined(separator: ",")
+        XCTAssertEqual(card(#"{"items":["# + many + "]}")?.lines.count, NeutralCardFields.maxLines)
+    }
+
+    func testNeutralFieldsAreAnAllowlistNotADenylist() {
+        func card(_ json: String) -> NeutralCard? { NeutralCardFields.extract(raw: json) }
+        // a field name we did not list is never read, whatever it holds; so are nested ones under an unlisted container
+        let unlisted = card(#"{"id":"a","type":"x","title":"Giá vàng","providerName":"Agoda","token":"abc123","email":"a@b.vn","hotel":{"text":"Khách sạn A"},"refCode":"R-9"}"#)
+        XCTAssertEqual(unlisted?.title, "Giá vàng")
+        XCTAssertEqual(unlisted?.lines, [], "only the title is listed; nothing else may show")
+        XCTAssertNil(card(#"{"id":"a","type":"x","providerName":"Agoda","token":"abc123","booking":{"title":"Đặt phòng","ref":"r1"}}"#),
+                     "a block with only unlisted fields makes no card at all")
+        // listed fields inside listed containers do show
+        XCTAssertEqual(card(#"{"rows":[{"label":"SJC","cells":["80","81"]}]}"#)?.lines, ["80", "81", "SJC"], "fields are read in name order")
     }
 
     // MARK: report and replacement

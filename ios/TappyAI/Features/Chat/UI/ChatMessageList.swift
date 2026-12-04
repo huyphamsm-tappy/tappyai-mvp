@@ -555,7 +555,7 @@ private struct AssistantBubble: View {
 
                 // The blocks the model declared: comparison table, subject cards, gallery, questions, booking (web `PresentationBlocks`).
                 // Drawn once the reply is complete; an older answer's questions send nothing.
-                if unified == nil, let presentation, !isStreaming {
+                if unified == nil, let presentation, presentation.hasBlocks, !isStreaming {
                     PresentationBlocksView(frame: PresentationRules.framed(presentation, hasPlaces: !places.isEmpty,
                                                                           textHasTable: PresentationRules.textHasTable(content)),
                                            onSend: { onFollowup($0) }, disabled: !isLastMessage,
@@ -773,7 +773,7 @@ private struct AssistantBubble: View {
     /// draws nothing) says so, with «Thử lại» and «Sao chép», instead of leaving an empty bubble. One message failing never breaks the others.
     private var isUnreadable: Bool {
         !isStreaming && hasRawText && content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            && plan == nil && places.isEmpty && presentation == nil && research == nil && media.isEmpty
+            && plan == nil && places.isEmpty && !(presentation?.hasBlocks ?? false) && research == nil && media.isEmpty
             && safetyCards.isEmpty && shopping == nil && images.isEmpty && docMedia.isEmpty
     }
 
