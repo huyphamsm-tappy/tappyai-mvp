@@ -22,16 +22,23 @@ final class UnifiedAnswerTests: XCTestCase {
 
     // MARK: the switch
 
-    func testTheSwitchIsOffByDefault() {
-        XCTAssertFalse(UnifiedAnswerFlag.isOn(isolatedDefaults()))
+    func testTheSwitchIsOffByDefaultOutsideTestFlight() {
+        XCTAssertFalse(UnifiedAnswerFlag.isOn(isolatedDefaults(), testFlight: false), "App Store, debug and simulator: the old drawing")
+        XCTAssertFalse(UnifiedAnswerFlag.isOn(isolatedDefaults()), "this test run is not a TestFlight build")
     }
 
-    func testTheSwitchTurnsOnOnlyWhenTheKeyIsTrue() {
+    func testTheSwitchIsOnByDefaultInATestFlightBuild() {
+        XCTAssertTrue(UnifiedAnswerFlag.isOn(isolatedDefaults(), testFlight: true))
+    }
+
+    func testAStoredValueAlwaysWinsOverTheBuildDefault() {
         let defaults = isolatedDefaults()
         defaults.set(true, forKey: UnifiedAnswerFlag.defaultsKey)
-        XCTAssertTrue(UnifiedAnswerFlag.isOn(defaults))
+        XCTAssertTrue(UnifiedAnswerFlag.isOn(defaults, testFlight: false))
+        XCTAssertTrue(UnifiedAnswerFlag.isOn(defaults, testFlight: true))
         defaults.set(false, forKey: UnifiedAnswerFlag.defaultsKey)
-        XCTAssertFalse(UnifiedAnswerFlag.isOn(defaults))
+        XCTAssertFalse(UnifiedAnswerFlag.isOn(defaults, testFlight: false))
+        XCTAssertFalse(UnifiedAnswerFlag.isOn(defaults, testFlight: true), "NO turns it off even in TestFlight (to compare with the old drawing)")
     }
 
     func testTheSwitchKeyIsTheLaunchArgumentName() {

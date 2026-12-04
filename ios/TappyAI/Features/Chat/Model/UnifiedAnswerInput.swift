@@ -4,13 +4,20 @@ import Foundation
 // The switch is OFF unless a launch argument or a stored value turns it on; nothing about the old drawing changes while it is off. The bridge is
 // pure so a test can show exactly what the composer is given, without a view.
 
-/// The one switch for the unified answer. Default OFF. Turn it on with the launch argument `-tappy.unifiedAnswer YES` (the app reads it as
-/// a defaults value) or by storing `true` under the same key; no screen of the app sets it yet.
+/// The one switch for the unified answer. A value stored under `tappy.unifiedAnswer` always wins (the launch argument `-tappy.unifiedAnswer YES|NO`
+/// is read as that value). With none stored: ON in a TestFlight build, so the owner's UAT shows the new layout; OFF everywhere else (App Store,
+/// debug and simulator runs). No screen of the app sets it.
 enum UnifiedAnswerFlag {
     static let defaultsKey = "tappy.unifiedAnswer"
 
-    static func isOn(_ defaults: UserDefaults = .standard) -> Bool {
-        defaults.bool(forKey: defaultsKey)
+    static func isOn(_ defaults: UserDefaults = .standard, testFlight: Bool = UnifiedAnswerFlag.isTestFlightBuild) -> Bool {
+        if defaults.object(forKey: defaultsKey) != nil { return defaults.bool(forKey: defaultsKey) }
+        return testFlight
+    }
+
+    /// TestFlight builds carry a sandbox receipt; an App Store build carries a production one, a debug or simulator run none.
+    static var isTestFlightBuild: Bool {
+        Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt"
     }
 }
 
