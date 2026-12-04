@@ -57,6 +57,7 @@ final class ChatLayoutUITests: XCTestCase {
         // Step 5: a block the app does not know, with words, becomes ONE neutral card in the new drawing only; the one with only an address
         // makes none, and no address or field name ever shows.
         if finished, let unified, kind == "partial" || kind == "unknownonly" {
+            attachHierarchy(app, tag: tag)
             checkNeutralCard(app, tag: tag, expected: unified)
             let leaks = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "example.com", "mystery")).count
             XCTAssertEqual(leaks, 0, "\(tag) no address or block name shows")
@@ -79,6 +80,39 @@ final class ChatLayoutUITests: XCTestCase {
             if kind == "partial" { checkNoBlankGap(app, tag: "\(tag) scroll \(step)") }
         }
         if kind == "partial" { checkNoBlankGap(app, tag: "\(tag) top") }
+    }
+
+    /// INVESTIGATION ONLY (owner-approved 04/12/2026): attaches what the accessibility tree really holds at the moment the neutral card is checked.
+    /// It asserts nothing and changes no locator. Two attachments per call: the WHOLE `debugDescription` of the app (not cut), and a list of the elements
+    /// that match the card's words or identifiers, with type, identifier, label, frame, `isHittable` and `exists`, found by a query over every element
+    /// of the app (not limited to any container). The matches use «contains», so a label that joins several of the card's words is found too.
+    private func attachHierarchy(_ app: XCUIApplication, tag: String) {
+        let full = XCTAttachment(string: app.debugDescription)
+        full.name = "\(tag)-full-accessibility-hierarchy"
+        full.lifetime = .keepAlways
+        add(full)
+
+        var lines: [String] = []
+        let probes: [(String, NSPredicate)] = [
+            ("label contains «Giá vàng»", NSPredicate(format: "label CONTAINS[c] %@", "Giá vàng")),
+            ("label contains «triệu/lượng»", NSPredicate(format: "label CONTAINS[c] %@", "triệu/lượng")),
+            ("label contains «SJC»", NSPredicate(format: "label CONTAINS[c] %@", "SJC")),
+            ("identifier unified-neutral-card", NSPredicate(format: "identifier == %@", "unified-neutral-card")),
+            ("identifier unified-answer", NSPredicate(format: "identifier == %@", "unified-answer")),
+        ]
+        for (name, predicate) in probes {
+            let query = app.descendants(matching: .any).matching(predicate)
+            let count = query.count
+            lines.append("\(name): \(count) match(es)")
+            for index in 0..<min(count, 30) {
+                let element = query.element(boundBy: index)
+                lines.append("  [\(index)] type=\(element.elementType.rawValue) identifier='\(element.identifier)' label='\(element.label)' frame=\(element.frame) hittable=\(element.isHittable) exists=\(element.exists)")
+            }
+        }
+        let list = XCTAttachment(string: lines.joined(separator: "\n"))
+        list.name = "\(tag)-matching-elements"
+        list.lifetime = .keepAlways
+        add(list)
     }
 
     /// Step 5: the neutral card of an unknown block with words («Giá vàng» / «SJC» / «80 triệu/lượng» in the fixture). Looked up by the words on screen, in
