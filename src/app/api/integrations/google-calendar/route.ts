@@ -1,6 +1,7 @@
 import { getRequestUser } from '@/lib/auth/getRequestUser'
 import { refuseWithoutAccount } from '@/lib/auth/accountRequired'
 import { revokeGoogleToken } from '@/lib/integrations/googleCalendar'
+import { GCAL_NONCE_COOKIE, GCAL_NONCE_MAX_AGE_SECONDS, makeOauthState, newOauthNonce } from '@/lib/integrations/oauthState'
 import { NextRequest, NextResponse } from 'next/server'
 import { searchParam } from '@/lib/http/searchParams'
 import { requestLocale } from '@/lib/i18n/requestLocale'
@@ -56,6 +57,7 @@ export async function GET(req: NextRequest) {
   }
 
   // Connect — redirect to Google OAuth
+  const nonce = newOauthNonce()
   const params = new URLSearchParams({
     client_id: GOOGLE_CLIENT_ID,
     redirect_uri: REDIRECT_URI,
@@ -63,10 +65,19 @@ export async function GET(req: NextRequest) {
     scope: 'https://www.googleapis.com/auth/calendar.readonly',
     access_type: 'offline',
     prompt: 'consent',
-    state: user.id, // passed back in callback for verification
+    // user id + a nonce that also sits in an httpOnly cookie of THIS browser: a callback link built by somebody else carries no matching cookie (oauthState.ts)
+    state: makeOauthState(user.id, nonce),
   })
 
-  return NextResponse.redirect(
+  const res = NextResponse.redirect(
     `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`
   )
+  res.cookies.set(GCAL_NONCE_COOKIE, nonce, {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    path: '/api/integrations/google-calendar',
+    maxAge: GCAL_NONCE_MAX_AGE_SECONDS,
+  })
+  return res
 }

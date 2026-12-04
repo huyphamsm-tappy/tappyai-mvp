@@ -2,6 +2,7 @@ import { userBlocksEnabled, blockedPeers } from '@/lib/safety/userBlocks'
 import { getRequestUser } from '@/lib/auth/getRequestUser'
 import { refuseWithoutAccount } from '@/lib/auth/accountRequired'
 import { clientIp } from '@/lib/security/rateLimit'
+import { publicRateLimit, publicDailyRateLimit } from '@/lib/security/publicRateLimit'
 import { NextRequest, NextResponse } from 'next/server'
 import { searchParam } from '@/lib/http/searchParams'
 import { requestLocale } from '@/lib/i18n/requestLocale'
@@ -50,6 +51,15 @@ export async function GET(req: NextRequest) {
 
   const isEmail = q.includes('@')
   const isPhone = /^[\d\s\+\-\(\)]{8,}$/.test(q)
+
+  // 4/12/2026 (security audit): the in-memory cap above is per server instance (and per IPv6 address), so it is the whole control only on a single instance. The same limits are also kept in the shared
+  // store, per ACCOUNT: a minute cap for every search, and a daily cap for the exact email/phone lookups, which answer "does this address have an account?" and each cost an admin-API scan.
+  const perMinute = await publicRateLimit(`users-search:${user.id}`, 30, 60_000)
+  if (!perMinute.ok) return NextResponse.json({ error: 'rate_limit', message: serverMessage('rate.tooFast', requestLocale(req)) }, { status: 429 })
+  if (isEmail || isPhone) {
+    const perDay = await publicDailyRateLimit(`users-search-exact:${user.id}`, 60)
+    if (!perDay.ok) return NextResponse.json({ error: 'rate_limit', message: serverMessage('rate.retryTomorrow', requestLocale(req)) }, { status: 429 })
+  }
   let matchedIds: string[] = []
 
   // Email/phone search uses admin API — only runs if SUPABASE_SERVICE_ROLE_KEY is configured

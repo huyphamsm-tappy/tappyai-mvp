@@ -27,9 +27,8 @@ const h = vi.hoisted(() => {
   delete (globalThis as { WebSocket?: unknown }).WebSocket
   process.env.NEXT_PUBLIC_SUPABASE_URL ||= 'http://localhost:54321'
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||= 'anon'
-  return {}
+  return { userId: 'searcher-1' }
 })
-void h
 
 // The admin path is stubbed rather than disabled by unsetting the service-role
 // env var: naming that variable here would trip `no-adhoc-service-role-client`,
@@ -54,7 +53,7 @@ const emptyChain = () => {
 
 vi.mock('@/lib/auth/getRequestUser', () => ({
   getRequestUser: async () => ({
-    user: { id: 'searcher-1' },
+    user: { id: h.userId },
     supabase: { from: () => emptyChain() },
   }),
 }))
@@ -91,6 +90,8 @@ describe('S-2 · rotating x-forwarded-for cannot buy more lookups', () => {
   it('a genuinely different caller still gets their own allowance', async () => {
     // Fail-closed must not mean "one busy user throttles everyone" — the bucket
     // is still per-caller, it is just a caller we derive rather than accept.
+    // (4/12/2026: the limit is now also kept per ACCOUNT in the shared store, so a different caller is a different account as well as a different address.)
+    h.userId = 'searcher-2'
     const res = await GET(
       new Request('https://tappy.ai/api/users/search?q=someone@example.com', {
         headers: { 'x-vercel-forwarded-for': '198.51.100.77' },

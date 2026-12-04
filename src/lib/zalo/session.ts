@@ -29,9 +29,10 @@ export type ZaloAdminClient = {
         email: string
         options: { redirectTo: string }
       }): Promise<{
-        data?: { properties?: { hashed_token?: string } | null } | null
+        data?: { properties?: { hashed_token?: string } | null; user?: { id: string; email_confirmed_at?: string | null } | null } | null
         error: { message?: string } | null
       }>
+      deleteUser(id: string): Promise<{ error: { message?: string } | null }>
     }
   }
 }
@@ -60,7 +61,7 @@ export async function zaloConfirmUrl(
   const next = safeNext(input.next)
   const email = zaloEmail(profile.id)
 
-  const { error: createErr } = await admin.auth.admin.createUser({
+  const create = () => admin.auth.admin.createUser({
     email,
     email_confirm: true,
     user_metadata: {
@@ -70,13 +71,28 @@ export async function zaloConfirmUrl(
       provider: 'zalo',
     },
   })
-  if (createErr && !createErr.message?.toLowerCase().includes('already')) throw createErr
-
-  const { data, error } = await admin.auth.admin.generateLink({
+  const link = () => admin.auth.admin.generateLink({
     type: 'magiclink',
     email,
     options: { redirectTo: `${origin}${next}` },
   })
+
+  const { error: createErr } = await create()
+  const existed = !!createErr
+  if (createErr && !createErr.message?.toLowerCase().includes('already')) throw createErr
+
+  let { data, error } = await link()
+
+  // 4/12/2026 (security audit): pre-account takeover. Anyone can sign up with this address through the public auth API, with a password of their own, before the real Zalo user ever logs in; confirming
+  // that row with a magic link would hand them the account. The real account is created above ALREADY CONFIRMED, so an existing row that is NOT confirmed was made by somebody else: it is removed
+  // (it has never signed in, so it holds nothing) and the account is created fresh.
+  if (existed && !error && data?.user && !data.user.email_confirmed_at) {
+    const { error: delErr } = await admin.auth.admin.deleteUser(data.user.id)
+    if (delErr) throw delErr
+    const { error: again } = await create()
+    if (again) throw again
+    ;({ data, error } = await link())
+  }
   const hashed = data?.properties?.hashed_token
   if (error || !hashed) throw error || new Error('Magic link failed')
 
