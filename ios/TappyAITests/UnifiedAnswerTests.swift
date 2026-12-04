@@ -98,6 +98,38 @@ final class UnifiedAnswerTests: XCTestCase {
         XCTAssertEqual(kinds, ["prose", "profiles", "places"], "the old rule would have dropped the subject cards")
     }
 
+    // MARK: heading numbers are decided on the whole text
+
+    private func headingTexts(_ model: AnswerModel) -> [String] {
+        let blocks = model.displayBlocks
+        return model.ranges.compactMap { range -> String? in
+            if case .heading(_, let text)? = blocks[range.id] { return text }
+            return nil
+        }
+    }
+
+    func testHeadingsAreNumberedOnTheWholeTextNotPerRun() throws {
+        let text = "Mở đầu.\n\n## Elon Musk\nA.\n\n## Tesla\nB.\n\n## SpaceX\nC."
+        let cards = try frame(#"[{"id":"p","type":"profiles","items":[{"name":"Elon Musk","points":[{"text":"x"}]},{"name":"Tesla","points":[{"text":"y"}]}]}]"#)
+        let model = AnswerComposer.compose(UnifiedAnswer.input(UnifiedAnswerFacts(text: text, presentation: cards)))
+        XCTAssertGreaterThan(model.nodes.filter { if case .prose = $0.content { return true } else { return false } }.count, 1, "the text is cut into runs")
+        XCTAssertEqual(headingTexts(model), ["1. Elon Musk", "2. Tesla", "3. SpaceX"], "one count over the whole answer")
+    }
+
+    func testOneHeadingStaysUnnumberedAndTheModelsOwnNumberIsKept() {
+        let one = AnswerComposer.compose(UnifiedAnswer.input(UnifiedAnswerFacts(text: "## Chỉ một\nA.")))
+        XCTAssertEqual(headingTexts(one), ["Chỉ một"])
+        let own = AnswerComposer.compose(UnifiedAnswer.input(UnifiedAnswerFacts(text: "## 1) Một\nA.\n\n## Hai\nB.")))
+        XCTAssertEqual(headingTexts(own), ["1) Một", "2. Hai"])
+    }
+
+    func testNumberingChangesWhatIsDrawnNeverTheRanges() {
+        let text = "## Một\nA.\n\n## Hai\nB."
+        let model = AnswerComposer.compose(UnifiedAnswer.input(UnifiedAnswerFacts(text: text)))
+        XCTAssertEqual(model.ranges.filter { $0.kind == .heading }.map(\.text), ["Một", "Hai"], "the original words")
+        XCTAssertTrue(CoverageChecker.evaluate(ranges: model.ranges, visibleText: text).passed)
+    }
+
     func testTheWholeTextIsInTheModelOfAnEligibleReply() {
         let text = "Mở đầu.\n\n## Mục một\nNội dung một.\n\n## Mục hai\nNội dung hai."
         let model = AnswerComposer.compose(UnifiedAnswer.input(UnifiedAnswerFacts(text: text, hasSources: true, showsProNote: true)))

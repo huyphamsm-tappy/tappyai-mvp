@@ -24,6 +24,8 @@ final class ChatLayoutUITests: XCTestCase {
     func testOldVsNewArticleWithTable() { compare(shape: "none", kind: "article") }
     func testOldVsNewSubjectCards() { compare(shape: "none", kind: "entities") }
     func testOldVsNewSubjectCardsWithPlaces() { compare(shape: "places3", kind: "entities") }
+    /// Blocks with missing data (a thin subject card, a gallery with no pictures, unknown blocks, a booking with no link): no blank area in either.
+    func testOldVsNewBlocksWithMissingData() { compare(shape: "none", kind: "partial") }
 
     private func compare(shape: String, kind: String) {
         scenario(shape: shape, kind: kind, unified: false)
@@ -55,12 +57,46 @@ final class ChatLayoutUITests: XCTestCase {
         Thread.sleep(forTimeInterval: 0.6)
         attach("\(tag)-top")
         check(app, tag: "\(tag) top")
+        // Heading numbers are decided on the whole answer: the same «1. Elon Musk» in the old and the new drawing.
+        if kind == "entities", unified != nil {
+            let numbered = app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "1. Elon")).count
+            XCTAssertGreaterThan(numbered, 0, "\(tag) the first heading is numbered «1. Elon Musk»")
+        }
         for step in 1...(kind == "article" ? 6 : 3) {
             app.swipeUp()
             Thread.sleep(forTimeInterval: 0.6)
             attach("\(tag)-scroll-\(step)")
             check(app, tag: "\(tag) scroll \(step)")
+            if kind == "partial" { checkNoBlankGap(app, tag: "\(tag) scroll \(step)") }
         }
+        if kind == "partial" { checkNoBlankGap(app, tag: "\(tag) top") }
+    }
+
+    /// A block that has nothing to show must leave no empty area: between two things on screen, inside the chat list, the free space stays small.
+    /// The measured widest gap is always attached, so a failure shows its size.
+    private func checkNoBlankGap(_ app: XCUIApplication, tag: String) {
+        guard let root = try? app.snapshot() else { return XCTFail("\(tag): no snapshot") }
+        let screen = root.frame
+        // the chat list lies between the header and the input bar
+        let top: CGFloat = 130, bottom = screen.height - 230
+        var all: [XCUIElementSnapshot] = []
+        func walk(_ s: XCUIElementSnapshot) { all.append(s); s.children.forEach(walk) }
+        walk(root)
+        let boxes = all.filter { [.staticText, .button, .image].contains($0.elementType) && $0.frame.width > 0 && $0.frame.height > 0 }
+            .map(\.frame).filter { $0.maxY > top && $0.minY < bottom }.sorted { $0.minY < $1.minY }
+        // only the space BETWEEN two things counts (a short chat has free space above and below the answer, which is not a hole in it)
+        guard let first = boxes.first else { return }
+        var reach = first.maxY
+        var widest: CGFloat = 0
+        for box in boxes.dropFirst() {
+            widest = max(widest, box.minY - reach)
+            reach = max(reach, box.maxY)
+        }
+        let note = XCTAttachment(string: "widest empty band: \(Int(widest)) pt (chat list \(Int(top))...\(Int(bottom)))")
+        note.name = "\(tag)-widest-gap"
+        note.lifetime = .keepAlways
+        add(note)
+        XCTAssertLessThan(widest, 240, "\(tag): an empty band of \(Int(widest)) pt inside the answer")
     }
 
     /// Waits until the reply has finished AND its drawing has settled, then returns true. While a reply streams the round send button is replaced by

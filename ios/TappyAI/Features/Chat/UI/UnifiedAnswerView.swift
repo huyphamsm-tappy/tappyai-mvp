@@ -42,7 +42,7 @@ struct UnifiedAnswerView<Attachment: View>: View {
     }
 
     private func blocks(for ids: [String]) -> [MarkdownBlock] {
-        let byId = Dictionary(model.ranges.map { ($0.id, $0.block) }, uniquingKeysWith: { first, _ in first })
+        let byId = model.displayBlocks
         return ids.compactMap { byId[$0] }
     }
 }

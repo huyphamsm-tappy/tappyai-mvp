@@ -510,8 +510,20 @@ class Handler(BaseHTTPRequestHandler):
                 {"id": "c1", "type": "compare", "columns": ["Tiêu chí", "Tesla"], "rows": [{"label": "Năm thành lập", "cells": ["Năm", "2003"]}]},
                 {"id": "q1", "type": "ask", "questions": [{"text": "Bạn muốn biết thêm về ai?", "options": ["Elon Musk", "Tesla"]}]}]}}],
                 ensure_ascii=False))
+        if kind == "partial":
+            # Blocks with MISSING data (step 4, tiêu chí 5): a subject card with only a name and one point, a gallery whose pictures were never found,
+            # a block of a kind the app does not know (with and without words), and a booking without its link. None may leave a blank area.
+            line("8:" + json.dumps([{"kind": "tappy.presentation.v1", "v": 1, "presentation": {"v": 1, "blocks": [
+                {"id": "p1", "type": "profiles", "items": [{"name": "Hà Nội", "points": [{"text": "Thủ đô của Việt Nam"}]}]},
+                {"id": "g1", "type": "gallery", "items": [{"caption": "Hồ Gươm", "query": "Hồ Gươm Hà Nội"}, {"caption": "Phố cổ", "query": "Phố cổ Hà Nội"}]},
+                {"id": "u1", "type": "metrics", "title": "Giá vàng", "items": [{"label": "SJC", "value": "80 triệu/lượng"}]},
+                {"id": "u2", "type": "mystery", "url": "https://example.com/x"},
+                {"id": "b1", "type": "booking", "kind": "hotel", "title": "Đặt phòng", "ref": "r1"}]}, "links": {}}], ensure_ascii=False))
         time.sleep(1.0)
-        if kind == "entities":
+        if kind == "partial":
+            body = ("Mở đầu về chuyến đi.\n\n## Hà Nội\nHà Nội là thủ đô, nhiều quán ngon và phố cổ.\n\n## Huế\nHuế có cố đô và ẩm thực cung đình.\n\n"
+                    "[FOLLOWUPS]Hỏi về Huế|Hỏi về Đà Nẵng\n")
+        elif kind == "entities":
             body = ("Mở đầu: hai cái tên hay được nhắc cùng nhau.\n\n"
                     "## Elon Musk\nElon Musk là doanh nhân, sinh năm 1971. Ông giữ vai trò điều hành ở nhiều công ty.\n\n"
                     "## Tesla\nTesla sản xuất xe điện, thành lập năm 2003, trụ sở tại Texas.\n\n"

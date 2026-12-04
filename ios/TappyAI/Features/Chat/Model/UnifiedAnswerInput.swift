@@ -14,6 +14,19 @@ enum UnifiedAnswerFlag {
     }
 }
 
+extension AnswerModel {
+    /// The blocks of the answer's text as they are DRAWN, by range id. The drawing numbers unnumbered level-2 headings «1. 2. …» when the answer has at
+    /// least two of them (`MarkdownPresentation.numberHeadings`); that must be decided on the WHOLE text, not on each run the composer cuts around the
+    /// cards it places (a run with one heading would lose its number, a run with two would count again from 1). The ranges keep the original words:
+    /// only what is drawn is numbered.
+    var displayBlocks: [String: MarkdownBlock] {
+        let numbered = MarkdownPresentation.numberHeadings(ranges.map(\.block))
+        var out: [String: MarkdownBlock] = [:]
+        for (range, block) in zip(ranges, numbered) { out[range.id] = block }
+        return out
+    }
+}
+
 /// What one finished reply holds, reduced to what the composer needs. Built by the chat row from its own fields.
 struct UnifiedAnswerFacts: Equatable {
     var text: String
