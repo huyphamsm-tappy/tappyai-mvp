@@ -10,15 +10,24 @@
 // 🔑 MUST EQUAL `images.remotePatterns` in next.config.mjs — imageHosts.test.ts reads that file and
 // fails on any drift. Add a host in both places or in neither.
 
+/** Our own Supabase project's host (from the public URL, inlined at build time); the wildcard only when it is not set. 🔑 Same rule as SUPABASE_IMAGE_HOST in next.config.mjs. */
+export function supabaseImageHost(url: string | undefined): string {
+  try {
+    return new URL(url ?? '').hostname || '*.supabase.co'
+  } catch {
+    return '*.supabase.co'
+  }
+}
+
 /** Hostname patterns, same syntax as remotePatterns: exact, or `*.` = exactly one extra label. */
-export const OPTIMIZABLE_IMAGE_HOSTS = [
+export const OPTIMIZABLE_IMAGE_HOSTS: readonly string[] = [
   'lh3.googleusercontent.com',
-  '*.supabase.co',
+  supabaseImageHost(process.env.NEXT_PUBLIC_SUPABASE_URL),
   '*.public.blob.vercel-storage.com',
   'storage.googleapis.com',
   '*.jamendo.com',
   '*.zadn.vn',
-] as const
+]
 
 function hostMatches(host: string, pattern: string): boolean {
   if (!pattern.startsWith('*.')) return host === pattern
