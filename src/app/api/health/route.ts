@@ -7,7 +7,15 @@ import { createAdminClient } from '@/lib/supabase/admin'
 // is exposed in the body (errors are logged server-side only).
 export const dynamic = 'force-dynamic'
 
+// 4/12/2026 (security audit): the probe is public and every call used to run a database query. The last answer is reused for a few seconds, so a flood costs one query per instance per window.
+const CACHE_MS = 5_000
+let last: { at: number; status: number; body: { status: string } } | null = null
+
 export async function GET() {
+  const now = Date.now()
+  if (last && now - last.at < CACHE_MS) {
+    return NextResponse.json(last.body, { status: last.status, headers: { 'Cache-Control': 'no-store' } })
+  }
   try {
     const supabase = createAdminClient()
     const { error } = await supabase
@@ -16,12 +24,15 @@ export async function GET() {
 
     if (error) {
       console.error('[health] DB check failed:', error.message)
-      return NextResponse.json({ status: 'degraded' }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
+      last = { at: now, status: 503, body: { status: 'degraded' } }
+      return NextResponse.json(last.body, { status: 503, headers: { 'Cache-Control': 'no-store' } })
     }
 
-    return NextResponse.json({ status: 'ok' }, { status: 200, headers: { 'Cache-Control': 'no-store' } })
+    last = { at: now, status: 200, body: { status: 'ok' } }
+    return NextResponse.json(last.body, { status: 200, headers: { 'Cache-Control': 'no-store' } })
   } catch (e) {
     console.error('[health] check failed:', e)
-    return NextResponse.json({ status: 'error' }, { status: 503, headers: { 'Cache-Control': 'no-store' } })
+    last = { at: now, status: 503, body: { status: 'error' } }
+    return NextResponse.json(last.body, { status: 503, headers: { 'Cache-Control': 'no-store' } })
   }
 }

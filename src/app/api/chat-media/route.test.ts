@@ -23,7 +23,7 @@ vi.mock('@/lib/account/requireEligibleUser', () => ({
   productAccessResponse: () => new Response(JSON.stringify({ error: 'login_required' }), { status: 401 }),
 }))
 vi.mock('@/lib/supabase/admin', () => ({ createAdminClient: () => h.admin }))
-vi.mock('@/lib/security/rateLimit', () => ({ rateLimit: () => ({ ok: h.state.rateOk }) }))
+vi.mock('@/lib/security/publicRateLimit', () => ({ publicRateLimit: async () => ({ ok: h.state.rateOk }) }))
 vi.mock('@/lib/media/stripImageMetadata', () => ({
   stripImageMetadata: async (input: Uint8Array) => { if (h.state.stripThrows) throw new Error('cannot decode'); h.state.order.push('strip'); return { bytes: Buffer.concat([Buffer.from('STRIPPED:'), Buffer.from(input)]), reencoded: true } },
 }))
