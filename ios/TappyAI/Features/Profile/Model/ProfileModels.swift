@@ -383,6 +383,8 @@ enum ProfileDestination: Hashable {
     /// The notification inbox — counterpart of Android's notifications screen. Distinct from
     /// [notifications], which is the SETTINGS screen for delivery preferences.
     case notificationsInbox
+    /// The same Inbox opened by a link that names its list («Tin nhắn» or «Thông báo»).
+    case notificationsInboxOpening(InboxContainerView.Tab)
     /// People search — the counterpart of Android's ReviewSearchSection and the web user search.
     case userSearch
     /// AI Planner — the plans found in the user's conversations (web `/planner`).

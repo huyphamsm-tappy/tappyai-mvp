@@ -307,6 +307,8 @@ struct PlaceholderShellView: View {
                     case .notificationsInbox:
                         // "Tin nhắn | Thông báo", like the web Inbox.
                         InboxContainerView(deps: deps)
+                    case .notificationsInboxOpening(let tab):
+                        InboxContainerView(deps: deps, initial: tab)
                     case .userSearch:
                         UserSearchView(deps: deps)
                     case .planner:
