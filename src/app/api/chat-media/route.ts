@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import sharp from 'sharp'
 import { requireEligibleUser, productAccessResponse } from '@/lib/account/requireEligibleUser'
 import { createAdminClient } from '@/lib/supabase/admin'
-import { rateLimit } from '@/lib/security/rateLimit'
+import { publicRateLimit } from '@/lib/security/publicRateLimit'
 import { sniffImageType, imageMime } from '@/lib/security/imageType'
 import { stripImageMetadata } from '@/lib/media/stripImageMetadata'
 import { requestLocale } from '@/lib/i18n/requestLocale'
@@ -26,7 +26,8 @@ export async function POST(req: NextRequest) {
   if (!access.ok) return productAccessResponse(access)
   const { user } = access
 
-  if (!rateLimit(`chat:media:${user.id}`, 20, 60_000).ok) {
+  // 4/12/2026 (security audit): the shared store, not a per-instance counter (the upload costs a re-encode, and many instances multiplied the allowance).
+  if (!(await publicRateLimit(`chat:media:${user.id}`, 20, 60_000)).ok) {
     return NextResponse.json({ error: 'rate_limit', message: serverMessage('rate.tooFast', locale) }, { status: 429 })
   }
 

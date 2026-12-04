@@ -2,7 +2,8 @@ import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { createAdminClient } from '@/lib/supabase/admin'
 import { getRequestUser } from '@/lib/auth/getRequestUser'
-import { rateLimit, clientIp } from '@/lib/security/rateLimit'
+import { clientIp } from '@/lib/security/rateLimit'
+import { publicRateLimit } from '@/lib/security/publicRateLimit'
 
 // POST /api/auth/claim-anonymous — carry an anonymous session's conversations into the
 // account the user just signed into.
@@ -29,7 +30,7 @@ import { rateLimit, clientIp } from '@/lib/security/rateLimit'
 export async function POST(req: NextRequest) {
   // Cheap flood guard. A claim is a once-per-sign-in action; anything faster is abuse or a
   // retry storm. Keyed by IP because the caller's identity is not yet established here.
-  const flood = rateLimit(`claim-anon:${clientIp(req)}`, 10, 60_000)
+  const flood = await publicRateLimit(`claim-anon:${clientIp(req)}`, 10, 60_000)
   if (!flood.ok) {
     return NextResponse.json(
       { error: 'rate_limit' },
