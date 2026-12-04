@@ -184,7 +184,10 @@ enum DataStreamLineParser {
                 let cards = EmergencyFrames.cards(item)
                 return cards.isEmpty ? nil : .safety(cards)
             case presentationAnnotationKind:
-                return PresentationFrames.frame(item).map { .presentation($0) }
+                // Never dropped silently: what was left out and why goes to the diagnostics (PresentationDiagnostics.swift)
+                let decoded = PresentationFrames.decode(item)
+                PresentationDiagnostics.record(decoded)
+                return decoded.frame.map { .presentation($0) }
             case subjectImagesAnnotationKind:
                 return SubjectImages.frame(item).map { .subjectImages($0) }
             case placesAnnotationKind:

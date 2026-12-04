@@ -53,6 +53,8 @@ final class DiagnosticSnapshot: @unchecked Sendable {
         lock.unlock()
         let header = "TappyAI iOS diagnostics app=\(version) build=\(build) events=\(current.count) previousSessionEvents=\(before.count)"
         var out = [header] + current
+        // The raw presentation blocks the app did not draw (memory only; empty in an App Store build): see PresentationDiagnostics.swift
+        out += PresentationDropStore.shared.rawSection()
         if !before.isEmpty { out += ["--- previous session ---"] + before }
         return out.joined(separator: "\n")
     }

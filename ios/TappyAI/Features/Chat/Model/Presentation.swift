@@ -70,22 +70,85 @@ enum PresentationFrames {
 
     /// The frame of one `8:` annotation element, or nil when nothing drawable is in it. Never throws.
     static func frame(_ item: [String: Any]) -> PresentationFrame? {
-        guard (item["kind"] as? String) == presentationAnnotationKind, (item["v"] as? Int) == 1,
-              let presentation = item["presentation"] as? [String: Any],
-              let rawBlocks = presentation["blocks"] as? [Any] else { return nil }
+        decode(item).frame
+    }
+
+    /// The same read as `frame`, and ALSO what it left out and why (proposal V3, step 1): a block that is dropped is never dropped silently.
+    /// Every drop keeps the server's type, id, the reason and the raw payload (bounded) so a diagnostic can show what the server really sent.
+    /// What is drawn is exactly what `frame` always drew.
+    static func decode(_ item: [String: Any]) -> PresentationDecode {
+        // not a presentation annotation at all: nothing to report
+        guard (item["kind"] as? String) == presentationAnnotationKind else { return PresentationDecode(frame: nil, drops: [], keptTypes: []) }
+        guard (item["v"] as? Int) == 1 else {
+            return PresentationDecode(frame: nil, drops: [.make(blockId: nil, rawType: nil, reason: .unsupportedVersion(item["v"] as? Int), raw: item)], keptTypes: [])
+        }
+        guard let presentation = item["presentation"] as? [String: Any], let rawBlocks = presentation["blocks"] as? [Any] else {
+            return PresentationDecode(frame: nil, drops: [.make(blockId: nil, rawType: nil, reason: .malformedFrame, raw: item)], keptTypes: [])
+        }
         let rawLinks = item["links"] as? [String: Any] ?? [:]
         var blocks: [PresentationBlock] = []
         var links: [String: PresentationBookingLink] = [:]
-        for raw in rawBlocks.prefix(maxBlocks) {
-            guard let object = raw as? [String: Any], let block = block(object) else { continue }
-            if case .booking(let id, _, _, _, _, _) = block {
+        var drops: [PresentationDrop] = []
+        for (index, raw) in rawBlocks.enumerated() {
+            let object = raw as? [String: Any]
+            let id = object?["id"] as? String
+            let rawType = object?["type"] as? String
+            if index >= maxBlocks {
+                drops.append(.make(blockId: id, rawType: rawType, reason: .overLimit, raw: raw))
+                continue
+            }
+            guard let object else {
+                drops.append(.make(blockId: nil, rawType: nil, reason: .invalidField("block"), raw: raw))
+                continue
+            }
+            guard let block = block(object) else {
+                drops.append(.make(blockId: id, rawType: rawType, reason: diagnose(object), raw: object))
+                continue
+            }
+            if case .booking(let bookingId, _, _, _, _, _) = block {
                 // a booking card is always actionable: without a valid link for its id it is dropped
-                guard let link = bookingLink(rawLinks[id]) else { continue }
-                links[id] = link
+                guard let link = bookingLink(rawLinks[bookingId]) else {
+                    drops.append(.make(blockId: id, rawType: rawType, reason: .bookingNoLink, raw: object))
+                    continue
+                }
+                links[bookingId] = link
             }
             blocks.append(block)
         }
-        return blocks.isEmpty ? nil : PresentationFrame(blocks: blocks, links: links)
+        let kept = blocks.map(\.typeName)
+        guard !blocks.isEmpty else {
+            if drops.isEmpty { drops.append(.make(blockId: nil, rawType: nil, reason: .noBlockLeft, raw: item)) }
+            return PresentationDecode(frame: nil, drops: drops, keptTypes: [])
+        }
+        return PresentationDecode(frame: PresentationFrame(blocks: blocks, links: links), drops: drops, keptTypes: kept)
+    }
+
+    /// Why a block of a KNOWN shape was refused, from a closed list of field names (the diagnostic line may carry these, never the server's words).
+    /// Mirrors the order of the checks in the readers below; a block `block(_:)` refused always gets one of these reasons.
+    private static func diagnose(_ raw: [String: Any]) -> PresentationDropReason {
+        guard let id = raw["id"] as? String, (1...64).contains(id.count) else { return .missingRequired("id") }
+        switch raw["type"] as? String {
+        case "compare":
+            guard let columns = raw["columns"] as? [Any], (2...maxColumns).contains(columns.count) else { return .invalidField("columns") }
+            guard raw["rows"] is [Any] else { return .invalidField("rows") }
+            if let pick = raw["pick"], !(((pick as? Int).map { $0 >= 0 && $0 < columns.count }) ?? false) { return .invalidField("pick") }
+            return .invalidField("rows")
+        case "profiles":
+            return raw["items"] is [Any] ? .invalidField("items.points") : .invalidField("items")
+        case "gallery":
+            return (raw["images"] is [Any] || raw["items"] is [Any]) ? .invalidField("items.caption") : .invalidField("items")
+        case "ask":
+            return raw["questions"] is [Any] ? .invalidField("questions.options") : .invalidField("questions")
+        case "booking":
+            if !(raw["kind"] is String) || PresentationBlock.BookingKind(rawValue: raw["kind"] as? String ?? "") == nil { return .invalidField("kind") }
+            if text(raw["title"], maxTitle) == nil { return .invalidField("title") }
+            if raw["ref"] as? String == nil { return .missingRequired("ref") }
+            return .invalidField("ref")
+        case nil:
+            return .missingRequired("type")
+        default:
+            return .unknownType
+        }
     }
 
     // MARK: Blocks
