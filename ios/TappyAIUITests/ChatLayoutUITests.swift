@@ -18,12 +18,26 @@ final class ChatLayoutUITests: XCTestCase {
     func testWideContent() { scenario(shape: "none", kind: "wide") }
     func testWideContentWithPlaceCards() { scenario(shape: "full", kind: "wide") }
 
-    private func scenario(shape: String, kind: String) {
-        let tag = "[\(shape)/\(kind)]"
+    // Unified renderer, step 4: the SAME fixture reply drawn with the switch OFF («old») and ON («new»); both screens are attached and both
+    // go through the same left-edge check. The new drawing must also be the one in use when the switch is ON, and absent when it is OFF.
+    func testOldVsNewPlaceCardsAnswer() { compare(shape: "places3", kind: "plain") }
+    func testOldVsNewArticleWithTable() { compare(shape: "none", kind: "article") }
+    func testOldVsNewSubjectCards() { compare(shape: "none", kind: "entities") }
+    func testOldVsNewSubjectCardsWithPlaces() { compare(shape: "places3", kind: "entities") }
+
+    private func compare(shape: String, kind: String) {
+        scenario(shape: shape, kind: kind, unified: false)
+        scenario(shape: shape, kind: kind, unified: true)
+    }
+
+    private func scenario(shape: String, kind: String, unified: Bool? = nil) {
+        let mode = unified == nil ? "" : (unified == true ? "new" : "old")
+        let tag = unified == nil ? "[\(shape)/\(kind)]" : "[\(mode) \(shape)/\(kind)]"
         setStub(["chat": "stream", "shape": shape, "kind": kind])
         defer { setStub(["chat": "off", "shape": "full", "kind": "alt"]) }
         let app = XCUIApplication()
         app.launchArguments = ["-uitest-route", "chat", "-uitest-lang", "vi", "-AppleLanguages", "(vi)", "-AppleLocale", "vi_VN", "-uitest-theme", "light"]
+        if let unified { app.launchArguments += ["-tappy.unifiedAnswer", unified ? "YES" : "NO"] }
         app.launch()
         let input = any(app, "chat-input")
         XCTAssertTrue(input.waitForExistence(timeout: 60), "\(tag) the chat opens")
@@ -31,6 +45,10 @@ final class ChatLayoutUITests: XCTestCase {
         input.typeText("Kiem tra bo cuc")
         any(app, "chat-send").tap()
         Thread.sleep(forTimeInterval: 10)
+        if let unified {
+            let inUse = any(app, "unified-answer").exists
+            XCTAssertEqual(inUse, unified, "\(tag) the unified drawing is \(unified ? "in use" : "absent")")
+        }
         attach("\(tag)-top")
         check(app, tag: "\(tag) top")
         for step in 1...3 {

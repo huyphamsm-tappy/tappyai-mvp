@@ -499,9 +499,24 @@ class Handler(BaseHTTPRequestHandler):
         if count:
             line("8:" + json.dumps([{"kind": "tappy.places.v1", "v": 1, "domain": "food", "ranked": True, "items": items,
                                       "mapsSearchUrl": "https://maps.example/q", "shown": 3}], ensure_ascii=False))
-        time.sleep(1.0)
         kind = MODE.get("kind", "alt")
-        if kind == "wide":
+        if kind == "entities":
+            # Step 4 of the unified renderer: subject cards and a comparison declared by the model (`tappy.presentation.v1`), for an answer
+            # whose headings name the subjects. The same reply is drawn with the unified switch OFF and ON and the two screens are compared.
+            line("8:" + json.dumps([{"kind": "tappy.presentation.v1", "v": 1, "presentation": {"v": 1, "blocks": [
+                {"id": "p1", "type": "profiles", "items": [
+                    {"name": "Elon Musk", "subtitle": "Doanh nhân", "points": [{"lead": "Sinh", "text": "Sinh năm 1971 tại Nam Phi"}]},
+                    {"name": "Tesla", "points": [{"text": "Hãng xe điện thành lập năm 2003"}]}]},
+                {"id": "c1", "type": "compare", "columns": ["Tiêu chí", "Tesla"], "rows": [{"label": "Năm thành lập", "cells": ["Năm", "2003"]}]},
+                {"id": "q1", "type": "ask", "questions": [{"text": "Bạn muốn biết thêm về ai?", "options": ["Elon Musk", "Tesla"]}]}]}}],
+                ensure_ascii=False))
+        time.sleep(1.0)
+        if kind == "entities":
+            body = ("Mở đầu: hai cái tên hay được nhắc cùng nhau.\n\n"
+                    "## Elon Musk\nElon Musk là doanh nhân, sinh năm 1971. Ông giữ vai trò điều hành ở nhiều công ty.\n\n"
+                    "## Tesla\nTesla sản xuất xe điện, thành lập năm 2003, trụ sở tại Texas.\n\n"
+                    "[FOLLOWUPS]Hỏi về SpaceX|Hỏi về xAI\n")
+        elif kind == "wide":
             # Content that asks for more room than a phone column has: a 6-column table, a long unbreakable string, a long code line, a wide
             # picture and a long link. The layout test checks none of it moves the answer off the screen.
             body = ("# Báo cáo thị trường\n\nTóm tắt: " + "tăng trưởng mạnh " * 12 + "\n\n"
