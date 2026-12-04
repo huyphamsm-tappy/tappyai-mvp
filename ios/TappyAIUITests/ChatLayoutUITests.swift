@@ -57,15 +57,7 @@ final class ChatLayoutUITests: XCTestCase {
         // Step 5: a block the app does not know, with words, becomes ONE neutral card in the new drawing only; the one with only an address
         // makes none, and no address or field name ever shows.
         if finished, let unified, kind == "partial" || kind == "unknownonly" {
-            let cards = app.descendants(matching: .any).matching(identifier: "unified-neutral-card").count
-            // (an identifier on a container may be reported on its children too, so «one card» is checked by its title below, «none» by count)
-            if unified {
-                XCTAssertGreaterThan(cards, 0, "\(tag) a neutral card is on screen")
-                let titles = app.staticTexts.matching(NSPredicate(format: "label == %@", "Giá vàng")).count
-                XCTAssertEqual(titles, 1, "\(tag) the card's title shows once")
-            } else {
-                XCTAssertEqual(cards, 0, "\(tag) no neutral card in the old drawing")
-            }
+            checkNeutralCard(app, tag: tag, expected: unified)
             let leaks = app.staticTexts.matching(NSPredicate(format: "label CONTAINS[c] %@ OR label CONTAINS[c] %@", "example.com", "mystery")).count
             XCTAssertEqual(leaks, 0, "\(tag) no address or block name shows")
         }
@@ -87,6 +79,70 @@ final class ChatLayoutUITests: XCTestCase {
             if kind == "partial" { checkNoBlankGap(app, tag: "\(tag) scroll \(step)") }
         }
         if kind == "partial" { checkNoBlankGap(app, tag: "\(tag) top") }
+    }
+
+    /// Step 5: the neutral card of an unknown block with words («Giá vàng» / «SJC» / «80 triệu/lượng» in the fixture). Looked up by the words on screen, in
+    /// ONE accessibility snapshot, inside the answer of the reply under test: the unified answer's own area in the new drawing, the chat list's band in the
+    /// old one (which has no such container). The hierarchy of what was found (type, identifier, frame, ancestors) is always attached, so a failure shows
+    /// what the accessibility tree really exposes.
+    ///  - old drawing: neither the title nor the value is anywhere in the answer, and there is no `unified-neutral-card` element;
+    ///  - new drawing: the title and the value are each on screen exactly once, and they belong to ONE card: the smallest element that holds both holds
+    ///    nothing else with words (no paragraph of the answer, no other card).
+    private func checkNeutralCard(_ app: XCUIApplication, tag: String, expected: Bool) {
+        guard let root = try? app.snapshot() else { return XCTFail("\(tag): no snapshot") }
+        struct Entry { let snapshot: XCUIElementSnapshot; let path: [XCUIElementSnapshot] }
+        var all: [Entry] = []
+        func walk(_ s: XCUIElementSnapshot, _ path: [XCUIElementSnapshot]) {
+            all.append(Entry(snapshot: s, path: path))
+            s.children.forEach { walk($0, path + [s]) }
+        }
+        walk(root, [])
+        let screen = root.frame
+        let region: CGRect
+        if expected {
+            guard let answer = all.first(where: { $0.snapshot.identifier == "unified-answer" }) else { return XCTFail("\(tag): no unified answer area") }
+            region = answer.snapshot.frame
+        } else {
+            region = CGRect(x: 0, y: 130, width: screen.width, height: max(0, screen.height - 360))
+        }
+        func inside(_ e: Entry) -> Bool { region.contains(CGPoint(x: e.snapshot.frame.midX, y: e.snapshot.frame.midY)) }
+        func found(_ label: String) -> [Entry] { all.filter { $0.snapshot.label == label && inside($0) } }
+        let titles = found("Giá vàng"), values = found("80 triệu/lượng")
+        let cardElements = all.filter { $0.snapshot.identifier == "unified-neutral-card" }
+
+        func describe(_ e: Entry) -> String {
+            let chain = e.path.map { "\($0.elementType.rawValue):'\($0.identifier)':'\($0.label.prefix(24))'" }.joined(separator: " > ")
+            return "type=\(e.snapshot.elementType.rawValue) id='\(e.snapshot.identifier)' label='\(e.snapshot.label)' frame=\(e.snapshot.frame)\n    ancestors: \(chain)"
+        }
+        var report = "region \(region)\nelements with identifier unified-neutral-card: \(cardElements.count)\n"
+        report += "title hits: \(titles.count)\n" + titles.map(describe).joined(separator: "\n") + "\n"
+        report += "value hits: \(values.count)\n" + values.map(describe).joined(separator: "\n") + "\n"
+        let note = XCTAttachment(string: report)
+        note.name = "\(tag)-neutral-card-hierarchy"
+        note.lifetime = .keepAlways
+        add(note)
+
+        guard expected else {
+            XCTAssertEqual(titles.count, 0, "\(tag) old drawing: the card's title is not in the answer")
+            XCTAssertEqual(values.count, 0, "\(tag) old drawing: the card's value is not in the answer")
+            XCTAssertEqual(cardElements.count, 0, "\(tag) old drawing: no neutral card element")
+            return
+        }
+        XCTAssertEqual(titles.count, 1, "\(tag) the card's title shows exactly once in the answer")
+        XCTAssertEqual(values.count, 1, "\(tag) the card's value shows exactly once in the answer")
+        guard let title = titles.first, let value = values.first else { return }
+        // the smallest element that holds both: its path is the longest prefix the two share
+        var common: XCUIElementSnapshot?
+        for (a, b) in zip(title.path, value.path) {
+            if a.frame == b.frame, a.elementType == b.elementType, a.identifier == b.identifier, a.label == b.label { common = a } else { break }
+        }
+        guard let card = common else { return XCTFail("\(tag): the title and the value share no container") }
+        var words: [String] = []
+        func collectWords(_ s: XCUIElementSnapshot) { if !s.label.isEmpty { words.append(s.label) }; s.children.forEach(collectWords) }
+        collectWords(card)
+        let allowed: Set<String> = ["Giá vàng", "SJC", "80 triệu/lượng"]
+        let foreign = words.filter { !allowed.contains($0) }
+        XCTAssertTrue(foreign.isEmpty, "\(tag) the title and the value are NOT one card: their container also holds \(foreign.prefix(6)) (see \(tag)-neutral-card-hierarchy)")
     }
 
     /// A block that has nothing to show must leave no empty area: between two things on screen, inside the chat list, the free space stays small.
