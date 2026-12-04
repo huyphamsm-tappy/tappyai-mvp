@@ -20,11 +20,6 @@ const WORKTREE = process.cwd()
 const NEXT_COMMAND = (process.argv.find((a) => ['dev', 'build', 'start'].includes(a))) || 'unknown'
 assertNotProduction({ command: NEXT_COMMAND })
 
-// The host of THIS deployment's own Supabase project (for next/image's allow-list); null when the URL is not set or not parseable.
-const SUPABASE_IMAGE_HOST = (() => {
-  try { return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').hostname || null } catch { return null }
-})()
-
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Security audit 04/11 (W-11): no `X-Powered-By: Next.js` header.
@@ -65,8 +60,7 @@ const nextConfig = {
     dangerouslyAllowSVG: false,
     remotePatterns: [
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
-      // Our OWN Supabase project only. `*.supabase.co` let anybody's project (their own files) be fetched and re-encoded by our optimizer. The wildcard stays only as the fallback when the URL is not set at build time.
-      { protocol: 'https', hostname: SUPABASE_IMAGE_HOST ?? '*.supabase.co' },
+      { protocol: 'https', hostname: '*.supabase.co' },
       { protocol: 'https', hostname: '*.public.blob.vercel-storage.com' },
       // Cloud Storage media bridge. Without this next/image 400s on every image
       // written after MEDIA_PROVIDER is switched to gcs.
