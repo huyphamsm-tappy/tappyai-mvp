@@ -54,6 +54,12 @@ final class StoreKitProvider: PaymentProvider {
         }
     }
 
+    /// The App Store account token of a purchase: the signed-in account's id when it is a UUID; nil otherwise (no purchase then).
+    nonisolated static func accountToken(forUserId userId: String?) -> UUID? {
+        guard let userId else { return nil }
+        return UUID(uuidString: userId)
+    }
+
     func purchase() async throws -> PurchaseResult {
         try await purchase(productId: ProductCatalog.proMonthlyId)
     }
@@ -71,10 +77,13 @@ final class StoreKitProvider: PaymentProvider {
             product = p
         }
 
-        var options: Set<Product.PurchaseOption> = []
-        if let uid = session?.userId, let uuid = UUID(uuidString: uid) {
-            options.insert(.appAccountToken(uuid))
+        // One transaction, one account (web security audit 04/12): a purchase carries the signed-in account's id as the App Store account token,
+        // and without a valid one Apple is never asked to take the money (the server could not attach the plan to anyone).
+        guard let token = Self.accountToken(forUserId: session?.userId) else {
+            log.error("StoreKit: no valid account id for the purchase token; purchase not started")
+            throw AppError.unexpected(message: "No signed-in account for the purchase")
         }
+        let options: Set<Product.PurchaseOption> = [.appAccountToken(token)]
 
         let result = try await product.purchase(options: options)
 
