@@ -63,4 +63,5 @@
     <string name="auth_continue_guest">Continue as Guest</string>
     <string name="auth_signin_failed">That email or password is not correct.</string>
     <string name="auth_session_expired">Your session has expired. Please sign in again.</string>
+    <string name="auth_session_offline">Could not reach the server to restore your session. Check your connection and reopen the app.</string>
 </resources>

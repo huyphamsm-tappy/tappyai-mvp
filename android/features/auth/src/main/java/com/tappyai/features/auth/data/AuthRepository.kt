@@ -96,6 +96,15 @@ class AuthRepository @Inject constructor(
      *  auth.users row, so concurrent callers would create duplicate throwaway identities. */
     private val anonymousMintInFlight = AtomicBoolean(false)
 
+    private val _sessionNotice = MutableStateFlow<SessionNotice?>(null)
+
+    /** Set once, after a cold start whose saved real-account session could not be restored. */
+    val sessionNotice: StateFlow<SessionNotice?> = _sessionNotice.asStateFlow()
+
+    fun acknowledgeSessionNotice() {
+        _sessionNotice.value = null
+    }
+
     /**
      * The `AuthGate` (M6) observes this to decide the NavHost's start destination — and,
      * critically, to wait for [AuthSessionState.Loading] to resolve before picking one, rather
@@ -114,22 +123,13 @@ class AuthRepository @Inject constructor(
      * state — this blocks any emission until restoration is attempted, preventing a spurious
      * Unauthenticated→Login flash when the user was previously signed in.
      */
-    private val _sessionExpired = MutableStateFlow(false)
-
-    /** True once, after a cold start whose saved real-account session could not be restored. */
-    val sessionExpired: StateFlow<Boolean> = _sessionExpired.asStateFlow()
-
-    fun acknowledgeSessionExpired() {
-        _sessionExpired.value = false
-    }
-
     val sessionState: Flow<AuthSessionState> = flow {
         if (!sessionRestored.getAndSet(true)) {
             val accessToken = tokenProvider.getAccessToken()
             val refreshToken = tokenProvider.getRefreshToken()
             // A stored token of a REAL account (not a guest): if restoring it fails we must not
             // quietly swap the person for a fresh guest. They land on Login with a notice instead.
-            var realAccountLost = false
+            var notice: SessionNotice? = null
             if (accessToken != null && refreshToken != null) {
                 runCatching {
                     val expiresAt = JwtDecoder.decode(accessToken)?.expiresAt ?: 0L
@@ -145,12 +145,17 @@ class AuthRepository @Inject constructor(
                 }.onFailure { e ->
                     if (e is CancellationException) throw e
                     logger.w(TAG, "Session restoration failed: ${e.message}")
-                    realAccountLost = shouldNotifySessionLost(accessToken)
-                    tokenProvider.clearTokens()
+                    if (shouldNotifySessionLost(accessToken) && isTransientNetworkFailure(e)) {
+                        // No connection at launch is not "the server refused": keep the saved session.
+                        notice = SessionNotice.Offline
+                    } else {
+                        if (shouldNotifySessionLost(accessToken)) notice = SessionNotice.Expired
+                        tokenProvider.clearTokens()
+                    }
                 }
             }
-            if (realAccountLost) {
-                _sessionExpired.value = true
+            if (notice != null) {
+                _sessionNotice.value = notice
             } else {
                 // First run, or a launch with nothing restorable: get an anonymous session before
                 // the first emission, so the nav host resolves straight to the shell instead of

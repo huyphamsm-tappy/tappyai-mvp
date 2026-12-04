@@ -13,6 +13,7 @@ import com.tappyai.core.network.NetworkResult
 import com.tappyai.features.auth.R
 import com.tappyai.features.auth.data.AuthRepository
 import com.tappyai.features.auth.data.GoogleSignInClient
+import com.tappyai.features.auth.data.SessionNotice
 import com.tappyai.features.auth.navigation.AuthRoute
 import com.tappyai.features.auth.ui.NetworkErrorMessages
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -53,9 +54,13 @@ class LoginViewModel @Inject constructor(
     init {
         // A saved account session that could not be restored on launch: say so once, instead of
         // the person silently becoming a guest.
-        if (authRepository.sessionExpired.value) {
-            _uiState.value = UiState.Error(stringProvider.get(R.string.auth_session_expired))
-            authRepository.acknowledgeSessionExpired()
+        authRepository.sessionNotice.value?.let { notice ->
+            val text = when (notice) {
+                SessionNotice.Expired -> R.string.auth_session_expired
+                SessionNotice.Offline -> R.string.auth_session_offline
+            }
+            _uiState.value = UiState.Error(stringProvider.get(text))
+            authRepository.acknowledgeSessionNotice()
         }
     }
 

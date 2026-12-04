@@ -77,10 +77,16 @@ class AnonymousSessionLifecycleTest {
         val restore = src.substringAfter("val sessionState: Flow<AuthSessionState> = flow {")
             .substringBefore("emitAll(")
         assertTrue(restore.contains("shouldNotifySessionLost("))
-        assertTrue(restore.contains("_sessionExpired.value = true"))
+        assertTrue(restore.contains("_sessionNotice.value = notice"))
         assertTrue(
-            "ensureAnonymousSession() must sit in the else branch of the real-account-lost check",
-            restore.indexOf("if (realAccountLost)") in 0 until restore.indexOf("ensureAnonymousSession()"),
+            "ensureAnonymousSession() must sit in the else branch of the notice check",
+            restore.indexOf("if (notice != null)") in 0 until restore.indexOf("ensureAnonymousSession()"),
+        )
+        // No connection at launch must keep the saved session: the clear is the ELSE of the network check.
+        assertTrue(restore.contains("isTransientNetworkFailure(e)"))
+        assertTrue(
+            "the offline branch must come before clearTokens()",
+            restore.indexOf("SessionNotice.Offline") in 0 until restore.indexOf("clearTokens()"),
         )
     }
 

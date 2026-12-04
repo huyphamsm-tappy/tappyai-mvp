@@ -61,4 +61,5 @@
     <string name="auth_continue_guest">Tiếp tục với tư cách Khách</string>
     <string name="auth_signin_failed">Email hoặc mật khẩu không đúng.</string>
     <string name="auth_session_expired">Phiên đăng nhập đã hết hạn. Anh/chị vui lòng đăng nhập lại.</string>
+    <string name="auth_session_offline">Không kết nối được để khôi phục phiên đăng nhập. Anh/chị kiểm tra mạng rồi mở lại ứng dụng.</string>
 </resources>
