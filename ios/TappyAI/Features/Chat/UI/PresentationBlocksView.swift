@@ -84,10 +84,51 @@ private struct CompareTableView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            if let title {
-                Text(title).font(TappyFont.callout.weight(.semibold)).foregroundStyle(TappyColor.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
+            if let title, !title.isEmpty { SectionEyebrow(text: title) }
+            if columns.count <= 3 { fitted } else { scrolling }
+        }
+        .accessibilityIdentifier("present-compare")
+    }
+
+    /// Up to three options: the table fits the column (the same card as a fitted markdown table), nothing is cut off or scrolled sideways.
+    private var fitted: some View {
+        Grid(alignment: .topLeading, horizontalSpacing: 10, verticalSpacing: 0) {
+            GridRow {
+                Color.clear.frame(width: 1, height: 1)
+                ForEach(Array(columns.enumerated()), id: \.offset) { i, column in
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(column).font(.footnote.weight(.bold)).foregroundStyle(BlockTheme.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if pick == i {
+                            Text("chat.present.pick").font(.system(size: 11, weight: .semibold)).foregroundStyle(BlockTheme.green)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
             }
+            .padding(.vertical, 8)
+            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+                Divider().overlay(BlockTheme.line).gridCellUnsizedAxes(.horizontal)
+                GridRow {
+                    Text(row.label).font(.caption.weight(.semibold)).foregroundStyle(BlockTheme.sky)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(width: 78, alignment: .leading)
+                    ForEach(Array(row.cells.enumerated()), id: \.offset) { i, cell in
+                        Text(cell).font(.footnote).foregroundStyle(BlockTheme.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.vertical, 8)
+            }
+        }
+        .padding(.horizontal, Spacing.sm)
+        .padding(.vertical, 4)
+        .blockCard()
+    }
+
+    private var scrolling: some View {
+        VStack(alignment: .leading, spacing: 6) {
             ScrollView(.horizontal, showsIndicators: false) {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .bottom, spacing: 0) {
@@ -161,10 +202,7 @@ struct ProfileCardsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            if let title {
-                Text(title).font(TappyFont.callout.weight(.semibold)).foregroundStyle(TappyColor.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-            }
+            if let title, !title.isEmpty { SectionEyebrow(text: title) }
             if PresentationRules.profilesAsTable(items) {
                 // Three or more subjects with one point each: a two-column table (subject | point), as web draws it.
                 profileTable
