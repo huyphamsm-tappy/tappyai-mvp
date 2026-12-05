@@ -461,8 +461,6 @@ private struct AssistantBubble: View {
     var placesDomain: String? = nil
     /// The reply has text on the wire (before the markers are removed); with nothing visible left, the message says it cannot be shown.
     var hasRawText = false
-    /// Whether the comparison sheet is open for this row.
-    @State private var showComparison = false
     /// The page of a tapped link that opens in the quick-read sheet (web LinkDrawer); nil when no sheet is open.
     @State private var readerLink: ReaderTarget?
     /// The whole report of a finished Deep Research reply, opened from its summary card (web: the report card opens the full text).
@@ -491,9 +489,6 @@ private struct AssistantBubble: View {
                 .background(Color.clear.sheet(item: $readerLink) { LinkReaderSheet(target: $0).presentationDetents([.medium, .large]) })
 
             VStack(alignment: .leading, spacing: Spacing.xs) {
-                // Unified answer (step 3, switch OFF by default): the composer's model of this reply, or nil, and then every section below is
-                // drawn exactly as it always was.
-                let unified = unifiedModel
                 // Deep Research: the card above its report (web: the card before the message content)
                 if let research {
                     ResearchCardView(status: research, report: isStreaming ? nil : content, charts: charts, lang: chartLang,
@@ -501,13 +496,7 @@ private struct AssistantBubble: View {
                                      onRetry: onRegenerate)
                 }
 
-                if let unified {
-                    UnifiedAnswerView(model: unified, links: presentation?.links ?? [:], onSend: { onFollowup($0) }, disabled: !isLastMessage,
-                                      subjectImages: subjectImages?.images ?? [:], galleryImages: subjectImages?.gallery ?? [:],
-                                      onReaderLink: { readerLink = $0 }) { ref in
-                        unifiedAttachment(ref)
-                    }
-                } else if isUnreadable {
+                if isUnreadable {
                     UnreadableMessageView(onRetry: onRegenerate, onCopy: onCopy)
                 } else if research != nil || reportDocument != nil, !isStreaming, !content.isEmpty {
                     // web: a finished research report shows as a summary card; the full text opens from it. A reopened conversation draws
@@ -538,24 +527,24 @@ private struct AssistantBubble: View {
                 }
 
                 // The partner links as tiles (owner UAT 27/11), once the reply is complete.
-                if unified == nil, !isStreaming, !(partnerLinks.isEmpty && moreLinks.isEmpty) {
+                if !isStreaming, !(partnerLinks.isEmpty && moreLinks.isEmpty) {
                     PartnerLinkTiles(partners: partnerLinks, more: moreLinks)
                 }
 
                 // "Nguồn · N": the pages the finished answer links to (web SourcesFooter). A research report lists its own sources on its card.
-                if unified == nil, research == nil, reportDocument == nil, !isStreaming, status == .complete {
+                if research == nil, reportDocument == nil, !isStreaming, status == .complete {
                     SourcesFooterView(sources: AnswerSources.of(content))
                         .readerLinks { readerLink = $0 }
                 }
 
                 // «Dùng gói Pro…» under a finished answer of a Free account, while the plans are on sale (web ProUpsellNote).
-                if unified == nil, !isStreaming, status == .complete {
+                if !isStreaming, status == .complete {
                     ProUpsellNote()
                 }
 
                 // The blocks the model declared: comparison table, subject cards, gallery, questions, booking (web `PresentationBlocks`).
                 // Drawn once the reply is complete; an older answer's questions send nothing.
-                if unified == nil, let presentation, presentation.hasBlocks, !isStreaming {
+                if let presentation, presentation.hasBlocks, !isStreaming {
                     let rest = AnswerBlockAssembly.frameWithoutProfiles(
                         PresentationRules.framed(presentation, hasPlaces: !places.isEmpty, textHasTable: PresentationRules.textHasTable(content)))
                     if rest.hasBlocks {
@@ -566,19 +555,19 @@ private struct AssistantBubble: View {
 
                 // The subject cards (person, company, thing): the model's profile points joined with the Wikipedia entity of the same name, once.
                 // None when place cards are on the page (their points are in those cards).
-                if unified == nil, !isStreaming, !subjectEntries.isEmpty {
+                if !isStreaming, !subjectEntries.isEmpty {
                     EntityKnowledgeBlock(entries: subjectEntries, subjectImages: subjectImages?.images ?? [:])
                         .readerLinks { readerLink = $0 }
                 }
 
                 // The emergency hotlines, one tap each (web: the safety card under the reply)
-                if unified == nil, !safetyCards.isEmpty {
+                if !safetyCards.isEmpty {
                     EmergencyCardView(cards: safetyCards)
                 }
 
                 // The trip answer (step 1 of the layout rework): overview card, the stays carousel, the itinerary row, the accordions, the PDF.
                 // It spans the whole width (the 16 pt margin, not the avatar column). The places ride inside it, once the reply is complete.
-                if unified == nil, let plan {
+                if let plan {
                     ItineraryBlock(plan: plan, stopImages: subjectImages?.stops ?? [:],
                                    placeEntries: isStreaming ? [] : placeEntries, placesTitle: tripPlacesTitle,
                                    mapsSearchURL: placesMapsURL, placesShown: placesShown)
@@ -592,7 +581,7 @@ private struct AssistantBubble: View {
                 // structured block: a half-arrived card is not a card, and showing one mid-stream
                 // is how partial JSON reached users in the first place.
                 // A reply that carries its plan draws its places INSIDE the trip answer (above); a reply without a plan draws them here.
-                if unified == nil, !places.isEmpty, !isStreaming, plan == nil {
+                if !places.isEmpty, !isStreaming, plan == nil {
                     PlaceBlockList(entries: placeEntries, mapsSearchURL: placesMapsURL, shown: placesShown)
                         .answerFullBleed(!content.isEmpty)
                 }
@@ -600,31 +589,14 @@ private struct AssistantBubble: View {
                 // News pictures / Wikipedia subject cards (CONSULT_V3 / ANSWER_V4): only validated blocks, only
                 // once the reply is complete. Empty on every default turn.
                 // The subject cards the model declared replace the server's own subject row: one look, never both (web `entities && !profilesNode`).
-                if unified == nil, !shownMedia.isEmpty, !isStreaming {
+                if !shownMedia.isEmpty, !isStreaming {
                     MediaBlocksView(blocks: shownMedia)
                         .readerLinks { readerLink = $0 }
                 }
 
                 if let shopping, !isStreaming {
-                    ShoppingDecisionCardView(view: shopping)
-
-                    // Comparison (DD-005), derived from the SAME payload the card above renders —
-                    // no extra request, nothing inferred. Opens in a sheet: a four-column grid is
-                    // unreadable inline at phone width, so the container differs while the data
-                    // does not.
-                    if let comparison = shoppingComparison(from: shopping, labels: .localized) {
-                        Button {
-                            showComparison = true
-                        } label: {
-                            Text(String(localized: "comparison.titleShort"))
-                                .font(TappyFont.body)
-                                .foregroundStyle(TappyColor.primary)
-                        }
-                        .minimumTapTarget()
-                        .sheet(isPresented: $showComparison) {
-                            ShoppingComparisonSheet(comparison: comparison) { showComparison = false }
-                        }
-                    }
+                    // The product list, «Nói gọn» and the comparison sheet: all from this one decision (`ProductListBlock`).
+                    ProductListBlock(decision: shopping)
                 }
 
                 // Full action bar (not streaming)
@@ -733,49 +705,6 @@ private struct AssistantBubble: View {
     /// The subject cards of this reply (`AnswerBlockAssembly.entities`).
     private var subjectEntries: [AnswerBlockAssembly.EntityEntry] {
         AnswerBlockAssembly.entities(profiles: AnswerBlockAssembly.profileItems(presentation), media: media, hasPlaces: !places.isEmpty)
-    }
-
-    /// Unified answer (step 3): the composer's model of this reply when the switch is ON and the reply is eligible; nil otherwise (then the
-    /// answer is drawn exactly as before). Pure and cheap: a few passes over the text.
-    private var unifiedModel: AnswerModel? {
-        // 05/12: the composer is no longer used (owner rejected it: it drew a place and its same-name profile as two cards). The shared blocks
-        // (`AnswerBlockAssembly`, `PlaceBlockList`, ...) draw every answer; the composer and its attachment switch are removed with the old layout.
-        nil
-    }
-
-    /// The views of the channels the unified answer places (each is the same view the old drawing used).
-    @ViewBuilder
-    private func unifiedAttachment(_ ref: AttachmentRef) -> some View {
-        switch ref.kind {
-        case .safety:
-            EmergencyCardView(cards: safetyCards)
-        case .plan:
-            if let plan {
-                TripAnswerView(plan: plan, stopImages: subjectImages?.stops ?? [:], places: places, placesTitle: tripPlacesTitle,
-                               mapsSearchURL: placesMapsURL, placesShown: placesShown)
-                    .answerFullBleed(!content.isEmpty)
-            }
-        case .places:
-            PlaceBlockList(entries: placeEntries, mapsSearchURL: placesMapsURL, shown: placesShown)
-                .answerFullBleed(!content.isEmpty)
-        case .media:
-            MediaBlocksView(blocks: shownMedia)
-                .readerLinks { readerLink = $0 }
-        case .pictures:
-            if let index = Int(ref.id.dropFirst(4)), docMedia.indices.contains(index) {
-                ArticlePictureView(item: docMedia[index], onZoom: onZoomImage)
-            }
-        case .partnerLinks:
-            PartnerLinkTiles(partners: partnerLinks, more: moreLinks)
-        case .sources:
-            SourcesFooterView(sources: AnswerSources.of(content))
-                .readerLinks { readerLink = $0 }
-        case .proNote:
-            ProUpsellNote()
-        case .researchCard, .reportSummary, .chart, .shopping:
-            // never produced for an eligible reply (research, report, charts and shopping keep their own drawing)
-            EmptyView()
-        }
     }
 
     /// Layout step 2 (spec §D): a reply that has text on the wire but nothing the phone can show (every part of it is a marker or a block that

@@ -67,14 +67,11 @@ final class ExternalPurchaseGuardTests: XCTestCase {
             // 05/12 review for 3.1.1 (shared answer blocks): `ItineraryBlock` opens only the Maps / booking pages the plan's own stops and stays
             // carry (`PlanCardModel` / `PlanCardContent.link`, http(s) through `safeWebURL`, as the trip answer did). Nothing is sold or unlocked here.
             "TappyAI/Features/Chat/UI/Blocks/ItineraryBlock.swift",
-            // 26/11 review for 3.1.1 (layout rework, step 1): the carousel's «Xem tất cả trên bản đồ» opens a Maps search link the server sent (through
-            // `safeWebURL`), exactly what the footer of `PlaceCardView.swift` did; it replaces that footer. Nothing is sold or unlocked here.
-            "TappyAI/Features/Chat/UI/PlaceCardsSection.swift",
+            // 05/12 review for 3.1.1 (shared answer blocks): `ProductListBlock` opens only the merchant handoffs the Commerce platform resolved
+            // (through `openPlaceAction`, the same label resolver and beacon as the place card) or the listing's own link through `safeWebURL`:
+            // goods bought on the merchant's page, nothing digital to unlock.
+            "TappyAI/Features/Chat/UI/Blocks/ProductListBlock.swift",
             "TappyAI/Features/Chat/UI/PlanCardView.swift",
-            // 26/11 review for 3.1.1 (layout rework, step 1): the trip answer replaces the plan card. Its links are the ones the plan card had — a
-            // stay's booking page and a stop's Maps / booking page, `https` links the server wrote into the plan (`PlanCardModel` / `PlanCardContent.link`
-            // keep only http(s), never another AI product's page): goods and services bought outside the app, nothing digital to unlock.
-            "TappyAI/Features/Chat/UI/TripAnswerView.swift",
             // 27/11 review for 3.1.1 (owner UAT): the partner links the server wrote under an answer («🔗 Liên kết đối tác», web `systemLinkLines`) were
             // blue words inside the text and are now tiles. Same links, same `https` addresses through `safeWebURL`: hotels (Agoda), bus and train
             // tickets (Vexere) and goods (Lazada) bought on the partner's page. Physical goods and services, nothing digital to unlock in the app.

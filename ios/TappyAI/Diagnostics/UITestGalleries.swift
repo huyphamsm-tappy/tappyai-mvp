@@ -10,7 +10,8 @@ import SwiftUI
 struct PlaceCardsGalleryView: View {
     var body: some View {
         ScrollView {
-            PlaceCardsView(places: Self.places, mapsSearchURL: "https://www.google.com/maps/search/?api=1&query=bun+cha", shown: 3)
+            PlaceBlockList(entries: AnswerBlockAssembly.entries(places: Self.places, profiles: []),
+                           mapsSearchURL: "https://www.google.com/maps/search/?api=1&query=bun+cha", shown: 3)
                 .padding(16)
         }
         .background(TappyColor.background.ignoresSafeArea())
@@ -61,7 +62,7 @@ struct ProfileCardGalleryView: View {
 
     var body: some View {
         ScrollView {
-            ProfileCardsView(title: nil, items: Self.items, images: [:]).padding(16)
+            EntityKnowledgeBlock(entries: AnswerBlockAssembly.entities(profiles: Self.items, media: [], hasPlaces: false)).padding(16)
         }
         .background(TappyColor.background.ignoresSafeArea())
         .statusBarHidden(true)
@@ -77,7 +78,7 @@ struct PlanCardGalleryView: View {
     var body: some View {
         ScrollView {
             if let plan = Self.plan(area) {
-                ChatPlanCardView(plan: plan, planJSON: nil, planShare: nil)
+                ItineraryBlock(plan: plan)
                     .padding(12)
             } else {
                 Text("plan fixture did not decode").foregroundStyle(.red).accessibilityIdentifier("plan-fixture-failed")

@@ -94,12 +94,11 @@ final class ShoppingFactsTests: XCTestCase {
     }
 
     func testTheCardShowsThemAndAnAlternativeWithNoHandoffKeepsItsOfferLink() throws {
-        let card = try source("TappyAI/Features/Chat/UI/ShoppingDecisionCardView.swift")
+        let card = try source("TappyAI/Features/Chat/UI/Blocks/ProductListBlock.swift")
         XCTAssertTrue(card.contains("specChips("))
         XCTAssertTrue(card.contains("ratingFacts("))
         XCTAssertTrue(card.contains("featuredOffer("))
-        // the alternative row, like the recommended one, falls back to the offer's own link while no detail handoff exists
-        let alt = try XCTUnwrap(card.components(separatedBy: "private func alternativeRow").last)
-        XCTAssertTrue(alt.contains("handoffs.detail.isEmpty") && alt.contains("offerRow("))
+        // every product card, recommended or not, falls back to the offer's own link while it has no merchant handoff
+        XCTAssertTrue(card.contains("actions.isEmpty") && card.contains("offer?.url"))
     }
 }
