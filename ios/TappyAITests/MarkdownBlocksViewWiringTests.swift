@@ -15,7 +15,7 @@ final class MarkdownBlocksViewWiringTests: XCTestCase {
         XCTAssertTrue(list.contains("MarkdownBlocksView("))
         XCTAssertTrue(list.contains("ArticlePictureView("))
         XCTAssertTrue(list.contains("ResearchChartView("), "a chart is drawn in its place in the layout")
-        XCTAssertTrue(list.contains("Text(attributedContent)"), "plain prose keeps the single text view")
+        XCTAssertTrue(list.contains("Self.splitLead(content)"), "plain prose keeps the text view (its opening paragraph, then the cards, then the rest)")
         XCTAssertTrue(list.contains("segments: parsed.segments"))
         XCTAssertTrue(list.contains("docMedia: msg.docMedia"))
     }
