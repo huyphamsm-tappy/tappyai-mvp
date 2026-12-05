@@ -108,6 +108,35 @@ describe('attachSignedUrls: every read makes fresh links', () => {
   })
 })
 
+// 4/12/2026 (security audit): when the reader is known, a path outside THEIR folder (another person's, a messenger path, a traversal) is never signed, even if it somehow sits in a stored row.
+describe('attachSignedUrls with an owner: only the owner\'s own folder is signed', () => {
+  const theirs = `ai/${U2}/b.jpg`
+  const messenger = `thread-1/${U2}/c.jpg`
+  const rows = () => [{ id: 'c1', messages: [{ role: 'user', content: 'x', attachments: [
+    { path: own('a.jpg'), contentType: 'image/jpeg' }, { path: theirs, contentType: 'image/jpeg' }, { path: messenger, contentType: 'image/jpeg' }, { path: `ai/${U1}/../${U2}/b.jpg`, contentType: 'image/jpeg' },
+  ] }] }]
+  beforeEach(() => { h.signed.set(own('a.jpg'), 'https://signed.example/a'); h.signed.set(theirs, 'https://signed.example/theirs'); h.signed.set(messenger, 'https://signed.example/m') })
+  it('a history page: the owner\'s picture has a link, the others have none', async () => {
+    const out = await attachSignedUrlsToRows(rows(), U1)
+    const att = (out[0]!.messages[0] as unknown as { attachments: Array<{ url?: string }> }).attachments
+    expect(att[0]!.url).toBe('https://signed.example/a')
+    expect(att[1]).not.toHaveProperty('url'); expect(att[2]).not.toHaveProperty('url'); expect(att[3]).not.toHaveProperty('url')
+  })
+  it('a message list: same rule', async () => {
+    const out = await attachSignedUrls(rows()[0]!.messages, U1)
+    const att = out[0]!.attachments as Array<{ url?: string }>
+    expect(att[0]!.url).toBe('https://signed.example/a')
+    expect(att[1]).not.toHaveProperty('url')
+  })
+  it('only foreign paths in the row → no storage call at all', async () => {
+    const calls: number[] = []
+    const spy = vi.spyOn(await import('@/lib/messaging/media'), 'signChatMedia').mockImplementation(async (p: readonly string[]) => { calls.push(p.length); return new Map() })
+    await attachSignedUrlsToRows([{ id: 'c', messages: [{ role: 'user', content: 'x', attachments: [{ path: theirs, contentType: 'image/jpeg' }] }] }], U1)
+    expect(calls).toEqual([])
+    spy.mockRestore()
+  })
+})
+
 describe('attachSignedUrlsToRows: a page of history', () => {
   it('signs every picture of every row in ONE call and leaves rows without pictures as they are', async () => {
     h.signed.set(own('a.jpg'), 'https://signed.example/a'); h.signed.set(own('b.jpg'), 'https://signed.example/b')

@@ -107,15 +107,23 @@ export function aiMediaPathsOf(messages: unknown): string[] {
 }
 
 /** The same messages with a fresh signed `url` on each reference whose object exists. Never mutates its input; no storage call when no message has a reference. */
-export async function attachSignedUrls<T>(messages: T[]): Promise<T[]> {
-  const paths = aiMediaPathsOf(messages)
+export async function attachSignedUrls<T>(messages: T[], ownerId?: string): Promise<T[]> {
+  const paths = signablePaths(aiMediaPathsOf(messages), ownerId)
   if (paths.length === 0) return messages
   return withLinks(messages, await signChatMedia(paths))
 }
 
+/**
+ * 4/12/2026 (security audit, defence in depth): when the reader is known, only objects inside THEIR OWN folder ("ai/<owner>/...") are signed. The save already refuses any other path, so this only
+ * matters if a row was ever written another way (an old bug, a manual edit): such a path then has no link instead of a link to somebody else's picture.
+ */
+function signablePaths(paths: string[], ownerId: string | undefined): string[] {
+  return ownerId ? paths.filter(p => isOwnAiMediaPath(p, ownerId)) : paths
+}
+
 /** A list of conversation rows (the history page): ONE signing call for every picture of every row. */
-export async function attachSignedUrlsToRows<R extends { messages?: unknown }>(rows: R[]): Promise<R[]> {
-  const paths = rows.flatMap(r => aiMediaPathsOf(r.messages))
+export async function attachSignedUrlsToRows<R extends { messages?: unknown }>(rows: R[], ownerId?: string): Promise<R[]> {
+  const paths = signablePaths(rows.flatMap(r => aiMediaPathsOf(r.messages)), ownerId)
   if (paths.length === 0) return rows
   const links = await signChatMedia(paths)
   return rows.map(r => (Array.isArray(r.messages) ? { ...r, messages: withLinks(r.messages, links) } : r))
