@@ -579,8 +579,8 @@ private struct AssistantBubble: View {
                 // The trip answer (step 1 of the layout rework): overview card, the stays carousel, the itinerary row, the accordions, the PDF.
                 // It spans the whole width (the 16 pt margin, not the avatar column). The places ride inside it, once the reply is complete.
                 if unified == nil, let plan {
-                    TripAnswerView(plan: plan, stopImages: subjectImages?.stops ?? [:],
-                                   places: isStreaming ? [] : places, placesTitle: tripPlacesTitle,
+                    ItineraryBlock(plan: plan, stopImages: subjectImages?.stops ?? [:],
+                                   placeEntries: isStreaming ? [] : placeEntries, placesTitle: tripPlacesTitle,
                                    mapsSearchURL: placesMapsURL, placesShown: placesShown)
                         .answerFullBleed(!content.isEmpty)
                 }
