@@ -198,3 +198,27 @@ describe('the cards above the fold are the venues the reply named', () => {
     expect(picked).toEqual(['Bún Bò Huế Cô Ba'])
   })
 })
+
+describe('orphan header trace (owner 5/12: a recommended venue had no card, intermittently)', () => {
+  it('a bold title that shares words with the returned venues but matches none, beside one that matches, is logged by venue name only; the cards do not change', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { picked } = await turn('Mình chọn **Béo Ơi Quán** (4.3⭐). Thêm nữa là **Cơm Chay Hoa Sen** nếu muốn đổi món.')
+      expect(picked[0]).toBe('Béo Ơi Quán - Món ngon Hà Nội')
+      const line = err.mock.calls.map(c => String(c[0])).find(l => l.includes('orphan_header'))
+      expect(line).toBeTruthy()
+      const parsed = JSON.parse(line!)
+      expect(parsed.type).toBe('tappyai_cards_error')
+      expect(parsed.matched).toBe(1)
+      expect(parsed.headers.length).toBeGreaterThan(1)
+    } finally { err.mockRestore() }
+  })
+
+  it('every bold title matched: no trace', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await turn(PROSE)
+      expect(err.mock.calls.some(c => String(c[0]).includes('orphan_header'))).toBe(false)
+    } finally { err.mockRestore() }
+  })
+})
