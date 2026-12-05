@@ -59,6 +59,11 @@ final class ExternalPurchaseGuardTests: XCTestCase {
             // `ResearchCardModel.openableURL` (https, never another AI product's page, as the research card already does). Nothing is sold here.
             "TappyAI/Features/Chat/UI/ReportPage.swift",
             "TappyAI/Features/Chat/UI/PlaceCardView.swift",
+            // 05/12 review for 3.1.1 (shared answer blocks): `PlaceCardBlock` opens only the actions the server wrote on the place (through
+            // `openPlaceAction`, https via `safeWebURL`, as the old card did) and the Maps search link; `EntityKnowledgeBlock` opens the Wikipedia
+            // page `MediaBlocks` already checked. The app writes no address and nothing is sold or unlocked here.
+            "TappyAI/Features/Chat/UI/Blocks/PlaceCardBlock.swift",
+            "TappyAI/Features/Chat/UI/Blocks/EntityKnowledgeBlock.swift",
             // 26/11 review for 3.1.1 (layout rework, step 1): the carousel's «Xem tất cả trên bản đồ» opens a Maps search link the server sent (through
             // `safeWebURL`), exactly what the footer of `PlaceCardView.swift` did; it replaces that footer. Nothing is sold or unlocked here.
             "TappyAI/Features/Chat/UI/PlaceCardsSection.swift",
