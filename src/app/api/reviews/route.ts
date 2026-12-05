@@ -7,7 +7,8 @@ import { stripUnservableMedia } from '@/lib/media/servableMedia'
 import { NextRequest, NextResponse } from 'next/server'
 import { rebuildProfile } from '@/lib/preferences/profileCache'
 import { gone } from '@/lib/http/gone'
-import { dailyRateLimit, clientIp } from '@/lib/security/rateLimit'
+import { clientIp } from '@/lib/security/rateLimit'
+import { publicDailyRateLimit } from '@/lib/security/publicRateLimit'
 import { isAcceptableVideoDuration, MAX_VIDEO_DURATION_ACCEPT_SEC } from '@/lib/config/product'
 import { searchParam } from '@/lib/http/searchParams'
 import { requestLocale } from '@/lib/i18n/requestLocale'
@@ -75,7 +76,8 @@ export async function GET(req: NextRequest) {
 // POST /api/reviews  → create review (community — no booking required)
 // If user has a past booking at this place, is_verified = true (badge)
 export async function POST(req: NextRequest) {
-  if (!dailyRateLimit(`reviews:${clientIp(req)}`, DAILY_POST_LIMIT).ok) {
+  // 4/12/2026 (security audit): the shared store, not a per-instance counter, so many instances do not multiply the daily allowance.
+  if (!(await publicDailyRateLimit(`reviews:${clientIp(req)}`, DAILY_POST_LIMIT)).ok) {
     return NextResponse.json({ error: 'rate_limit', message: serverMessage('rate.postLimit', requestLocale(req), { n: DAILY_POST_LIMIT }) }, { status: 429 })
   }
 

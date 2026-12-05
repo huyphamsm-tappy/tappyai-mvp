@@ -35,7 +35,7 @@ export async function GET(req: Request) {
   if (error) { console.error('[conversations]', error); return NextResponse.json({ error: 'server_error', message: serverMessage('server.error', requestLocale(req)) }, { status: 500 }) }
   // Pictures the person sent (owner 30/11/2026): a message carries a reference, and every read makes fresh short-lived links (lib/chat/aiMedia.ts).
   // + which messages are DOCUMENTS (a finished report): `document: { kind, title, sourceCount }`, so a native client can draw a report as a document when the history is reopened (lib/chat/documentMeta.ts)
-  return NextResponse.json(annotateDocuments(stripStoredPlaces(await attachSignedUrlsToRows(data ?? []))))
+  return NextResponse.json(annotateDocuments(stripStoredPlaces(await attachSignedUrlsToRows(data ?? [], user.id))))
 }
 
 export async function POST(req: Request) {

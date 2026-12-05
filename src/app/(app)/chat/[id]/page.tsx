@@ -28,6 +28,6 @@ export default async function ConversationPage({ params }: { params: { id: strin
   if (!conversation) notFound()
   // the pictures the person sent are kept as references; fresh short-lived links are made on every load (lib/chat/aiMedia.ts)
   // + the place cards stored with an answer are shown unless the one switch is off (PERSIST_PLACES_ANNOTATION, lib/chat/answerMedia.ts)
-  const [withLinks] = stripStoredPlaces(await attachSignedUrlsToRows([conversation]))
+  const [withLinks] = stripStoredPlaces(await attachSignedUrlsToRows([conversation], user.id))
   return <ChatConversation conversation={withLinks} />
 }
