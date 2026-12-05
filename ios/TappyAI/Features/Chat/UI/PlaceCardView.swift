@@ -325,11 +325,21 @@ func openPlaceAction(_ action: PersistedPlaceAction) {
     if let c = action.commerce {
         let transport = DIContainer.shared.resolve(CommerceHandoffTransport.self)
         let sink = DIContainer.shared.resolve(CommerceEventSink.self)
-        UIApplication.shared.open(url, options: [:]) { opened in
+        openPreferringInstalledApp(url) { opened in
             CommerceHandoffReporter.tapped(c, opened: opened, transport: transport, sink: sink)
         }
     } else {
-        UIApplication.shared.open(url)
+        openPreferringInstalledApp(url) { _ in }
+    }
+}
+
+/// Opens the address in the app that owns it when that app is installed (TikTok, Facebook, Grab, Agoda… all publish universal links), and in
+/// Safari only when no app claims it. A plain `open` of a TikTok page from inside a chat went to the App Store page on the owner's phone
+/// (UAT 05/12); `universalLinksOnly` hands the exact link to the installed app and fails (instead of guessing) when none is installed.
+func openPreferringInstalledApp(_ url: URL, completion: @escaping (Bool) -> Void) {
+    UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { openedInApp in
+        if openedInApp { completion(true); return }
+        UIApplication.shared.open(url, options: [:], completionHandler: completion)
     }
 }
 

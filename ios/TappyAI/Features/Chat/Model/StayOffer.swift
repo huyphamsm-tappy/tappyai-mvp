@@ -14,6 +14,8 @@ struct LiveStayOffer: Equatable, Sendable {
     let guests: Int?
     /// ISO-8601 time of the check.
     let checkedAt: String
+    /// The booking page of THIS hotel on that platform, when the server sent one (https only). Drawn as the card's own «Đặt phòng» button.
+    var url: String? = nil
 }
 
 /// The offer as the annotation carries it, read like the web's `readStayOffer`: every field the line needs must be a real value, otherwise there
@@ -23,7 +25,7 @@ struct LenientStayOffer: Codable, Equatable, Sendable {
 
     init(offer: LiveStayOffer?) { self.offer = offer }
 
-    private enum Keys: String, CodingKey { case platform, amount, currency, unit, nights, guests, checkedAt }
+    private enum Keys: String, CodingKey { case platform, amount, currency, unit, nights, guests, checkedAt, url }
 
     init(from decoder: Decoder) throws {
         guard let c = try? decoder.container(keyedBy: Keys.self) else { offer = nil; return }
@@ -41,7 +43,8 @@ struct LenientStayOffer: Codable, Equatable, Sendable {
               let checkedAt = string(.checkedAt), StayOfferLine.parse(checkedAt) != nil
         else { offer = nil; return }
         offer = LiveStayOffer(platform: platform, amount: amount, currency: currency, unit: unit,
-                              nights: whole(.nights), guests: whole(.guests), checkedAt: checkedAt)
+                              nights: whole(.nights), guests: whole(.guests), checkedAt: checkedAt,
+                              url: string(.url).flatMap { $0.lowercased().hasPrefix("https://") ? $0 : nil })
     }
 
     func encode(to encoder: Encoder) throws {
@@ -54,6 +57,7 @@ struct LenientStayOffer: Codable, Equatable, Sendable {
         try c.encodeIfPresent(offer.nights, forKey: .nights)
         try c.encodeIfPresent(offer.guests, forKey: .guests)
         try c.encode(offer.checkedAt, forKey: .checkedAt)
+        try c.encodeIfPresent(offer.url, forKey: .url)
     }
 }
 

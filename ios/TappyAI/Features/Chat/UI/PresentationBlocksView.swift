@@ -355,9 +355,8 @@ private struct GalleryBlockView: View {
         let layout = PresentationRules.galleryLayout(pictures: shots.count)
         if layout != .none {
             VStack(alignment: .leading, spacing: 6) {
-                if let title {
-                    Text(title).font(TappyFont.callout.weight(.semibold)).foregroundStyle(TappyColor.textPrimary)
-                }
+                // No title over the pictures: the web and the mockup draw the tiles straight after the opening paragraph (the model's gallery title
+                // was a stray subject name in bold that read as a heading of nothing).
                 // One picture fills the width; several are a swipeable row, each ~78% of the width so the next one peeks in from the right
                 // (that peek is what tells the person to swipe). The row is a real horizontal scroll: nothing overflows the screen.
                 if shots.count == 1 {

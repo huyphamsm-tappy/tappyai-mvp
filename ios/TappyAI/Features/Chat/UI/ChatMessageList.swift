@@ -64,7 +64,9 @@ struct ChatMessageList: View {
     @State private var atTop = true
     @State private var atBottom = true
     @State private var viewportHeight: CGFloat = 10_000
-    @State private var viewportWidth: CGFloat = 0
+    /// Starts at the screen's width, not 0: with 0 the rows were laid out UNCLAMPED in the first pass (a reopened chat draws every row at once) and
+    /// a wide row (a long trip plan) widened the whole stack before the real width arrived (owner UAT 05/12, a reopened chat).
+    @State private var viewportWidth: CGFloat = UIScreen.main.bounds.width
     /// When the person last swiped the list and when it last followed the streaming text. A reference, so writing it draws nothing again.
     @State private var scrollClock = ScrollClock()
 
@@ -686,9 +688,13 @@ private struct AssistantBubble: View {
     /// The questions and the booking handoff: under the answer.
     private var otherPresentation: PresentationFrame? {
         guard let frame = framedPresentation else { return nil }
+        // When the hotel cards carry their own «Đặt phòng» (the provider's page for THAT hotel), one more booking button at the bottom is a
+        // duplicate that points at no hotel in particular (owner UAT 05/12).
+        let cardsBook = placeEntries.contains { $0.place.stayOffer?.url != nil }
         let kept = frame.blocks.filter { block in
             switch block {
             case .gallery, .compare: return false
+            case .booking(_, let kind, _, _, _, _): return !(cardsBook && kind == .hotel)
             default: return true
             }
         }
@@ -711,7 +717,9 @@ private struct AssistantBubble: View {
         // The trip answer: overview, the days, the budget, the PDF; its places ride inside it once the reply is complete.
         if let plan {
             ItineraryBlock(plan: plan, stopImages: subjectImages?.stops ?? [:],
-                           placeEntries: isStreaming ? [] : placeEntries, placesTitle: tripPlacesTitle,
+                           // A trip plan stands alone: the stops are in its days. The place cards that follow it were extra, unasked
+                           // recommendations (owner UAT 05/12: asked for a day out, got a list of venues after the plan).
+                           placeEntries: [], placesTitle: tripPlacesTitle,
                            mapsSearchURL: placesMapsURL, placesShown: placesShown)
         }
         // The place decision (a reply without a plan draws its places here).

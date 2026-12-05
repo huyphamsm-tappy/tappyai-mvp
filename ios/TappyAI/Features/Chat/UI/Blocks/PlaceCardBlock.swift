@@ -14,8 +14,16 @@ struct PlaceCardBlock: View {
 
     /// The filled gold button: the first action when it finishes a plan (order, book, buy).
     private var lead: PersistedPlaceAction? {
-        guard let first = ordered.first, PlaceActionStyle.isLead(kind: first.kind) else { return nil }
+        // A keyword search on a delivery/booking platform (a «Tìm trên GrabFood» for a venue that is not on it) is not a booking of THIS place:
+        // never the gold button (owner UAT 05/12). Only a direct link (a product, a venue page) may lead.
+        guard let first = ordered.first, PlaceActionStyle.isLead(kind: first.kind), first.urlKind != "search" else { return nil }
         return first
+    }
+
+    /// The hotel's own booking page from the provider's price check: a gold «Đặt phòng» on each hotel card (the web's per-card booking button).
+    private var stayBookURL: URL? {
+        guard lead == nil, let raw = place.stayOffer?.url else { return nil }
+        return safeWebURL(raw)
     }
 
     private var maps: PersistedPlaceAction? { ordered.first { $0.kind == "maps" || $0.kind == "directions" } }
@@ -52,6 +60,7 @@ struct PlaceCardBlock: View {
                 }
                 if !shownPoints.isEmpty { highlights }
                 if let lead { goldButton(lead) }
+                if let url = stayBookURL, let offer = place.stayOffer { stayButton(url, platform: offer.platform) }
                 ForEach(moreBooks) { outlineButton($0) }
                 utilityRow
                 ForEach(reviews) { outlineButton($0, symbol: PlaceActionStyle.icon(kind: $0.kind)) }
@@ -232,6 +241,21 @@ struct PlaceCardBlock: View {
             HStack(spacing: 6) {
                 Image(systemName: PlaceActionStyle.icon(kind: action.kind)).font(.system(size: 14, weight: .bold))
                 Text(title(for: action)).font(.system(size: 15, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
+            }
+            .foregroundStyle(BlockTheme.onGold)
+            .frame(maxWidth: .infinity).padding(.vertical, 12)
+            .background(BlockTheme.gold, in: RoundedRectangle(cornerRadius: BlockTheme.buttonRadius, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("place-card-cta")
+    }
+
+    private func stayButton(_ url: URL, platform: String) -> some View {
+        Button { openPreferringInstalledApp(url) { _ in } } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "bed.double.fill").font(.system(size: 14, weight: .bold))
+                Text(verbatim: (BlockTheme.isEnglish ? "Book on " : "Đặt phòng trên ") + platform)
+                    .font(.system(size: 15, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
             }
             .foregroundStyle(BlockTheme.onGold)
             .frame(maxWidth: .infinity).padding(.vertical, 12)
