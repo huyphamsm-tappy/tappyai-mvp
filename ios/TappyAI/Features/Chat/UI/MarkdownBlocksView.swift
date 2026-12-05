@@ -90,22 +90,21 @@ struct TimelineCardsView: View {
                 ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
                     VStack(alignment: .leading, spacing: Spacing.xs) {
                         HStack(spacing: 0) {
-                            Circle().fill(TappyColor.primary).frame(width: 9, height: 9)
-                            Rectangle().fill(TappyColor.border).frame(height: 2)
+                            Circle().fill(BlockTheme.gold).frame(width: 9, height: 9)
+                            Rectangle().fill(BlockTheme.line).frame(height: 2)
                         }
                         Text(verbatim: entry.label)
                             .font(TappyFont.bodyEmphasis)
-                            .foregroundStyle(TappyColor.primary)
+                            .foregroundStyle(BlockTheme.gold)
                         Text(ContentParser.renderMarkdown(entry.text))
                             .font(TappyFont.footnote)
-                            .foregroundStyle(TappyColor.textPrimary)
+                            .foregroundStyle(BlockTheme.text)
                             .lineLimit(8)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(Spacing.sm)
                     .frame(width: 176, alignment: .topLeading)
-                    .background(TappyColor.surface)
-                    .clipShape(RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+                    .blockCard(radius: BlockTheme.innerRadius)
                 }
             }
         }
@@ -260,9 +259,7 @@ private struct MarkdownTableView: View {
                 }
                 .padding(Spacing.sm)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(TappyColor.surface)
-                .clipShape(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous))
-                .overlay(RoundedRectangle(cornerRadius: Radius.sm, style: .continuous).stroke(TappyColor.border, lineWidth: 1))
+                .blockCard(radius: BlockTheme.innerRadius)
             }
         }
         .accessibilityElement(children: .contain)
@@ -312,8 +309,8 @@ private struct MarkdownTableView: View {
                 Color.clear.preference(key: MarkdownRowHeightKey.self, value: [row: proxy.size.height])
             })
             .frame(width: width, height: rowHeights[row], alignment: .topLeading)
-            .background(isHeader ? TappyColor.surface : Color.clear)
-            .border(TappyColor.border, width: 0.5)
+            .background(isHeader ? BlockTheme.inner : Color.clear)
+            .border(BlockTheme.line, width: 0.5)
     }
 }
 
