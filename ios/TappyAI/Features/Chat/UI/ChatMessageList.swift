@@ -556,10 +556,19 @@ private struct AssistantBubble: View {
                 // The blocks the model declared: comparison table, subject cards, gallery, questions, booking (web `PresentationBlocks`).
                 // Drawn once the reply is complete; an older answer's questions send nothing.
                 if unified == nil, let presentation, presentation.hasBlocks, !isStreaming {
-                    PresentationBlocksView(frame: PresentationRules.framed(presentation, hasPlaces: !places.isEmpty,
-                                                                          textHasTable: PresentationRules.textHasTable(content)),
-                                           onSend: { onFollowup($0) }, disabled: !isLastMessage,
-                                           subjectImages: subjectImages?.images ?? [:], galleryImages: subjectImages?.gallery ?? [:])
+                    let rest = AnswerBlockAssembly.frameWithoutProfiles(
+                        PresentationRules.framed(presentation, hasPlaces: !places.isEmpty, textHasTable: PresentationRules.textHasTable(content)))
+                    if rest.hasBlocks {
+                        PresentationBlocksView(frame: rest, onSend: { onFollowup($0) }, disabled: !isLastMessage,
+                                               subjectImages: subjectImages?.images ?? [:], galleryImages: subjectImages?.gallery ?? [:])
+                    }
+                }
+
+                // The subject cards (person, company, thing): the model's profile points joined with the Wikipedia entity of the same name, once.
+                // None when place cards are on the page (their points are in those cards).
+                if unified == nil, !isStreaming, !subjectEntries.isEmpty {
+                    EntityKnowledgeBlock(entries: subjectEntries, subjectImages: subjectImages?.images ?? [:])
+                        .readerLinks { readerLink = $0 }
                 }
 
                 // The emergency hotlines, one tap each (web: the safety card under the reply)
@@ -584,7 +593,7 @@ private struct AssistantBubble: View {
                 // is how partial JSON reached users in the first place.
                 // A reply that carries its plan draws its places INSIDE the trip answer (above); a reply without a plan draws them here.
                 if unified == nil, !places.isEmpty, !isStreaming, plan == nil {
-                    PlaceCardsView(places: places, mapsSearchURL: placesMapsURL, shown: placesShown)
+                    PlaceBlockList(entries: placeEntries, mapsSearchURL: placesMapsURL, shown: placesShown)
                         .answerFullBleed(!content.isEmpty)
                 }
 
@@ -702,6 +711,11 @@ private struct AssistantBubble: View {
         }
     }
 
+    /// The place cards with the points of the same-name profile merged in (`AnswerBlockAssembly`): one card per place, as the web draws it.
+    private var placeEntries: [AnswerBlockAssembly.PlaceEntry] {
+        AnswerBlockAssembly.entries(places: places, profiles: AnswerBlockAssembly.profileItems(presentation))
+    }
+
     private var attributedContent: AttributedString {
         ContentParser.renderMarkdown(content)
     }
@@ -709,29 +723,24 @@ private struct AssistantBubble: View {
     /// The `[TAPPY_MEDIA]` blocks drawn under the answer: the subject cards the model declared replace the server's own subject row (web
     /// `entities && !profilesNode`): one look, never both.
     private var shownMedia: [MediaBlock] {
-        (presentation?.hasProfiles ?? false) ? media.filter { block in
+        // The subject entities are drawn by `EntityKnowledgeBlock` (joined with the model's profile of the same name), never here.
+        media.filter { block in
             if case .entities = block { return false }
             return true
-        } : media
+        }
+    }
+
+    /// The subject cards of this reply (`AnswerBlockAssembly.entities`).
+    private var subjectEntries: [AnswerBlockAssembly.EntityEntry] {
+        AnswerBlockAssembly.entities(profiles: AnswerBlockAssembly.profileItems(presentation), media: media, hasPlaces: !places.isEmpty)
     }
 
     /// Unified answer (step 3): the composer's model of this reply when the switch is ON and the reply is eligible; nil otherwise (then the
     /// answer is drawn exactly as before). Pure and cheap: a few passes over the text.
     private var unifiedModel: AnswerModel? {
-        guard UnifiedAnswerFlag.isOn() else { return nil }
-        let inlinePictures = !images.isEmpty || !charts.isEmpty || segments.contains { segment in
-            if case .images = segment { return true } else { return false }
-        }
-        let facts = UnifiedAnswerFacts(
-            text: content, isStreaming: isStreaming, isUnreadable: isUnreadable,
-            hasResearchOrReport: research != nil || reportDocument != nil, hasInlinePictures: inlinePictures,
-            presentation: presentation, places: places, hasPlan: plan != nil, hasSafety: !safetyCards.isEmpty,
-            docMedia: docMedia, hasMedia: !shownMedia.isEmpty,
-            hasPartnerLinks: !(partnerLinks.isEmpty && moreLinks.isEmpty),
-            hasSources: status == .complete && !AnswerSources.of(content).isEmpty,
-            showsProNote: status == .complete)
-        guard UnifiedAnswer.isEligible(facts) else { return nil }
-        return AnswerComposer.compose(UnifiedAnswer.input(facts))
+        // 05/12: the composer is no longer used (owner rejected it: it drew a place and its same-name profile as two cards). The shared blocks
+        // (`AnswerBlockAssembly`, `PlaceBlockList`, ...) draw every answer; the composer and its attachment switch are removed with the old layout.
+        nil
     }
 
     /// The views of the channels the unified answer places (each is the same view the old drawing used).
@@ -747,7 +756,7 @@ private struct AssistantBubble: View {
                     .answerFullBleed(!content.isEmpty)
             }
         case .places:
-            PlaceCardsView(places: places, mapsSearchURL: placesMapsURL, shown: placesShown)
+            PlaceBlockList(entries: placeEntries, mapsSearchURL: placesMapsURL, shown: placesShown)
                 .answerFullBleed(!content.isEmpty)
         case .media:
             MediaBlocksView(blocks: shownMedia)
