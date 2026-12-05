@@ -21,6 +21,21 @@ enum BlockTheme {
     static var isEnglish: Bool { LocalizationManager.currentLanguageCode == "en" }
 }
 
+/// A section's title the way the web and the mockup write it: small, capitals, monospaced, sky blue («TÓM TẮT TIỂU SỬ JENSEN HUANG»).
+struct SectionEyebrow: View {
+    let text: String
+
+    var body: some View {
+        Text(verbatim: text.uppercased())
+            .font(.system(size: 12, weight: .semibold, design: .monospaced))
+            .tracking(0.4)
+            .foregroundStyle(BlockTheme.sky)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 4)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
 extension View {
     /// The card of a block: one fill, one hairline, clipped to the radius; never wider than the column it is given.
     func blockCard(radius: CGFloat = BlockTheme.cardRadius) -> some View {

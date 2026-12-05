@@ -509,19 +509,41 @@ private struct AssistantBubble: View {
                 } else if let parts = articleParts {
                     // An answer with structure (heading, list, table, ...), charts or section pictures, or a picture in the middle of its text:
                     // drawn block by block, each chart / picture right under the section it names (web ArticleAnswer, Android ArticleViews)
-                    ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                        articlePartView(part).readerLinks { readerLink = $0 }
+                    // The cards the reply carries (subject pictures and cards, places, trip, products) stand right after its OPENING paragraph, as on
+                    // the web (the lead, then the cards, then the rest of the text), not under the whole text. One rule for every reply.
+                    ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+                        if index == 0, case .blocks(let blocks) = part, let first = blocks.first, case .paragraph = first {
+                            MarkdownBlocksView(blocks: [first], foldable: false).readerLinks { readerLink = $0 }
+                            embeddedBlocks
+                            if blocks.count > 1 {
+                                MarkdownBlocksView(blocks: Array(blocks.dropFirst()), foldable: true).readerLinks { readerLink = $0 }
+                            }
+                        } else {
+                            articlePartView(part).readerLinks { readerLink = $0 }
+                        }
                     }
+                    if !Self.leadPlaced(parts) { embeddedBlocks }
                 } else {
-                    // Message text
+                    // Message text: the opening paragraph, the cards, the rest.
+                    let split = Self.splitLead(content)
                     if !content.isEmpty {
-                        Text(attributedContent)
+                        Text(ContentParser.renderMarkdown(split.lead))
                             .readerLinks { readerLink = $0 }
                             .font(TappyFont.body)
                             .foregroundStyle(ChatTheme.text)
                             .selectable(!isStreaming)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    if !split.rest.isEmpty || content.isEmpty { embeddedBlocks }
+                    if !split.rest.isEmpty {
+                        Text(ContentParser.renderMarkdown(split.rest))
+                            .readerLinks { readerLink = $0 }
+                            .font(TappyFont.body)
+                            .foregroundStyle(ChatTheme.text)
+                            .selectable(!isStreaming)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if split.rest.isEmpty, !content.isEmpty { embeddedBlocks }
 
                     // Inline image strip
                     if !images.isEmpty {
@@ -545,61 +567,15 @@ private struct AssistantBubble: View {
                     ProUpsellNote()
                 }
 
-                // The blocks the model declared: comparison table, subject cards, gallery, questions, booking (web `PresentationBlocks`).
-                // Drawn once the reply is complete; an older answer's questions send nothing.
-                if let presentation, presentation.hasBlocks, !isStreaming {
-                    let rest = AnswerBlockAssembly.frameWithoutProfiles(
-                        PresentationRules.framed(presentation, hasPlaces: !places.isEmpty, textHasTable: PresentationRules.textHasTable(content)))
-                    if rest.hasBlocks {
-                        PresentationBlocksView(frame: rest, onSend: { onFollowup($0) }, disabled: !isLastMessage,
-                                               subjectImages: subjectImages?.images ?? [:], galleryImages: subjectImages?.gallery ?? [:])
-                    }
-                }
-
-                // The subject cards (person, company, thing): the model's profile points joined with the Wikipedia entity of the same name, once.
-                // None when place cards are on the page (their points are in those cards).
-                if !isStreaming, !subjectEntries.isEmpty {
-                    EntityKnowledgeBlock(entries: subjectEntries, subjectImages: subjectImages?.images ?? [:])
-                        .readerLinks { readerLink = $0 }
+                // The questions and the booking handoff the model declared (web `declaredNode`): under the answer, drawn once it is complete.
+                if let other = otherPresentation, !isStreaming {
+                    PresentationBlocksView(frame: other, onSend: { onFollowup($0) }, disabled: !isLastMessage,
+                                           subjectImages: subjectImages?.images ?? [:], galleryImages: subjectImages?.gallery ?? [:])
                 }
 
                 // The emergency hotlines, one tap each (web: the safety card under the reply)
                 if !safetyCards.isEmpty {
                     EmergencyCardView(cards: safetyCards)
-                }
-
-                // The trip answer (step 1 of the layout rework): overview card, the stays carousel, the itinerary row, the accordions, the PDF.
-                // It spans the whole width (the 16 pt margin, not the avatar column). The places ride inside it, once the reply is complete.
-                if let plan {
-                    ItineraryBlock(plan: plan, stopImages: subjectImages?.stops ?? [:],
-                                   placeEntries: isStreaming ? [] : placeEntries, placesTitle: tripPlacesTitle,
-                                   mapsSearchURL: placesMapsURL, placesShown: placesShown)
-                        .answerFullBleed(!content.isEmpty)
-                }
-
-                // D1 — the shopping DECISION. Rendered only once streaming ends, like every other
-                // structured block: a half-arrived decision is not a decision, and showing one
-                // mid-stream is how partial JSON reached users in the first place.
-                // The place decision. Rendered only once streaming ends, like every other
-                // structured block: a half-arrived card is not a card, and showing one mid-stream
-                // is how partial JSON reached users in the first place.
-                // A reply that carries its plan draws its places INSIDE the trip answer (above); a reply without a plan draws them here.
-                if !places.isEmpty, !isStreaming, plan == nil {
-                    PlaceBlockList(entries: placeEntries, mapsSearchURL: placesMapsURL, shown: placesShown)
-                        .answerFullBleed(!content.isEmpty)
-                }
-
-                // News pictures / Wikipedia subject cards (CONSULT_V3 / ANSWER_V4): only validated blocks, only
-                // once the reply is complete. Empty on every default turn.
-                // The subject cards the model declared replace the server's own subject row: one look, never both (web `entities && !profilesNode`).
-                if !shownMedia.isEmpty, !isStreaming {
-                    MediaBlocksView(blocks: shownMedia)
-                        .readerLinks { readerLink = $0 }
-                }
-
-                if let shopping, !isStreaming {
-                    // The product list, «Nói gọn» and the comparison sheet: all from this one decision (`ProductListBlock`).
-                    ProductListBlock(decision: shopping)
                 }
 
                 // Full action bar (not streaming)
@@ -684,6 +660,96 @@ private struct AssistantBubble: View {
                 }
             }
         }
+    }
+
+    // MARK: The cards that stand after the opening paragraph
+
+    /// The model's declared frame as the page draws it (profiles are drawn by the subject / place cards, never a third time).
+    private var framedPresentation: PresentationFrame? {
+        guard let presentation, presentation.hasBlocks else { return nil }
+        return AnswerBlockAssembly.frameWithoutProfiles(
+            PresentationRules.framed(presentation, hasPlaces: !places.isEmpty, textHasTable: PresentationRules.textHasTable(content)))
+    }
+
+    /// The gallery and the comparison table of the frame: they open the answer, right after its first paragraph (web `subjectsNode`).
+    private var subjectPresentation: PresentationFrame? {
+        guard let frame = framedPresentation else { return nil }
+        let kept = frame.blocks.filter { block in
+            switch block {
+            case .gallery, .compare: return true
+            default: return false
+            }
+        }
+        return kept.isEmpty ? nil : PresentationFrame(blocks: kept, links: frame.links)
+    }
+
+    /// The questions and the booking handoff: under the answer.
+    private var otherPresentation: PresentationFrame? {
+        guard let frame = framedPresentation else { return nil }
+        let kept = frame.blocks.filter { block in
+            switch block {
+            case .gallery, .compare: return false
+            default: return true
+            }
+        }
+        return kept.isEmpty ? nil : PresentationFrame(blocks: kept, links: frame.links)
+    }
+
+    /// Everything the reply carries as cards, in the web's order: the gallery and table, the subject cards, the trip, the places, the news / option
+    /// blocks, the products. Drawn once the reply is complete (a half-arrived card is not a card), the trip while it streams like before.
+    @ViewBuilder private var embeddedBlocks: some View {
+        if let subject = subjectPresentation, !isStreaming {
+            PresentationBlocksView(frame: subject, onSend: { onFollowup($0) }, disabled: true,
+                                   subjectImages: subjectImages?.images ?? [:], galleryImages: subjectImages?.gallery ?? [:])
+        }
+        // The subject cards (person, company, thing): the model's profile points joined with the Wikipedia entity of the same name, once.
+        // None when place cards are on the page (their points are in those cards).
+        if !isStreaming, !subjectEntries.isEmpty {
+            EntityKnowledgeBlock(entries: subjectEntries, subjectImages: subjectImages?.images ?? [:], title: profilesTitle)
+                .readerLinks { readerLink = $0 }
+        }
+        // The trip answer: overview, the days, the budget, the PDF; its places ride inside it once the reply is complete.
+        if let plan {
+            ItineraryBlock(plan: plan, stopImages: subjectImages?.stops ?? [:],
+                           placeEntries: isStreaming ? [] : placeEntries, placesTitle: tripPlacesTitle,
+                           mapsSearchURL: placesMapsURL, placesShown: placesShown)
+        }
+        // The place decision (a reply without a plan draws its places here).
+        if !places.isEmpty, !isStreaming, plan == nil {
+            PlaceBlockList(entries: placeEntries, mapsSearchURL: placesMapsURL, shown: placesShown)
+        }
+        // News pictures / option cards: only validated blocks, only once the reply is complete.
+        if !shownMedia.isEmpty, !isStreaming {
+            MediaBlocksView(blocks: shownMedia)
+                .readerLinks { readerLink = $0 }
+        }
+        // The product list, «Nói gọn» and the comparison sheet: all from this one decision (`ProductListBlock`).
+        if let shopping, !isStreaming {
+            ProductListBlock(decision: shopping)
+        }
+    }
+
+    /// The title the model gave its subject cards («Tin rao MacBook Pro cũ đáng xem»): the section's eyebrow.
+    private var profilesTitle: String? {
+        guard let presentation else { return nil }
+        for block in presentation.blocks {
+            if case .profiles(_, let title, _) = block, let title, !title.isEmpty { return title }
+        }
+        return nil
+    }
+
+    /// The first paragraph of a plain-text reply and the rest (split at the first blank line); the rest is empty for a one-paragraph reply.
+    static func splitLead(_ text: String) -> (lead: String, rest: String) {
+        guard let range = text.range(of: "\n\n") else { return (text, "") }
+        let lead = String(text[..<range.lowerBound])
+        let rest = String(text[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return (lead, rest)
+    }
+
+    /// Whether the laid-out answer opens with a paragraph the cards can follow (then `articleParts` places them there itself).
+    static func leadPlaced(_ parts: [ArticlePart]) -> Bool {
+        guard case .blocks(let blocks)? = parts.first, case .paragraph? = blocks.first else { return false }
+        return true
     }
 
     /// The place cards with the points of the same-name profile merged in (`AnswerBlockAssembly`): one card per place, as the web draws it.

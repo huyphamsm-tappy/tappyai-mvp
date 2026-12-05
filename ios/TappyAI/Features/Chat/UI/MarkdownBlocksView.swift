@@ -152,12 +152,18 @@ private struct MarkdownBlockView: View {
     var body: some View {
         switch block {
         case .heading(let level, let text):
-            inline(text)
-                .font(headingFont(level))
-                .foregroundStyle(TappyColor.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, level <= 2 ? Spacing.xs : Spacing.xxs)
-                .accessibilityAddTraits(.isHeader)
+            if level >= 2 {
+                // A section title is the eyebrow of the web and the mockup: small mono capitals in sky blue.
+                SectionEyebrow(text: text.replacingOccurrences(of: "**", with: ""))
+                    .padding(.top, level == 2 ? Spacing.xs : Spacing.xxs)
+            } else {
+                inline(text)
+                    .font(headingFont(level))
+                    .foregroundStyle(TappyColor.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, Spacing.xs)
+                    .accessibilityAddTraits(.isHeader)
+            }
 
         case .paragraph(let text):
             // No `.textSelection(.enabled)` on the blocks of a reply (27/11): a finished answer that switches to many selectable Texts at once

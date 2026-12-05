@@ -8,6 +8,8 @@ struct EntityKnowledgeBlock: View {
     let entries: [AnswerBlockAssembly.EntityEntry]
     /// Pictures the server found for a subject, by `SubjectImages.key(name)`.
     var subjectImages: [String: URL] = [:]
+    /// The section's eyebrow, the title the model gave its subject cards (mono capitals in sky blue, as the web and the mockup write a section).
+    var title: String? = nil
 
     @EnvironmentObject private var deps: AppDependencies
     @State private var wikiImages: [String: URL] = [:]
@@ -30,6 +32,7 @@ struct EntityKnowledgeBlock: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
+            if let title, !title.isEmpty { SectionEyebrow(text: title) }
             ForEach(entries) { card($0) }
         }
         .task(id: entries.map(\.name)) { await loadWikiImages() }
