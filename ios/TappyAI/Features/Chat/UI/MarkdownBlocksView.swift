@@ -246,11 +246,39 @@ private struct MarkdownTableView: View {
     var body: some View {
         // Owner 28/11: a wide table made the person slide left and right to read it. On a phone a table of three or more columns is read as
         // CARDS, one per row: the first cell is the title, the others follow as «Header: value» lines. Two columns still fit and stay a grid.
-        if columnCount >= 3, rows.count > 1 {
+        // Mockup v206 (MacBook RAM): a table of two or three columns is ONE card with the columns sharing the width, a muted header row and the
+        // first column picked out in sky blue; four or more columns are read as cards, one per row.
+        if columnCount >= 4, rows.count > 1 {
             cards
+        } else if columnCount >= 2, rows.count > 1 {
+            fitted
         } else {
             grid
         }
+    }
+
+    private var fitted: some View {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { r, row in
+                HStack(alignment: .top, spacing: Spacing.xs) {
+                    ForEach(0..<columnCount, id: \.self) { c in
+                        let cell = c < row.count ? row[c] : ""
+                        Text(ContentParser.renderMarkdown(cell))
+                            .font(.system(size: 12, weight: r == 0 || c == 0 ? .semibold : .regular))
+                            .foregroundStyle(r == 0 ? BlockTheme.muted : (c == 0 ? BlockTheme.sky : BlockTheme.text))
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.vertical, 8)
+                if r < rows.count - 1 { Rectangle().fill(BlockTheme.line).frame(height: 1) }
+            }
+        }
+        .padding(.horizontal, Spacing.sm)
+        .blockCard()
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(Text("chat.table.label"))
+        .accessibilityValue(Text("chat.table.size \(rows.count) \(columnCount)"))
     }
 
     private var cards: some View {

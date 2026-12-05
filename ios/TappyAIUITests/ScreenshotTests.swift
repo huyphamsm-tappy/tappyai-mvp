@@ -571,15 +571,14 @@ final class ScreenshotTests: XCTestCase {
     /// (fixture gradients, standing in for the photo library) — and a key it cannot serve stays a placeholder.
     func testPlanCardTravelResolvesStoredImageKeys() {
         let app = launch(route: "plan-travel", extra: ["-uitest-theme", "dark"])
-        XCTAssertTrue(any(app, "plan-share").waitForExistence(timeout: 40), "plan card")
-        XCTAssertTrue(any(app, "plan-title").exists)
-        XCTAssertEqual(any(app, "plan-title").label, "Quy Nhơn")
-        XCTAssertTrue(any(app, "plan-price").exists, "a stop with the server's amount")
-        // 02/11 review: a stop without an amount used to read «chưa có giá — hỏi quán» (plan-no-price); the web and Android print no such line
-        XCTAssertFalse(any(app, "plan-no-price").exists, "no «chưa có giá» line for a stop without an amount")
+        // 05/12: the plan card is now the shared itinerary block (mockup v206): hero with the title, day tabs, numbered stops, budget, PDF.
+        XCTAssertTrue(any(app, "itinerary-block").waitForExistence(timeout: 40), "itinerary block")
+        let title = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Quy Nhơn'")).firstMatch
+        XCTAssertTrue(title.exists, "the trip title")
+        // 02/11 review: a stop without an amount prints no «chưa có giá» line (the web and Android print none)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'chưa có giá'")).firstMatch.exists,
+                       "no «chưa có giá» line for a stop without an amount")
         shot("48-plan-travel")
-        XCTAssertTrue(scrollTo(app, "plan-overview"), "«Tổng quan chuyến đi»")
-        XCTAssertTrue(scrollTo(app, "plan-highlights"), "«Điểm nổi bật»")
         XCTAssertTrue(scrollTo(app, "plan-pdf"), "«Tải PDF» (the full-plan web link is no longer drawn in the app)")
         shot("49-plan-travel-bottom")
     }
@@ -589,11 +588,10 @@ final class ScreenshotTests: XCTestCase {
     func testPlanCardShopping() { planShot("shopping", "52-plan-shopping") }
     func testPlanCardSpa() { planShot("spa", "53-plan-spa") }
 
-    /// No image keys in the plan: every slot is the area's placeholder (gradient + emoji), never another picture.
+    /// No image keys in the plan: the block still draws (a stop without a picture takes no picture area), never another picture.
     private func planShot(_ area: String, _ name: String) {
         let app = launch(route: "plan-" + area, extra: ["-uitest-theme", "dark"])
-        XCTAssertTrue(any(app, "plan-share").waitForExistence(timeout: 40), "plan card")
-        XCTAssertTrue(any(app, "plan-image-placeholder").exists, "placeholder where there is no stored key")
+        XCTAssertTrue(any(app, "itinerary-block").waitForExistence(timeout: 40), "itinerary block")
         shot(name)
     }
 
@@ -658,7 +656,7 @@ final class ScreenshotTests: XCTestCase {
         let place = app.staticTexts["Bún Bò Huế Đông Ba"]
         XCTAssertTrue(place.waitForExistence(timeout: 60), "the durable place card")
         XCTAssertTrue(app.staticTexts["Quán Vỉa Hè"].exists, "the sparse place: a name and nothing invented")
-        XCTAssertTrue(app.buttons["Xem bản đồ"].exists, "the map button the block carries")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Bản đồ'")).firstMatch.exists, "the map button the block carries")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'TAPPY_PLACES'")).firstMatch.exists, "no raw marker text")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '![' ")).firstMatch.exists, "the markdown image is drawn, not printed")
         shot("62-chat-history-reopened")
@@ -668,26 +666,23 @@ final class ScreenshotTests: XCTestCase {
 
     func testPlaceDecision() {
         let app = launch(route: "places", extra: ["-uitest-theme", "dark"])
-        XCTAssertTrue(any(app, "place-filter-all").waitForExistence(timeout: 40), "chip row")
-        XCTAssertEqual(any(app, "place-filter-all").label, "Tất cả (5)")
-        XCTAssertTrue(any(app, "place-filter-open").exists, "open splits 3/5")
-        XCTAssertTrue(any(app, "place-filter-rated").exists, "top-rated splits 2/5")
-        XCTAssertTrue(any(app, "place-filter-wifi").exists, "wifi splits 2/5")
-        XCTAssertFalse(any(app, "place-filter-outdoor").exists, "no row has outdoor seating: no chip")
-        // The cards are a vertical list now (mockup 05), so a row can be below the screen: look for it by scrolling.
-        XCTAssertTrue(app.staticTexts["Bún chả Hương Liên"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Xem bản đồ"].firstMatch.exists, "action: map")
-        XCTAssertTrue(app.buttons["Trang web"].firstMatch.exists, "action: website")
+        // 05/12: the shared place block (mockup v206): a vertical list of cards, no filter chips; three above the fold, «Xem thêm», Maps footer.
+        XCTAssertTrue(any(app, "place-card-block").waitForExistence(timeout: 40), "a place card")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Bún chả Hương Liên'")).firstMatch
+            .waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Bản đồ'")).firstMatch.exists, "action: map")
         shot("56-places")
         XCTAssertTrue(any(app, "place-show-more").waitForExistence(timeout: 10), "five places, three above the fold")
         shot("118-places-more")
-        XCTAssertTrue(app.buttons["Link review"].firstMatch.exists || app.buttons["Gọi"].firstMatch.exists, "other actions on the cards")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Gọi'")).firstMatch.exists, "other actions on the cards")
+        // A review action that is only a keyword search is not drawn (owner UAT 05/12): the fixture's review links are searches.
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'review'")).firstMatch.exists,
+                       "no keyword-search review button")
 
-        any(app, "place-filter-open").tap()
-        XCTAssertFalse(any(app, "place-show-more").exists, "a chip shows every admitted row, no fold")
-        shot("57-places-open-chip")
+        any(app, "place-show-more").tap()
+        XCTAssertTrue(any(app, "place-show-more").exists, "the same button now folds the list back («Thu gọn»)")
+        shot("57-places-expanded")
 
-        any(app, "place-filter-all").tap()
         XCTAssertTrue(scrollTo(app, "place-explore-map"), "«Xem tất cả trên bản đồ»")
         shot("58-places-footer")
     }

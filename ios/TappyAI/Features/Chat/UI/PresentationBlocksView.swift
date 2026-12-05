@@ -361,12 +361,12 @@ private struct GalleryBlockView: View {
                 // One picture fills the width; several are a swipeable row, each ~78% of the width so the next one peeks in from the right
                 // (that peek is what tells the person to swipe). The row is a real horizontal scroll: nothing overflows the screen.
                 if shots.count == 1 {
-                    shotView(shots[0], height: 180)
+                    shotView(shots[0], height: 150)
                 } else {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(alignment: .top, spacing: Spacing.xs) {
                             ForEach(Array(shots.enumerated()), id: \.offset) { _, shot in
-                                shotView(shot, height: 170).frame(width: 260)
+                                shotView(shot, height: 112).frame(width: 168)
                             }
                         }
                     }
@@ -376,16 +376,21 @@ private struct GalleryBlockView: View {
         }
     }
 
+    /// Mockup v206 gallery tile: the picture with a dark gradient at the foot and the caption written on it, a hairline around.
     private func shotView(_ shot: (caption: String, url: URL), height: CGFloat) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
+        ZStack(alignment: .bottomLeading) {
             AsyncImage(url: shot.url) { phase in
                 if let image = phase.image { image.resizable().scaledToFill() } else { Rectangle().fill(TappyColor.textSecondary.opacity(0.15)) }
             }
             .frame(maxWidth: .infinity).frame(height: height).clipped()
-            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-            Text(shot.caption).font(.system(size: 11)).foregroundStyle(TappyColor.textSecondary)
-                .lineLimit(2)
+            LinearGradient(colors: [Color.black.opacity(0.85), Color.black.opacity(0)], startPoint: .bottom, endPoint: .center)
+            Text(shot.caption).font(.system(size: 11)).foregroundStyle(Color.white.opacity(0.92))
+                .lineLimit(2).multilineTextAlignment(.leading)
+                .padding(.horizontal, 8).padding(.bottom, 6)
         }
+        .frame(height: height)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(BlockTheme.line, lineWidth: 1))
         .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(Text(verbatim: shot.caption))

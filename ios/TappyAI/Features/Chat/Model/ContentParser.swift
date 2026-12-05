@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 /// Parses assistant message content for structured blocks — exact port of Web's
 /// parsePlan / parseCTA / parseFollowups / parseShoppingMarker pipeline (ChatInterface.tsx).
@@ -544,6 +545,17 @@ enum ContentParser {
                 return safeWebURL(link.absoluteString) == nil ? run.range : nil
             }
             for range in unsafe { rendered[range].link = nil }
+            // Mockup v206 «source pill»: a link whose label is short (a source name: «NVIDIA», «Britannica», «Wikipedia») is a tinted chip, not an
+            // underlined blue word. A long link label (a sentence) keeps the plain link look. One rule, every answer.
+            let pills = rendered.runs.compactMap { run -> Range<AttributedString.Index>? in
+                guard run.link != nil else { return nil }
+                let label = String(rendered[run.range].characters).trimmingCharacters(in: .whitespacesAndNewlines)
+                return label.count <= 26 && label.split(separator: " ").count <= 3 ? run.range : nil
+            }
+            for range in pills {
+                rendered[range].backgroundColor = Color(red: 0.22, green: 0.74, blue: 0.97).opacity(0.16)
+                rendered[range].underlineStyle = nil
+            }
             return rendered
         } catch {
             return AttributedString(text)
