@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-21T04:26:53.945Z",
+  "generatedAt": "2026-12-05T12:15:02.828Z",
   "note": "Direct function tests; no LLM/search; excluded from the 36-run cap. detectLang has no AMBIGUOUS return value.",
   "rows": [
     {
