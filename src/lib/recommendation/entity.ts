@@ -145,6 +145,8 @@ export interface StayOffer {
   guests?: number
   /** ISO instant of the provider check. */
   checkedAt: string
+  /** The provider's own booking page for THIS hotel (the Agoda offer URL the realtime layer returned), so a card can open exactly it. */
+  url?: string
 }
 
 export interface TravelExt { stars?: number; stayOffer?: StayOffer }

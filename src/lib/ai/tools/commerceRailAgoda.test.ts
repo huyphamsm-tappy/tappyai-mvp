@@ -81,7 +81,11 @@ describe('Vexere trains — the rail route page composes the dated train list', 
 
     const none: Row = { type: 'intercity' }
     await attachCommerceLinks('get_transport_options', none, { enabled: true, now: NOW, search: vi.fn(async () => []), origin: 'Sài Gòn', destination: 'Nha Trang', departDate: '2026-11-16', transportMode: 'intercity', userText: 'vé tàu Sài Gòn Nha Trang' })
-    expect(none.train_booking_link).toBeUndefined()
+    // 5/12/2026: nothing discovered → the list page is composed from Vexere's own area ids (Sài Gòn 29, Nha Trang 417), read from its pages; a place the table does not know still gets nothing.
+    expect(none.train_booking_link).toBe('https://vexere.com/vn/ve-tau-hoa/dat-ve-tau.vi?from=29_area&to=417_area&date%5Bdepart%5D=2026-11-16&passenger%5Badt%5D=1')
+    const unknown: Row = { type: 'intercity' }
+    await attachCommerceLinks('get_transport_options', unknown, { enabled: true, now: NOW, search: vi.fn(async () => []), origin: 'Sài Gòn', destination: 'Nơi không có thật', departDate: '2026-11-16', transportMode: 'intercity', userText: 'vé tàu Sài Gòn Nơi không có thật' })
+    expect(unknown.train_booking_link).toBeUndefined()
   })
 })
 

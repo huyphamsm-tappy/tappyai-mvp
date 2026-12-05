@@ -32,6 +32,7 @@ import { normalizeVN } from '@/lib/ai/intent'
 import { linkDepthClass } from '@/lib/commerce/linkDepth'
 import { buildCoachLandingLink, buildVexereFlightLink, buildVexereTrainLandingLink, PLAIN_PLATFORM_LANDINGS } from '@/lib/platformLinks/travel'
 import type { VexereFlightRoute } from '@/lib/platformLinks/vexereFlightRoute'
+import { placeHasNoVexereAirport, trainRouteUnavailable, vexereTrainRouteUrl } from '@/lib/geo/vnAirports'
 import { entryFromCcp, landingEntry, merchantOfLink, orderLeadFirst, transportAsked, withoutPartnerSet, TRANSPORT_LEAD, HOTEL_LEAD, SHOPPING_LEAD, type PartnerEntry, type PartnerLink } from './partnerLinkSet'
 import { fetchEventPageText, scheduleFacts, scheduleIsPast, statedScheduleOf, type FetchTextFn } from './eventSchedule'
 
@@ -949,7 +950,18 @@ async function attachRouteLinks(toolName: 'get_flight_prices' | 'get_transport_o
     // Flights need IATA codes; coach routes are named by place SLUGS (the request schema refuses whitespace).
     const originRef = flight ? cityToIATA(origin) : slug(origin)
     const destinationRef = flight ? cityToIATA(destination) : slug(destination)
-    if (!originRef || !destinationRef) return r
+    if (!originRef || !destinationRef) {
+      // Vexere's own flight search answers "no airport" for this place (Sa Pa, Lào Cai, Phan Thiết ...): say so, and name the way out, instead of leaving a vague fare reference.
+      const missing = !originRef ? origin : destination
+      if (flight && placeHasNoVexereAirport(missing)) {
+        const en = /^en/i.test(ctx.locale ?? '')
+        r.vexere_flight_status = 'no_airport_at_place'
+        r.vexere_flight_note = en
+          ? `Vexere's flight search has no airport at "${missing}". Say so plainly, do not quote a reference fare, and offer the nearest airport the person can use (then search that route).`
+          : `Tìm vé máy bay của Vexere không có sân bay tại "${missing}". Nói rõ điều này với người dùng, không đưa giá tham khảo, và gợi ý sân bay gần nhất họ có thể dùng (rồi tra tuyến đó).`
+      }
+      return r
+    }
     const assumed: string[] = []
     let departDate = str(ctx.departDate)
     if (!departDate || !ISO_DATE.test(departDate)) { departDate = ISO_DAY(new Date(now.getTime() + DEFAULT_DEPART_OFFSET_MS)); assumed.push('departDate') }
@@ -981,6 +993,13 @@ async function attachRouteLinks(toolName: 'get_flight_prices' | 'get_transport_o
     // Only when the person asked about trains: the search finds a train page for any two places (Hà Nội → Cao Bằng, 2/12/2026).
     const rail = flight || !transportAsked(userTurns(ctx)).train ? { rows: [], page: null } : await railRouteRows(r, ctx, { configuration, subject, context, requested, assumed, now })
     const railRows = rail.rows
+    if (!flight && railRows.length === 0 && transportAsked(userTurns(ctx)).train && trainRouteUnavailable(origin, destination)) {
+      const en = /^en/i.test(ctx.locale ?? '')
+      r.vexere_train_status = 'no_train_service'
+      r.vexere_train_note = en
+        ? `Vexere lists no train service between "${origin}" and "${destination}" (one of them has no railway station on Vexere). Say so plainly, do not quote a train fare, and offer the coach or the nearest station.`
+        : `Vexere không có tàu hỏa giữa "${origin}" và "${destination}" (một trong hai nơi không có ga trên Vexere). Nói rõ điều này, không đưa giá vé tàu, và gợi ý xe khách hoặc ga gần nhất.`
+    }
     if (railRows.length > 0) {
       r.train_booking_link = railRows[0].url
       r._tappy_commerce = railRows.map(routeFacts)
@@ -1099,7 +1118,12 @@ async function railRouteRows(
     if (fromFetched.rows.length > 0) return fromFetched
     const origin = str(ctx.origin), destination = str(ctx.destination)
     const hits = await discoverBySubject('travel', 'book_transport', `tàu ${origin} ${destination}`, undefined, { search: ctx.search, perScope: 3, scopes })
-    return resolveFrom(hits.map(h => ({ url: h.url, title: h.title ?? base.subject })))
+    const discovered = resolveFrom(hits.map(h => ({ url: h.url, title: h.title ?? base.subject })))
+    if (discovered.rows.length > 0) return discovered
+    // 5/12/2026: nothing was discovered, so the train list page is composed from Vexere's own area ids (src/lib/geo, read from its pages) for any two places that have trains there.
+    // A place with no train service gets no page; the answer says so (see attachRouteLinks).
+    const tableTrain = vexereTrainRouteUrl(origin ?? '', destination ?? '')
+    return tableTrain ? resolveFrom([{ url: tableTrain, title: base.subject }]) : discovered
   } catch {
     return none
   }

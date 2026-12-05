@@ -9,28 +9,11 @@
 // never guessed. An airport that is not listed here (Cao Bằng has no flights on Vexere) gives null: the caller keeps the plain landing page, which is what it linked before.
 // Pure: no I/O, no affiliate parameters (travel.ts adds them).
 
-/** IATA code → Vexere area id. Only the airports Vexere's flight landing page lists as route ends. */
-const AREA_BY_IATA: Readonly<Record<string, number>> = {
-  HAN: 24, // Hà Nội
-  SGN: 29, // Hồ Chí Minh
-  DAD: 15, // Đà Nẵng
-  HPH: 27, // Hải Phòng
-  VII: 528, // Vinh
-  HUI: 705, // Huế
-  THD: 56, // Thanh Hóa
-  DLI: 457, // Đà Lạt
-  UIH: 131, // Quy Nhơn
-  CXR: 417, // Nha Trang
-  VDH: 568, // Đồng Hới
-  VCA: 13, // Cần Thơ
-  PQC: 431, // Phú Quốc
-  BMV: 204, // Buôn Ma Thuột
-  DIN: 18, // Điện Biên
-  PXU: 274, // Pleiku
-}
+import { vexereAreaForIata } from '@/lib/geo/vnAirports'
 
+// 5/12/2026: the table moved to src/lib/geo/vnAirports.ts (every airport Vexere's flight search offers, ids read from its search pages, 21 airports; Vân Đồn = 612 was missing here).
 export function vexereFlightAreaId(iata: string): number | null {
-  return AREA_BY_IATA[iata.trim().toUpperCase()] ?? null
+  return vexereAreaForIata(iata)
 }
 
 const ISO_DAY = /^(\d{4})-(\d{2})-(\d{2})$/
