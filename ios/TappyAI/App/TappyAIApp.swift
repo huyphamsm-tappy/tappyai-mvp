@@ -6,6 +6,8 @@ struct TappyAIApp: App {
     @AppStateObject private var deps = AppDependencies()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() { TabBarStyle.apply() }
+
     var body: some Scene {
         WindowGroup {
             AppRootView()

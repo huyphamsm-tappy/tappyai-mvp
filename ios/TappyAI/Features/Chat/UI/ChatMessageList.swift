@@ -481,12 +481,15 @@ private struct AssistantBubble: View {
     let onZoomImage: (String) -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: Spacing.xs) {
-            // Avatar
-            TappyAvatar()
-                // The quick-read sheet of a tapped link, anchored here (outside the link scope, so the sheet's own "open the original" link is a
-                // plain link, never read again; and no extra row in the bubble).
-                .background(Color.clear.sheet(item: $readerLink) { LinkReaderSheet(target: $0).presentationDetents([.medium, .large]) })
+        // Mockup v206: the mascot and «TappyAI» on a line of their own, the answer under it across the whole width (no avatar column on the left).
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack(spacing: 6) {
+                TappyAvatar(size: 26)
+                    // The quick-read sheet of a tapped link, anchored here (outside the link scope, so the sheet's own "open the original" link is a
+                    // plain link, never read again; and no extra row in the bubble).
+                    .background(Color.clear.sheet(item: $readerLink) { LinkReaderSheet(target: $0).presentationDetents([.medium, .large]) })
+                Text(verbatim: "TappyAI").font(.system(size: 12, weight: .bold)).foregroundStyle(BlockTheme.sky)
+            }
 
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 // Deep Research: the card above its report (web: the card before the message content)

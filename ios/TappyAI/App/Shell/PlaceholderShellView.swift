@@ -60,10 +60,23 @@ struct PlaceholderShellView: View {
                                 ThreadView(deps: deps, threadId: id)
                             }
                         }
-                        .navigationTitle(tab == .explore ? "" : LocalizedStringKey(tab.titleKey))
+                        .navigationTitle(tab == .explore || tab == .chat ? "" : LocalizedStringKey(tab.titleKey))
                         .navigationBarTitleDisplayMode(.inline)
                         .navigationBarHidden(tab == .explore)
                         .toolbar {
+                            // Mockup v206 top bar of the conversation: the mascot, «TappyAI» and its line under it.
+                            if tab == .chat {
+                                ToolbarItem(placement: .principal) {
+                                    HStack(spacing: 8) {
+                                        TappyAvatar(size: 28)
+                                        VStack(alignment: .leading, spacing: 0) {
+                                            Text(verbatim: "TappyAI").font(.system(size: 13, weight: .bold))
+                                            Text(verbatim: LocalizationManager.currentLanguageCode == "en" ? "TappyAI – your Vietnamese AI assistant" : "TappyAI – Trợ lý AI thuần Việt")
+                                                .font(.system(size: 10)).foregroundStyle(.secondary).lineLimit(1)
+                                        }
+                                    }
+                                }
+                            }
                             if tab != .explore {
                                 ToolbarItem(placement: .navigationBarLeading) {
                                     Button { accountTapped() } label: {

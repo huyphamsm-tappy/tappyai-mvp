@@ -33,7 +33,8 @@ enum AnswerStyle {
 extension View {
     /// The answer block starts at the 16 pt margin instead of after the avatar column (the ~17% left gap of the old layout).
     func answerFullBleed(_ on: Bool = true) -> some View {
-        padding(.leading, on ? -AnswerStyle.avatarInset : 0)
+        // 05/12: the answer no longer has an avatar column (mascot on its own line above it), so nothing is pulled back to the margin.
+        self
     }
 
     /// The card surface: one layer, one outline, no card inside a card.
