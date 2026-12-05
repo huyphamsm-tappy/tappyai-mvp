@@ -30,9 +30,10 @@ permissions:
   contents: read
 
 env:
-  # The branch that ships (owner decision 2026-09-25: rc/web-uat). The repository variable
-  # SHIP_BRANCH overrides it without a code change.
-  SHIP_BRANCH: ${{ vars.SHIP_BRANCH || 'rc/web-uat' }}
+  # The branch that ships. Owner decision 2026-09-25 named rc/web-uat; since then main is what production deploys from
+  # (owner 2026-12-05: compare against main — rc/web-uat is 1641 commits behind it and made the containment check report work
+  # that is already live as "stranded"). The repository variable SHIP_BRANCH overrides it without a code change.
+  SHIP_BRANCH: ${{ vars.SHIP_BRANCH || 'main' }}
   CONTAINMENT_DAYS: ${{ vars.CONTAINMENT_DAYS || '7' }}
 
 jobs:
