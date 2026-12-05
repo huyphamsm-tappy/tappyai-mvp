@@ -14,7 +14,7 @@ import { createAdminClient } from '@/lib/supabase/admin'
 import { NextResponse } from 'next/server'
 import { isAppleIAPConfigured, isSubscriptionActive, getSubscriptionStatuses } from '@/lib/apple-iap/api'
 import { verifyTransactionInfo, JWSVerificationError } from '@/lib/apple-iap/jws'
-import { checkAppleTransaction, APPLE_PRO_PRODUCT_IDS, applePlanForProduct, keepsLongerExternalPlan } from '@/lib/apple-iap/transactionPolicy'
+import { checkAppleTransaction, missingAccountBinding, APPLE_PRO_PRODUCT_IDS, applePlanForProduct, keepsLongerExternalPlan } from '@/lib/apple-iap/transactionPolicy'
 import { type PaidPlanId } from '@/lib/plans/planConfig'
 import { applyEntitlement } from '@/lib/payments/grantPlan'
 import { isNonRenewingProduct } from '@/lib/apple-iap/nonRenewing'
@@ -196,8 +196,8 @@ export async function POST(req: Request) {
     const admin = createAdminClient()
     // One App Store subscription, one TappyAI account (security audit 2026-09-30). Without this, a
     // single real subscriber could POST their originalTransactionId from any number of accounts and
-    // every one of them became Pro (300 AI questions/day each). The iOS client sends no
-    // appAccountToken yet, so the binding is first-come: the account that registered it keeps it.
+    // every one of them became Pro (300 AI questions/day each). The account that registered it keeps it;
+    // and a Production transaction is first registered only with this account's appAccountToken (missingAccountBinding, below).
     const subId = `apple_${originalTransactionId}`
     const { data: holder, error: holderError } = await admin
       .from('subscriptions')
@@ -227,6 +227,11 @@ export async function POST(req: Request) {
     if (existingError) {
       console.error('[iap/apple/verify] existing plan lookup failed:', existingError)
       return NextResponse.json({ error: 'verify_unavailable', message: serverMessage('subscription.verifyUnavailable', requestLocale(req)) }, { status: 503 })
+    }
+    // First registration of a Production transaction must be bound to this account by the purchase's appAccountToken (see missingAccountBinding).
+    if (isPro && verifiedTx && missingAccountBinding(verifiedTx, existing?.stripe_sub_id === subId)) {
+      console.error('[iap/apple/verify] first registration without appAccountToken refused')
+      return NextResponse.json({ error: 'invalid_transaction', message: serverMessage('subscription.invalidTransaction', requestLocale(req)) }, { status: 400 })
     }
     if (keepsLongerExternalPlan(existing, isPro ? expiresAt : null)) {
       console.info(`[iap/apple/verify] kept the account's longer ${existing?.source ?? 'external'} plan; nothing written`)

@@ -61,6 +61,15 @@ export type AppleTransactionRefusal =
   | 'revoked'
 
 /**
+ * First registration of a PRODUCTION App Store transaction must carry this account's appAccountToken (the iOS client sets it at purchase).
+ * Without it the binding is first-come: whoever learns an originalTransactionId first keeps it. Not applied to a transaction this account
+ * already holds (restores, renewals, old purchases) nor to Sandbox/TestFlight; a token that is present but wrong is refused by checkAppleTransaction.
+ */
+export function missingAccountBinding(tx: { environment?: string; appAccountToken?: string }, alreadyRegisteredForThisAccount: boolean): boolean {
+  return tx.environment === 'Production' && !tx.appAccountToken && !alreadyRegisteredForThisAccount
+}
+
+/**
  * Null when this verified transaction is a TappyAI Pro subscription for this deployment's
  * environment; otherwise why not. `originalTransactionId`, when given, must be the one the caller
  * claimed — a JWS for some other subscription cannot stand in for it.
