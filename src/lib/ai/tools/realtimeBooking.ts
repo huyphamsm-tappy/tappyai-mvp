@@ -190,6 +190,7 @@ function attachAgodaOfferUrls(result: Row, offers: SearchResult[], now: Date, c:
         ...(nightsRaw !== null && nightsRaw >= 1 && nightsRaw <= 30 ? { nights: nightsRaw } : {}),
         ...(c.context.adults !== undefined ? { guests: c.context.adults } : {}),
         checkedAt: o.lastCheckedAt,
+        ...(typeof o.bookingUrl === 'string' && o.bookingUrl ? { url: o.bookingUrl } : {}),
       }
     }
     return null

@@ -9,6 +9,7 @@ import { cityForName } from './vietnamCities'
 import { SERPER_PLACES_SOURCE } from '@/lib/recommendation/buildEntity'
 import { buildCoachLandingLink, buildFlightLinks, buildHotelSearchLinks } from '@/lib/platformLinks/travel'
 import { messages } from '@/lib/ai/messages'
+import { airportForPlace } from '@/lib/geo/vnAirports'
 import { flightsCacheKey, hotelsCacheKey, transportCacheKey } from './cacheKeys'
 
 // Kiem tra link co phai trang CU THE cua 1 khach san tren Booking.com/Agoda/Traveloka
@@ -72,6 +73,9 @@ const IATA_MAP: Record<string, string> = {
 export function cityToIATA(name: string): string | null {
   const n = normalizeVN((name || '').toLowerCase().trim())
   if (/^[a-z]{3}$/i.test(n)) return n.toUpperCase()
+  // 5/12/2026: the national place table first (Vân Đồn, Hạ Long, Côn Đảo ... any place Vexere knows), then the older list, which also holds the foreign cities.
+  const domestic = airportForPlace(name)
+  if (domestic) return domestic
   for (const [key, code] of Object.entries(IATA_MAP)) {
     if (n.includes(key)) return code
   }

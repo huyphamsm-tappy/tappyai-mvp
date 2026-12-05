@@ -31,18 +31,18 @@ describe('stay price line on the hotel card (Agoda offer matched by name)', () =
     const r = hotels()
     await attachCommerceLinks('get_hotel_prices', r, ctx({ env: LITE_ENV, http: httpOk(liteJson), now: () => NOW }))
     const [matched, other] = r.hotel_list as Row[]
-    expect(matched.agoda_offer_price).toEqual({ platform: 'Agoda', amount: 231_481, currency: 'VND', unit: 'per_night', nights: 2, guests: 2, checkedAt: NOW.toISOString() })
+    expect(matched.agoda_offer_price).toEqual({ platform: 'Agoda', amount: 231_481, currency: 'VND', unit: 'per_night', nights: 2, guests: 2, checkedAt: NOW.toISOString(), url: LANDING })
     expect(matched.agoda_offer_url).toBe(LANDING)
     expect(other.agoda_offer_price).toBeUndefined()
     expect(other.agoda_offer_url).toBeUndefined()
 
     const recs = stayRecommendations(r)
-    expect((recs[0].entity.ext as { stayOffer?: unknown }).stayOffer).toMatchObject({ amount: 231_481, platform: 'Agoda' })
+    expect((recs[0].entity.ext as { stayOffer?: unknown }).stayOffer).toMatchObject({ amount: 231_481, platform: 'Agoda', url: LANDING })
     expect((recs[1].entity.ext as { stayOffer?: unknown }).stayOffer).toBeUndefined()
 
     const view = buildPlacesLiveView(recs, {})
     const items = (view?.items ?? []) as Array<{ name: string; stayOffer?: unknown }>
-    expect(items.find(i => i.name === 'The Luxe Hotel Da Lat')?.stayOffer).toMatchObject({ amount: 231_481, unit: 'per_night', platform: 'Agoda' })
+    expect(items.find(i => i.name === 'The Luxe Hotel Da Lat')?.stayOffer).toMatchObject({ amount: 231_481, unit: 'per_night', platform: 'Agoda', url: LANDING })
     expect(items.find(i => i.name === 'Another Hotel')?.stayOffer).toBeUndefined()
 
     expect(stayOfferLine(matched.agoda_offer_price as never, t('vi'), 'vi')).toBe('Giá tham khảo: 231.481đ/đêm cho 2 người, chưa gồm thuế và phí; Agoda kiểm tra lúc 14:47 ngày 19/11/2026. Bấm nút đặt phòng để xem giá cuối cùng.')
