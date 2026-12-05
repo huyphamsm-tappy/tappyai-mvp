@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { VN_AIRPORTS, airportForPlace, normPlace, placeHasNoVexereAirport, vexereAreaForIata } from './vnAirports'
-import { VN_PLACE_AREAS, VN_PLACES_WITHOUT_AIRPORT } from './vnPlaceAirports.generated'
+import { VN_AIRPORTS, VN_PLACE_AREAS, VN_PLACES_WITHOUT_AIRPORT, airportForPlace, normPlace, placeForName, placeHasNoVexereAirport, trainRouteUnavailable, vexereAreaForIata, vexereTrainRouteUrl } from './vnAirports'
+import { VN_PLACES } from './vnPlaces.generated'
 import { vexereFlightRouteUrl } from '@/lib/platformLinks/vexereFlightRoute'
 import { cityToIATA } from '@/lib/ai/tools/travel'
 
@@ -65,6 +65,25 @@ describe('national airport / place table (read from Vexere, 5/12/2026)', () => {
     expect(placeHasNoVexereAirport('Vân Đồn')).toBe(false)
     const withAirport = new Set(VN_PLACE_AREAS.map(([k]) => k))
     for (const k of VN_PLACES_WITHOUT_AIRPORT) expect(withAirport.has(k), k).toBe(false)
+  })
+
+  it('train: every place in the table resolves to its own area', () => {
+    expect(VN_PLACES.length).toBeGreaterThan(1000)
+    for (const [key, area] of VN_PLACES) expect(placeForName(key)?.area, key).toBe(area)
+  })
+
+  it('train: a page only for places with train service; the others are said to have none', () => {
+    for (const [key, area, , train] of VN_PLACES) {
+      const url = vexereTrainRouteUrl('ha noi', key)
+      if (area === 24) { expect(url, key).toBeNull(); continue }
+      if (train) { expect(url, key).toContain(`/ve-tau-hoa/tu-ha-noi-di-`); expect(url, key).toContain(`.24.${area}.vi`) } else { expect(url, key).toBeNull(); expect(trainRouteUnavailable('ha noi', key), key).toBe(true) }
+    }
+    // Vexere's own landing link for this route (read 5/12/2026): …/ve-tau-hoa/tu-ha-noi-di-ninh-binh.24.42.vi
+    expect(vexereTrainRouteUrl('Hà Nội', 'Ninh Bình')).toBe('https://vexere.com/vn/ve-tau-hoa/tu-ha-noi-di-ninh-binh.24.42.vi')
+    expect(vexereTrainRouteUrl('Hà Nội', 'Hạ Long')).toBeNull()
+    expect(trainRouteUnavailable('Hà Nội', 'Hạ Long')).toBe(true)
+    expect(vexereTrainRouteUrl('Hà Nội', 'Nơi không có thật')).toBeNull()
+    expect(trainRouteUnavailable('Hà Nội', 'Nơi không có thật')).toBe(false)
   })
 
   it('normalises Vietnamese spelling', () => {

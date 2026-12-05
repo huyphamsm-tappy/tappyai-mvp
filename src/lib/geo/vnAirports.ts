@@ -2,11 +2,16 @@
 //
 // Two data sets, both read from Vexere's own flight search pages on 5/12/2026, never guessed:
 //   · AIRPORTS below: every airport Vexere's flight search offers in Vietnam, with the Vexere area id of the airport's own city.
-//   · vnPlaceAirports.generated.ts: ~640 place names (provinces, cities, districts) with the area id and the airport Vexere itself offers for them,
-//     plus the place names for which Vexere's search answers "no airport" (Sa Pa, Lào Cai, Phan Thiết ...).
-// Pure: no I/O. The flight tool maps a name to an IATA code here; the Vexere link maps an IATA code to its area id here.
+//   · vnPlaces.generated.ts: ~1,360 place names (provinces, cities, districts) with the Vexere area id (the same id the coach, train and flight pages take),
+//     the airport Vexere itself offers for the place (none for Sa Pa, Lào Cai, Phan Thiết ...), and whether Vexere lists trains to it (scanned from Hà Nội).
+// Pure: no I/O. The flight tool maps a name to an IATA code here; the Vexere flight, train and coach links map a place to its area id here.
 
-import { VN_PLACE_AREAS, VN_PLACES_WITHOUT_AIRPORT } from './vnPlaceAirports.generated'
+import { VN_PLACES } from './vnPlaces.generated'
+
+/** The generated rows that name an airport: [name, area id, IATA]. */
+export const VN_PLACE_AREAS: ReadonlyArray<readonly [string, number, string]> = VN_PLACES.filter(p => p[2] !== '').map(p => [p[0], p[1], p[2]] as const)
+/** Place names Vexere's flight search has no airport for. */
+export const VN_PLACES_WITHOUT_AIRPORT: ReadonlySet<string> = new Set(VN_PLACES.filter(p => p[2] === '').map(p => p[0]))
 
 export interface VnAirport {
   iata: string
@@ -80,6 +85,52 @@ export function airportForPlace(name: string): string | null {
   const padded = ` ${n} `
   for (const [key, iata] of PLACE_TABLE) if (key.length >= 3 && padded.includes(` ${key} `)) return iata
   return null
+}
+
+// ── Coach and train: the same area ids (5/12/2026, scanned from Vexere's train and coach pages) ──────────────────────────────
+
+export interface VnPlace { key: string; area: number; iata: string; train: boolean }
+
+const ALIAS_KEY: ReadonlyArray<readonly [string, string]> = [
+  ['sai gon', 'ho chi minh'], ['saigon', 'ho chi minh'], ['tphcm', 'ho chi minh'], ['tp hcm', 'ho chi minh'], ['hcm', 'ho chi minh'],
+  ['hanoi', 'ha noi'], ['danang', 'da nang'], ['dalat', 'da lat'], ['qui nhon', 'quy nhon'], ['hon gai', 'ha long'],
+]
+const PLACES = new Map<string, VnPlace>([
+  ...VN_PLACES.map(p => [p[0], { key: p[0], area: p[1], iata: p[2], train: p[3] === 1 || p[1] === 24 }] as const),
+])
+for (const [alias, key] of ALIAS_KEY) { const p = PLACES.get(key); if (p && !PLACES.has(alias)) PLACES.set(alias, p) }
+const PLACE_KEYS_LONGEST_FIRST = [...PLACES.keys()].sort((a, b) => b.length - a.length)
+
+/** The Vexere place (area id, airport, train service) for a place name, or null when the name is not in the table or is ambiguous. A 'sân bay'/'ga'/'bến xe' prefix is ignored. */
+export function placeForName(name: string): VnPlace | null {
+  const full = normPlace(name)
+  const whole = PLACES.get(full)
+  if (whole) return whole
+  const n = full.replace(/^(san bay|ga|ben xe|thanh pho|tp|tinh) /, '')
+  if (!n) return null
+  const exact = PLACES.get(n)
+  if (exact) return exact
+  const padded = ` ${n} `
+  for (const key of PLACE_KEYS_LONGEST_FIRST) if (key.length >= 3 && padded.includes(` ${key} `)) return PLACES.get(key) ?? null
+  return null
+}
+
+const slugOf = (key: string): string => key.replace(/ /g, '-')
+
+// Coach booking pages (/vi-VN/ve-xe-khach-tu-<a>-di-<b>-<ids>.html) carry Vexere's own opaque ids, NOT these area ids (read 5/12/2026: …-129t21431.html), so they cannot be
+// composed from this table; the coach route page stays discovered by search (commerce.ts), as the grammar registry says.
+
+/** Vexere's train route page for two named places, or null when either is unknown or has no train service on Vexere (Hạ Long, Cao Bằng ...). */
+export function vexereTrainRouteUrl(originName: string, destinationName: string): string | null {
+  const a = placeForName(originName), b = placeForName(destinationName)
+  if (!a || !b || a.area === b.area || !a.train || !b.train) return null
+  return `https://vexere.com/vn/ve-tau-hoa/tu-${slugOf(a.key)}-di-${slugOf(b.key)}.${a.area}.${b.area}.vi`
+}
+
+/** True when both places are known and at least one has no train service on Vexere: the answer says there is no train, instead of a vague reference. */
+export function trainRouteUnavailable(originName: string, destinationName: string): boolean {
+  const a = placeForName(originName), b = placeForName(destinationName)
+  return !!a && !!b && a.area !== b.area && (!a.train || !b.train)
 }
 
 /** True when Vexere's own flight search has no airport for this place (Sa Pa, Lào Cai, Phan Thiết ...): the answer says so instead of linking a search that cannot work. */
