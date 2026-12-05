@@ -2656,6 +2656,12 @@ export function applyPlaceEnrichmentStreamFilter(
       const words = (s: string) => new Set(normName(s).split(/[^a-z0-9]+/).filter(w => w.length >= 3))
       const rowWords = new Set(allNames.flatMap(n => [...words(n)]))
       const unrelated = unmatched && headers.every(h => [...words(h.norm)].every(w => !rowWords.has(w)))
+      // Partial miss (owner 5/12: a venue the reply recommended had no card, intermittently): more bold titles share words with the returned venues than the locator matched.
+      // Not a behaviour change — a trace of venue names only, so the next occurrence says which title missed which row instead of being guessed at.
+      const sharing = headers.filter(h => [...words(h.norm)].some(w => rowWords.has(w)))
+      if (!unmatched && recsForCard.length > 0 && sharing.length > named.length) {
+        console.error(JSON.stringify({ type: 'tappyai_cards_error', reason: 'orphan_header', headers: sharing.slice(0, 6).map(h => h.norm), matched: named.length, rows: allNames.slice(0, 8) }))
+      }
       return {
         pickedRecs: picked,
         namedRecs: named.slice(0, CARDS_SHOWN),
