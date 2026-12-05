@@ -358,24 +358,18 @@ private struct GalleryBlockView: View {
                 if let title {
                     Text(title).font(TappyFont.callout.weight(.semibold)).foregroundStyle(TappyColor.textPrimary)
                 }
-                switch layout {
-                case .wide:
+                // One picture fills the width; several are a swipeable row, each ~78% of the width so the next one peeks in from the right
+                // (that peek is what tells the person to swipe). The row is a real horizontal scroll: nothing overflows the screen.
+                if shots.count == 1 {
                     shotView(shots[0], height: 180)
-                case .pair:
-                    HStack(alignment: .top, spacing: Spacing.xs) {
-                        shotView(shots[0], height: 150)
-                        shotView(shots[1], height: 150)
-                    }
-                case .trio:
-                    HStack(alignment: .top, spacing: Spacing.xs) {
-                        shotView(shots[0], height: 210)
-                        VStack(spacing: Spacing.xs) {
-                            shotView(shots[1], height: 101)
-                            shotView(shots[2], height: 101)
+                } else {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: Spacing.xs) {
+                            ForEach(Array(shots.enumerated()), id: \.offset) { _, shot in
+                                shotView(shot, height: 170).frame(width: 260)
+                            }
                         }
                     }
-                case .none:
-                    EmptyView()
                 }
             }
             .accessibilityIdentifier("present-gallery")

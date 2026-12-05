@@ -23,7 +23,12 @@ struct PlaceCardBlock: View {
     private var website: PersistedPlaceAction? {
         ordered.first { $0.id != lead?.id && !["maps", "directions", "call", "review", "social"].contains($0.kind) && !PlaceActionStyle.isLead(kind: $0.kind) }
     }
-    private var reviews: [PersistedPlaceAction] { ordered.filter { $0.kind == "review" || $0.kind == "social" } }
+    /// A review button only when the server vouches that the link belongs to THIS place (`attributed`). A review action that is just a keyword
+    /// search on a platform («Link review», «Review trên TikTok») returned other people's clips, so it is not drawn (owner UAT 05/12).
+    /// A «social» link (the place's own page) is a direct link, kept.
+    private var reviews: [PersistedPlaceAction] {
+        ordered.filter { ($0.kind == "review" && $0.attributed == true) || ($0.kind == "social" && $0.urlKind != "search") }
+    }
     /// Booking-type actions beyond the gold one (rare); drawn as full-width outline buttons so none is lost.
     private var moreBooks: [PersistedPlaceAction] { ordered.filter { PlaceActionStyle.isLead(kind: $0.kind) && $0.id != lead?.id } }
 
@@ -45,7 +50,7 @@ struct PlaceCardBlock: View {
                 if let band = PriceBand.format(place.priceRangeText, lang: LocalizationManager.currentLanguageCode) {
                     Text(band).font(.footnote).foregroundStyle(BlockTheme.muted)
                 }
-                if !entry.points.isEmpty { highlights }
+                if !shownPoints.isEmpty { highlights }
                 if let lead { goldButton(lead) }
                 ForEach(moreBooks) { outlineButton($0) }
                 utilityRow
@@ -179,11 +184,24 @@ struct PlaceCardBlock: View {
         }
     }
 
+    /// The profile's points minus the ones that only repeat what the card already prints (the open/closed line, the rating pill): «Giờ tối nay:
+    /// Đang mở…», «Đánh giá: 4.0/5 từ 447…». One rule by the point's lead word, for every place.
+    private var shownPoints: [PresentationBlock.ProfilePoint] {
+        let hasStatus = statusLine != nil
+        let hasRating = ratingText != nil
+        return entry.points.filter { point in
+            let lead = AnswerBlockAssembly.nameKey(point.lead ?? "")
+            if hasStatus, ["giotoinay", "giomocua", "giohoatdong", "giomo", "openinghours", "hours", "opennow"].contains(lead) { return false }
+            if hasRating, ["danhgia", "rating", "ratings", "diemdanhgia", "reviews"].contains(lead) { return false }
+            return true
+        }
+    }
+
     private var highlights: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(BlockTheme.isEnglish ? "KEY FEATURES" : "ĐẶC TRƯNG NỔI BẬT")
                 .font(.system(size: 11, weight: .heavy)).tracking(0.6).foregroundStyle(BlockTheme.sky)
-            ForEach(Array(entry.points.enumerated()), id: \.offset) { _, point in
+            ForEach(Array(shownPoints.enumerated()), id: \.offset) { _, point in
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Circle().fill(BlockTheme.sky).frame(width: 4, height: 4).offset(y: -2).accessibilityHidden(true)
                     pointText(point)

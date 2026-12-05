@@ -100,7 +100,9 @@ enum MarkdownPresentation {
         let ns = t as NSString
         guard let m = re.firstMatch(in: t, range: NSRange(location: 0, length: ns.length)), m.numberOfRanges == 3 else { return nil }
         let label = ns.substring(with: m.range(at: 1)).trimmingCharacters(in: .whitespaces)
-        let rest = ns.substring(with: m.range(at: 2)).trimmingCharacters(in: .whitespaces)
+        var rest = ns.substring(with: m.range(at: 2)).trimmingCharacters(in: .whitespaces)
+        // «**2003 — Khởi đầu:** Công ty…»: the pattern swallowed the opening «**» with the year, leaving a lone closing one that printed as text.
+        if rest.components(separatedBy: "**").count % 2 == 0 { rest = "**" + rest }
         return rest.isEmpty ? nil : TimelineEntry(label: label, text: rest)
     }
 

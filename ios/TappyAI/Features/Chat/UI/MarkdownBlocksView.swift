@@ -85,6 +85,22 @@ struct TimelineCardsView: View {
     let entries: [TimelineEntry]
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            cards
+            // The cue that there is more to the right (owner UAT 05/12): the next card peeks in, the edge fades, and a line says so.
+            if entries.count > 1 {
+                HStack(spacing: 4) {
+                    Text(verbatim: BlockTheme.isEnglish ? "Swipe to see more" : "Vuốt ngang để xem tiếp")
+                    Image(systemName: "arrow.right")
+                }
+                .font(.caption.weight(.medium))
+                .foregroundStyle(BlockTheme.sky)
+                .accessibilityHidden(true)
+            }
+        }
+    }
+
+    private var cards: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(alignment: .top, spacing: Spacing.xs) {
                 ForEach(Array(entries.enumerated()), id: \.offset) { _, entry in
@@ -99,13 +115,19 @@ struct TimelineCardsView: View {
                         Text(ContentParser.renderMarkdown(entry.text))
                             .font(TappyFont.footnote)
                             .foregroundStyle(BlockTheme.text)
-                            .lineLimit(8)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                     .padding(Spacing.sm)
-                    .frame(width: 176, alignment: .topLeading)
+                    .frame(width: 230, alignment: .topLeading)
                     .blockCard(radius: BlockTheme.innerRadius)
                 }
+            }
+        }
+        .overlay(alignment: .trailing) {
+            if entries.count > 1 {
+                LinearGradient(colors: [Color.clear, ChatTheme.background.opacity(0.9)], startPoint: .leading, endPoint: .trailing)
+                    .frame(width: 28)
+                    .allowsHitTesting(false)
             }
         }
         .accessibilityIdentifier("answer-timeline")
