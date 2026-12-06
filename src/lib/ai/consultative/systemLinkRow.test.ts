@@ -26,6 +26,11 @@ describe('compactSystemLinks', () => {
     const links = [mk('A'), mk('B')]
     expect(compactSystemLinks(links)).toEqual(links)
   })
+  it('06/12: many partner buttons (one Agoda price per hotel) never push the other platforms out of the row', () => {
+    const agoda = Array.from({ length: 6 }, (_, i) => mk(`Hotel ${i} · Agoda`))
+    const out = compactSystemLinks([...agoda, mk('Booking.com'), mk('Traveloka (trang chủ)'), mk('Trip.com (trang khách sạn)')])
+    expect(out.map(l => l.name)).toEqual(['Hotel 0 · Agoda', 'Hotel 1 · Agoda', 'Hotel 2 · Agoda', 'Booking.com', 'Traveloka (trang chủ)', 'Trip.com (trang khách sạn)'])
+  })
   it('cap is 6', () => { expect(SYSTEM_LINK_ROW_CAP).toBe(6) })
 })
 
