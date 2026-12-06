@@ -4808,8 +4808,9 @@ ${finalWriteInstruction(lang)}` },
     declared: () => (enrichment.presentation?.blocks ?? []).map(b => b.type),
     serverProfiles: rendersServerProfiles(req.headers.get('x-tappy-caps')),
     // 6/12/2026: a shopping turn that ended with no product card shows the cards of the thread's stored search (0 provider calls: the stored rows go through the same tool path as "xem thêm")
-    backstopCards: async () => {
-      const held = chatState?.products
+    backstopCards: async ({ newProductNamed }) => {
+      // the search THIS turn ran (its rows are what the answer rests on) is always usable; the thread's stored search only when the message names no new product
+      const held = lastProductsForState ?? (newProductNamed ? null : chatState?.products)
       const run = (tools as Record<string, { execute?: (a: unknown, o: { toolCallId: string; messages: unknown[] }) => Promise<unknown> }> | undefined)?.search_products?.execute
       if (!held?.query || !held.rows?.length || !run || enrichment.shoppingMarker) return null
       productsOverride = held.rows.map(r => ({ ...r, name: String(r.title ?? r.name ?? '') }))

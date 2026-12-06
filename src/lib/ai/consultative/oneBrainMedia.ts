@@ -46,7 +46,7 @@ export interface OneBrainMediaOptions {
    * 06/12/2026 (owner: the structure must not depend on what the model chose this turn): called when the understanding says the turn is about shopping, the turn shows no card and the
    * latest message names no new product. Returns the shopping card marker the server holds for the thread (the products of its stored search), or null. The model is never asked.
    */
-  backstopCards?: () => Promise<string | null>
+  backstopCards?: (ctx: { newProductNamed: boolean }) => Promise<string | null>
   /** Which of a topic's pictures is shown: a random number in [0, 1) (default Math.random). */
   random?: () => number
   /** Test seam. */
@@ -139,7 +139,7 @@ export function oneBrainMediaStream(body: ReadableStream<Uint8Array>, o: OneBrai
           const topicKey = r.u.needs_fresh_data === true ? r.u.topic_visual : undefined
           const topicBlock = !block && topicKey && topicKey !== 'none' ? sanitizeMediaBlock({ v: 1, kind: 'topic', topic: topicKey, variant: pickTopicVariant(topicKey, o.random) }) : null
           // 6/12/2026: a shopping turn about an item already in the thread that ends with no product card (the model answered in prose) gets the cards the server holds: the structure is not up to the turn
-          const backstop = o.backstopCards && !o.cardTurn() && r.u.intent === 'shopping' && !r.u.entities.some(e => e.type === 'product') ? await o.backstopCards().catch(() => null) : null
+          const backstop = o.backstopCards && !o.cardTurn() && r.u.intent === 'shopping' ? await o.backstopCards({ newProductNamed: r.u.entities.some(e => e.type === 'product') }).catch(() => null) : null
           if (backstop) frames += '0:' + JSON.stringify(`\n\n${backstop}`) + '\n'
           const shown = block ?? topicBlock
           if (shown) frames += '0:' + JSON.stringify(`\n\n[TAPPY_MEDIA]${JSON.stringify(shown)}[/TAPPY_MEDIA]`) + '\n'

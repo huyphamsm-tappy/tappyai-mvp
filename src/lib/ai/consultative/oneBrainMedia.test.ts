@@ -100,13 +100,19 @@ describe('oneBrainMediaStream', () => {
       expect(JSON.parse(lines[i].slice(2))).toContain(MARKER)
       expect(i).toBeLessThan(lines.indexOf('d:{"finishReason":"stop"}'))
     })
-    it('a turn that already shows cards, a different intent, or a newly named product: nothing is added and nothing is asked', async () => {
+    it('the callback is told whether the message names a new product (a search run by THIS turn is still used, a stored one is not)', async () => {
+      const seen: boolean[] = []
+      const backstopCards = async (c: { newProductNamed: boolean }) => { seen.push(c.newProductNamed); return null }
+      await read(oneBrainMediaStream(body(ANSWER), { understanding: Promise.resolve(shopping([{ name: 'Một món', type: 'product', wiki_title: null }])), cardTurn: () => false, resolve: none as never, backstopCards }))
+      await read(oneBrainMediaStream(body(ANSWER), { understanding: Promise.resolve(shopping()), cardTurn: () => false, resolve: none as never, backstopCards }))
+      expect(seen).toEqual([true, false])
+    })
+    it('a turn that already shows cards or has a different intent: nothing is added and nothing is asked', async () => {
       let asked = 0
       const backstopCards = async () => { asked++; return MARKER }
       const withCards = await read(oneBrainMediaStream(body(ANSWER), { understanding: Promise.resolve(shopping()), cardTurn: () => true, resolve: none as never, backstopCards }))
       const advice = await read(oneBrainMediaStream(body(ANSWER), { understanding: Promise.resolve(U), cardTurn: () => false, resolve: none as never, backstopCards }))
-      const newItem = await read(oneBrainMediaStream(body(ANSWER), { understanding: Promise.resolve(shopping([{ name: 'Một món khác', type: 'product', wiki_title: null }])), cardTurn: () => false, resolve: none as never, backstopCards }))
-      for (const o of [withCards, advice, newItem]) expect(o).not.toContain('TAPPY_SHOPPING')
+      for (const o of [withCards, advice]) expect(o).not.toContain('TAPPY_SHOPPING')
       expect(asked).toBe(0)
     })
     it('nothing held for the thread, or a failure: the answer goes out exactly as it came', async () => {
