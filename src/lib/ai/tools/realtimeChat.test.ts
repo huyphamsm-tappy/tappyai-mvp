@@ -98,10 +98,15 @@ describe('A. "khách sạn Đà Lạt 20-22/10 cho 2 người"', () => {
     expect(matched[0]).toMatchObject({ kind: 'booking', url: LANDING, platform: 'Agoda', urlKind: 'direct' })
     expect(resolveActionLabel(matched[0])).toEqual({ key: 'v3.action.viewOn', params: { platform: 'Agoda' } })
     expect(matched.some(a => /booking\.com/i.test(a.url))).toBe(false)
-    // an unmatched hotel invents no Agoda URL; its Booking.com page, if the row has one, is demoted behind Maps (never the lead)
-    expect(other.some(a => /agoda\./i.test(a.url))).toBe(false)
-    expect(other[0].kind).toBe('maps')
+    // an unmatched hotel invents no Agoda hotel page (06/12: it gets Agoda's results for the CITY, honestly a `search` action with the partner id);
+    // its Booking.com page, if the row has one, stays demoted behind Maps (never the lead)
+    const otherAgoda = other.filter(a => /agoda\./i.test(a.url))
+    expect(otherAgoda).toHaveLength(1)
+    expect(otherAgoda[0]).toMatchObject({ kind: 'booking', platform: 'Agoda', urlKind: 'search' })
+    expect(otherAgoda[0].url).not.toBe(LANDING)
+    expect(new URL(otherAgoda[0].url).searchParams.get('cid')).toBe('1974819')
     expect(other.some(a => /booking\.com/i.test(a.url))).toBe(true)
+    expect(other.findIndex(a => a.kind === 'maps')).toBeLessThan(other.findIndex(a => /booking\.com/i.test(a.url)))
     // idempotent on a memoised result: a second attach neither duplicates nor leaks a stale URL when the offer is gone
     await attachCommerceLinks('get_hotel_prices', r, hotelCtx({ env: {} }) as never)
     expect((r.hotel_list as Row[])[0].agoda_offer_url).toBeUndefined()
