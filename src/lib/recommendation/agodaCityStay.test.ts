@@ -43,8 +43,8 @@ describe('stay card action: own Agoda page leads, city results are the honest fa
     expect(a[0].urlKind).toBe('direct')
     expect(a[0].url).toBe(OFFER)
   })
-  it('not a stay domain, or a non-Agoda host: nothing', () => {
-    expect(buildActions({ name: 'Quán C', agoda_city_url: CITY }, 'food').some(x => x.platform === 'Agoda')).toBe(false)
+  it('a hotel found through search_places (domain "place") gets the same fallback; a non-Agoda host gets nothing', () => {
+    expect(buildActions({ name: 'Khách sạn C', agoda_city_url: CITY }, 'place').find(x => x.platform === 'Agoda')).toMatchObject({ kind: 'booking', urlKind: 'search' })
     expect(buildActions({ name: 'Khách sạn D', agoda_city_url: 'https://evil.example/search?city=1' }, 'travel').some(x => x.platform === 'Agoda')).toBe(false)
   })
 })

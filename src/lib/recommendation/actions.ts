@@ -333,7 +333,8 @@ function commerceActions(rows: readonly CommerceLinkRow[] | undefined, domain: s
     }
     // 06/12/2026 (owner): a stay card's booking button is Agoda's (our hotel partner). Trip.com is not a button on the card; it is one of the
     // "Tham khảo thêm" platform links under the answer (commerce.ts attachHotelPartnerLinks).
-    if (domain === 'travel' && row.providerId === 'tripcom' && row.intentType === 'book_hotel') return
+    // Whatever tool found the hotel (`get_hotel_prices` → travel, `search_places` → place): the rule follows the Commerce Link, not the card's domain.
+    if (row.providerId === 'tripcom' && row.intentType === 'book_hotel') return
     // A3.3: a Commerce Link at search / landing depth is not a CTA. The resolver no longer emits
     // one for a row, but a cached result from before still can — judged here, at the last exit.
     const facts = outboundLinkFacts(row.url, row.kind, { commerceDepth: row.depth, commerceKind: row.kind, tracked: row.tracked, providerId: row.providerId })
@@ -546,7 +547,8 @@ export function buildActions(
   }
   // 06/12/2026 (owner): every stay card has an Agoda booking button. A row with no page of its own on Agoda (no realtime offer, no Commerce Link)
   // gets Agoda's results for its city — honest `urlKind: 'search'` (Agoda cannot search by name), partner id on the URL, never "direct".
-  if (domain === 'travel' && src.agoda_city_url && !commerceProviders.has('agoda') && !out.some(a => a?.kind === 'booking' && a.platform === 'Agoda') && providerOwning(src.agoda_city_url) === 'agoda') {
+  // (`agoda_city_url` is only ever set on a hotel row by the tool layer, so no domain check: a hotel found through `search_places` has domain 'place'.)
+  if (src.agoda_city_url && !commerceProviders.has('agoda') && !out.some(a => a?.kind === 'booking' && a.platform === 'Agoda') && providerOwning(src.agoda_city_url) === 'agoda') {
     const a = action('booking', src.agoda_city_url, domain, { urlKind: 'search', platform: 'Agoda' })
     if (a) out.push(a)
   }
