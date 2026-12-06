@@ -3,7 +3,8 @@ import { withRetrievedAt } from './retrievalClock'
 import { normalizeVN } from '@/lib/ai/intent'
 import { cityInText, haversineKm } from './vietnamCities'
 import { LUXURY_KEYWORDS } from '@/lib/ai/budget'
-import { searchPlacesOSM } from './food'
+import { searchPlacesOSM, placeCoordinates } from './food'
+import { radiusForNamedArea, withinNamedArea } from './placesAreaGuard'
 import { serperPlaces, serperPlaceToRow } from './serperPlaces'
 import { cityForName } from './vietnamCities'
 import { SERPER_PLACES_SOURCE } from '@/lib/recommendation/buildEntity'
@@ -145,13 +146,17 @@ async function getHotelPricesImpl(location: string, checkIn?: string, checkOut?:
      * measured returning nothing for narrow queries. It is no longer the plan.
      */
     const city = cityForName(location) ?? cityInText(location)
+    // Owner 06/12: a place the city list does not know (an island, a hill town) is looked up by its own name, so the search is centred ON it and a row
+    // from another town (Vũng Tàu for Côn Đảo, mainland Hải Phòng for Cát Bà) is not shown as a hotel there. No coordinates found ⇒ no filter, as before.
+    const named = city ? null : await placeCoordinates(location).catch(() => null)
     const mapsHotels = await serperPlaces(
       'khách sạn ' + location,
-      city ? { lat: city.coords[0], lng: city.coords[1] } : null,
+      city ? { lat: city.coords[0], lng: city.coords[1] } : named ? { lat: named.lat, lng: named.lng } : null,
     )
-    const mapsRows = (mapsHotels ?? []).map(rec => serperPlaceToRow(rec, {
+    const mapsAll = (mapsHotels ?? []).map(rec => serperPlaceToRow(rec, {
       ratingText: (r, c) => messages.places.googleRating(lang, r, c),
     }))
+    const mapsRows = named ? withinNamedArea(mapsAll, named, radiusForNamedArea('place', false)) : mapsAll
 
     // Buoc 1b: danh sach khach san OSM chi khi /maps khong tra du
     const [serperResults, places] = await Promise.all([

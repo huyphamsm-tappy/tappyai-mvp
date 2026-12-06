@@ -544,7 +544,7 @@ function isDirectFoodOrderLink(link: string): boolean {
  */
 const inVietnamBounds = (lat: number, lng: number) => lat > 8 && lat < 23.5 && lng > 102 && lng < 110
 
-async function placeCoordinates(name: string): Promise<{ lat: number; lng: number } | null> {
+export async function placeCoordinates(name: string): Promise<{ lat: number; lng: number } | null> {
   if (cityInText(name)) return null
   const rows = (await serperPlaces(name, null, { priceRetry: false }).catch(() => null) ?? [])
     .filter(r => typeof r.latitude === 'number' && typeof r.longitude === 'number')
