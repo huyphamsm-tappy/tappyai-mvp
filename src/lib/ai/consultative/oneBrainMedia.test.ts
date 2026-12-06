@@ -86,6 +86,35 @@ describe('oneBrainMediaStream', () => {
     expect(table.columns).toEqual(['Alpha', 'Beta'])
     expect(table.rows[0].cells).toEqual(['1 · 2', '3'])
   })
+  describe('06/12: a shopping turn that ends with no product card gets the cards the server holds for the thread', () => {
+    const none = async (): Promise<DocMediaResult> => ({ block: null, annotation: null, webImages: 0, trace: {} })
+    const shopping = (entities: Array<{ name: string; type: string; wiki_title: string | null }> = []) => ({ ...U, u: { ...U.u!, intent: 'shopping' as const, entities } }) as UnderstandResult
+    const MARKER = '[TAPPY_SHOPPING]{"cards":1}[/TAPPY_SHOPPING]'
+    it('shopping intent, no card on the turn, no new product named: the cards ride in a text frame before the finish frame', async () => {
+      let asked = 0
+      const out = await read(oneBrainMediaStream(body(ANSWER), { understanding: Promise.resolve(shopping()), cardTurn: () => false, resolve: none as never, backstopCards: async () => { asked++; return MARKER } }))
+      const lines = out.trim().split('\n')
+      expect(asked).toBe(1)
+      const i = lines.findIndex(l => l.startsWith('0:') && l.includes('TAPPY_SHOPPING'))
+      expect(i).toBeGreaterThan(-1)
+      expect(JSON.parse(lines[i].slice(2))).toContain(MARKER)
+      expect(i).toBeLessThan(lines.indexOf('d:{"finishReason":"stop"}'))
+    })
+    it('a turn that already shows cards, a different intent, or a newly named product: nothing is added and nothing is asked', async () => {
+      let asked = 0
+      const backstopCards = async () => { asked++; return MARKER }
+      const withCards = await read(oneBrainMediaStream(body(ANSWER), { understanding: Promise.resolve(shopping()), cardTurn: () => true, resolve: none as never, backstopCards }))
+      const advice = await read(oneBrainMediaStream(body(ANSWER), { understanding: Promise.resolve(U), cardTurn: () => false, resolve: none as never, backstopCards }))
+      const newItem = await read(oneBrainMediaStream(body(ANSWER), { understanding: Promise.resolve(shopping([{ name: 'Một món khác', type: 'product', wiki_title: null }])), cardTurn: () => false, resolve: none as never, backstopCards }))
+      for (const o of [withCards, advice, newItem]) expect(o).not.toContain('TAPPY_SHOPPING')
+      expect(asked).toBe(0)
+    })
+    it('nothing held for the thread, or a failure: the answer goes out exactly as it came', async () => {
+      const plain = ANSWER.join('')
+      expect(await read(oneBrainMediaStream(body(ANSWER), { understanding: Promise.resolve(shopping()), cardTurn: () => false, resolve: none as never, backstopCards: async () => null }))).toBe(plain)
+      expect(await read(oneBrainMediaStream(body(ANSWER), { understanding: Promise.resolve(shopping()), cardTurn: () => false, resolve: none as never, backstopCards: async () => { throw new Error('boom') } }))).toBe(plain)
+    })
+  })
   it('the declared gallery gets its pictures in the same frame, under "gallery", before the finish frame', async () => {
     const none = async (): Promise<DocMediaResult> => ({ block: null, annotation: null, webImages: 0, trace: {} })
     const logs: Array<Record<string, unknown>> = []
