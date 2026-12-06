@@ -20,6 +20,11 @@ describe('the declared comparison table on a turn with cards', () => {
   it('the model subject cards (avatar cards) stay hidden beside venue and product cards, as decided on 18/11', () => {
     expect(SOURCE).toContain('const profileBlocks = ownLayout ? [] : declaredBlocks')
   })
+  it('06/12: a compare block the server built for the named subjects replaces the table derived from the listings', () => {
+    expect(SOURCE).toContain("declaredBlocks.some(b => b.type === 'compare' && SUBJECT_COMPARE_BLOCK_IDS.includes(b.id))")
+    expect(SOURCE).toContain('shopView && !streamingMsg && !subjectCompare && comparisonFromSynthesis')
+    expect(SOURCE.indexOf('const subjectCompare =')).toBeLessThan(SOURCE.indexOf('const cmpNode ='))
+  })
   it('cmpNode is declared before compareBlocks reads it', () => {
     expect(SOURCE.indexOf('const cmpNode =')).toBeGreaterThan(-1)
     expect(SOURCE.indexOf('const cmpNode =')).toBeLessThan(SOURCE.indexOf('const compareBlocks ='))
