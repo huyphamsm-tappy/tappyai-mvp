@@ -34,7 +34,7 @@ function sentences(text: string): string[] {
 
 const cut = (s: string, n: number) => (s.length <= n ? s : s.slice(0, n - 1).replace(/\s+\S*$/, '') + '…')
 
-async function itemOf(e: MediaEntity, ui: UiLang, deps: EntityProfilesDeps): Promise<ProfileItem | null> {
+export async function itemOf(e: MediaEntity, ui: UiLang, deps: EntityProfilesDeps): Promise<ProfileItem | null> {
   const ref = wikiTitleOf(e.href)
   const facts = ref ? await (deps.facts ?? lookupWikiFacts)(ref.title, ref.wiki, ui).catch(() => null) : null
   const [first, ...rest] = sentences(e.summary)
