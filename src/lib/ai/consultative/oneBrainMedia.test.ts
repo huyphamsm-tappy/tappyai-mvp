@@ -76,6 +76,16 @@ describe('oneBrainMediaStream', () => {
     expect(lines.indexOf(frame!)).toBeLessThan(lines.indexOf('d:{"finishReason":"stop"}'))
     expect(logs[0]).toMatchObject({ shape: 'explanation', declared: ['profiles'], subject_images: 1 })
   })
+  it('6/12: a comparison whose declared table has one column per listing is sent with one column per named subject (any question, nothing named in the code)', async () => {
+    const none = async (): Promise<DocMediaResult> => ({ block: null, annotation: null, webImages: 0, trace: {} })
+    const sent = { presentation: { v: 1 as const, blocks: [{ id: 'cmp', type: 'compare' as const, columns: ['Case Alpha One', 'Case Alpha Two', 'Case Beta One'], rows: [{ label: 'Giá', cells: ['1', '2', '3'] }] }] }, links: {} }
+    const cmp = { ...U, u: { ...U.u!, answer_shape: 'comparison' as const, entities: [{ name: 'Alpha', type: 'organization', wiki_title: null }, { name: 'Beta', type: 'organization', wiki_title: null }] } } as UnderstandResult
+    const out = await read(oneBrainMediaStream(body(ANSWER), { understanding: Promise.resolve(cmp), cardTurn: () => false, resolve: none as never, sentPresentation: () => sent as never }))
+    const frame = out.trim().split('\n').find(l => l.startsWith('8:') && l.includes('"compare"'))!
+    const table = JSON.parse(frame.slice(2))[0].presentation.blocks.find((b: { type: string }) => b.type === 'compare')
+    expect(table.columns).toEqual(['Alpha', 'Beta'])
+    expect(table.rows[0].cells).toEqual(['1 · 2', '3'])
+  })
   it('the declared gallery gets its pictures in the same frame, under "gallery", before the finish frame', async () => {
     const none = async (): Promise<DocMediaResult> => ({ block: null, annotation: null, webImages: 0, trace: {} })
     const logs: Array<Record<string, unknown>> = []
