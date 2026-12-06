@@ -46,6 +46,45 @@ export function compareFromProfiles(items: readonly ProfileItem[], id = ENTITY_C
   return { id, type: 'compare', columns: items.map(i => i.name.slice(0, 60)), rows }
 }
 
+/** Whole-word containment, either way ("Alpha" is in "Case Alpha Plyo", not in "Alphabet"). */
+const coversSubject = (column: string, subject: string): boolean => {
+  const c = ` ${key(column)} `, s = ` ${key(subject)} `
+  return s.trim().length > 1 && (c.includes(s) || (c.trim().length > 1 && s.includes(c)))
+}
+
+/**
+ * 6/12/2026 (owner: fix it on the server, for every question): the columns of a comparison table are the subjects the person asked to compare. A model that fills the table from what a tool
+ * returned writes one column per LISTING instead (four listings of one brand for a three-brand question). When the understanding names the subjects and at least two of them are found in the table's
+ * column headings, the columns are regrouped by subject: one column per named subject, each cell the distinct cells of the listings that carry that subject (at most two), "—" for a subject no
+ * listing carries, `pick` follows its listing to its subject. Nothing is invented: every cell is one the model's table already had. A table already shaped by subject, a question that is not a
+ * comparison, fewer than two subjects, or fewer than two found: left as it is.
+ */
+export function alignCompareToSubjects(sent: Presentation | null | undefined, shape: string | undefined, subjects: readonly string[]): { presentation: Presentation | null; changed: boolean } {
+  const unchanged = { presentation: sent ?? null, changed: false }
+  if (shape !== 'comparison' || !sent) return unchanged
+  const names = subjects.map(s => s.trim()).filter(Boolean).slice(0, MAX_SUBJECTS)
+  const idx = sent.blocks.findIndex(b => b.type === 'compare')
+  if (names.length < 2 || idx < 0) return unchanged
+  const table = sent.blocks[idx] as Block<'compare'>
+  const owner = table.columns.map(c => names.findIndex(n => coversSubject(c, n)))
+  const found = new Set(owner.filter(o => o >= 0))
+  if (found.size < 2) return unchanged
+  if (table.columns.length === names.length && found.size === names.length) return unchanged
+  const rows: CompareRow[] = table.rows.map(r => ({
+    ...r,
+    cells: names.map((_, s) => {
+      const cells = r.cells.filter((_, col) => owner[col] === s).map(c => c.trim()).filter(c => c && c !== NONE)
+      const distinct = [...new Set(cells)].slice(0, 2)
+      return distinct.length ? distinct.join(' · ') : NONE
+    }),
+  }))
+  const pick = typeof table.pick === 'number' && owner[table.pick] >= 0 ? owner[table.pick] : undefined
+  const aligned: Block<'compare'> = { id: table.id, type: 'compare', ...(table.title ? { title: table.title } : {}), columns: names.map(n => n.slice(0, 60)), rows, ...(pick !== undefined ? { pick } : {}) }
+  const blocks = sent.blocks.map((b, i) => (i === idx ? aligned : b))
+  const presentation = parsePresentation({ v: 1, blocks })
+  return presentation ? { presentation, changed: true } : unchanged
+}
+
 export interface ComparisonCompletion { presentation: Presentation; images: SubjectImage[] }
 
 /**

@@ -18,7 +18,7 @@ import { resolveSubjectImages, resolveGalleryImages, resolveStopImages, planStop
 import { wikiLangOf } from '@/lib/ai/answerV4/docMedia'
 import { SUBJECT_IMAGES_KIND, sanitizeSubjectImages, subjectImagesFrame, type SubjectImage } from '@/lib/answerDoc/subjectImages'
 import { entityProfilesFromCard, type EntityProfilesDeps } from './entityProfilesBlock'
-import { completeComparison } from './comparisonCompletion'
+import { alignCompareToSubjects, completeComparison } from './comparisonCompletion'
 import { presentationAnnotation, mergePresentations, type BookingLink } from '@/lib/presentation/declare'
 import type { Presentation } from '@/lib/presentation/contract'
 
@@ -114,7 +114,10 @@ export function oneBrainMediaStream(body: ReadableStream<Uint8Array>, o: OneBrai
           const block = dm.block ? sanitizeMediaBlock(dm.block) : null
           // 3/12/2026: for a client that asks (`x-tappy-caps: profiles`) the entity card is ALSO sent as the contract's own `profiles` block (facts from Wikidata), unless the model declared one itself
           // 6/12/2026: a COMPARISON of several subjects always ends with one card per subject and one table (comparisonCompletion.ts): the blocks the model declared and the fact check thinned are completed from the card
-          const completion = await completeComparison({ shape: r.u.answer_shape, sent: o.sentPresentation?.()?.presentation ?? null, card: block, ui: wikiLangOf(r.u), serverProfiles: !!o.serverProfiles, deps: o.profileDeps }).catch(() => null)
+          // 6/12/2026: whatever the model declared, the table's columns are the subjects the understanding named (comparisonCompletion.ts alignCompareToSubjects)
+          const aligned = alignCompareToSubjects(o.sentPresentation?.()?.presentation ?? null, r.u.answer_shape, r.u.entities.map(e => e.name))
+          const completed = await completeComparison({ shape: r.u.answer_shape, sent: aligned.presentation, card: block, ui: wikiLangOf(r.u), serverProfiles: !!o.serverProfiles, deps: o.profileDeps }).catch(() => null)
+          const completion = completed ?? (aligned.changed && aligned.presentation ? { presentation: aligned.presentation, images: [] as SubjectImage[] } : null)
           const entityProfiles = completion ?? (o.serverProfiles && !(o.declared?.() ?? []).includes('profiles') ? await entityProfilesFromCard(block, wikiLangOf(r.u), o.profileDeps).catch(() => null) : null)
           if (entityProfiles) {
             const have = new Set(subjectImages.map(i => i.name.toLowerCase()))
