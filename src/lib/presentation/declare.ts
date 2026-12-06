@@ -208,6 +208,7 @@ export function presentationAnnotation(p: Presentation, links?: Record<string, B
 }
 
 export const PRESENT_BLOCKS_DESCRIPTION = 'Show blocks with the answer. "compare": a table (columns = the options, rows = the criteria, "pick" = the recommended column). '
+  + 'The columns are exactly the options the person asked to compare, one column each, as they named them (a brand, a model, a plan, a place): never the individual listings or search results a tool returned, unless those listings are what they asked to compare. '
   + '"profiles": ONE CARD PER SUBJECT when the answer compares or lists TWO OR MORE named subjects (people, companies, products, places, courses, plans...) and you have several facts about each: '
   + 'name (as your text writes it), subtitle (one short line, only what you know), points (2-6, each a short "lead" label and the fact), sources (names of the sites you used, never an address). '
   + 'Put those facts in the cards, not again in the text: the text keeps the introduction, the verdict and the cautions. '

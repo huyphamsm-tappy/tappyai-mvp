@@ -26,6 +26,18 @@ describe('06/12: a hotel found through search_places gets the same Agoda city fa
     for (const r of [a, b]) expect(String(r.agoda_city_url)).toContain('city=16440')
   })
 
+  it('a lodging SEARCH also gets the "Tham khảo thêm" partner row (Booking.com, Traveloka, Trip.com) and no generic Agoda landing; a cafe search gets none', async () => {
+    const a: Row = { name: 'NALOD ĐÀ NẴNG', address: '192 Võ Nguyên Giáp, An Hải, Đà Nẵng 550000, Việt Nam' }
+    const res = await attachCommerceLinks('search_places', { results: [a] }, { enabled: true, now: NOW, search: noSearch, location: 'Đà Nẵng', query: 'khách sạn gần biển Mỹ Khê Đà Nẵng' } as never) as { booking_links?: Array<{ name: string }>; _tappy_commerce?: unknown }
+    const names = (res.booking_links ?? []).map(l => l.name)
+    expect(names.some(n => /trip\.com/i.test(n))).toBe(true)
+    expect(names.some(n => /^agoda.*(trang chủ|home page)/i.test(n))).toBe(false)
+    expect(Array.isArray(res._tappy_commerce)).toBe(true)
+    const cafe: Row = { name: 'Cafe X', address: '1 Lê Lợi, Quận 1, Hồ Chí Minh' }
+    const cres = await attachCommerceLinks('search_places', { results: [cafe] }, { enabled: true, now: NOW, search: noSearch, location: 'Hồ Chí Minh', query: 'cafe quận 1' } as never) as { booking_links?: unknown }
+    expect(cres.booking_links).toBeUndefined()
+  })
+
   it('a turn that names another merchant gets no Agoda fallback', async () => {
     const hotel: Row = { name: 'Khách sạn Mường Thanh', address: '270 Võ Nguyên Giáp, Đà Nẵng', commerce_links: [hotelLink] }
     await attachCommerceLinks('search_places', { results: [hotel] }, { enabled: true, now: NOW, search: noSearch, location: 'Đà Nẵng', userText: 'đặt khách sạn Đà Nẵng trên Traveloka' } as never)
