@@ -33,7 +33,8 @@ import { linkDepthClass } from '@/lib/commerce/linkDepth'
 import { buildCoachLandingLink, buildVexereFlightLink, buildVexereTrainLandingLink, PLAIN_PLATFORM_LANDINGS } from '@/lib/platformLinks/travel'
 import type { VexereFlightRoute } from '@/lib/platformLinks/vexereFlightRoute'
 import { placeHasNoVexereAirport, trainRouteUnavailable, vexereTrainRouteUrl } from '@/lib/geo/vnAirports'
-import { entryFromCcp, landingEntry, merchantOfLink, orderLeadFirst, transportAsked, withoutPartnerSet, TRANSPORT_LEAD, HOTEL_LEAD, SHOPPING_LEAD, type PartnerEntry, type PartnerLink } from './partnerLinkSet'
+import { agodaCityStayUrl } from '@/lib/recommendation/agodaCityStay'
+import { entryFromCcp,landingEntry, merchantOfLink, orderLeadFirst, transportAsked, withoutPartnerSet, TRANSPORT_LEAD, HOTEL_LEAD, SHOPPING_LEAD, type PartnerEntry, type PartnerLink } from './partnerLinkSet'
 import { fetchEventPageText, scheduleFacts, scheduleIsPast, statedScheduleOf, type FetchTextFn } from './eventSchedule'
 
 // ── The Phase-6 seam: tool result → CCP → `commerce_links` on the row ────────
@@ -852,8 +853,26 @@ export async function attachCommerceLinks(toolName: CommerceToolName, result: un
   // Realtime booking data (src/lib/providers/realtime): adds offers + a check time ONLY when a provider is switched on, credentialed and able to
   // answer; otherwise the result is returned as the CCP left it (no flag, no change). Never replaces a link, a card or the consultative wording.
   const withRealtime = await attachRealtime(toolName, out, ctx)
-  if (toolName === 'get_hotel_prices') attachHotelPartnerLinks(withRealtime, ctx)
+  if (toolName === 'get_hotel_prices') { attachHotelPartnerLinks(withRealtime, ctx); attachAgodaCityLinks(withRealtime, ctx) }
   return withRealtime
+}
+
+/**
+ * Every hotel card gets Agoda's results for its city as a fallback booking action (owner, 06/12/2026): Agoda cannot search by hotel name, so a card
+ * with no page of its own on Agoda points at the city's results (dates when known, partner id on the URL) and the action layer marks it `search`.
+ * Rebuilt on every call of a memoised result; a turn that NAMED another merchant, or a city Agoda has no id for, gets nothing.
+ */
+function attachAgodaCityLinks(result: unknown, ctx: CommerceAttachContext): void {
+  try {
+    if (!isRecord(result) || !Array.isArray(result.hotel_list)) return
+    const named = requestedProvider(ctx)
+    const url = named && named.providerId !== 'agoda' ? null : agodaCityStayUrl({ destination: str(ctx.location) ?? str(ctx.query), checkIn: str(ctx.checkIn), checkOut: str(ctx.checkOut), adults: DEFAULT_ADULTS })
+    for (const h of result.hotel_list) {
+      if (!isRecord(h)) continue
+      if (url) h.agoda_city_url = url
+      else delete h.agoda_city_url
+    }
+  } catch { /* a fallback button is never worth a failed answer */ }
 }
 
 // ── The hotel answer's partner row (owner decision 17/11/2026) ───────────────────────────────────────────────────────────────
