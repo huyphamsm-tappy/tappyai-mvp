@@ -873,15 +873,21 @@ function attachAgodaCityLinksToLodgingRows(result: unknown, ctx: CommerceAttachC
     if (!isRecord(result) || !Array.isArray(result.results)) return
     const named = requestedProvider(ctx)
     const lodgingSearch = isLodgingSearch(ctx, result)
-    for (const r of result.results) {
-      if (!isRecord(r)) continue
-      const lodging = lodgingSearch || isLodgingSearch(ctx, r) || (Array.isArray(r.commerce_links) && (r.commerce_links as unknown[]).some(l => isRecord(l) && l.intentType === 'book_hotel'))
-      const url = lodging && !(named && named.providerId !== 'agoda')
-        ? agodaCityStayUrl({ destination: str(r.address) ?? str(ctx.location) ?? str(ctx.query), checkIn: str(ctx.checkIn), checkOut: str(ctx.checkOut), adults: DEFAULT_ADULTS })
-        : null
+    const stay = { checkIn: str(ctx.checkIn), checkOut: str(ctx.checkOut), adults: DEFAULT_ADULTS }
+    const rows = result.results.filter(isRecord).map(r => ({
+      r,
+      lodging: (lodgingSearch || isLodgingSearch(ctx, r) || (Array.isArray(r.commerce_links) && (r.commerce_links as unknown[]).some(l => isRecord(l) && l.intentType === 'book_hotel'))) && !(named && named.providerId !== 'agoda'),
+    }))
+    // the row's own address first (a card is never sent to the wrong city), then the turn's area, then the city most of the other rows are in
+    const own = rows.map(({ r, lodging }) => (lodging ? agodaCityStayUrl({ destination: str(r.address), ...stay }) ?? agodaCityStayUrl({ destination: str(ctx.location) ?? str(ctx.query), ...stay }) : null))
+    const tally = new Map<string, number>()
+    for (const u of own) if (u) tally.set(u, (tally.get(u) ?? 0) + 1)
+    const common = [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+    rows.forEach(({ r, lodging }, i) => {
+      const url = lodging ? own[i] ?? common : null
       if (url) r.agoda_city_url = url
       else delete r.agoda_city_url
-    }
+    })
   } catch { /* a fallback button is never worth a failed answer */ }
 }
 
@@ -894,12 +900,20 @@ function attachAgodaCityLinks(result: unknown, ctx: CommerceAttachContext): void
   try {
     if (!isRecord(result) || !Array.isArray(result.hotel_list)) return
     const named = requestedProvider(ctx)
-    const url = named && named.providerId !== 'agoda' ? null : agodaCityStayUrl({ destination: str(ctx.location) ?? str(ctx.query), checkIn: str(ctx.checkIn), checkOut: str(ctx.checkOut), adults: DEFAULT_ADULTS })
-    for (const h of result.hotel_list) {
-      if (!isRecord(h)) continue
+    const stay = { checkIn: str(ctx.checkIn), checkOut: str(ctx.checkOut), adults: DEFAULT_ADULTS }
+    const turnUrl = named && named.providerId !== 'agoda' ? null : agodaCityStayUrl({ destination: str(ctx.location) ?? str(ctx.query), ...stay })
+    // The question may name an AREA (an airport, a street, a landmark), not a city: then the city is read from the hotels' own addresses, and a hotel whose address names none takes
+    // the city most of the others are in. A city the question names always wins.
+    const rows = result.hotel_list.filter(isRecord)
+    const own = rows.map(h => (named && named.providerId !== 'agoda' ? null : agodaCityStayUrl({ destination: str(h.address), ...stay })))
+    const tally = new Map<string, number>()
+    for (const u of own) if (u) tally.set(u, (tally.get(u) ?? 0) + 1)
+    const common = [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+    rows.forEach((h, i) => {
+      const url = turnUrl ?? own[i] ?? common
       if (url) h.agoda_city_url = url
       else delete h.agoda_city_url
-    }
+    })
   } catch { /* a fallback button is never worth a failed answer */ }
 }
 
