@@ -34,6 +34,8 @@ import { buildCoachLandingLink, buildVexereFlightLink, buildVexereTrainLandingLi
 import type { VexereFlightRoute } from '@/lib/platformLinks/vexereFlightRoute'
 import { placeHasNoVexereAirport, trainRouteUnavailable, vexereTrainRouteUrl } from '@/lib/geo/vnAirports'
 import { agodaCityStayUrl } from '@/lib/recommendation/agodaCityStay'
+import { resolveAgodaHotelPage, type WebSearch } from './agodaHotelPage'
+import { serperSearch } from './common'
 import { entryFromCcp,landingEntry, merchantOfLink, orderLeadFirst, transportAsked, withoutPartnerSet, TRANSPORT_LEAD, HOTEL_LEAD, SHOPPING_LEAD, type PartnerEntry, type PartnerLink } from './partnerLinkSet'
 import { fetchEventPageText, scheduleFacts, scheduleIsPast, statedScheduleOf, type FetchTextFn } from './eventSchedule'
 
@@ -853,6 +855,7 @@ export async function attachCommerceLinks(toolName: CommerceToolName, result: un
   // Realtime booking data (src/lib/providers/realtime): adds offers + a check time ONLY when a provider is switched on, credentialed and able to
   // answer; otherwise the result is returned as the CCP left it (no flag, no change). Never replaces a link, a card or the consultative wording.
   const withRealtime = await attachRealtime(toolName, out, ctx)
+  if (toolName === 'get_hotel_prices' || toolName === 'search_places') await attachAgodaHotelPages(toolName, withRealtime, ctx)
   if (toolName === 'get_hotel_prices') { attachAgodaCityLinks(withRealtime, ctx); attachHotelPartnerLinks(withRealtime, ctx) }
   else if (toolName === 'search_places') {
     attachAgodaCityLinksToLodgingRows(withRealtime, ctx)
@@ -860,6 +863,34 @@ export async function attachCommerceLinks(toolName: CommerceToolName, result: un
     if (isRecord(withRealtime) && Array.isArray(withRealtime.results) && withRealtime.results.length > 0 && isLodgingSearch(ctx, withRealtime)) attachHotelPartnerLinks(withRealtime, ctx)
   }
   return withRealtime
+}
+
+/**
+ * A hotel card's Agoda button opens THAT hotel (owner, 06/12/2026: "the button is not the right hotel, and it comes and goes"). A row with no
+ * realtime offer looks its own Agoda page up by name (agodaHotelPage.ts: accepted only when the page's text names the whole hotel AND a place of
+ * the hotel's own address); a row that cannot be proven keeps the honest city-results fallback below. At most MAX_PAGE_LOOKUPS rows per call.
+ */
+const MAX_PAGE_LOOKUPS = 6
+async function attachAgodaHotelPages(toolName: 'get_hotel_prices' | 'search_places', result: unknown, ctx: CommerceAttachContext): Promise<void> {
+  try {
+    if (!isRecord(result)) return
+    const named = requestedProvider(ctx)
+    if (named && named.providerId !== 'agoda') return
+    let rows: Row[] = []
+    if (toolName === 'get_hotel_prices') {
+      rows = Array.isArray(result.hotel_list) ? result.hotel_list.filter(isRecord) : []
+    } else if (Array.isArray(result.results)) {
+      const lodgingSearch = isLodgingSearch(ctx, result)
+      rows = result.results.filter(isRecord).filter(r => lodgingSearch || isLodgingSearch(ctx, r) || (Array.isArray(r.commerce_links) && (r.commerce_links as unknown[]).some(l => isRecord(l) && l.intentType === 'book_hotel')))
+    }
+    const todo = rows.filter(r => typeof r.agoda_offer_url !== 'string' && typeof r.agoda_page_url !== 'string' && typeof r.name === 'string' && r.name.trim()).slice(0, MAX_PAGE_LOOKUPS)
+    if (todo.length === 0) return
+    const search: WebSearch = ctx.search ?? (q => serperSearch(q))
+    await Promise.all(todo.map(async r => {
+      const url = await resolveAgodaHotelPage({ name: String(r.name), address: str(r.address) }, search)
+      if (url) r.agoda_page_url = url
+    }))
+  } catch { /* the city-results fallback still stands */ }
 }
 
 /**
@@ -954,7 +985,7 @@ function attachHotelPartnerLinks(result: unknown, ctx: CommerceAttachContext): v
     // 06/12/2026 (owner): when every hotel card carries its own Agoda button (the hotel's page, or the city's results), the generic "Agoda (trang chủ)"
     // landing entry under the answer is a second, weaker door to the same partner — it steps aside. A deeper Agoda page (dated stay) stays.
     const cardRows = Array.isArray(r.hotel_list) ? r.hotel_list : Array.isArray(r.results) ? r.results : []
-    const rowsCovered = cardRows.length > 0 && cardRows.every(h => isRecord(h) && (typeof h.agoda_offer_url === 'string' || typeof h.agoda_city_url === 'string'))
+    const rowsCovered = cardRows.length > 0 && cardRows.every(h => isRecord(h) && (typeof h.agoda_offer_url === 'string' || typeof h.agoda_page_url === 'string' || typeof h.agoda_city_url === 'string'))
     const agodaLanding = (e: PartnerEntry) => e.merchant === HOTEL_LEAD && /\((trang chủ|home page)\)$/.test(e.name)
     const extras: PartnerEntry[] = [
       ...(existing.some(e => e.merchant === HOTEL_LEAD) ? [] : fromCcp(HOTEL_LEAD).filter(e => !(rowsCovered && agodaLanding(e)))),

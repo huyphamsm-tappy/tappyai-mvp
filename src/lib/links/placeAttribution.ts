@@ -124,6 +124,80 @@ export function tokenPresent(clause: Map<string, Set<string>>, token: string, sp
   return false
 }
 
+// ── VERIFIED ATTRIBUTION: NAME *AND* AREA ───────────────────────────────────
+//
+// `textNamesPlace` accepts a text when the place's DISTINCTIVE tokens are all present — for a name
+// like "Quán Nhà" that is the single everyday word "nhà", and any clip whose title says "nhà" was
+// attributed to that venue. Verified attribution (the review button) therefore needs more:
+//   1. the venue's head name is not made only of generic words,
+//   2. EVERY meaningful token of the head name sits in one clause of the text,
+//   3. the text also names the AREA the venue is in (street / ward / district from its own address).
+// A text that cannot pass all three proves nothing, and nothing is the right answer.
+
+const ADMIN_PREFIX = new Set(['quan', 'huyen', 'phuong', 'xa', 'thi', 'duong', 'pho', 'tp'])
+const COUNTRY_SEGMENT =/^(viet ?nam|vietnam)$/
+
+/** Folded lower-case words with the Vietnamese district/ward abbreviations spelled out ("q6" → "quan 6"). */
+const areaWords = (text: string): string[] =>
+  fold(text.normalize('NFC').toLowerCase())
+    .replace(/\b(q|quan)\.?\s*(\d{1,2})\b/g, 'quan $2')
+    .replace(/\b(p|phuong)\.?\s*(\d{1,2})\b/g, 'phuong $2')
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean)
+
+/**
+ * The area phrases a venue's own address supplies: its street, ward and district — everything but the
+ * house number, the city/province (too broad to tell two venues apart) and the country.
+ */
+export function areaPhrasesOf(address: string | null | undefined, opts: { includeCity?: boolean } = {}): string[][] {
+  if (!address) return []
+  const segs = address.split(',').map(s => s.trim()).filter(Boolean)
+  while (segs.length && COUNTRY_SEGMENT.test(fold(segs[segs.length - 1].toLowerCase()).replace(/\s+/g, ' '))) segs.pop()
+  if (segs.length >= 3 && !opts.includeCity) segs.pop()
+  const phrases: string[][] = []
+  for (const seg of segs) {
+    let words = areaWords(seg)
+    while (words.length && /^\d+[a-z]?$/.test(words[0]) && words.length > 1) words = words.slice(1)
+    // "Quận Phú Nhuận" is written "Phú Nhuận" in a title; "Quận 6" keeps its prefix (the number is the name).
+    if (words.length > 1 && ADMIN_PREFIX.has(words[0]) && !/^\d/.test(words[1])) words = words.slice(1)
+    if (words.length > 2 && words[0] === 'thanh' && words[1] === 'pho') words = words.slice(2)
+    if (words.length === 0) continue
+    if (words.length === 1 && (words[0].length < (opts.includeCity ? 3 : 4) || /^\d+$/.test(words[0]))) continue
+    phrases.push(words)
+  }
+  return phrases
+}
+
+/** Does the text name one of the venue's area phrases — as consecutive words, or glued ("#quan6")? */
+export function textNamesArea(title: string, snippet: string, phrases: readonly string[][]): boolean {
+  if (phrases.length === 0) return false
+  const words = areaWords(`${title}\n${snippet}`)
+  const glued = new Set(words)
+  for (const phrase of phrases) {
+    if (glued.has(phrase.join(''))) return true
+    for (let i = 0; i + phrase.length <= words.length; i++) {
+      if (phrase.every((w, k) => words[i + k] === w)) return true
+    }
+  }
+  return false
+}
+
+/** Words that identify nothing by themselves — a venue named only with these cannot be verified. */
+export function isGenericName(name: string): boolean {
+  const head = fold(name.split(/\s[-–|]\s|[,;:()]/)[0] ?? name).toLowerCase()
+  const tokens = wordsOf(head).map(fold).filter(t => t.length >= 2 && !STOPWORDS.has(t))
+  return tokens.length === 0 || tokens.every(t => COMMON_TOKENS.has(t))
+}
+
+/** Does ONE clause of the text carry every meaningful token of the venue's head name? */
+export function textNamesWholeHeadName(title: string, snippet: string, name: string): boolean {
+  const head = name.split(/\s[-–|]\s|[,;:()]/)[0] ?? name
+  const parts = namePartsOf(head)
+  if (parts.size === 0) return false
+  return clausesOf(title, snippet).some(clause =>
+    [...parts].every(([t, spellings]) => tokenPresent(clause, t, spellings)))
+}
+
 /** A place and the tokens that distinguish it from the others in the same batch. */
 export interface PlaceTokens {
   name: string
