@@ -195,12 +195,12 @@ struct PlaceholderShellView: View {
         // The notice is raised in the same instant the person falls back to guest, and that instant also rebuilds every tab root (accountEpoch,
         // resetAfterSignOut): an alert presented inside that rebuild was dropped and the notice cleared with it, so the person landed on the guest
         // screen with no word of why (CI: the hierarchy showed the guest hub and no alert). Show it once the screens have settled.
-        .onChange(of: session.notice) { notice in
-            guard notice == .sessionExpired else { showExpiredNotice = false; return }
-            Task { @MainActor in
-                try? await Task.sleep(nanoseconds: 700_000_000)
-                if session.notice == .sessionExpired { showExpiredNotice = true }
-            }
+        // `.task(id:)` runs when the shell first appears AND on every change of the notice: an expiry that happened before the shell attached its
+        // observer (a renewal that fails at launch) is no longer missed, which an `.onChange` alone never saw (CI UI test, intermittent).
+        .task(id: session.notice) {
+            guard session.notice == .sessionExpired else { showExpiredNotice = false; return }
+            try? await Task.sleep(nanoseconds: 700_000_000)
+            if !Task.isCancelled, session.notice == .sessionExpired { showExpiredNotice = true }
         }
         .alert(Text("auth.sessionExpired.title"), isPresented: Binding(
             get: { showExpiredNotice && session.notice == .sessionExpired },
