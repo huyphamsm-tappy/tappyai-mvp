@@ -148,10 +148,14 @@ async function getHotelPricesImpl(location: string, checkIn?: string, checkOut?:
     const city = cityForName(location) ?? cityInText(location)
     // Owner 06/12: a place the city list does not know (an island, a hill town) is looked up by its own name, so the search is centred ON it and a row
     // from another town (Vũng Tàu for Côn Đảo, mainland Hải Phòng for Cát Bà) is not shown as a hotel there. No coordinates found ⇒ no filter, as before.
-    const named = city ? null : await placeCoordinates(location).catch(() => null)
+    // "Ba Vì, Hà Nội": the city is known but the person asked about a place INSIDE it — that part is looked up and centres the search (a city centre
+    // answers with the city's downtown). Only a comma-separated part that is not itself a city and carries letters counts.
+    const subArea = city ? location.split(',').map(s => s.trim()).find(s => s && (s.match(/\p{L}/gu)?.length ?? 0) >= 3 &&!cityInText(s) && !/^(khu vực|quận|huyện|phường|thành phố|tp)\b/i.test(s)) ?? null : null
+    const lookup = city ? subArea : location
+    const named = lookup ? await placeCoordinates(lookup).catch(() => null) : null
     const mapsHotels = await serperPlaces(
       'khách sạn ' + location,
-      city ? { lat: city.coords[0], lng: city.coords[1] } : named ? { lat: named.lat, lng: named.lng } : null,
+      named ? { lat: named.lat, lng: named.lng } : city ? { lat: city.coords[0], lng: city.coords[1] } : null,
     )
     const mapsAll = (mapsHotels ?? []).map(rec => serperPlaceToRow(rec, {
       ratingText: (r, c) => messages.places.googleRating(lang, r, c),

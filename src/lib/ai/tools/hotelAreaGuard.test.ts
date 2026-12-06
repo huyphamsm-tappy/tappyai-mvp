@@ -45,6 +45,23 @@ describe('get_hotel_prices keeps hotels inside the named place', () => {
     expect(hotelsOf(await getHotelPrices('Nơi Lạ Test C')).sort()).toEqual(['Hotel X', 'Hotel Y'])
   })
 
+  it('a place INSIDE a known city ("Ba Vì, Hà Nội") is looked up: downtown hotels are not shown for it', async () => {
+    placeCoordinates.mockResolvedValue({ lat: 21.066, lng: 105.348 })
+    serperPlaces.mockResolvedValue([
+      rec('Resort Ba Vì', 21.07, 105.35, 'Ba Vì, Hà Nội'),
+      rec('Hotel Phố Cổ', 21.034, 105.850, 'Hoàn Kiếm, Hà Nội'),
+    ])
+    expect(hotelsOf(await getHotelPrices('Ba Vì, Hà Nội'))).toEqual(['Resort Ba Vì'])
+    expect(placeCoordinates).toHaveBeenCalledWith('Ba Vì')
+  })
+
+  it('"Quận 7, Hồ Chí Minh" style district parts and a bare city are not treated as a named place', async () => {
+    serperPlaces.mockResolvedValue([rec('Hotel A', 10.73, 106.72, 'Quận 7, Hồ Chí Minh')])
+    await getHotelPrices('Quận 7, Hồ Chí Minh')
+    await getHotelPrices('Hà Nội')
+    expect(placeCoordinates).not.toHaveBeenCalled()
+  })
+
   it('a city the product knows is not looked up and not filtered', async () => {
     serperPlaces.mockResolvedValue([rec('Hotel Đà Nẵng', 16.06, 108.22, 'Hải Châu, Đà Nẵng'), rec('Hotel Hội An', 15.88, 108.33, 'Hội An')])
     expect(hotelsOf(await getHotelPrices('Đà Nẵng')).length).toBe(2)
