@@ -7,6 +7,8 @@ import SwiftUI
 /// server sent: no picture → a compact header, no points → no box, no booking action → no gold button, no phone → no Call button.
 struct PlaceCardBlock: View {
     let entry: AnswerBlockAssembly.PlaceEntry
+    @Environment(\.savePlaceAction) private var savePlace
+    @State private var saved = false
 
     private var place: PlaceCardView { entry.place }
     private var grouped: GroupedPlaceActions { groupPlaceActions(place.actions) }
@@ -63,7 +65,12 @@ struct PlaceCardBlock: View {
                 if let url = stayBookURL, let offer = place.stayOffer { stayButton(url, platform: offer.platform) }
                 ForEach(moreBooks) { outlineButton($0) }
                 utilityRow
-                ForEach(reviews) { outlineButton($0, symbol: PlaceActionStyle.icon(kind: $0.kind)) }
+                if !reviews.isEmpty {
+                    // The mockup's review row: two to a line (one alone takes the line).
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.xs), count: min(reviews.count, 2)), spacing: Spacing.xs) {
+                        ForEach(reviews) { outlineButton($0, symbol: PlaceActionStyle.icon(kind: $0.kind)) }
+                    }
+                }
             }
             .padding(Spacing.sm)
         }
@@ -84,15 +91,21 @@ struct PlaceCardBlock: View {
     @ViewBuilder private var header: some View {
         if let url = coverURL {
             ZStack(alignment: .bottomLeading) {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .success(let image):
-                        image.resizable().aspectRatio(contentMode: .fill)
-                    default:
-                        LinearGradient(colors: [BlockTheme.blue.opacity(0.55), BlockTheme.inner], startPoint: .topLeading, endPoint: .bottomTrailing)
+                // The picture is an OVERLAY of a clear box that takes exactly the card's width: a wide photo filling the frame used to push the whole
+                // card past the screen edge (owner UAT 06/12: the second hotel card cut on the right).
+                Color.clear
+                    .frame(maxWidth: .infinity).frame(height: 156)
+                    .overlay {
+                        AsyncImage(url: url) { phase in
+                            switch phase {
+                            case .success(let image):
+                                image.resizable().aspectRatio(contentMode: .fill)
+                            default:
+                                LinearGradient(colors: [BlockTheme.blue.opacity(0.55), BlockTheme.inner], startPoint: .topLeading, endPoint: .bottomTrailing)
+                            }
+                        }
                     }
-                }
-                .frame(maxWidth: .infinity).frame(height: 156).clipped()
+                    .clipped()
                 LinearGradient(colors: [.clear, Color.black.opacity(0.78)], startPoint: .center, endPoint: .bottom)
                 HStack(alignment: .top) {
                     if let badge = badgeText { badgeView(badge) }
@@ -286,22 +299,49 @@ struct PlaceCardBlock: View {
             website.map { ($0, BlockTheme.isEnglish ? "Website" : "Website", "globe") },
             call.map { ($0, BlockTheme.isEnglish ? "Call" : "Gọi", "phone") },
         ].compactMap { $0 }
-        if !items.isEmpty {
+        if !items.isEmpty || savePlace != nil {
+            // The mockup's one compact row: Maps · Web · Call · Save, equal width, whichever of them exist.
             HStack(spacing: Spacing.xs) {
                 ForEach(items, id: \.0.id) { action, label, symbol in
-                    Button { openPlaceAction(action) } label: {
-                        VStack(spacing: 4) {
-                            Image(systemName: symbol).font(.system(size: 16, weight: .semibold)).foregroundStyle(BlockTheme.sky)
-                            Text(label).font(.caption.weight(.semibold)).foregroundStyle(BlockTheme.text).lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity).padding(.vertical, 10)
-                        .background(BlockTheme.inner, in: RoundedRectangle(cornerRadius: BlockTheme.buttonRadius, style: .continuous))
-                        .overlay(RoundedRectangle(cornerRadius: BlockTheme.buttonRadius, style: .continuous).stroke(BlockTheme.line, lineWidth: 1))
+                    utilityButton(label: label, symbol: symbol) { openPlaceAction(action) }
+                }
+                if let savePlace {
+                    utilityButton(label: saved ? (BlockTheme.isEnglish ? "Saved" : "Đã lưu") : (BlockTheme.isEnglish ? "Save" : "Lưu"),
+                                  symbol: saved ? "bookmark.fill" : "bookmark") {
+                        guard !saved else { return }
+                        saved = true
+                        savePlace(place.id, place.name, place.address ?? "", "place")
                     }
-                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("place-card-save")
                 }
             }
         }
+    }
+
+    private func utilityButton(label: String, symbol: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 15, weight: .semibold)).foregroundStyle(BlockTheme.sky)
+                Text(label).font(.caption.weight(.semibold)).foregroundStyle(BlockTheme.text).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .frame(maxWidth: .infinity).padding(.vertical, 9)
+            .background(BlockTheme.inner, in: RoundedRectangle(cornerRadius: BlockTheme.buttonRadius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: BlockTheme.buttonRadius, style: .continuous).stroke(BlockTheme.line, lineWidth: 1))
+        }
+        .buttonStyle(.plain)
+    }
+}
+
+/// Saving a place from its card: set once by the chat list (the same closure the «Lưu địa điểm» bar under an answer uses), so no card carries a
+/// view model. (placeId, name, address, type)
+struct SavePlaceActionKey: EnvironmentKey {
+    static let defaultValue: ((String, String, String, String) -> Void)? = nil
+}
+
+extension EnvironmentValues {
+    var savePlaceAction: ((String, String, String, String) -> Void)? {
+        get { self[SavePlaceActionKey.self] }
+        set { self[SavePlaceActionKey.self] = newValue }
     }
 }
 

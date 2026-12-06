@@ -725,6 +725,7 @@ private struct AssistantBubble: View {
         // The place decision (a reply without a plan draws its places here).
         if !places.isEmpty, !isStreaming, plan == nil {
             PlaceBlockList(entries: placeEntries, mapsSearchURL: placesMapsURL, shown: placesShown)
+                .environment(\.savePlaceAction, onSavePlaceFavorite)
         }
         // News pictures / option cards: only validated blocks, only once the reply is complete.
         if !shownMedia.isEmpty, !isStreaming {
