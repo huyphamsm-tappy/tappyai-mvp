@@ -22,9 +22,21 @@ describe('verified attribution (name + area)', () => {
     expect(isGenericName('Quán Nhà')).toBe(true)
   })
 
-  it('name without any area in the clip is not verified', () => {
+  it('a strong name written whole, with no place named in the clip, is verified', () => {
     const r = [{ title: 'Review Bún bò Huế O Xuân ngon nhất', link: url(2), snippet: '' }]
+    expect(attributeTikTok(r, NAMES, ADDR).perPlace.get('Bún bò Huế O Xuân')).toBe(url(2))
+  })
+
+  it('a strong name whose clip places it in ANOTHER city is not verified', () => {
+    const r = [{ title: 'Bún bò Huế O Xuân ở Sài Gòn Quận 3', link: url(9), snippet: '' }]
     expect(attributeTikTok(r, NAMES, ADDR).perPlace.size).toBe(0)
+  })
+
+  it('a weak name (one real word, rest category words) still needs the area', () => {
+    const r = [{ title: 'Cơm tấm Ba Ghiền ngon nhất', link: url(10), snippet: '' }]
+    const weak = new Map<string, string>([['Cơm tấm Ba', '84 Đặng Văn Ngữ, Phường 14, Quận Phú Nhuận, TP.HCM']])
+    expect(attributeTikTok([{ title: 'Cơm tấm Ba ngon nhất', link: url(10), snippet: '' }], ['Cơm tấm Ba'], weak).perPlace.size).toBe(0)
+    expect(r.length).toBe(1)
   })
 
   it('area without the venue name is not verified', () => {
@@ -48,10 +60,12 @@ describe('verified attribution (name + area)', () => {
     expect(attributeTikTok(r, NAMES, ADDR).perPlace.size).toBe(0)
   })
 
-  it('a venue with no usable area on its address is never verified', () => {
+  it('a venue with no usable address area and no strong name is never verified', () => {
     const r = [{ title: 'Cơm tấm Ba Ghiền Phú Nhuận', link: url(7), snippet: '' }]
-    const noAddr = new Map<string, string>([['Cơm tấm Ba Ghiền', '']])
-    expect(attributeTikTok(r, ['Cơm tấm Ba Ghiền'], noAddr).perPlace.size).toBe(0)
+    // weak name ("Cơm tấm Ba": no real word of 4+ letters) with an empty address: nothing to confirm it
+    const noAddr = new Map<string, string>([['Cơm tấm Ba', '']])
+    expect(attributeTikTok([{ title: 'Cơm tấm Ba Phú Nhuận', link: url(7), snippet: '' }], ['Cơm tấm Ba'], noAddr).perPlace.size).toBe(0)
+    // the same clip for the venue whose address names Phú Nhuận is verified
     expect(attributeTikTok(r, NAMES, ADDR).perPlace.get('Cơm tấm Ba Ghiền')).toBe(url(7))
   })
 

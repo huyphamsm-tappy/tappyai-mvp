@@ -1,7 +1,16 @@
 import { isValidTikTokContentUrl } from './tiktokReview'
 import {
-  areaPhrasesOf, clausesOf, isGenericName, placeTokensFor, textNamesArea, textNamesWholeHeadName, tokenPresent,
+  areaPhrasesOf, clausesOf, hasStrongName, isGenericName, placeTokensFor, textNamesArea, textNamesWholeHeadName, tokenPresent,
 } from './placeAttribution'
+import { cityInText } from '@/lib/ai/tools/vietnamCities'
+
+/** True when the text names a known city and the venue's address names a DIFFERENT known city (or the text names one the address does not). */
+function placedElsewhere(text: string, address: string | null | undefined): boolean {
+  const textCity = cityInText(text)
+  if (!textCity) return false
+  const home = cityInText(address ?? '')
+  return !home || home !== textCity
+}
 
 /**
  * Decide WHICH place a TikTok search result is about — or admit that it is about none of them.
@@ -129,7 +138,7 @@ export function attributeTikTok(
     if (addresses && isGenericName(name)) continue
     const areaPhrases = addresses ? areaPhrasesOf(addresses.get(name)) : []
     // Verified mode and no usable area on the venue's address: nothing can confirm the clip is about THIS venue.
-    if (addresses && areaPhrases.length === 0) continue
+    if (addresses && areaPhrases.length === 0 && !hasStrongName(name)) continue
 
     for (const r of valid) {
       const url = r.link as string
@@ -137,7 +146,12 @@ export function attributeTikTok(
       if (addresses) {
         const title = r.title ?? ''
         const snippet = r.snippet ?? ''
-        if (!textNamesWholeHeadName(title, snippet, name) || !textNamesArea(title, snippet, areaPhrases)) continue
+        if (!textNamesWholeHeadName(title, snippet, name)) continue
+        // Area: the clip names a place of the venue's own address — or the venue's name is strong enough to stand alone and
+        // the clip does not place it in ANOTHER city (a same-named venue elsewhere is the case this guards).
+        const areaOk = textNamesArea(title, snippet, areaPhrases)
+          || (hasStrongName(name) && !placedElsewhere(`${title}\n${snippet}`, addresses.get(name)))
+        if (!areaOk) continue
       }
 
       // EVERY distinctive token must appear, as a whole word, inside ONE clause. One shared word is

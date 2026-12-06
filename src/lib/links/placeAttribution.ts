@@ -189,6 +189,17 @@ export function isGenericName(name: string): boolean {
   return tokens.length === 0 || tokens.every(t => COMMON_TOKENS.has(t))
 }
 
+/**
+ * A head name that carries identity by itself: two or more meaningful words, at least one of them a real word
+ * (4+ letters, not a category/city word). Such a name, written whole in a clip's own text, identifies the venue
+ * even when the clip does not say where it is — as long as the text does not place it somewhere else.
+ */
+export function hasStrongName(name: string): boolean {
+  const head = name.split(/\s[-–|]\s|[,;:()]/)[0] ?? name
+  const tokens = [...namePartsOf(head).keys()]
+  return tokens.length >= 2 && tokens.some(t => t.length >= 4 && !COMMON_TOKENS.has(t))
+}
+
 /** Does ONE clause of the text carry every meaningful token of the venue's head name? */
 export function textNamesWholeHeadName(title: string, snippet: string, name: string): boolean {
   const head = name.split(/\s[-–|]\s|[,;:()]/)[0] ?? name
