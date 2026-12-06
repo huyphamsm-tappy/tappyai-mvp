@@ -20,6 +20,11 @@ import { looksLikeReport } from '@/lib/chat/requestHistory'
 import { sourceCountOf } from '@/lib/answerDoc/reportExport'
 
 export const PRESENTATION_VERSION = 1 as const
+/**
+ * Ids of a compare block the SERVER built for the subjects the person named (comparisonCompletion.ts: columns = those subjects). The page draws it in place of the table it derives from
+ * a product search's listings, which compares listings, not the things that were asked about.
+ */
+export const SUBJECT_COMPARE_BLOCK_IDS: readonly string[] = ['entity-compare', 'subject-compare']
 /** At most this many blocks in one answer. */
 export const MAX_BLOCKS = 12
 /** How many entries of a hostile array are even looked at. */

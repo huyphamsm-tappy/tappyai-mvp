@@ -15,6 +15,7 @@ import type { SubjectImage } from '@/lib/answerDoc/subjectImages'
 import { ENTITY_PROFILES_BLOCK_ID, itemOf, type EntityProfilesDeps } from './entityProfilesBlock'
 
 export const ENTITY_COMPARE_BLOCK_ID = 'entity-compare'
+export const SUBJECT_COMPARE_BLOCK_ID = 'subject-compare'
 const MAX_SUBJECTS = 6
 const MAX_COMPARE_ROWS = 8
 const NONE = '—'
@@ -79,7 +80,7 @@ export function alignCompareToSubjects(sent: Presentation | null | undefined, sh
     }),
   }))
   const pick = typeof table.pick === 'number' && owner[table.pick] >= 0 ? owner[table.pick] : undefined
-  const aligned: Block<'compare'> = { id: table.id, type: 'compare', ...(table.title ? { title: table.title } : {}), columns: names.map(n => n.slice(0, 60)), rows, ...(pick !== undefined ? { pick } : {}) }
+  const aligned: Block<'compare'> = { id: SUBJECT_COMPARE_BLOCK_ID, type: 'compare', ...(table.title ? { title: table.title } : {}), columns: names.map(n => n.slice(0, 60)), rows, ...(pick !== undefined ? { pick } : {}) }
   const blocks = sent.blocks.map((b, i) => (i === idx ? aligned : b))
   const presentation = parsePresentation({ v: 1, blocks })
   return presentation ? { presentation, changed: true } : unchanged

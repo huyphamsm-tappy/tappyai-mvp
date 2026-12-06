@@ -95,6 +95,7 @@ import ShoppingDecision from '@/components/chat/ShoppingDecision'
 import ComparisonBlock from '@/components/chat/structured/ComparisonBlock'
 import ConfirmationPrompt from '@/components/chat/structured/ConfirmationPrompt'
 import { comparisonFromSynthesis } from '@/lib/structuredContent/comparisonFromSynthesis'
+import { SUBJECT_COMPARE_BLOCK_IDS } from '@/lib/presentation/contract'
 import { useOnlineStatus } from '@/hooks/useOnlineStatus'
 import { parseShoppingMarker } from '@/lib/ai/consultative/synthesisView'
 import { parsePlacesMarker } from '@/lib/recommendation/marker'
@@ -2011,7 +2012,9 @@ export default function ChatInterface({
                     })()}
                   </>
                 )
-                const cmpNode = shopView && !streamingMsg && comparisonFromSynthesis(shopView, t, locale) ? cmpBlock : null
+                // 06/12 (owner): when the server built the comparison for the subjects the person NAMED (columns = those subjects), that is the table; the one derived from the listings steps aside
+                const subjectCompare = declaredBlocks.some(b => b.type === 'compare' && SUBJECT_COMPARE_BLOCK_IDS.includes(b.id))
+                const cmpNode = shopView && !streamingMsg && !subjectCompare && comparisonFromSynthesis(shopView, t, locale) ? cmpBlock : null
                 // (the declared blocks - declaredFrame, declaredBlocks, profileBlocks - are read above, ahead of the place cards: a venue's points go onto its card)
                 // 16/11 (owner's mockup): the table that goes with the subject cards comes straight after them, before the closing verdict; questions and bookings stay under the answer
                 // 19/11 (layout S5c): a turn that shows venue or product cards keeps its OWN comparison table. The model's declared table was hidden whenever cards were shown (0e5e19e), so the text said "the price in
