@@ -337,9 +337,47 @@ func openPlaceAction(_ action: PersistedPlaceAction) {
 /// Safari only when no app claims it. A plain `open` of a TikTok page from inside a chat went to the App Store page on the owner's phone
 /// (UAT 05/12); `universalLinksOnly` hands the exact link to the installed app and fails (instead of guessing) when none is installed.
 func openPreferringInstalledApp(_ url: URL, completion: @escaping (Bool) -> Void) {
-    UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { openedInApp in
-        if openedInApp { completion(true); return }
-        UIApplication.shared.open(url, options: [:], completionHandler: completion)
+    // 1) the app's own address for this exact page (a TikTok clip, a YouTube video), when the app is installed;
+    // 2) the universal link; 3) Safari. TikTok's web page for a clip showed «Xem ngay» → App Store even with the app installed (owner UAT 06/12).
+    func viaUniversal() {
+        UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { openedInApp in
+            if openedInApp { completion(true); return }
+            UIApplication.shared.open(url, options: [:], completionHandler: completion)
+        }
+    }
+    if let appURL = AppDeepLink.appURL(for: url) {
+        UIApplication.shared.open(appURL, options: [:]) { opened in
+            if opened { completion(true) } else { viaUniversal() }
+        }
+    } else {
+        viaUniversal()
+    }
+}
+
+/// The address an installed app opens for the same page as a web address: one table by site, never by the place or the question.
+enum AppDeepLink {
+    static func appURL(for url: URL) -> URL? {
+        guard let host = url.host?.lowercased() else { return nil }
+        let path = url.path
+        if host == "tiktok.com" || host.hasSuffix(".tiktok.com") {
+            // https://www.tiktok.com/@user/video/<id>
+            let parts = path.split(separator: "/").map(String.init)
+            if let i = parts.firstIndex(of: "video"), i + 1 < parts.count, parts[i + 1].allSatisfy(\.isNumber), !parts[i + 1].isEmpty {
+                return URL(string: "snssdk1233://aweme/detail/\(parts[i + 1])")
+            }
+            return nil
+        }
+        if host == "youtube.com" || host.hasSuffix(".youtube.com") {
+            guard path == "/watch", let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "v" })?.value,
+                  !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+            return URL(string: "youtube://www.youtube.com/watch?v=\(id)")
+        }
+        if host == "youtu.be" {
+            let id = String(path.dropFirst())
+            guard !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+            return URL(string: "youtube://www.youtube.com/watch?v=\(id)")
+        }
+        return nil
     }
 }
 

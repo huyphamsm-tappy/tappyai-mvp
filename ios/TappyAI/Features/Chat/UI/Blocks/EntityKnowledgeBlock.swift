@@ -136,11 +136,15 @@ struct EntityPicture: View {
             if let url {
                 AsyncImage(url: url) { phase in
                     switch phase {
-                    case .success(let image): image.resizable().scaledToFill()
+                    // The whole picture on a white tile, like the web (`object-contain`): a product shot on a white ground (a phone, a
+                    // case) was cropped to its dark middle by a fill, so a real picture looked like a black square (owner UAT 06/12).
+                    case .success(let image): image.resizable().scaledToFit().padding(2)
                     case .failure: initial
                     default: BlockTheme.inner
                     }
                 }
+                .frame(width: size, height: size)
+                .background(Color.white)
             } else {
                 initial
             }
