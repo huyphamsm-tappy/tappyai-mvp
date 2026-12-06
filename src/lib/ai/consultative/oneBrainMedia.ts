@@ -18,6 +18,7 @@ import { resolveSubjectImages, resolveGalleryImages, resolveStopImages, planStop
 import { wikiLangOf } from '@/lib/ai/answerV4/docMedia'
 import { SUBJECT_IMAGES_KIND, sanitizeSubjectImages, subjectImagesFrame, type SubjectImage } from '@/lib/answerDoc/subjectImages'
 import { entityProfilesFromCard, type EntityProfilesDeps } from './entityProfilesBlock'
+import { completeComparison } from './comparisonCompletion'
 import { presentationAnnotation, mergePresentations, type BookingLink } from '@/lib/presentation/declare'
 import type { Presentation } from '@/lib/presentation/contract'
 
@@ -112,7 +113,9 @@ export function oneBrainMediaStream(body: ReadableStream<Uint8Array>, o: OneBrai
           ])
           const block = dm.block ? sanitizeMediaBlock(dm.block) : null
           // 3/12/2026: for a client that asks (`x-tappy-caps: profiles`) the entity card is ALSO sent as the contract's own `profiles` block (facts from Wikidata), unless the model declared one itself
-          const entityProfiles = o.serverProfiles && !(o.declared?.() ?? []).includes('profiles') ? await entityProfilesFromCard(block, wikiLangOf(r.u), o.profileDeps).catch(() => null) : null
+          // 6/12/2026: a COMPARISON of several subjects always ends with one card per subject and one table (comparisonCompletion.ts): the blocks the model declared and the fact check thinned are completed from the card
+          const completion = await completeComparison({ shape: r.u.answer_shape, sent: o.sentPresentation?.()?.presentation ?? null, card: block, ui: wikiLangOf(r.u), serverProfiles: !!o.serverProfiles, deps: o.profileDeps }).catch(() => null)
+          const entityProfiles = completion ?? (o.serverProfiles && !(o.declared?.() ?? []).includes('profiles') ? await entityProfilesFromCard(block, wikiLangOf(r.u), o.profileDeps).catch(() => null) : null)
           if (entityProfiles) {
             const have = new Set(subjectImages.map(i => i.name.toLowerCase()))
             for (const img of entityProfiles.images) if (!have.has(img.name.toLowerCase())) (subjectImages as SubjectImage[]).push(img)
