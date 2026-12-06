@@ -853,7 +853,7 @@ export async function attachCommerceLinks(toolName: CommerceToolName, result: un
   // Realtime booking data (src/lib/providers/realtime): adds offers + a check time ONLY when a provider is switched on, credentialed and able to
   // answer; otherwise the result is returned as the CCP left it (no flag, no change). Never replaces a link, a card or the consultative wording.
   const withRealtime = await attachRealtime(toolName, out, ctx)
-  if (toolName === 'get_hotel_prices') { attachHotelPartnerLinks(withRealtime, ctx); attachAgodaCityLinks(withRealtime, ctx) }
+  if (toolName === 'get_hotel_prices') { attachAgodaCityLinks(withRealtime, ctx); attachHotelPartnerLinks(withRealtime, ctx) }
   return withRealtime
 }
 
@@ -909,8 +909,12 @@ function attachHotelPartnerLinks(result: unknown, ctx: CommerceAttachContext): v
       facts.push(routeFacts(row))
       return [entryFromCcp(row, ctx.locale)]
     }
+    // 06/12/2026 (owner): when every hotel card carries its own Agoda button (the hotel's page, or the city's results), the generic "Agoda (trang chủ)"
+    // landing entry under the answer is a second, weaker door to the same partner — it steps aside. A deeper Agoda page (dated stay) stays.
+    const rowsCovered = Array.isArray(r.hotel_list) && r.hotel_list.length > 0 && r.hotel_list.every(h => isRecord(h) && (typeof h.agoda_offer_url === 'string' || typeof h.agoda_city_url === 'string'))
+    const agodaLanding = (e: PartnerEntry) => e.merchant === HOTEL_LEAD && /\((trang chủ|home page)\)$/.test(e.name)
     const extras: PartnerEntry[] = [
-      ...(existing.some(e => e.merchant === HOTEL_LEAD) ? [] : fromCcp(HOTEL_LEAD)),
+      ...(existing.some(e => e.merchant === HOTEL_LEAD) ? [] : fromCcp(HOTEL_LEAD).filter(e => !(rowsCovered && agodaLanding(e)))),
       ...fromCcp('booking'),
       ...fromCcp('traveloka'),
       landingEntry(PLAIN_PLATFORM_LANDINGS.tripcomHotels, ctx.locale, 'hotels'),
