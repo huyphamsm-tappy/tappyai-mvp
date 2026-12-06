@@ -854,7 +854,31 @@ export async function attachCommerceLinks(toolName: CommerceToolName, result: un
   // answer; otherwise the result is returned as the CCP left it (no flag, no change). Never replaces a link, a card or the consultative wording.
   const withRealtime = await attachRealtime(toolName, out, ctx)
   if (toolName === 'get_hotel_prices') { attachAgodaCityLinks(withRealtime, ctx); attachHotelPartnerLinks(withRealtime, ctx) }
+  else if (toolName === 'search_places') attachAgodaCityLinksToLodgingRows(withRealtime, ctx)
   return withRealtime
+}
+
+/**
+ * The same Agoda fallback for a hotel the model found through `search_places` instead of `get_hotel_prices` (live 06/12: the same question went to either tool,
+ * and only the second one's cards had an Agoda button). A lodging row is one of a lodging search (the query names a stay, or the row's place type is one) or
+ * one that carries a hotel booking Commerce Link; its city is the row's own address
+ * (else the turn's area), so a card is never sent to the wrong city.
+ */
+function attachAgodaCityLinksToLodgingRows(result: unknown, ctx: CommerceAttachContext): void {
+  try {
+    if (!isRecord(result) || !Array.isArray(result.results)) return
+    const named = requestedProvider(ctx)
+    const lodgingSearch = isLodgingSearch(ctx, result)
+    for (const r of result.results) {
+      if (!isRecord(r)) continue
+      const lodging = lodgingSearch || isLodgingSearch(ctx, r) || (Array.isArray(r.commerce_links) && (r.commerce_links as unknown[]).some(l => isRecord(l) && l.intentType === 'book_hotel'))
+      const url = lodging && !(named && named.providerId !== 'agoda')
+        ? agodaCityStayUrl({ destination: str(r.address) ?? str(ctx.location) ?? str(ctx.query), checkIn: str(ctx.checkIn), checkOut: str(ctx.checkOut), adults: DEFAULT_ADULTS })
+        : null
+      if (url) r.agoda_city_url = url
+      else delete r.agoda_city_url
+    }
+  } catch { /* a fallback button is never worth a failed answer */ }
 }
 
 /**

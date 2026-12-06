@@ -22,6 +22,11 @@ describe('06/12 owner: Trip.com is not a button on a stay card (it is a "Tham kh
     expect(acts.some(a => a.kind === 'maps')).toBe(true)
   })
 
+  it('same for a hotel found through search_places (domain "place")', () => {
+    const acts = buildActions({ name: 'Khách sạn A', maps_link: 'https://maps.google.com/?cid=1', commerce_links: [link()] }, 'place')
+    expect(acts.some(a => a.platform === 'Trip.com' || /trip\.com/i.test(a.url))).toBe(false)
+  })
+
   it('the Agoda button is untouched beside it, and another hotel merchant still gets its button', () => {
     const agoda = 'https://www.agoda.com/search?city=16440&cid=1974819'
     const acts = buildActions({ name: 'Khách sạn A', agoda_city_url: agoda, commerce_links: [link()] }, 'travel')
