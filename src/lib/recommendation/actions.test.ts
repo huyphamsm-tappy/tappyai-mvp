@@ -120,24 +120,21 @@ describe('urlKind separates a destination from a search', () => {
     expect(own.find(a => a.kind === 'booking')).toMatchObject({ urlKind: 'direct' })
   })
 
-  it('the verified review is direct and the YouTube fallback is a search', () => {
+  it('the verified review is direct, and a YouTube search page never becomes a review button (06/12 owner)', () => {
     const reviews = buildActions(FOOD_ROW, 'food').filter(a => a.kind === 'review')
     expect(reviews.find(r => r.url.includes('tiktok'))!.urlKind).toBe('direct')
-    expect(reviews.find(r => r.url.includes('youtube'))!.urlKind).toBe('search')
+    expect(reviews.some(r => r.url.includes('youtube'))).toBe(false)
+    expect(reviews.every(r => r.urlKind === 'direct')).toBe(true)
   })
 
-  it('keeps the attributed flag that says which is real content', () => {
+  it('keeps the attributed flag: every review button left is real content', () => {
     const reviews = buildActions(FOOD_ROW, 'food').filter(a => a.kind === 'review')
     expect(reviews.find(r => r.url.includes('tiktok'))!.attributed).toBe(true)
-    expect(reviews.find(r => r.url.includes('youtube'))!.attributed).toBe(false)
+    expect(reviews.every(r => r.attributed === true)).toBe(true)
   })
 })
 
 describe('the copy follows urlKind, so a search never reads as a booking', () => {
-  it('a review search says search, never a destination verb', () => {
-    const yt = buildActions(FOOD_ROW, 'food').find(a => a.kind === 'review' && a.urlKind === 'search')!
-    expect(labelFor(yt, 'en')).toMatch(/Search|Find/)
-  })
   it('a direct purchase still says buy', () => {
     const buy = buildActions({ name: 'X', link: 'https://shop.example/p/iphone-15-256gb' }, 'shopping')[0]
     expect(labelFor(buy, 'en')).toContain('Buy')

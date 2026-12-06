@@ -104,16 +104,10 @@ describe('direct utility actions are unchanged', () => {
 })
 
 describe('🚨 end to end from the real action builder', () => {
-  it('a place with NO attributed review gets a search label, never a review promise', () => {
-    // No maps page and no website: the ladder's last rung is a public YouTube
-    // search, which is exactly the shape that used to render as "Xem review".
+  it('a place with NO real review clip gets no review button at all (06/12 owner: a search page is not a review)', () => {
     const actions = buildActions({ name: 'Khách sạn Biển Xanh' }, 'travel')
-    const review = actions.find(x => x.kind === 'review')
-    expect(review, 'the ladder falls back to a YouTube search').toBeTruthy()
-    expect(review!.attributed).toBe(false)
-    expect(review!.url).toContain('youtube.com/results')
-    expect(actionLabel(review!, vi)).toBe('Tìm review trên YouTube')
-    expect(actionLabel(review!, vi)).not.toContain('Xem review')
+    expect(actions.some(x => x.kind === 'review')).toBe(false)
+    expect(actions.some(x => /youtube\.com\/results/.test(x.url))).toBe(false)
   })
 
   it('a place WITH an attributed TikTok review says review', () => {

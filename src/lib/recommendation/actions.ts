@@ -598,8 +598,11 @@ export function buildActions(
     // Maps and website already have their own entries above; re-adding them as
     // "review" would show the same URL twice under two different promises.
     if (r.kind === 'google_maps' || r.kind === 'official_website') continue
+    // 06/12/2026 (owner): a review button is a real clip (a TikTok post, a YouTube video) or it is not shown. A search page is not a review, so
+    // the ladder's `youtube_search_fallback` never reaches a card; no real clip → no review button.
+    if (REVIEW_IS_SEARCH.has(r.kind)) continue
     out.push(action('review', r.url, domain, {
-      urlKind: REVIEW_IS_SEARCH.has(r.kind) ? 'search' : 'direct',
+      urlKind: 'direct',
       attributed: r.attributed,
     }))
   }

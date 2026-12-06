@@ -38,8 +38,8 @@ function renderPlaces(rows: Record<string, unknown>[], domain: string, location 
   return { view: view!, cards: screen.getAllByTestId('place-card') }
 }
 
-const hrefs = (el: HTMLElement) => within(el).getAllByRole('link').map(a => a.getAttribute('href') ?? '')
-const labels = (el: HTMLElement) => within(el).getAllByRole('link').map(a => (a.textContent ?? '').trim())
+const hrefs = (el: HTMLElement) => within(el).queryAllByRole('link').map(a => a.getAttribute('href') ?? '')
+const labels = (el: HTMLElement) => within(el).queryAllByRole('link').map(a => (a.textContent ?? '').trim())
 
 // ── TRAVEL ──────────────────────────────────────────────────────────────────
 
@@ -89,19 +89,14 @@ describe('TRAVEL — a stay card shows what a stay actually has', () => {
     // Superseded here: "labelled as a search". The measured defect (a search wearing a booking
     // label) is closed the other way: the results page is never a CTA.
     const { cards } = renderStays()
-    const booking = within(cards[0]).getAllByRole('link').find(a => (a.getAttribute('href') ?? '').includes('booking.com/searchresults'))
+    const booking = within(cards[0]).queryAllByRole('link').find(a => (a.getAttribute('href') ?? '').includes('booking.com/searchresults'))
     expect(booking).toBeUndefined()
   })
 
-  it('🚨 a review fallback says it is a search — never "Xem review"', () => {
+  it('🚨 06/12 owner: a stay with no real review clip has no YouTube link at all — a search page is not a review — and never a "Xem review" promise', () => {
     const { cards } = renderStays()
-    const review = within(cards[0]).getAllByRole('link').find(a => (a.getAttribute('href') ?? '').includes('youtube.com'))
-    if (review) {
-      expect(review.textContent).toContain('Tìm review trên YouTube')
-      expect(review.textContent).not.toContain('Xem review')
-    }
-    // No YouTube link is also acceptable — the ladder only falls back when
-    // nothing attributed exists. What must never happen is a review PROMISE.
+    const review = within(cards[0]).queryAllByRole('link').find(a => (a.getAttribute('href') ?? '').includes('youtube.com'))
+    expect(review).toBeUndefined()
     for (const l of labels(cards[0])) expect(l).not.toBe('Xem review')
   })
 
