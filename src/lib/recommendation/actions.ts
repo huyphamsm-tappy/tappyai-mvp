@@ -331,6 +331,9 @@ function commerceActions(rows: readonly CommerceLinkRow[] | undefined, domain: s
       out.push({ ...a, commerce: commerceFactsOf(row, false) })
       return
     }
+    // 06/12/2026 (owner): a stay card's booking button is Agoda's (our hotel partner). Trip.com is not a button on the card; it is one of the
+    // "Tham khảo thêm" platform links under the answer (commerce.ts attachHotelPartnerLinks).
+    if (domain === 'travel' && row.providerId === 'tripcom' && row.intentType === 'book_hotel') return
     // A3.3: a Commerce Link at search / landing depth is not a CTA. The resolver no longer emits
     // one for a row, but a cached result from before still can — judged here, at the last exit.
     const facts = outboundLinkFacts(row.url, row.kind, { commerceDepth: row.depth, commerceKind: row.kind, tracked: row.tracked, providerId: row.providerId })

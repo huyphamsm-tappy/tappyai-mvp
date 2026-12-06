@@ -16,11 +16,11 @@ function row(over: Partial<CommerceLinkRow> = {}): CommerceLinkRow {
   return {
     linkId: 'a'.repeat(24),
     requestId: '550e8400-e29b-41d4-a716-446655440000',
-    url: 'https://vn.trip.com/hotels/detail/?hotelId=10569789&checkIn=2026-10-10&checkOut=2026-10-12&adult=2',
-    destinationUrl: 'https://vn.trip.com/hotels/detail/?hotelId=10569789&checkIn=2026-10-10&checkOut=2026-10-12&adult=2',
+    url: 'https://www.traveloka.com/vi-vn/hotel/detail?hotelId=10569789&checkIn=2026-10-10&checkOut=2026-10-12&adult=2',
+    destinationUrl: 'https://www.traveloka.com/vi-vn/hotel/detail?hotelId=10569789&checkIn=2026-10-10&checkOut=2026-10-12&adult=2',
     kind: 'DIRECT_DEEP_LINK',
-    providerId: 'tripcom',
-    merchantName: 'Trip.com',
+    providerId: 'traveloka',
+    merchantName: 'Traveloka',
     domain: 'travel',
     intentType: 'book_hotel',
     capability: 'hotel_booking',
@@ -30,7 +30,7 @@ function row(over: Partial<CommerceLinkRow> = {}): CommerceLinkRow {
     authRequiredAt: 'none',
     handoff: 'guest',
     expiresAt: '2026-10-09T17:00:00.000Z',
-    freshness: { source: 'registry:tripcom', retrievedAt: NOW, expiresAt: null, freshnessType: 'static', confidence: 1 },
+    freshness: { source: 'registry:traveloka', retrievedAt: NOW, expiresAt: null, freshnessType: 'static', confidence: 1 },
     assumedParams: ['adults'],
     limitations: [],
     tracked: false,
@@ -46,9 +46,9 @@ const t = (key: string, vars?: Record<string, string>) => {
 describe('buildActions with commerce_links', () => {
   it('maps a hotel link to a direct booking action that sorts FIRST and carries the commerce facts', () => {
     const actions = buildActions({ name: 'Mường Thanh', booking_link: 'https://www.booking.com/searchresults.html?ss=x', commerce_links: [row()] }, 'travel')
-    expect(actions[0]).toMatchObject({ kind: 'booking', urlKind: 'direct', platform: 'Trip.com', priority: -1 })
+    expect(actions[0]).toMatchObject({ kind: 'booking', urlKind: 'direct', platform: 'Traveloka', priority: -1 })
     expect(actions[0].commerce).toEqual({
-      linkId: 'a'.repeat(24), requestId: '550e8400-e29b-41d4-a716-446655440000', providerId: 'tripcom',
+      linkId: 'a'.repeat(24), requestId: '550e8400-e29b-41d4-a716-446655440000', providerId: 'traveloka',
       depth: 4, guestDepth: 5, authenticatedDepth: 5, authRequiredAt: 'none', loginRequired: false, handoff: 'guest', freshnessType: 'static',
       expiresAt: '2026-10-09T17:00:00.000Z', tracked: false, capability: 'hotel_booking', primary: true,
     })
@@ -103,7 +103,7 @@ describe('buildActions with commerce_links', () => {
 
   it('unsafe or malformed commerce rows drop out; nothing is repaired', () => {
     const bad = [
-      row({ url: 'http://vn.trip.com/x' }),
+      row({ url: 'http://www.traveloka.com/x' }),
       row({ url: 'https://127.0.0.1/' }),
       row({ url: 'javascript:alert(1)' }),
       { linkId: 'x' } as unknown as CommerceLinkRow,
@@ -125,13 +125,13 @@ describe('labels — the merchant is named and the login boundary is stated', ()
   // A3.3: a SEARCH_HANDOFF is no longer an action — the label of a search commerce link is a moot key.
 
   it('resolves platform-bearing keys, with a LoginOn variant for a login boundary', () => {
-    expect(resolveActionLabel(direct)).toEqual({ key: 'v3.action.bookingOn', params: { platform: 'Trip.com' } })
+    expect(resolveActionLabel(direct)).toEqual({ key: 'v3.action.bookingOn', params: { platform: 'Traveloka' } })
     expect(resolveActionLabel(login)).toEqual({ key: 'v3.action.ticketLoginOn', params: { platform: 'CGV' } })
     expect(buildActions({ commerce_links: [row({ kind: 'SEARCH_HANDOFF', depth: 2 })] }, 'travel').some(a => a.commerce)).toBe(false)
   })
 
   it('renders finished strings in both languages, and every new key exists in both dictionaries', () => {
-    expect(actionLabel(direct, t)).toBe('Đặt phòng trên Trip.com')
+    expect(actionLabel(direct, t)).toBe('Đặt phòng trên Traveloka')
     expect(actionLabel(login, t)).toBe('Mua vé trên CGV · cần đăng nhập')
     for (const kind of ['purchase', 'booking', 'reservation', 'ticket', 'order', 'delivery']) {
       for (const suffix of ['On', 'LoginOn']) {
@@ -167,7 +167,7 @@ describe('[CTA_BUTTONS] projection (inert while SERVER_AUTHORED_CTA is off)', ()
     expect(labelFor(cgv, 'vi')).toBe('🎟️ Mua vé — CGV (cần đăng nhập)')
     expect(labelFor(cgv, 'en')).toBe('🎟️ Tickets — CGV (login required)')
     const buttons = buildCtaButtons([rec([booking])], 'vi')
-    expect(buttons).toEqual([{ label: '🏨 Đặt phòng — Trip.com', type: 'booking', url: booking.url, primary: true }])
+    expect(buttons).toEqual([{ label: '🏨 Đặt phòng — Traveloka', type: 'booking', url: booking.url, primary: true }])
     for (const b of buttons) expect(['maps', 'call', 'zalo', 'website', 'booking', 'search', 'internal_booking']).toContain(b.type)
   })
 })
