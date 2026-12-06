@@ -281,7 +281,8 @@ describe('searchPlaces wires attribution the way the evidence allows', () => {
   })
 
   it('passes the whole batch of names, so "distinctive" is computed against them', () => {
-    expect(code).toContain('const tiktok = attributeTikTok(tiktokResults, placeNames)')
+    // Same call, now with the venues' own addresses as a third argument (verified attribution: name + area).
+    expect(code).toMatch(/const tiktok = attributeTikTok\(\s*tiktokResults,\s*placeNames,\s*new Map\(places\.map\(p => \[\(p\.name as string\) \|\| '', p\.address as string \| undefined\]/)
     expect(code).toMatch(/placeNames = places\.map\(p => \(p\.name as string\) \|\| ''\)\.filter\(Boolean\)/)
   })
 

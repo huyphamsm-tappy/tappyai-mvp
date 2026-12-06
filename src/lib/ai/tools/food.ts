@@ -2,6 +2,7 @@ import { getCache, setCache, serperSearch } from './common'
 import { logText } from '@/lib/ai/logSafeText'
 import { encodeQuery } from '@/lib/links/encodeQuery'
 import { withRetrievedAt } from './retrievalClock'
+import { radiusForNamedArea, withinNamedArea } from './placesAreaGuard'
 import { tviCaptureOn, captureTviFromPlaces } from '@/lib/tvi/capturePlaces'
 import { tviReadOn, readTviForPlaces } from '@/lib/tvi/readPlaces'
 import { normalizeVN } from '@/lib/ai/intent'
@@ -614,12 +615,21 @@ async function searchPlacesSerper(
           ? centreAt(named.lat, named.lng)
           : defaultCentre(query, location)
 
+  // Owner 06/12: rows must lie inside the area the person NAMED. Only a centre that came from a stated district or a looked-up place
+  // name qualifies (a GPS centre means "near me"; the default / city centres keep their own destination guard).
+  const namedRadius = useArea
+    ? radiusForNamedArea('district', zoom === 12)
+    : named
+      ? radiusForNamedArea('place', zoom === 12)
+      : null
+  const namedCentreAt = useArea ? { lat: areaCentre!.lat, lng: areaCentre!.lng } : named ? { lat: named.lat, lng: named.lng } : null
+
   // The place string is normalised (city alias → Maps name, no commas) so `/maps` answers with
   // `priceLevel` consistently — see serperLocation.ts for the measurement. Serper only.
   const runMaps = async (mapsQuery: string) => {
     const found = await serperPlaces(mapsQuery, centre, { priceRetry })
     if (!found || found.length === 0) return { found: found ?? [], rows: [] as Record<string, unknown>[] }
-    const mapped = found
+    const mappedAll = found
       .map(rec => serperPlaceToRow(rec, {
         ratingText: (r, c) => messages.places.googleRating(lang, r, c),
         userAt: centeredOnUser ? locationBias : null,
@@ -633,6 +643,7 @@ async function searchPlacesSerper(
         typeof r.lat === 'number' && typeof r.lng === 'number' ? [r.lat as number, r.lng as number] : null,
         typeof r.address === 'string' ? r.address : undefined,
       ))
+    const mapped = namedRadius !== null && namedCentreAt ? withinNamedArea(mappedAll, namedCentreAt, namedRadius) : mappedAll
     return { found, rows: mapped }
   }
   let { found: records, rows } = await runMaps(serperMapsQuery(query, location))
@@ -929,7 +940,12 @@ async function searchPlacesUncached(
             // naming any of the eight — so the card that showed "Review TikTok" was showing a video
             // about a different restaurant.
             const placeNames = places.map(p => (p.name as string) || '').filter(Boolean)
-            const tiktok = attributeTikTok(tiktokResults, placeNames)
+            // Verified attribution (owner, 06/12): the clip must name the venue AND the area of ITS OWN address.
+            const tiktok = attributeTikTok(
+              tiktokResults,
+              placeNames,
+              new Map(places.map(p => [(p.name as string) || '', p.address as string | undefined] as const)),
+            )
             if (tiktok.batch) extra.tiktok_discovery_url = tiktok.batch
             extra.results = places.map((place) => {
               const own = tiktok.perPlace.get((place.name as string) || '')

@@ -253,6 +253,8 @@ export interface ActionSource {
    * Agoda cannot search by hotel name, so this is a `search` action, never presented as the hotel's own page.
    */
   agoda_city_url?: string
+  /** This hotel's own Agoda page, proven by name + address (tools/agodaHotelPage.ts). */
+  agoda_page_url?: string
   /** The registry provider the user NAMED this turn (stamped by the CCP seam); other merchants' legacy links step aside. */
   _tappy_requested_provider?: string
   order_links?: { name: string; url: string }[]
@@ -544,6 +546,16 @@ export function buildActions(
     const facts = outboundLinkFacts(src.agoda_offer_url, 'booking')
     reportOutboundLink(src.agoda_offer_url, facts, { domain })
     if (isDeepEnough(facts)) out.push(action('booking', src.agoda_offer_url, domain, { urlKind: 'direct', platform: 'Agoda' }))
+  }
+  // 06/12/2026 (owner): THIS hotel's own Agoda page, found by name and proven by its text (tools/agodaHotelPage.ts) — a direct page, so the button
+  // opens the right hotel. A row without one keeps the city-results fallback below, labelled as a search.
+  if (src.agoda_page_url && !commerceProviders.has('agoda') && !out.some(a => a?.kind === 'booking' && a.platform === 'Agoda') && providerOwning(src.agoda_page_url) === 'agoda') {
+    const facts = outboundLinkFacts(src.agoda_page_url, 'booking')
+    reportOutboundLink(src.agoda_page_url, facts, { domain })
+    if (isDeepEnough(facts)) {
+      const a = action('booking', src.agoda_page_url, domain, { urlKind: 'direct', platform: 'Agoda' })
+      if (a) out.push(a)
+    }
   }
   // 06/12/2026 (owner): every stay card has an Agoda booking button. A row with no page of its own on Agoda (no realtime offer, no Commerce Link)
   // gets Agoda's results for its city — honest `urlKind: 'search'` (Agoda cannot search by name), partner id on the URL, never "direct".
