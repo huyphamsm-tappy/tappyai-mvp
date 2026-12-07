@@ -387,15 +387,12 @@ private fun buildInlineAnnotated(
                         // 02/11: a source link written right after a word or a full stop ("…thu hồi.[CNBC](…)") read "thu hồi.CNBC";
                         // the web draws it as a separate chip - here it gets a space before it.
                         else if (i > 0 && !text[i - 1].isWhitespace() && text[i - 1] !in "([\"'“‘") append(" ")
+                        val shownLabel = if (linkText.startsWith("http", ignoreCase = true) || ADDRESS_LABEL.matches(linkText.trim())) linkLabelFor(url)
+                            else buildInlineAnnotated(linkText, codeBackground, linkColor).text
                         withLink(
                             LinkAnnotation.Url(
                                 url = url,
-                                styles = TextLinkStyles(
-                                    style = SpanStyle(
-                                        color = linkColor,
-                                        textDecoration = TextDecoration.Underline,
-                                    ),
-                                ),
+                                styles = TextLinkStyles(style = linkSpanStyle(shownLabel, linkColor)),
                             ),
                         ) {
                             // A label that is itself a URL is never printed: the platform name instead. 02/11 (emulator, T31): also an
@@ -430,12 +427,7 @@ private fun buildInlineAnnotated(
                     withLink(
                         LinkAnnotation.Url(
                             url = url,
-                            styles = TextLinkStyles(
-                                style = SpanStyle(
-                                    color = linkColor,
-                                    textDecoration = TextDecoration.Underline,
-                                ),
-                            ),
+                            styles = TextLinkStyles(style = linkSpanStyle(linkLabelFor(url), linkColor)),
                         ),
                     ) {
                         // UAT 2026-09-28 (P1c): a raw URL is never printed — the place it goes to is.
@@ -453,6 +445,17 @@ private fun buildInlineAnnotated(
         lastWasLink = false
     }
 }
+
+/** iOS 4a70506 (mockup v206 "source pill"): a link whose label is a source name - at most 26 characters and three words. */
+fun isSourcePillLabel(label: String): Boolean {
+    val t = label.trim()
+    return t.isNotEmpty() && t.length <= 26 && t.split(' ').count { it.isNotEmpty() } <= 3
+}
+
+/** A short-label link is a tinted chip (sky blue at 16%) without the underline; a long label keeps the plain underlined link look. */
+private fun linkSpanStyle(label: String, linkColor: Color): SpanStyle =
+    if (isSourcePillLabel(label)) SpanStyle(color = linkColor, background = Color(0xFF38BDF8).copy(alpha = 0.16f))
+    else SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)
 
 private val LINK_LABELS: List<Pair<Regex, String>> = listOf(
     Regex("""(^|\.)(google\.[a-z]{2,3}(\.[a-z]{2})?|goo\.gl)$""") to "Google Maps",
