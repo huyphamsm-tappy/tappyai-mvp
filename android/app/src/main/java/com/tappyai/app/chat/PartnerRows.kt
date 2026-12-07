@@ -33,7 +33,27 @@ import com.tappyai.app.brand.hasBrandLogo
 import com.tappyai.app.chat.data.OneBrainFrames
 
 /** One platform link the server appended under an answer. */
-internal data class PartnerLink(val name: String, val url: String)
+internal data class PartnerLink(val name: String, val url: String) {
+    /** The label without the platform suffix the server appends («… — 331.049đ/đêm · Agoda» -> «… — 331.049đ/đêm»); iOS `title`. */
+    val title: String
+        get() {
+            for (suffix in PARTNER_SUFFIXES) if (name.endsWith(suffix)) return name.dropLast(suffix.length).trim()
+            return name
+        }
+
+    /** The small partner caption under the title, only when the title does not already say the partner (iOS `captionBrand`). */
+    val captionBrand: String?
+        get() = brandName()?.takeIf { !title.contains(it, ignoreCase = true) }
+
+    private fun brandName(): String? = when (partnerRank(name)) {
+        0 -> "Vexere"
+        1 -> "Agoda"
+        2 -> "Lazada"
+        else -> null
+    }
+}
+
+private val PARTNER_SUFFIXES = listOf(" · Agoda", " · Vexere", " · Lazada")
 
 /**
  * The answer text without the server's two link lines, and those links in the order they draw.
@@ -114,7 +134,12 @@ internal fun PartnerRowsView(rows: PartnerRows, modifier: Modifier = Modifier) {
                 ) {
                     if (hasBrandLogo(link.name)) BrandLogo(partnerName = link.name, size = 32.dp, decorative = true)
                     else Icon(partnerIcon(link.name), contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-                    Text(link.name, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(link.title, fontWeight = FontWeight.SemiBold)
+                        link.captionBrand?.let {
+                            Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     if (hasBrandLogo(link.name)) Icon(partnerIcon(link.name), contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
                 }

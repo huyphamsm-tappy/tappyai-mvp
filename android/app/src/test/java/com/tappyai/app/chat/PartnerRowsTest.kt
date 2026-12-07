@@ -19,6 +19,17 @@ class PartnerRowsTest {
     }
 
     @Test
+    fun `tile title drops the platform suffix and the brand caption shows only when the title lacks the brand (iOS captionBrand)`() {
+        val withSuffix = PartnerLink("Khách sạn A — 331.049đ/đêm, kiểm tra lúc 18:53 · Agoda", "https://a.vn/1")
+        assertEquals("Khách sạn A — 331.049đ/đêm, kiểm tra lúc 18:53", withSuffix.title)
+        assertEquals("Agoda", withSuffix.captionBrand)
+        val bare = PartnerLink("Vexere", "https://v.vn/1")
+        assertEquals("Vexere", bare.title)
+        assertEquals(null, bare.captionBrand)
+        assertEquals(null, PartnerLink("Traveloka", "https://t.vn/1").captionBrand)
+    }
+
+    @Test
     fun `more line becomes chips, English labels work too`() {
         val md = "$body\n\n🔗 Partner links: [Agoda](https://a.vn/1)\n\n📎 More options: [Traveloka](https://t.vn/1) · [Booking.com](https://b.com/1) · [Traveloka](https://t.vn/1)"
         val r = extractPartnerRows(md)
