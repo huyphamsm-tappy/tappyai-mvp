@@ -106,37 +106,22 @@ private fun NewsStrip(items: List<MediaBlock.NewsItem>) {
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun EntityCard(entity: MediaBlock.Entity, viewModel: SubjectViewModel = hiltViewModel()) {
-    val uri = LocalUriHandler.current
     var facts by remember(entity.href) { mutableStateOf<List<EntityFact>>(emptyList()) }
     val ui = if (java.util.Locale.getDefault().language == "en") "en" else "vi"
     LaunchedEffect(entity.href, ui) { facts = viewModel.facts(entity.href, ui) }
-    Column(Modifier.fillMaxWidth().clip(cardShape).background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)).testTag("media-entity")) {
-        if (entity.image != null) Picture(entity.image, 160.dp)
-        Column(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(entity.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-            Text(entity.summary, style = MaterialTheme.typography.bodySmall, maxLines = 6, overflow = TextOverflow.Ellipsis)
-            if (facts.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.testTag("entity-facts")) {
-                    Text(stringResource(R.string.media_quick_facts), style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        facts.forEach { f ->
-                            Text(
-                                "${f.label}: ${f.value}",
-                                style = MaterialTheme.typography.labelMedium,
-                                modifier = Modifier.clip(RoundedCornerShape(50)).background(MaterialTheme.colorScheme.surfaceVariant).padding(horizontal = 10.dp, vertical = 5.dp),
-                            )
-                        }
-                    }
-                }
-            }
-            Text(
-                stringResource(R.string.media_wikipedia),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.clickable { runCatching { uri.openUri(entity.href) } }.padding(vertical = 4.dp),
-            )
-        }
-    }
+    // iOS EntityKnowledgeBlock: the server's Wikipedia entity wears the same knowledge card as a profiled subject (picture tile, name with tick,
+    // the summary, the Wikidata quick facts as label / value rows, the Wikipedia link).
+    com.tappyai.app.chat.subject.KnowledgeCard(
+        name = entity.name,
+        subtitle = null,
+        summary = entity.summary,
+        points = emptyList(),
+        sources = emptyList(),
+        picture = entity.image,
+        wikiHref = entity.href,
+        tag = "media-entity",
+        extraFacts = facts.map { com.tappyai.app.chat.data.ProfilePoint(it.label, it.value) },
+    )
 }
 
 /**

@@ -3,6 +3,7 @@ package com.tappyai.app.chat.subject
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.foundation.horizontalScroll
@@ -96,8 +97,28 @@ private fun ProfileTable(b: PresentationBlock.Profiles) {
 }
 
 @Composable
-private fun ProfileCard(item: com.tappyai.app.chat.data.ProfileItem, picture: String?) {
-    OutlinedCard(modifier = Modifier.fillMaxWidth().testTag("presentation-profile"), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
+private fun ProfileCard(item: com.tappyai.app.chat.data.ProfileItem, picture: String?) =
+    KnowledgeCard(item.name, item.subtitle, null, item.points, item.sources, picture, null, "presentation-profile")
+
+/**
+ * The knowledge card (iOS `EntityKnowledgeBlock`): one look for a subject the model profiled AND for the server's Wikipedia entity. [summary] is
+ * the Wikipedia text, drawn (5 lines) only when the card has neither a subtitle nor points; [wikiHref] adds the Wikipedia link at the foot.
+ */
+@Composable
+internal fun KnowledgeCard(
+    name: String,
+    subtitle: String?,
+    summary: String?,
+    points: List<com.tappyai.app.chat.data.ProfilePoint>,
+    sources: List<String>,
+    picture: String?,
+    wikiHref: String?,
+    tag: String,
+    extraFacts: List<com.tappyai.app.chat.data.ProfilePoint> = emptyList(),
+) {
+    val item = remember(name, subtitle, points, sources) { com.tappyai.app.chat.data.ProfileItem(name, subtitle, points + extraFacts, sources) }
+    val uri = androidx.compose.ui.platform.LocalUriHandler.current
+    OutlinedCard(modifier = Modifier.fillMaxWidth().testTag(tag), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
         // iOS EntityKnowledgeBlock (mockup v206 knowledge card): the square picture, the name with its tick, the one-line description, the facts
         // in an inner box (a dated run as a small timeline), the sources. A part with no data is not drawn. (No «Xem hồ sơ» sheet on Android.)
         val colors = MaterialTheme.colorScheme
@@ -113,7 +134,11 @@ private fun ProfileCard(item: com.tappyai.app.chat.data.ProfileItem, picture: St
                             Icons.Filled.Verified, contentDescription = null, tint = com.tappyai.app.chat.BlockColors.sky, modifier = Modifier.size(16.dp),
                         )
                     }
-                    item.subtitle?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+                    val sub = item.subtitle?.takeIf { it.isNotBlank() }
+                    if (sub != null) Text(sub, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                    else if (!summary.isNullOrBlank() && points.isEmpty()) {
+                        Text(summary, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, maxLines = 5, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             if (facts.isNotEmpty() || layout.timeline != null) {
@@ -135,6 +160,14 @@ private fun ProfileCard(item: com.tappyai.app.chat.data.ProfileItem, picture: St
                     stringResource(R.string.pres_profile_sources) + ": " + item.sources.joinToString(", "),
                     style = MaterialTheme.typography.labelSmall,
                     color = colors.onSurfaceVariant,
+                )
+            }
+            if (wikiHref != null) {
+                Text(
+                    stringResource(R.string.media_wikipedia),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = colors.primary,
+                    modifier = Modifier.clickable { runCatching { uri.openUri(wikiHref) } }.padding(vertical = 4.dp),
                 )
             }
         }
