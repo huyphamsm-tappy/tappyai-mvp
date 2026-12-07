@@ -9,7 +9,7 @@ import { normalizeVN } from '@/lib/ai/intent'
  * True only when the text POSITIVELY names the same known city as the venue's address. "Names no city" is not proof (07/12 owner check:
  * a clip about the Vinh branch of a Hanoi brand, and one about another place entirely, passed because their snippet named no city).
  */
-function namesOwnCity(text: string, address: string | null | undefined, venueName: string): boolean {
+export function namesOwnCity(text: string, address: string | null | undefined, venueName: string): boolean {
   const home = cityInText(address ?? '')
   if (!home) return false
   // The venue's own name often holds a city word ("Bún bò Huế …"): it must not count as the clip naming that city.

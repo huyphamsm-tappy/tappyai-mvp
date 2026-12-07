@@ -1,6 +1,7 @@
 import { attributeTikTok } from './tiktokAttribution'
 import { cityInText } from '@/lib/ai/tools/vietnamCities'
 import type { ClipCache, ClipPlatform } from './venueClipCache'
+import { pageTextVerifies, type PageTextFetcher } from './clipPageVerify'
 import { isValidTikTokContentUrl } from './tiktokReview'
 import { isYouTubeVideoUrl } from '@/lib/ai/consultative/reviewAction'
 
@@ -273,6 +274,8 @@ export interface PerVenueOptions {
   cache: ClipCache
   /** Card name → the venue's own address; with it the clip must also name the area of that address (verified attribution). */
   addresses?: ReadonlyMap<string, string | null | undefined>
+  /** Reads the clip's own page text; when given, a candidate must also pass `pageTextVerifies` on it (null = unreadable → keep verdict). */
+  fetchText?: PageTextFetcher
 }
 
 /**
@@ -316,7 +319,14 @@ async function enrichPerVenue(
       const url = attributed.perPlace.get(asName)
       if (!url) return [name, null]
       const text = results.filter(r => r.link === url).map(r => `${r.title ?? ''} ${r.snippet ?? ''}`).join(' ')
-      return [name, passesCityAndBranchChecks(text, location, asName, name) ? url : null]
+      if (!passesCityAndBranchChecks(text, location, asName, name)) return [name, null]
+      // The clip's own page text (owner 07/12). A page that cannot be read keeps the snippet's verdict; a page that can be read must
+      // itself name the venue and its area. Without an address there is nothing to check the page against.
+      if (opts.fetchText && address) {
+        const pageText = await opts.fetchText(url)
+        if (pageText !== null && !pageTextVerifies(pageText, asName, address)) return [name, null]
+      }
+      return [name, url]
     } catch {
       return [name, undefined]
     }
