@@ -37,6 +37,24 @@ class AnswerBlockAssemblyTest {
         assertTrue(e[1].points.isEmpty())
     }
 
+    @Test fun `frameBesidePlaces - places drop profiles and compare, a text table drops only compare (iOS PresentationRules framed)`() {
+        val cmp = PresentationBlock.Compare("c", null, listOf("A", "B"), emptyList(), null)
+        val prof = PresentationBlock.Profiles("p", null, listOf(profile("a")))
+        val ask = PresentationBlock.Ask("q", emptyList())
+        val frame = PresentationFrame(listOf(cmp, prof, ask))
+        assertEquals(listOf(ask), AnswerBlockAssembly.frameBesidePlaces(frame, hasPlaces = true, textHasTable = false)!!.blocks)
+        assertEquals(listOf(prof, ask), AnswerBlockAssembly.frameBesidePlaces(frame, hasPlaces = false, textHasTable = true)!!.blocks)
+        assertEquals(listOf(cmp, prof, ask), AnswerBlockAssembly.frameBesidePlaces(frame, hasPlaces = false, textHasTable = false)!!.blocks)
+        assertNull(AnswerBlockAssembly.frameBesidePlaces(PresentationFrame(listOf(cmp)), hasPlaces = true, textHasTable = false))
+    }
+
+    @Test fun `textHasTable needs header, dashes row and a row`() {
+        assertTrue(AnswerBlockAssembly.textHasTable("Intro\n\n| A | B |\n|---|:--:|\n| 1 | 2 |\n"))
+        assertTrue(AnswerBlockAssembly.textHasTable("A | B\n--- | ---\n1 | 2"))
+        assertFalse(AnswerBlockAssembly.textHasTable("A | B\n--- | ---"))
+        assertFalse(AnswerBlockAssembly.textHasTable("just text\n- a | b\n- c"))
+    }
+
     @Test fun `frameWithoutProfiles drops them and is null when nothing is left`() {
         val only = PresentationFrame(listOf(PresentationBlock.Profiles("p", null, listOf(profile("a")))))
         assertNull(AnswerBlockAssembly.frameWithoutProfiles(only))

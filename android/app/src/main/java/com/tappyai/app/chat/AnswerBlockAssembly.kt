@@ -56,7 +56,33 @@ internal object AnswerBlockAssembly {
     fun frameWithoutProfiles(frame: PresentationFrame): PresentationFrame? =
         frame.copy(blocks = frame.blocks.filter { it !is PresentationBlock.Profiles }).takeIf { it.blocks.isNotEmpty() }
 
-    private val STATUS_LEADS = setOf("giotoinay", "giomocua", "giohoatdong", "giomo", "openinghours", "hours", "opennow")
+    /**
+     * iOS `PresentationRules.framed`: place cards already on the answer replace the model's profile cards AND its comparison table
+     * (one look, never two); a comparison written as a markdown table in the text replaces the declared comparison.
+     */
+    fun frameBesidePlaces(frame: PresentationFrame, hasPlaces: Boolean, textHasTable: Boolean): PresentationFrame? =
+        frame.copy(
+            blocks = frame.blocks.filter { b ->
+                when (b) {
+                    is PresentationBlock.Profiles -> !hasPlaces
+                    is PresentationBlock.Compare -> !hasPlaces && !textHasTable
+                    else -> true
+                }
+            },
+        ).takeIf { it.blocks.isNotEmpty() }
+
+    private val TABLE_SEPARATOR = Regex("""^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$""")
+
+    /** Whether the text holds a markdown table: a header row with a pipe, a separator row of dashes, then a row (iOS `textHasTable`). */
+    fun textHasTable(markdown: String): Boolean {
+        val lines = markdown.lines()
+        for (i in 0 until lines.size - 2) {
+            if (lines[i].contains('|') && TABLE_SEPARATOR.matches(lines[i + 1]) && lines[i + 2].contains('|')) return true
+        }
+        return false
+    }
+
+    private val STATUS_LEADS =setOf("giotoinay", "giomocua", "giohoatdong", "giomo", "openinghours", "hours", "opennow")
     private val RATING_LEADS = setOf("danhgia", "rating", "ratings", "diemdanhgia", "reviews")
 
     /**

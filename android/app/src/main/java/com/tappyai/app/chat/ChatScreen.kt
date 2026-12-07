@@ -380,7 +380,8 @@ fun ChatScreen(
                                     // the blocks the model declared that sit beside the cards: comparison table, gallery, subject cards
                                     message.presentation?.let { fullFrame ->
                                         // with place cards on the page the profiles are drawn BY the cards, never a second time (iOS frameWithoutProfiles)
-                                        val frame = (if (placeCards.isNotEmpty() && message.plan == null) AnswerBlockAssembly.frameWithoutProfiles(fullFrame) else fullFrame)
+                                        // and the declared comparison steps aside for the places or for a markdown table in the text (iOS PresentationRules.framed)
+                                        val frame = (if (message.plan == null) AnswerBlockAssembly.frameBesidePlaces(fullFrame, placeCards.isNotEmpty(), AnswerBlockAssembly.textHasTable(message.text)) else fullFrame)
                                             ?.let { f -> f.copy(blocks = f.blocks.filter { it is com.tappyai.app.chat.data.PresentationBlock.Compare || it is com.tappyai.app.chat.data.PresentationBlock.Gallery || it is com.tappyai.app.chat.data.PresentationBlock.Profiles }) }
                                             ?.takeIf { it.blocks.isNotEmpty() }
                                         if (frame != null) {
