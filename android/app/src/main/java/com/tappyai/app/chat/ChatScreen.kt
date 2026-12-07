@@ -495,7 +495,7 @@ fun ChatScreen(
                             if (!leadPlaced) embeddedBlocks()
                             // "Sources · N": the links the answer cites, once it is finished; a deep-research report keeps its own list in the card
                             if (!isResponding && !message.isError && message.research == null) ReaderLinkScope { SourcesFooter(message.text) }
-                            message.turnStatus?.let { TurnStatusLine(it) }
+                            message.turnStatus?.let { TurnStatusLine(it, onRetry = if (isLast) viewModel::onRegenerate else null) }
                             // Free (visitor included) and plans on sale: one line under every finished answer (web ProUpsellNote).
                             if (showProNote && !isResponding && !message.isError) {
                                 ProUpsellNote(onOpenPlans = onOpenMembership)

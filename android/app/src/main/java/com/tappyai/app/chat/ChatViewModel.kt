@@ -986,7 +986,8 @@ class ChatViewModel @Inject constructor(
 
     /** A6: the reply that failed after text, kept and marked interrupted; false when nothing arrived (the caller shows its error bubble). */
     private suspend fun keepInterrupted(reply: StringBuilder): Boolean {
-        val kept = partialReplyMessage(nextId++, reply.toString(), interrupted = true, currentAnnotations) ?: return false
+        val kept = partialReplyMessage(nextId++, reply.toString(), interrupted = true, currentAnnotations)
+            ?.copy(turnStatus = CONNECTION_LOST) ?: return false
         _messages.update { it + kept }
         viewModelScope.launch { persistConversation() }
         return true

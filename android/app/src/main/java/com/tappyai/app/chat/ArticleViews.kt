@@ -106,10 +106,11 @@ internal fun ResearchChartView(chart: ResearchChart) {
 
 /** The server's word that the answer is incomplete or was interrupted (web: a line under the message, never part of the answer). */
 @Composable
-internal fun TurnStatusLine(status: String) {
+internal fun TurnStatusLine(status: String, onRetry: (() -> Unit)? = null) {
     val text = when (status) {
         "incomplete" -> stringResource(R.string.chat_turn_incomplete)
-        "interrupted" -> stringResource(R.string.chat_turn_interrupted)
+        // CONNECTION_LOST: kept locally when the connection dropped after some text (iOS `.connectionLost`).
+        "interrupted", CONNECTION_LOST -> stringResource(R.string.chat_turn_interrupted)
         else -> return
     }
     Text(
@@ -118,4 +119,13 @@ internal fun TurnStatusLine(status: String) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = TappySpacing.sm),
     )
+    // iOS ChatEndNoticeView: «Trả lời lại» for a cut reply and for one whose connection dropped.
+    if (status == CONNECTION_LOST && onRetry != null) {
+        androidx.compose.material3.TextButton(onClick = onRetry) {
+            Text(stringResource(R.string.chat_stream_cut_retry), style = MaterialTheme.typography.labelMedium)
+        }
+    }
 }
+
+/** The status a reply kept after a dropped connection carries; the server never sends it. */
+internal const val CONNECTION_LOST = "connectionLost"
