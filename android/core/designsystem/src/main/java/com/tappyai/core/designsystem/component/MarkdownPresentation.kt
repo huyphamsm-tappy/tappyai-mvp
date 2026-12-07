@@ -57,6 +57,22 @@ object MarkdownPresentation {
         return out
     }
 
+    private val LEVEL2 = Regex("""^##\s+\S""", RegexOption.MULTILINE)
+
+    /** How many level-2 headings ("## ...") a markdown text holds. */
+    fun level2Count(markdown: String): Int = LEVEL2.findAll(markdown).count()
+
+    /**
+     * iOS `numberHeadings`: the unnumbered level-2 headings read "1. Title" when the WHOLE answer has at least two of them; one the model numbered
+     * keeps its number. [total] is the count over the whole answer (the chat cuts it into runs), [before] how many came in the runs before this one.
+     */
+    fun numberedHeading(text: String, indexInRun: Int, before: Int, total: Int): String {
+        if (total < 2) return text
+        val first = text.trim().firstOrNull()
+        if (first != null && first.isDigit()) return text
+        return "${before + indexInRun + 1}. $text"
+    }
+
     /** The fewest level-2 headings that make an answer a set of sections the reader can fold. */
     const val MIN_FOLDABLE_SECTIONS = 3
 

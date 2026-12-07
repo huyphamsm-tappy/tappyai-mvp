@@ -81,4 +81,19 @@ class MarkdownPresentationTest {
         assertEquals(items, flat)
         assertTrue(split.lead.isEmpty())
     }
+
+    // iOS numberHeadings: decided on the whole answer, a number the model wrote is kept
+    @Test
+    fun `two or more level-two headings are numbered across the runs of one answer`() {
+        assertEquals(2, MarkdownPresentation.level2Count("Mở đầu\n\n## Một\nA\n### nhỏ\n## Hai\nB"))
+        assertEquals("1. Một", MarkdownPresentation.numberedHeading("Một", 0, 0, 2))
+        // the second run continues where the first stopped
+        assertEquals("2. Hai", MarkdownPresentation.numberedHeading("Hai", 0, 1, 2))
+    }
+
+    @Test
+    fun `one heading is not numbered and a numbered one keeps its number`() {
+        assertEquals("Một", MarkdownPresentation.numberedHeading("Một", 0, 0, 1))
+        assertEquals("3. Đã có số", MarkdownPresentation.numberedHeading("3. Đã có số", 0, 0, 4))
+    }
 }

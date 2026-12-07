@@ -104,6 +104,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tappyai.app.R
+import com.tappyai.core.designsystem.component.MarkdownPresentation
 import com.tappyai.core.designsystem.component.TappyButton
 import com.tappyai.core.designsystem.component.TappyButtonSize
 import com.tappyai.core.designsystem.component.TappyButtonVariant
@@ -457,17 +458,22 @@ fun ChatScreen(
                                     Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xs)) {
                                         // iOS: the cards the reply carries stand right after its OPENING paragraph (the lead, then the cards, then the rest
                                         // of the text), not under the whole text. One rule for every reply.
+                                        // iOS numberHeadings: decided on the WHOLE text (this reply's runs together), never per run
+                                        val headingsTotal = parts.filterIsInstance<ArticlePart.Markdown>().sumOf { MarkdownPresentation.level2Count(it.text) }
                                         parts.forEachIndexed { index, part ->
                                             when (part) {
                                                 is ReplySegment.Images -> ChatImageCarousel(part.urls)
                                                 is ArticlePart.Markdown -> {
+                                                    val before = parts.take(index).filterIsInstance<ArticlePart.Markdown>().sumOf { MarkdownPresentation.level2Count(it.text) }
                                                     val split = if (index == 0) splitLead(part.text) else null
                                                     if (split != null) {
-                                                        ReaderLinkScope { TappyMarkdown(split.first) }
+                                                        ReaderLinkScope { TappyMarkdown(split.first, headingsTotal = headingsTotal, headingsBefore = before) }
                                                         embeddedBlocks()
-                                                        if (split.second.isNotEmpty()) ReaderLinkScope { TappyMarkdown(split.second, foldable = true) }
+                                                        if (split.second.isNotEmpty()) ReaderLinkScope {
+                                                            TappyMarkdown(split.second, foldable = true, headingsTotal = headingsTotal, headingsBefore = before + MarkdownPresentation.level2Count(split.first))
+                                                        }
                                                     } else {
-                                                        ReaderLinkScope { TappyMarkdown(part.text, foldable = true) }
+                                                        ReaderLinkScope { TappyMarkdown(part.text, foldable = true, headingsTotal = headingsTotal, headingsBefore = before) }
                                                     }
                                                 }
                                                 is ArticlePart.Picture -> ArticlePicture(part.item)
@@ -1445,11 +1451,17 @@ private fun StreamingMarkdown(text: String) {
             if (segments.isEmpty()) {
                 TappyMarkdown(if (cursorOn) "▋" else "")
             } else {
+                val headingsTotal = segments.filterIsInstance<ReplySegment.Text>().sumOf { MarkdownPresentation.level2Count(it.markdown) }
                 segments.forEachIndexed { index, segment ->
                     val isLast = index == segments.lastIndex
                     when (segment) {
-                        is ReplySegment.Text ->
-                            TappyMarkdown(if (isLast && cursorOn) "${segment.markdown}▋" else segment.markdown, foldable = true)
+                        is ReplySegment.Text -> {
+                            val before = segments.take(index).filterIsInstance<ReplySegment.Text>().sumOf { MarkdownPresentation.level2Count(it.markdown) }
+                            TappyMarkdown(
+                                if (isLast && cursorOn) "${segment.markdown}▋" else segment.markdown,
+                                foldable = true, headingsTotal = headingsTotal, headingsBefore = before,
+                            )
+                        }
                         is ReplySegment.Images -> {
                             ChatImageCarousel(segment.urls)
                             if (isLast) TappyMarkdown(if (cursorOn) "▋" else "")

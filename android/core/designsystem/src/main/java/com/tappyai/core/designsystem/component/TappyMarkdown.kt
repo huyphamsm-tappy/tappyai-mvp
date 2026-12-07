@@ -81,11 +81,21 @@ fun TappyMarkdown(
      * passes true for a whole reply (the view's shape must not change when streaming ends).
      */
     foldable: Boolean = false,
+    /** iOS numberHeadings: level-2 headings of the whole answer, and how many sit in the runs drawn before this one (null = this text alone). */
+    headingsTotal: Int? = null,
+    headingsBefore: Int = 0,
 ) {
     // Bold is balanced per line BEFORE parsing: the inline scan below emits an unterminated `**`
     // literally, so an unmatched one (model slip, guard cut, pair split by a line break) must be
     // gone by then (owner UAT 2026-09-28; mirrors web formatMessage).
-    val blocks = remember(markdown) { parseMarkdownBlocks(MarkdownNormalize.balanceBoldPerLine(markdown)) }
+    val blocks = remember(markdown, headingsTotal, headingsBefore) {
+        val parsed = parseMarkdownBlocks(MarkdownNormalize.balanceBoldPerLine(markdown))
+        val total = headingsTotal ?: parsed.count { it is MdBlock.Heading && it.level == 2 }
+        var k = 0
+        parsed.map { b ->
+            if (b is MdBlock.Heading && b.level == 2) b.copy(text = MarkdownPresentation.numberedHeading(b.text, k++, headingsBefore, total)) else b
+        }
+    }
     val split = remember(blocks, foldable) {
         if (foldable) MarkdownPresentation.sections(blocks) { it is MdBlock.Heading && it.level == 2 } else null
     }
