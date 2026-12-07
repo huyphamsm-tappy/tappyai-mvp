@@ -11,4 +11,10 @@
     <string name="place_sources_prefix">Source</string>
     <string name="place_action_save">Save</string>
     <string name="place_action_saved">Saved</string>
+    <string name="chat_plan_eyebrow">ITINERARY</string>
+    <string name="chat_plan_tab_all">All</string>
+    <string name="chat_plan_tab_budget">Budget</string>
+    <string name="chat_plan_day_fallback">Day %1$d</string>
+    <string name="chat_plan_assumed">I assumed:</string>
+    <string name="chat_plan_tips_all">See all tips (%1$d)</string>
 </resources>

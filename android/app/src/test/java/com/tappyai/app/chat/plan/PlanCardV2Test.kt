@@ -119,8 +119,8 @@ class PlanCardV2Test {
         // The stop keeps its own https photo (the web draws it); the key still comes from the stored manifest, the placeholder is still there.
         assertEquals(listOf("https://lh3.googleusercontent.com/p/a", null, null), v.days[0].stops.map { it.photoUrl })
         val card = File("src/main/java/com/tappyai/app/chat/TripPlanCard.kt").readText()
-        assertTrue(card.contains("manifest.urlFor(key)") && card.contains("area.placeholder()"))
-        assertTrue(card.contains("photoUrl = stop.photoUrl"))
+        // 07/12 (iOS ItineraryBlock): the stop's own photo, else the stored key's picture; the area tile shows until it arrives
+        assertTrue(card.contains("stop.photoUrl ?: manifest.urlFor(stop.imageKey)") && card.contains("area.placeholder()"))
     }
 
     @Test fun `image key names - background mang-kieu-N, stop diem-loai`() {

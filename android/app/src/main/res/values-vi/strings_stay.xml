@@ -11,4 +11,10 @@
     <string name="place_sources_prefix">Nguồn</string>
     <string name="place_action_save">Lưu</string>
     <string name="place_action_saved">Đã lưu</string>
+    <string name="chat_plan_eyebrow">HÀNH TRÌNH</string>
+    <string name="chat_plan_tab_all">Tất cả</string>
+    <string name="chat_plan_tab_budget">Dự toán</string>
+    <string name="chat_plan_day_fallback">Ngày %1$d</string>
+    <string name="chat_plan_assumed">Mình giả định:</string>
+    <string name="chat_plan_tips_all">Xem tất cả mẹo (%1$d)</string>
 </resources>
