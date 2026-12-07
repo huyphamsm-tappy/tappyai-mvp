@@ -80,6 +80,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -200,6 +201,8 @@ fun ChatScreen(
     // The composer chip and the decision card must ask for a price watch in the SAME words, or
     // the model sees two different requests for one feature. Read once, used by both.
     val pricePrefill = stringResource(R.string.chat_chip_price_watch_prefill)
+    // iOS .chatFocusComposer: «Hỏi cụ thể hơn» on a failed research puts the cursor in the question box (nothing is sent for the person)
+    var focusComposerTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // Commerce actions (CCP) report their render and their tap through the ViewModel's reporter;
     // onCardTap fires the GA4 recommendation_click (the vertical only).
     val commerceCallbacks = remember(viewModel) {
@@ -331,7 +334,10 @@ fun ChatScreen(
                                 if (message.text.isNotBlank()) listOf(ReplySegment.Text(message.text)) else emptyList()
                             }
                             // A5: the Deep Research card above its report (web: ResearchCard before the message content)
-                            message.research?.let { research -> ResearchCard(status = research, report = message.text, charts = message.charts) }
+                            message.research?.let { research ->
+                                ResearchCard(status = research, report = message.text, charts = message.charts,
+                                    onRetry = viewModel::onRegenerate, onRefine = { focusComposerTick++ })
+                            }
                             // iOS ReportSummaryCard: a finished report shows as a summary card (title, excerpt, sources, full page / PDF / share); the full text
                             // opens from it in a four-tab page. The progress card above keeps the Markdown / PDF / Word / HTML downloads. While it is still being
                             // written, or when the research failed, the text is drawn as before.
@@ -757,6 +763,7 @@ fun ChatScreen(
         // the person types and sends. The row of action chips, the mood chips and the starter prompts are gone from the code.
 
         ChatComposer(
+            focusTick = focusComposerTick,
             input = viewModel.input,
             isResponding = isResponding,
             hasPendingImage = viewModel.stagedAttachments.isNotEmpty(),
@@ -1008,6 +1015,7 @@ private fun StagedAttachmentCard(file: ChatAttachment, onRemove: () -> Unit) {
 
 @Composable
 private fun ChatComposer(
+    focusTick: Int = 0,
     input: String,
     isResponding: Boolean,
     hasPendingImage: Boolean,
@@ -1072,6 +1080,10 @@ private fun ChatComposer(
                 onAttach = onAttach,
             )
             var field by remember { mutableStateOf(TextFieldValue(input)) }
+            val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+            LaunchedEffect(focusTick) {
+                if (focusTick > 0 && !isResponding) runCatching { focusRequester.requestFocus() }
+            }
             // Only an EXTERNAL change resets the field — a voice transcript, a prefill, or the clear
             // after send. Comparing text (not the whole value) is what keeps this from stamping on
             // the user's own cursor and composing region while they type.
@@ -1087,7 +1099,7 @@ private fun ChatComposer(
                 placeholder = stringResource(R.string.chat_composer_placeholder),
                 singleLine = false,
                 maxLines = 6,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).focusRequester(focusRequester),
                 bare = true, // the capsule paints the surface; the field is just text inside it
                 // Enter sends, exactly as the send arrow does and under the same gate — web
                 // parity (Enter sends, Shift+Enter breaks the line). While a reply is still

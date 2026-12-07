@@ -17,7 +17,9 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -65,7 +67,16 @@ internal fun saveReport(context: android.content.Context, scope: kotlinx.corouti
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-internal fun ResearchCard(status: ResearchStatus, report: String?, charts: List<ResearchChart>, modifier: Modifier = Modifier) {
+internal fun ResearchCard(
+    status: ResearchStatus,
+    report: String?,
+    charts: List<ResearchChart>,
+    modifier: Modifier = Modifier,
+    /** iOS ac10689: «Thử lại» on a research that failed asks the answer again (the reply's own retry). */
+    onRetry: (() -> Unit)? = null,
+    /** iOS 057866f: «Hỏi cụ thể hơn» puts the cursor in the question box so the person can narrow the question. */
+    onRefine: (() -> Unit)? = null,
+) {
     val context = LocalContext.current
     val uri = LocalUriHandler.current
     val scope = rememberCoroutineScope()
@@ -116,11 +127,25 @@ internal fun ResearchCard(status: ResearchStatus, report: String?, charts: List<
                 )
             }
         }
+        val failed = status.phase !in setOf("planning", "researching", "writing", "done")
+        if (failed && (onRetry != null || onRefine != null)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
+                onRetry?.let { ExportButton(stringResource(R.string.chat_research_retry), it) }
+                onRefine?.let { ExportButton(stringResource(R.string.chat_research_refine), it) }
+            }
+        }
         if (status.links.isNotEmpty()) {
             HorizontalDivider(color = line, modifier = Modifier.padding(vertical = 4.dp))
-            Text(stringResource(R.string.chat_research_sources), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // iOS 01c9780: the sources are collapsed to one «Nguồn · N» line; a tap opens the list
+            var sourcesOpen by androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf(false) }
+            Text(
+                stringResource(R.string.chat_research_sources) + " · ${status.links.size}  " + if (sourcesOpen) "▴" else "▾",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clickable { sourcesOpen = !sourcesOpen }.padding(vertical = 2.dp),
+            )
             // 02/12: a source link opens the quick-read sheet like a link in the answer (web READER_SCOPE, iOS readerLinks); the handler is read INSIDE the scope
-            com.tappyai.app.chat.reader.ReaderLinkScope {
+            if (sourcesOpen) com.tappyai.app.chat.reader.ReaderLinkScope {
                 val readerUri = LocalUriHandler.current
                 status.links.forEach { l ->
                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
