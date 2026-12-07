@@ -178,6 +178,8 @@ export type PhotoResolver = (places: PlaceLike[]) => Promise<Map<string, string[
 export type TikTokResolver = (
   names: readonly string[],
   location: string | undefined,
+  /** Card name → the venue's own address (when the row has one), so a clip can be checked against the venue's area. */
+  addresses?: ReadonlyMap<string, string | undefined>,
 ) => Promise<{ perPlace: Map<string, string>; batch: string | null }>
 
 function decodeSafe(s: string): string {
@@ -2703,7 +2705,11 @@ export function applyPlaceEnrichmentStreamFilter(
         const cardNames = pickedRecs
           .map(r => r.entity.identity.name)
           .filter(Boolean)
-        const found = await resolveTikTok(cardNames, tiktokLocation)
+        const cardAddresses = new Map<string, string | undefined>(pickedRecs.flatMap(r => {
+          const a = r.entity.location?.address
+          return r.entity.identity.name && typeof a === 'string' && a ? [[r.entity.identity.name, a] as [string, string]] : []
+        }))
+        const found = await resolveTikTok(cardNames, tiktokLocation, cardAddresses)
         recsForCard = withTikTokReviews(recsForCard, found.perPlace)
         if (found.batch && !collector?.batchTikTokUrl) collector?.setBatchTikTokUrl(found.batch)
       } catch {

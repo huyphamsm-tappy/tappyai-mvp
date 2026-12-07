@@ -84,6 +84,7 @@ import { resolveTripContext, buildTransportModeBlock } from '@/lib/ai/consultati
 import { placeRecommendations, productRecommendations, stayRecommendations } from '@/lib/recommendation/fromToolResult'
 import { producerSubject } from '@/lib/recommendation/slotAdmission'
 import { enrichWithTikTok } from '@/lib/links/tiktokEnrichment'
+import { sharedClipCache } from '@/lib/links/venueClipCache'
 import { serperSearch } from '@/lib/ai/tools/common'
 import { dropInactiveMerchantRows, attachCommerceLinks as attachCommerceLinksBase } from '@/lib/ai/tools/commerce'
 import { dropLoginWallRows } from '@/lib/ai/tools/loginWallHosts'
@@ -4610,9 +4611,11 @@ ${finalWriteInstruction(lang)}` },
    * This asks about the venues on the card, batched into ONE request — the same
    * single search per turn V1/V2 paid for, now yielding attributable results.
    */
-  async (names, location) => {
+  async (names, location, addresses) => {
     tiktokEntitiesAsked = names.length
-    const result = await afterLoopSerper(() => enrichWithTikTok(names, location, serperSearch))
+    // Owner 07/12: one search per venue, kept 30 days in the shared store. TIKTOK_PER_VENUE=off returns to the one batched query.
+    const perVenue = /^(?:off|0|false|no)$/i.test((process.env.TIKTOK_PER_VENUE ?? '').trim()) ? undefined : { cache: sharedClipCache(), addresses }
+    const result = await afterLoopSerper(() => enrichWithTikTok(names, location, serperSearch, perVenue))
     tiktokSearched = result.searched
     tiktokAttributed = result.perPlace.size
     console.log(JSON.stringify({

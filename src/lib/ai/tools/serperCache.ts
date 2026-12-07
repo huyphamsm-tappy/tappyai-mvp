@@ -92,7 +92,7 @@ export function serperSharedCacheKey(
 }
 
 /** One Upstash REST command, bounded by the timeout. Throws on anything but a clean answer. */
-async function kvCommand(cmd: string[], env: NodeJS.ProcessEnv): Promise<unknown> {
+export async function kvCommand(cmd: string[], env: NodeJS.ProcessEnv): Promise<unknown> {
   const url = env.KV_REST_API_URL || env.UPSTASH_REDIS_REST_URL
   const token = env.KV_REST_API_TOKEN || env.UPSTASH_REDIS_REST_TOKEN
   const ctrl = new AbortController()
