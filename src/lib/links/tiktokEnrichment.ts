@@ -1,5 +1,6 @@
 import { attributeTikTok } from './tiktokAttribution'
 import { cityInText } from '@/lib/ai/tools/vietnamCities'
+import type { ClipCache } from './venueClipCache'
 
 // ── TIKTOK REVIEW DISCOVERY, TARGETED AT THE ENTITIES ON THE CARD ────────────
 //
@@ -212,6 +213,34 @@ export function namesAnotherCity(text: string, location: string | undefined, ent
   return !!there && there.query !== here.query
 }
 
+/**
+ * The city / branch checks a clip must pass AFTER attribution picked its venue. `asName` is the name that was searched (possibly
+ * trimmed), `fullName` the card's own name. A different city → no. A trimmed name must earn the match with the branch it dropped, or
+ * (no branch dropped) with the searched city named in the text. Unchanged rules, shared by the batched and the per-venue search.
+ */
+function passesCityAndBranchChecks(text: string, location: string | undefined, asName: string, fullName: string): boolean {
+  if (namesAnotherCity(text, location, asName)) return false
+  const wasTrimmed = asName !== fullName
+  if (!wasTrimmed) return true
+  /**
+   * Trimming weakened the identity, so the result must give it back.
+   * Preferred proof is the BRANCH we removed (street, branch name);
+   * a positive city match is accepted when the name had no such tail.
+   */
+  const tail = droppedTailTokens(fullName)
+  const hay = normalizeForMatch(stripName(text, asName))
+  if (tail.length > 0) {
+    // NO CITY FALLBACK WHEN A BRANCH EXISTS: Serper snippets splice fragments, so a city can be named while the video is about a
+    // Hanoi branch. If a branch was removed to make the name matchable, only that branch can prove the match.
+    return tail.some(t => hay.includes(t))
+  }
+  // Nothing was dropped that could corroborate, so the city is the only signal left — and it must be present.
+  if (!location) return false
+  const here = cityInText(location)
+  const there = cityInText(stripName(text, asName))
+  return !!here && !!there && there.query === here.query
+}
+
 export interface TikTokSearchResult { title?: string; link?: string; snippet?: string }
 export type TikTokSearch = (query: string) => Promise<TikTokSearchResult[] | null>
 
@@ -237,13 +266,74 @@ const EMPTY: TikTokEnrichmentResult = { perPlace: new Map(), batch: null, search
  * recommendation. The card renders without the action, which is the same shape
  * as a venue that genuinely has no coverage.
  */
+export interface PerVenueOptions {
+  /** The 30-day store of what was already found (or not found) for a venue. */
+  cache: ClipCache
+  /** Card name → the venue's own address; with it the clip must also name the area of that address (verified attribution). */
+  addresses?: ReadonlyMap<string, string | null | undefined>
+}
+
+/**
+ * One search PER VENUE (owner 07/12/2026). The batched OR query returns generic clips for most venues (measured 0 of 100 venues
+ * with a verified clip on ten food questions), because a query about four names is matched on the category, not on one name.
+ * Here every venue not already in the store is searched on its own and its result is stored for 30 days (a venue with no verified
+ * clip for 3 days), so a venue costs a credit once a month, not once a turn. A search that FAILED is never stored.
+ */
+async function enrichPerVenue(
+  usable: readonly string[],
+  location: string | undefined,
+  search: TikTokSearch,
+  opts: PerVenueOptions,
+): Promise<TikTokEnrichmentResult> {
+  const perPlace = new Map<string, string>()
+  const claimed = new Set<string>()
+  const addressOf = (n: string) => opts.addresses?.get(n) ?? null
+
+  const stored = await Promise.all(usable.map(n => opts.cache.get('tiktok', n, addressOf(n))))
+  const todo: string[] = []
+  usable.forEach((n, i) => {
+    const hit = stored[i]
+    if (typeof hit === 'string') { if (!claimed.has(hit)) { perPlace.set(n, hit); claimed.add(hit) } }
+    else if (hit === undefined) todo.push(n)
+  })
+
+  let searched = false
+  const found = await Promise.all(todo.map(async (name): Promise<[string, string | null | undefined]> => {
+    const asName = tiktokQueryName(name)
+    const query = buildTikTokQuery([asName], location)
+    if (!query) return [name, undefined]
+    searched = true
+    try {
+      const results = await search(query)
+      if (!results) return [name, undefined] // the search itself failed: nothing is stored
+      const address = addressOf(name)
+      const attributed = attributeTikTok(results, [asName], address ? new Map([[asName, address]]) : undefined)
+      const url = attributed.perPlace.get(asName)
+      if (!url) return [name, null]
+      const text = results.filter(r => r.link === url).map(r => `${r.title ?? ''} ${r.snippet ?? ''}`).join(' ')
+      return [name, passesCityAndBranchChecks(text, location, asName, name) ? url : null]
+    } catch {
+      return [name, undefined]
+    }
+  }))
+
+  for (const [name, url] of found) {
+    if (url === undefined) continue
+    if (url && !claimed.has(url)) { perPlace.set(name, url); claimed.add(url); await opts.cache.set('tiktok', name, addressOf(name), url) }
+    else await opts.cache.set('tiktok', name, addressOf(name), null)
+  }
+  return { perPlace, batch: null, searched }
+}
+
 export async function enrichWithTikTok(
   names: readonly string[],
   location: string | undefined,
   search: TikTokSearch,
+  perVenue?: PerVenueOptions,
 ): Promise<TikTokEnrichmentResult> {
   const usable = names.filter(worthQuerying).slice(0, MAX_TIKTOK_ENTITIES)
   if (usable.length === 0) return EMPTY
+  if (perVenue) return enrichPerVenue(usable, location, search, perVenue)
 
   const perPlace = new Map<string, string>()
   const claimed = new Set<string>()
@@ -315,37 +405,8 @@ export async function enrichWithTikTok(
       const textOf = new Map(results.map(r => [r.link ?? '', `${r.title ?? ''} ${r.snippet ?? ''}`]))
       for (const [asName, url] of found.perPlace) {
         const text = textOf.get(url) ?? ''
-        if (namesAnotherCity(text, location, asName)) continue
         const i = asked.indexOf(asName)
-        const wasTrimmed = i !== -1 && asName !== chunk[i]
-        if (wasTrimmed) {
-          /**
-           * Trimming weakened the identity, so the result must give it back.
-           * Preferred proof is the BRANCH we removed (street, branch name);
-           * a positive city match is accepted when the name had no such tail.
-           */
-          const tail = droppedTailTokens(chunk[i])
-          const hay = normalizeForMatch(stripName(text, asName))
-          if (tail.length > 0) {
-            /**
-             * 🚨 NO CITY FALLBACK WHEN A BRANCH EXISTS. Letting a city stand in
-             * for the branch is exactly how the Hanoi "Vua Chả Cá Lã Vọng" video
-             * kept reaching a District 1 card across three attempts: Serper
-             * snippets splice fragments, so one can name TP.HCM while the video
-             * is about Hanoi. If we removed a branch to make the name matchable,
-             * only that branch can prove the match. Fewer links, none of them
-             * another venue's.
-             */
-            if (!tail.some(t => hay.includes(t))) continue
-          } else {
-            // Nothing was dropped that could corroborate, so the city is the only
-            // signal left — and it must be present, not merely uncontradicted.
-            if (!location) continue
-            const here = cityInText(location)
-            const there = cityInText(stripName(text, asName))
-            if (!here || !there || there.query !== here.query) continue
-          }
-        }
+        if (!passesCityAndBranchChecks(text, location, asName, i !== -1 ? chunk[i] : asName)) continue
         const original = backTo.get(asName) ?? asName
         // One video cannot be two venues' review, across chunks as well as within one.
         if (perPlace.has(original) || claimed.has(url)) continue
