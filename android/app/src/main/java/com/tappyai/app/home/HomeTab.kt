@@ -30,6 +30,9 @@ sealed interface HomeRoute {
         val prefill: String? = null,
         // The next question is a Deep Research one (Home's ask box "+" menu).
         val deep: Boolean = false,
+        // A fresh, EMPTY conversation (the toolbar's "new chat"): a different value makes a new entry, so the chat opens empty. It carries no mode -
+        // the earlier use of `deep = true` for this opened every new chat as Deep Research (UAT 07/12).
+        val fresh: Long = 0L,
     ) : HomeRoute
     @Serializable data object Explore : HomeRoute
     @Serializable data object Deals : HomeRoute

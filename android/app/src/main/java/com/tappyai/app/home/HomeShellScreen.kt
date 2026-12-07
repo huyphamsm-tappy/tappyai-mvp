@@ -159,7 +159,7 @@ fun HomeShellScreen(
             androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize()) {
                 com.tappyai.app.history.ChatHistoryScreen(
                     onBack = { showHistory = false },
-                    onStartChat = { showHistory = false; navController.navigateToChatDeep() },
+                    onStartChat = { showHistory = false; navController.navigateToNewChat() },
                     onResumeConversation = { id -> showHistory = false; navController.navigateToConversation(id) },
                 )
             }
@@ -233,7 +233,7 @@ fun HomeShellScreen(
                                 onAccount = { if (inboxBadge.signedIn) navController.selectTab(HomeTab.Profile) else onSignIn() },
                                 onNotifications = { inboxRequested = true; navController.selectTab(HomeTab.Profile) },
                                 // iOS Chat toolbar: a fresh conversation and the history (a full-screen sheet over the shell).
-                                onNewChat = { navController.navigateToChatDeep() },
+                                onNewChat = { navController.navigateToNewChat() },
                                 onHistory = { showHistory = true },
                             )
                         }
@@ -397,7 +397,15 @@ private fun NavHostController.navigateToConversation(conversationId: String) {
  * "ask Tappy about this place" shortcut). Same fresh-instance rationale as [navigateToConversation]:
  * a restored Chat back stack would ignore the prompt, so this pushes a new entry carrying it.
  */
-/** Opens the Chat tab on a fresh, EMPTY conversation (the web's plain `/chat` link). */
+/** Opens the Chat tab on a fresh, EMPTY conversation in the default mode (the toolbar's "new chat", the history's "start a chat"). */
+private fun NavHostController.navigateToNewChat() {
+    navigate(HomeRoute.Chat(fresh = System.currentTimeMillis())) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+    }
+}
+
+/** Opens the Chat tab with the next question set to Deep Research (Home's ask box "+" menu). */
 private fun NavHostController.navigateToChatDeep() {
     navigate(HomeRoute.Chat(deep = true)) {
         popUpTo(graph.findStartDestination().id) { saveState = true }
