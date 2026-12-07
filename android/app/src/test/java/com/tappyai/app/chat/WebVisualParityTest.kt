@@ -33,9 +33,11 @@ class WebVisualParityTest {
     }
 
     @Test
-    fun `the Explore following tab says what the Web feed says`() {
-        assertTrue(file("app/src/main/res/values-vi/strings_reviews.xml").contains("<string name=\"reviews_tab_following\">Đang follow</string>"))
+    fun `the Explore tabs say what the iOS app says`() {
+        // Owner 07/12 (iOS screenshot of Khám phá): «Theo dõi · Cho bạn · Mới nhất». This replaces the earlier web-wording pin
+        // («Đang follow» / «Đề xuất»); the owner asked Android to match the iOS app.
+        assertTrue(file("app/src/main/res/values-vi/strings_reviews.xml").contains("<string name=\"reviews_tab_following\">Theo dõi</string>"))
         assertTrue(file("app/src/main/res/values/strings_reviews.xml").contains("<string name=\"reviews_tab_following\">Following</string>"))
-        assertEquals("the other two tabs already match", 1, Regex("""<string name="reviews_tab_for_you">Đề xuất</string>""").findAll(file("app/src/main/res/values-vi/strings_reviews.xml")).count())
+        assertEquals(1, Regex("""<string name="reviews_tab_for_you">Cho bạn</string>""").findAll(file("app/src/main/res/values-vi/strings_reviews.xml")).count())
     }
 }

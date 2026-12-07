@@ -172,8 +172,9 @@ internal fun ProfileHeroV3(
                 // Statistics render only when the server actually sent them.
                 if (stats != null || likes != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                        stats?.let { HeroStat(it.followingCount, stringResource(R.string.profile_v3_stat_following)) }
+                        // iOS order: followers, following, likes.
                         stats?.let { HeroStat(it.followerCount, stringResource(R.string.profile_v3_stat_followers)) }
+                        stats?.let { HeroStat(it.followingCount, stringResource(R.string.profile_v3_stat_following)) }
                         likes?.let { HeroStat(it, stringResource(R.string.profile_v3_stat_likes)) }
                     }
                 }
@@ -304,11 +305,12 @@ private fun ReviewGrid(reviews: List<Review>, hiddenBadge: Boolean = false, onOp
     // tile — "asking for intrinsic measurements of SubcomposeLayout layouts is not supported" —
     // which crashed the Tôi tab the moment a collection had a row with a thumbnail
     // (Pixel 8, 2026-09-17). `Row` + `weight` never measures intrinsics.
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        reviews.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { r -> ReviewTile(r, hiddenBadge, onOpen, Modifier.weight(1f)) }
-                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+    // Owner 07/12 (iOS screenshot): three across, plain thumbnails (no border, no counts, no caption), a play glyph on videos.
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        reviews.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { r -> ReviewTile(r, hiddenBadge, onOpen, Modifier.weight(1f)) }
+                repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
         }
     }
@@ -320,17 +322,16 @@ private fun ReviewTile(r: Review, hiddenBadge: Boolean, onOpen: (String) -> Unit
         run {
             val image = r.thumbnail ?: r.photos?.firstOrNull()
             val isVideo = r.contentType == ReviewContentType.Video
-            val shape = RoundedCornerShape(14.dp)
+            val shape = RoundedCornerShape(10.dp)
             Column(
                 modifier = modifier
                     .clip(shape)
                     .background(HomeV3.SurfaceVariant)
-                    .border(1.dp, HomeV3.Outline, shape)
                     .clickable { onOpen(r.id) },
             ) {
-                Box(modifier = Modifier.fillMaxWidth().aspectRatio(4f / 5f).background(HomeV3.SurfaceVariant)) {
+                Box(modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).background(HomeV3.SurfaceVariant)) {
                     if (image != null) {
-                        TappyImage(url = image, contentDescription = null, modifier = Modifier.fillMaxSize())
+                        TappyImage(url = image, contentDescription = r.placeName, modifier = Modifier.fillMaxSize())
                     } else {
                         Icon(Icons.Filled.ImageNotSupported, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.align(Alignment.Center).size(20.dp))
                     }
@@ -343,28 +344,13 @@ private fun ReviewTile(r: Review, hiddenBadge: Boolean, onOpen: (String) -> Unit
                             modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp).clip(CircleShape).background(Color(0x99000000)).padding(4.dp),
                         )
                     }
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
-                            .padding(start = 10.dp, end = 10.dp, top = 24.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        if (isVideo && r.viewCount != null) Badge(Icons.Filled.PlayArrow, compact(r.viewCount))
-                        Badge(Icons.Filled.Favorite, compact(r.likeCount))
-                        Badge(Icons.Filled.ChatBubble, compact(r.commentCount))
-                    }
-                }
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(text = r.placeName, color = HomeV3.OnSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (r.rating > 0) {
-                        Icon(Icons.Filled.Star, contentDescription = null, tint = V3Tone.Amber, modifier = Modifier.size(10.dp))
-                        Text(text = r.rating.toString(), color = V3Tone.Amber, fontSize = 11.sp)
+                    if (isVideo) {
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).size(22.dp),
+                        )
                     }
                 }
             }

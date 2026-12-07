@@ -63,6 +63,7 @@ import com.tappyai.core.designsystem.component.TappyAvatarSize
 import com.tappyai.core.designsystem.theme.TappyMinTouchTarget
 
 // iOS `TappyColor`: feedTextPrimary white, feedTextSecondary 0xEBEBF5 at 60 %, secondary 0xFF9500, like red.
+private const val SHOW_ASK_TAPPY_IN_RAIL = false
 private val FeedTextPrimary = Color.White
 private val FeedTextSecondary = Color(0x99EBEBF5)
 private val FeedSecondary = Color(0xFFFF9500)
@@ -254,7 +255,9 @@ internal fun ReviewActionRail(
             onClick = onSave,
         )
         RailButton(Icons.AutoMirrored.Filled.Reply, "", FeedTextPrimary, onShare, iconModifier = Modifier.graphicsLayer { scaleX = -1f })
-        if (onAskTappy != null) {
+        // Owner 07/12 (iOS Khám phá shows only like / comment / save / share): the «Hỏi Tappy» button is hidden. The
+        // callback stays wired so the button can come back by flipping this flag.
+        if (SHOW_ASK_TAPPY_IN_RAIL && onAskTappy != null) {
             RailButton(icon = null, label = stringResource(R.string.reviews_ask_tappy), tint = FeedTextPrimary, onClick = onAskTappy)
         }
     }

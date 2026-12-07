@@ -156,7 +156,9 @@ class ExploreV3Test {
         val share = rail.indexOf("Icons.AutoMirrored.Filled.Reply")
         val ask = rail.indexOf("R.string.reviews_ask_tappy")
         assertTrue("order like → comment → save → share → Hỏi Tappy", like in 0 until comment && comment < save && save < share && share < ask)
-        assertTrue("Hỏi Tappy drawn only when the bridge exists", rail.contains("if (onAskTappy != null) {"))
+        // Owner 07/12: Hỏi Tappy is hidden in the rail (iOS Khám phá has none); the flag keeps the bridge wired.
+        assertTrue("Hỏi Tappy drawn only when the bridge exists and the flag is on", rail.contains("if (SHOW_ASK_TAPPY_IN_RAIL && onAskTappy != null) {"))
+        assertTrue("the flag is off", overlay.contains("private const val SHOW_ASK_TAPPY_IN_RAIL = false"))
         assertTrue("24 dp between rail items", rail.contains("Arrangement.spacedBy(24.dp)"))
         assertFalse("no share count is invented", rail.contains("shareCount"))
         val action = overlay.substring(overlay.indexOf("private fun RailButton("))
