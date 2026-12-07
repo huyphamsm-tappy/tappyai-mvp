@@ -34,9 +34,9 @@ function norm(s: string | null | undefined): string {
 
 export function clipCacheKey(platform: ClipPlatform, name: string, address: string | null | undefined, env: NodeJS.ProcessEnv = process.env): string {
   const h = createHash('sha256').update(`${norm(name)}|${norm(address)}`).digest('hex')
-  // v3 (07/12): the verification rule was tightened again (the clip's own page text is read), so clips stored under v1/v2 are dropped.
+  // v4 (07/12): the page-text rule now also refuses "home city + another city" and YouTube pages are really read, so older entries are dropped.
   // Bump this whenever the rule that decides "this clip is about this venue" changes.
-  return namespacedKey(`venueclip:v3:${platform}:${h}`, env)
+  return namespacedKey(`venueclip:v4:${platform}:${h}`, env)
 }
 
 export function sharedClipCache(env: NodeJS.ProcessEnv = process.env): ClipCache {

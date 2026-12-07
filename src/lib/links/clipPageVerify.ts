@@ -1,5 +1,6 @@
 import { areaPhrasesOf, hasStrongName, isGenericName, textNamesArea, textNamesWholeHeadName } from './placeAttribution'
 import { namesOwnCity } from './tiktokAttribution'
+import { cityInText, textNamesCity, VIETNAM_CITIES } from '@/lib/ai/tools/vietnamCities'
 
 // ── THE CLIP'S OWN TEXT, NOT THE SEARCH SNIPPET (owner 07/12) ───────────────────
 //
@@ -16,7 +17,8 @@ import { namesOwnCity } from './tiktokAttribution'
 export type PageTextFetcher = (url: string) => Promise<string | null>
 
 const TIMEOUT_MS = 3000
-const MAX_BYTES = 600 * 1024
+// A YouTube watch page is ~1.4 MB and its title / description sit at ~0.87 MB (measured 07/12), so a 600 KB cap read nothing from it.
+const MAX_BYTES = 1_800_000
 const HOSTS = /(^|\.)(tiktok\.com|youtube\.com|youtu\.be)$/
 
 function decodeEntities(s: string): string {
@@ -79,5 +81,15 @@ export function pageTextVerifies(text: string, name: string, address: string | n
   const areaPhrases = areaPhrasesOf(address)
   if (textNamesArea(text, '', areaPhrases)) return true
   const withoutHashtags = text.replace(/#[^\s#]+/g, ' ')
-  return hasStrongName(name) && namesOwnCity(withoutHashtags, address, name)
+  if (!hasStrongName(name) || !namesOwnCity(withoutHashtags, address, name)) return false
+  // The words name the venue's own city AND another known city ("thương hiệu ở Hà Nội đã có mặt tại Vinh"): that is a branch somewhere
+  // else, not this venue. Only a street / ward / district of the venue's own address settles it (the area test above).
+  const home = cityInText(address ?? '')
+  if (VIETNAM_CITIES.some(c => c !== home && textNamesCity(withoutHashtags, c))) return false
+  // The known-city list is short (no Vinh, no Thanh Hóa…), so branch wording is the second signal: a clip that says the brand "has arrived
+  // at / opened a branch in" some place, and names no street or district of this venue, is about a branch, not about this venue.
+  return !BRANCH_WORDING.test(fold(withoutHashtags))
 }
+
+const BRANCH_WORDING = /\b(co mat tai|co mat o|chi nhanh|co so moi|khai truong|mo them|mo rong|da den|ra mat tai|branch|new location|now open)\b/
+const fold = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/đ/g, 'd').toLowerCase()
