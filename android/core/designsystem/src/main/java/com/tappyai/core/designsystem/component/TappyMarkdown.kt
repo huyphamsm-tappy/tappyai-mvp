@@ -541,6 +541,37 @@ private fun MarkdownTable(table: MdBlock.Table) {
         return
     }
     val border = MaterialTheme.colorScheme.outlineVariant
+    if (MarkdownTableLayout.fitsCard(table.header.size)) {
+        // iOS 4a70506 (mockup v206): two or three columns are ONE card, the columns sharing the width, a muted header row and the first column in sky blue
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(TappyShapes.input)
+                .border(1.dp, border, TappyShapes.input)
+                .padding(horizontal = TappySpacing.md),
+        ) {
+            val rows = listOf(table.header) + table.rows
+            rows.forEachIndexed { r, row ->
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = TappySpacing.sm), horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
+                    for (c in 0 until table.header.size) {
+                        Text(
+                            text = inlineText(row.getOrNull(c).orEmpty()),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = if (r == 0 || c == 0) FontWeight.SemiBold else null,
+                            color = when {
+                                r == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
+                                c == 0 -> androidx.compose.ui.graphics.Color(0xFF38BDF8)
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                if (r < rows.lastIndex) HorizontalDivider(color = border)
+            }
+        }
+        return
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()

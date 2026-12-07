@@ -11,8 +11,14 @@ object MarkdownTableLayout {
 
     data class Field(val label: String, val value: String)
 
-    /** Grid for up to two columns, cards from three. */
-    fun usesCards(columnCount: Int): Boolean = columnCount >= 3
+    /**
+     * One card per row from four columns; two or three columns are ONE fitted card ([fitsCard]) - iOS 4a70506 (07/12), mockup v206.
+     * (Before, three columns already became a card per row.)
+     */
+    fun usesCards(columnCount: Int): Boolean = columnCount >= 4
+
+    /** Two or three columns: one card, the columns sharing the width, nothing to swipe. */
+    fun fitsCard(columnCount: Int): Boolean = columnCount in 2..3
 
     /** A cell with nothing to read: blank, or only dashes ("-", "–", "—", "--"). */
     fun isEmptyCell(cell: String): Boolean {

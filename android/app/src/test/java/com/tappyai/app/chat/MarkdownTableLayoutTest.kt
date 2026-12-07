@@ -11,11 +11,17 @@ import org.junit.Test
 class MarkdownTableLayoutTest {
 
     @Test
-    fun `two columns stay a grid, three or more are cards`() {
+    fun `two or three columns fit one card, four or more are a card per row`() {
+        // iOS 4a70506 (07/12): 3 columns no longer become a card per row; they share one fitted card.
         assertFalse(MarkdownTableLayout.usesCards(1))
         assertFalse(MarkdownTableLayout.usesCards(2))
-        assertTrue(MarkdownTableLayout.usesCards(3))
+        assertFalse(MarkdownTableLayout.usesCards(3))
+        assertTrue(MarkdownTableLayout.usesCards(4))
         assertTrue(MarkdownTableLayout.usesCards(6))
+        assertFalse(MarkdownTableLayout.fitsCard(1))
+        assertTrue(MarkdownTableLayout.fitsCard(2))
+        assertTrue(MarkdownTableLayout.fitsCard(3))
+        assertFalse(MarkdownTableLayout.fitsCard(4))
     }
 
     @Test
