@@ -2,6 +2,11 @@ package com.tappyai.app.chat.subject
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -138,28 +143,39 @@ internal fun GalleryBlock(b: PresentationBlock.Gallery, pictures: Map<String, St
     if (layout == SubjectRules.GalleryLayout.None) return
     Column(verticalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.testTag("presentation-gallery")) {
         b.title?.let { Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold) }
-        when (layout) {
-            SubjectRules.GalleryLayout.Wide -> Shot(shots[0], Modifier.fillMaxWidth(), 180.dp)
-            SubjectRules.GalleryLayout.Pair -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Shot(shots[0], Modifier.weight(1f), 150.dp)
-                Shot(shots[1], Modifier.weight(1f), 150.dp)
+        // iOS 3ce8bf7 + 4a70506 (mockup v206): one picture fills the width; several are a swipeable row of tiles (168 x 112) whose next tile
+        // peeks in from the right, so nothing overflows and the peek tells the reader to swipe.
+        if (shots.size == 1) {
+            Shot(shots[0], Modifier.fillMaxWidth(), 150.dp)
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                shots.forEach { Shot(it, Modifier.width(168.dp), 112.dp) }
             }
-            SubjectRules.GalleryLayout.Trio -> Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Shot(shots[0], Modifier.weight(1f), 210.dp)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Shot(shots[1], Modifier.fillMaxWidth(), 101.dp)
-                    Shot(shots[2], Modifier.fillMaxWidth(), 101.dp)
-                }
-            }
-            SubjectRules.GalleryLayout.None -> Unit
         }
     }
 }
 
+/** A gallery tile: the picture with a dark gradient at the foot and the caption written on it, a hairline around (mockup v206). */
 @Composable
 private fun Shot(shot: Pair<String, String>, modifier: Modifier, height: androidx.compose.ui.unit.Dp) {
-    Column(modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        SubjectPicture(shot.second, Modifier.fillMaxWidth().height(height).clip(RoundedCornerShape(12.dp)))
-        Text(shot.first, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    val shape = RoundedCornerShape(14.dp)
+    Box(modifier.height(height).clip(shape).border(1.dp, MaterialTheme.colorScheme.outlineVariant, shape)) {
+        SubjectPicture(shot.second, Modifier.fillMaxSize())
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(0.45f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.85f)),
+            ),
+        )
+        Text(
+            shot.first,
+            style = MaterialTheme.typography.labelSmall,
+            color = Color.White.copy(alpha = 0.92f),
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 8.dp, vertical = 6.dp),
+        )
     }
 }
