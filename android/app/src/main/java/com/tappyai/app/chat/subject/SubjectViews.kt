@@ -71,7 +71,13 @@ internal fun SubjectPicture(url: String, modifier: Modifier, onFailed: () -> Uni
  * two-column table, else one card per subject with a 104 dp picture (Wikipedia's, asked once for the block, else the server's, else the initial on a quiet tile).
  */
 @Composable
-internal fun ProfilesBlock(b: PresentationBlock.Profiles, serverImages: Map<String, String>, viewModel: SubjectViewModel = hiltViewModel()) {
+internal fun ProfilesBlock(
+    b: PresentationBlock.Profiles,
+    serverImages: Map<String, String>,
+    /** The server's Wikipedia entities of the reply: the one that names a subject gives its picture, summary and page (iOS `AnswerBlockAssembly.entities`). */
+    entities: List<com.tappyai.app.chat.MediaBlock.Entity> = emptyList(),
+    viewModel: SubjectViewModel = hiltViewModel(),
+) {
     val asTable = SubjectRules.profilesAsTable(b.items)
     var wiki by remember(b) { mutableStateOf<Map<String, String>>(emptyMap()) }
     LaunchedEffect(b) {
@@ -79,7 +85,14 @@ internal fun ProfilesBlock(b: PresentationBlock.Profiles, serverImages: Map<Stri
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("presentation-profiles")) {
         b.title?.takeIf { it.isNotBlank() }?.let { com.tappyai.app.chat.SectionEyebrow(it) }
-        if (asTable) ProfileTable(b) else b.items.forEach { ProfileCard(it, SubjectRules.pictureFor(it.name, wiki, serverImages)) }
+        if (asTable) ProfileTable(b) else b.items.forEach { item ->
+            val entity = entities.firstOrNull { com.tappyai.app.chat.AnswerBlockAssembly.sameSubject(it.name, item.name) }
+            // the entity's own picture first, else Wikipedia's (asked once for the block), else the server's
+            KnowledgeCard(
+                name = item.name, subtitle = item.subtitle, summary = entity?.summary, points = item.points, sources = item.sources,
+                picture = entity?.image ?: SubjectRules.pictureFor(item.name, wiki, serverImages), wikiHref = entity?.href, tag = "presentation-profile",
+            )
+        }
     }
 }
 
@@ -98,10 +111,6 @@ private fun ProfileTable(b: PresentationBlock.Profiles) {
         }
     }
 }
-
-@Composable
-private fun ProfileCard(item: com.tappyai.app.chat.data.ProfileItem, picture: String?) =
-    KnowledgeCard(item.name, item.subtitle, null, item.points, item.sources, picture, null, "presentation-profile")
 
 /**
  * The knowledge card (iOS `EntityKnowledgeBlock`): one look for a subject the model profiled AND for the server's Wikipedia entity. [summary] is

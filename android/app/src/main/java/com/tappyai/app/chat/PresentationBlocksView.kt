@@ -67,6 +67,8 @@ internal fun PresentationBlocksView(
     onSend: (String) -> Unit,
     modifier: Modifier = Modifier,
     subject: com.tappyai.app.chat.subject.SubjectImagesFrame? = null,
+    /** The server's Wikipedia entities, joined into the subject cards that name them (iOS `AnswerBlockAssembly.entities`). */
+    entities: List<MediaBlock.Entity> = emptyList(),
     /** The hotel cards carry their own booking button: a hotel booking block at the bottom would be a duplicate pointing at no hotel in particular. */
     hideHotelBooking: Boolean = false,
 ) {
@@ -75,7 +77,7 @@ internal fun PresentationBlocksView(
         frame.blocks.forEach { block ->
             when (block) {
                 is PresentationBlock.Compare -> CompareBlock(block)
-                is PresentationBlock.Profiles -> com.tappyai.app.chat.subject.ProfilesBlock(block, subject?.images.orEmpty())
+                is PresentationBlock.Profiles -> com.tappyai.app.chat.subject.ProfilesBlock(block, subject?.images.orEmpty(), entities)
                 is PresentationBlock.Gallery -> com.tappyai.app.chat.subject.GalleryBlock(block, subject?.gallery.orEmpty())
                 is PresentationBlock.Ask -> AskBlock(block, locked = !enabled || sent != null, chosen = sent) { option -> sent = option; onSend(option) }
                 is PresentationBlock.Booking -> if (!(hideHotelBooking && block.kind == "hotel")) BookingBlock(block)

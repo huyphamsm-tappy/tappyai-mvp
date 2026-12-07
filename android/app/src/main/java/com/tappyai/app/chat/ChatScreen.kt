@@ -377,7 +377,8 @@ fun ChatScreen(
                                             ?.let { f -> f.copy(blocks = f.blocks.filter { it is com.tappyai.app.chat.data.PresentationBlock.Compare || it is com.tappyai.app.chat.data.PresentationBlock.Gallery || it is com.tappyai.app.chat.data.PresentationBlock.Profiles }) }
                                             ?.takeIf { it.blocks.isNotEmpty() }
                                         if (frame != null) {
-                                            PresentationBlocksView(frame = frame, enabled = false, onSend = {}, modifier = Modifier.padding(top = 4.dp), subject = subjectFrame)
+                                            PresentationBlocksView(frame = frame, enabled = false, onSend = {}, modifier = Modifier.padding(top = 4.dp), subject = subjectFrame,
+                                                entities = message.mediaBlocks.filterIsInstance<MediaBlock.Entities>().flatMap { it.entities })
                                         }
                                     }
                                     message.plan?.let { plan -> TripPlanCard(plan, planJson = message.planJson, stopPictures = subjectFrame?.stops.orEmpty()) }
