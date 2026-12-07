@@ -37,6 +37,13 @@ describe('TikTok review per venue, kept in the shared store', () => {
     expect(r.perPlace.get('Hải Sản Tư Béo')).toBe('https://www.tiktok.com/@u/video/111')
   })
 
+  it('a stored value that is not a clip link of this platform is ignored and searched again', async () => {
+    const { cache } = memoryCache({ 'Hải Sản Tư Béo': 'https://example.com/evil' })
+    const search = vi.fn(async () => [])
+    await enrichWithTikTok(['Hải Sản Tư Béo'], 'Gò Vấp', search, { cache })
+    expect(search).toHaveBeenCalledTimes(1)
+  })
+
   it('stores nothing when the search itself failed', async () => {
     const { cache, sets } = memoryCache()
     const r = await enrichWithTikTok(['Hải Sản Tư Béo'], 'Gò Vấp', async () => null, { cache })

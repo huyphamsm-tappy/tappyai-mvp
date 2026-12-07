@@ -301,8 +301,9 @@ async function enrichPerVenue(
   const todo: string[] = []
   usable.forEach((n, i) => {
     const hit = stored[i]
-    if (typeof hit === 'string') { if (!claimed.has(hit)) { perPlace.set(n, hit); claimed.add(hit) } }
-    else if (hit === undefined) todo.push(n)
+    // A stored link is re-checked as a clip link of THIS platform before it is shown; one that is not is treated as unknown (searched again).
+    if (typeof hit === 'string' && isClipUrl(hit)) { if (!claimed.has(hit)) { perPlace.set(n, hit); claimed.add(hit) } }
+    else if (hit === undefined || typeof hit === 'string') todo.push(n)
   })
 
   let searched = false
