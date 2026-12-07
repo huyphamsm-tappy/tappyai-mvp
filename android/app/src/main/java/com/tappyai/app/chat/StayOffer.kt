@@ -27,6 +27,8 @@ data class StayOffer(
     val guests: Int?,
     /** ISO-8601 time of the check. */
     val checkedAt: String,
+    /** The booking page of THIS hotel on that platform, when the server sent one (https only): the card's own «Đặt phòng» button (iOS 79b5485). */
+    val url: String? = null,
 )
 
 /** The largest price the line will state (a trillion): an offer above it is no offer. */
@@ -52,7 +54,8 @@ fun readStayOffer(raw: JsonElement?): StayOffer? {
     val checkedAt = prim("checkedAt")?.takeIf { it.isString }?.contentOrNull
     if (checkedAt == null || parseCheck(checkedAt) == null) return null
     fun whole(k: String): Int? = prim(k)?.takeIf { !it.isString }?.intOrNull?.takeIf { it in 1..30 }
-    return StayOffer(platform, amount, currency, unit, whole("nights"), whole("guests"), checkedAt)
+    val url = prim("url")?.takeIf { it.isString }?.contentOrNull?.trim()?.takeIf { it.lowercase().startsWith("https://") }
+    return StayOffer(platform, amount, currency, unit, whole("nights"), whole("guests"), checkedAt, url)
 }
 
 private fun parseCheck(iso: String): OffsetDateTime? = runCatching { OffsetDateTime.parse(iso) }.getOrNull()

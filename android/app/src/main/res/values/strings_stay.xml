@@ -3,4 +3,10 @@
     <string name="place_stay_price_night">Reference price: {price}/night{guests}, excluding taxes and fees; checked on {platform} at {time} on {date}. Open the booking page for the final price.</string>
     <string name="place_stay_price_total">Reference price: {price}{guests}; checked on {platform} at {time} on {date}. Open the booking page for the final price.</string>
     <string name="place_stay_guests"> for {n} guests</string>
+    <string name="place_stay_book">Book on %1$s</string>
+    <string name="place_action_maps_short">Maps</string>
+    <string name="place_action_website_short">Website</string>
+    <string name="place_action_call_short">Call</string>
+    <string name="place_action_save">Save</string>
+    <string name="place_action_saved">Saved</string>
 </resources>

@@ -349,7 +349,8 @@ class PlaceDecisionSectionTest {
         assertTrue("the map CTA is composed after the pager", pager in 1 until footer)
         // The card draws from the facts and only from the facts (plus the CCP handoff callbacks,
         // which carry no place data — they are where a commerce tap is REPORTED to).
-        assertTrue(src.contains("private fun PlaceCard(facts: PlaceCardFacts, commerce: CommerceActionCallbacks = CommerceActionCallbacks())"))
+        // 07/12 (iOS 6d63cf0): the card also takes the «Lưu» callback; it still takes the FACTS, never the raw place.
+        assertTrue(src.contains("private fun PlaceCard(\n    facts: PlaceCardFacts,\n    commerce: CommerceActionCallbacks = CommerceActionCallbacks(),"))
         assertFalse("the card has no access to fields the facts do not expose", src.contains("private fun PlaceCard(place: PlaceCardView"))
         assertTrue("rank is the SERVER position", src.contains("position = places.indexOf(place)"))
         assertTrue("the section is the only place renderer", src.contains("fun PlaceDecisionSection("))
@@ -474,7 +475,9 @@ class PlaceDecisionSectionTest {
     fun `the card draws one wrapping row of the actions in the order the server sent them`() {
         val src = java.io.File(generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.first { java.io.File(it, "android/app/src/main").isDirectory },
             "android/app/src/main/java/com/tappyai/app/chat/PlaceCard.kt").readText()
-        assertTrue(src.contains("grouped.ordered.forEachIndexed"))
+        // 07/12 (owner: follow iOS 79b5485 / 6d63cf0): the one wrapping row became the mockup's layout - lead, own booking, compact
+        // Maps/Web/Call/Save row, two-up reviews - computed by cardActionLayout (PlaceCardActionLayoutTest) from the SAME ordered list.
+        assertTrue(src.contains("cardActionLayout(grouped.ordered, facts.stayOffer)"))
         assertTrue("no fixed lead/books/maps/others rows any more", !src.contains("grouped.maps?.let { maps ->"))
         val actions = listOf("website", "call", "maps", "booking").map { PlaceCardAction(kind = it, urlKind = "direct", url = "https://x.example/$it", labelKey = "v3.action.$it") } +
             PlaceCardAction(kind = "review", urlKind = "direct", url = "", labelKey = "v3.action.review")

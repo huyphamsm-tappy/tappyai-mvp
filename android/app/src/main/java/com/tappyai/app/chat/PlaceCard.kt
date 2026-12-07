@@ -29,6 +29,11 @@ import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.ConfirmationNumber
 import androidx.compose.material.icons.filled.Directions
 import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Hotel
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.StarBorder
@@ -224,8 +229,47 @@ internal fun placeActionIcon(kind: String): androidx.compose.ui.graphics.vector.
     else -> Icons.Filled.Language
 }
 
-/** iOS `PlaceActionStyle.isLead`: when the card's FIRST action finishes a plan (order, book, buy, tickets) it is the filled button. */
-internal fun isLeadAction(first: PlaceCardAction?): Boolean = first != null && (first.kind in BOOK_KINDS || first.commerce?.primary == true)
+/**
+ * iOS `PlaceActionStyle.isLead`: when the card's FIRST action finishes a plan (order, book, buy, tickets) it is the filled button.
+ * A keyword search on a delivery/booking platform («Tìm trên GrabFood» for a venue that is not on it) is not a booking of THIS place:
+ * never the filled button (iOS 79b5485, owner UAT 05/12). Only a direct link may lead.
+ */
+internal fun isLeadAction(first: PlaceCardAction?): Boolean =
+    first != null && first.urlKind != "search" && (first.kind in BOOK_KINDS || first.commerce?.primary == true)
+
+/**
+ * What the card's button area draws, from the server's ordered actions (iOS `PlaceCardBlock`, 79b5485 / 6d63cf0): the filled lead; else the
+ * hotel's own booking page from the price check; further booking actions as outline buttons; ONE compact row Maps · Web · Call (· Save,
+ * drawn by the card); then the review buttons — only a review the server vouches belongs to THIS place (`attributed`), or the place's own
+ * social page (a direct link). A review action that is a keyword search on a platform returned other people's clips: not drawn.
+ */
+data class CardActionLayout(
+    val lead: PlaceCardAction?,
+    val stayBookUrl: String?,
+    val stayBookPlatform: String?,
+    val moreBooks: List<PlaceCardAction>,
+    val maps: PlaceCardAction?,
+    val website: PlaceCardAction?,
+    val call: PlaceCardAction?,
+    val reviews: List<PlaceCardAction>,
+)
+
+internal fun cardActionLayout(ordered: List<PlaceCardAction>, stayOffer: StayOffer?): CardActionLayout {
+    val lead = ordered.firstOrNull()?.takeIf { isLeadAction(it) }
+    val stayUrl = if (lead == null) stayOffer?.url?.takeIf { isOpenableLink(it) } else null
+    return CardActionLayout(
+        lead = lead,
+        stayBookUrl = stayUrl,
+        stayBookPlatform = if (stayUrl != null) stayOffer?.platform else null,
+        moreBooks = ordered.filter { it.kind in BOOK_KINDS && it !== lead },
+        maps = ordered.firstOrNull { it.kind == "maps" || it.kind == "directions" },
+        website = ordered.firstOrNull { it !== lead && it.kind !in UTILITY_SKIP_KINDS && it.kind !in BOOK_KINDS },
+        call = ordered.firstOrNull { it.kind == "call" },
+        reviews = ordered.filter { (it.kind == "review" && it.attributed == true) || (it.kind == "social" && it.urlKind != "search") },
+    )
+}
+
+private val UTILITY_SKIP_KINDS = setOf("maps", "directions", "call", "review", "social")
 
 /**
  * An action with no URL is not a button — it is a lie, and the live projection drops it for the
@@ -474,6 +518,8 @@ fun PlaceDecisionSection(
     commerce: CommerceActionCallbacks = CommerceActionCallbacks(),
     /** Item 2: cards above the fold (server `shown`); null renders every card. */
     shown: Int? = null,
+    /** The card's «Lưu» (iOS 6d63cf0): saves the place to favorites; null draws no Save button (the streaming preview). */
+    onSavePlace: (suspend (placeId: String, name: String, address: String, type: String) -> Boolean)? = null,
 ) {
     if (places.isEmpty()) return
     val context = LocalContext.current
@@ -528,7 +574,7 @@ fun PlaceDecisionSection(
                 val place = pages[page]
                 // "#N" is the position in the SERVER's list, not in the filtered one: hiding #1
                 // behind a chip does not promote #2.
-                PlaceCard(facts = placeCardFacts(place, position = places.indexOf(place), ranked = ranked, copy = copy), commerce = commerce)
+                PlaceCard(facts = placeCardFacts(place, position = places.indexOf(place), ranked = ranked, copy = copy), commerce = commerce, onSave = onSavePlace)
             }
             if (pages.size > 1) {
                 PagerDots(count = pages.size, current = pagerState.currentPage)
@@ -671,7 +717,11 @@ internal fun openPlaceAction(context: android.content.Context, action: PlaceCard
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PlaceCard(facts: PlaceCardFacts, commerce: CommerceActionCallbacks = CommerceActionCallbacks()) {
+private fun PlaceCard(
+    facts: PlaceCardFacts,
+    commerce: CommerceActionCallbacks = CommerceActionCallbacks(),
+    onSave: (suspend (placeId: String, name: String, address: String, type: String) -> Boolean)? = null,
+) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
 
@@ -914,33 +964,64 @@ private fun PlaceCard(facts: PlaceCardFacts, commerce: CommerceActionCallbacks =
             grouped.lead?.commerce?.let(commerce.onRendered)
             (grouped.books + grouped.others).forEach { a -> a.commerce?.let(commerce.onRendered) }
         }
-        // iOS 62549dd / c74c5a1: ONE wrapping row of the actions in the order the server sent them (no fixed two-per-line), an icon per
-        // KIND, the label unchanged (shared strings with the web); when the FIRST action finishes a plan (order, book, buy, tickets) it is the
-        // filled main button. The server builds the buttons from what the search returned (phone → call, site → website, always maps …).
-        if (grouped.ordered.isNotEmpty()) {
-            val leadFilled = isLeadAction(grouped.ordered.first())
-            FlowRow(
+        // iOS PlaceCardBlock (mockup v206; 79b5485 / 6d63cf0): the filled lead (never a keyword search); else the hotel's own «Đặt phòng»;
+        // more booking actions as outline buttons; ONE compact row Maps · Web · Call · Save; the review buttons two to a line, only the
+        // ones the server vouches belong to THIS place. The server builds the actions from what the search returned.
+        val layout = remember(grouped.ordered, facts.stayOffer) { cardActionLayout(grouped.ordered, facts.stayOffer) }
+        val hasUtility = layout.maps != null || layout.website != null || layout.call != null || onSave != null
+        if (layout.lead != null || layout.stayBookUrl != null || layout.moreBooks.isNotEmpty() || hasUtility || layout.reviews.isNotEmpty()) {
+            val tap: (PlaceCardAction) -> Unit = { a ->
+                commerce.onCardTap(facts.domain)
+                if (a.kind == "maps" || a.kind == "directions") openUrl(context, a.url) else openPlaceAction(context, a, commerce)
+            }
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = TappySpacing.md, end = TappySpacing.md, bottom = TappySpacing.md),
-                horizontalArrangement = Arrangement.spacedBy(TappySpacing.xs),
                 verticalArrangement = Arrangement.spacedBy(TappySpacing.xs),
             ) {
-                grouped.ordered.forEachIndexed { i, a ->
-                    val filled = i == 0 && leadFilled
-                    // iOS (02/12): the map button is the accent-coloured lead of the row.
-                    val accent = a.kind == "maps" || a.kind == "directions"
-                    ActionButton(
-                        label = actionLabel(a),
-                        icon = placeActionIcon(a.kind),
-                        border = if (filled || accent) colors.primary else colors.outlineVariant,
-                        tint = if (filled) colors.onPrimary else if (accent) colors.primary else colors.onSurface,
-                        fill = if (filled) colors.primary else null,
-                        onClick = {
-                            commerce.onCardTap(facts.domain)
-                            if (a.kind == "maps" || a.kind == "directions") openUrl(context, a.url) else openPlaceAction(context, a, commerce)
-                        },
-                    )
+                layout.lead?.let { a ->
+                    WideActionButton(actionLabel(a), placeActionIcon(a.kind), filled = true, modifier = Modifier.testTag("place-card-cta")) { tap(a) }
+                }
+                layout.stayBookUrl?.let { url ->
+                    WideActionButton(
+                        stringResource(R.string.place_stay_book, layout.stayBookPlatform.orEmpty()), Icons.Filled.Hotel, filled = true,
+                        modifier = Modifier.testTag("place-card-cta"),
+                    ) {
+                        commerce.onCardTap(facts.domain)
+                        openUrl(context, url)
+                    }
+                }
+                layout.moreBooks.forEach { a -> WideActionButton(actionLabel(a), placeActionIcon(a.kind), filled = false) { tap(a) } }
+                if (hasUtility) {
+                    var saved by remember(facts.name, facts.address) { mutableStateOf(false) }
+                    val scope = rememberCoroutineScope()
+                    Row(horizontalArrangement = Arrangement.spacedBy(TappySpacing.xs), modifier = Modifier.fillMaxWidth()) {
+                        layout.maps?.let { a -> UtilityButton(stringResource(R.string.place_action_maps_short), Icons.Filled.Place, Modifier.weight(1f)) { tap(a) } }
+                        layout.website?.let { a -> UtilityButton(stringResource(R.string.place_action_website_short), Icons.Filled.Language, Modifier.weight(1f)) { tap(a) } }
+                        layout.call?.let { a -> UtilityButton(stringResource(R.string.place_action_call_short), Icons.Filled.Call, Modifier.weight(1f)) { tap(a) } }
+                        if (onSave != null) {
+                            UtilityButton(
+                                stringResource(if (saved) R.string.place_action_saved else R.string.place_action_save),
+                                if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                                Modifier.weight(1f).testTag("place-card-save"),
+                            ) {
+                                if (!saved) {
+                                    saved = true
+                                    scope.launch {
+                                        val ok = runCatching { onSave("place_" + (facts.name + "|" + facts.address.orEmpty()).hashCode(), facts.name, facts.address.orEmpty(), "place") }.getOrDefault(false)
+                                        if (!ok) saved = false
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+                // the mockup's review row: two to a line (one alone takes the line)
+                layout.reviews.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(TappySpacing.xs), modifier = Modifier.fillMaxWidth()) {
+                        pair.forEach { a -> WideActionButton(actionLabel(a), placeActionIcon(a.kind), filled = false, modifier = Modifier.weight(1f)) { tap(a) } }
+                    }
                 }
             }
         }
@@ -969,30 +1050,47 @@ private fun FactRow(
     }
 }
 
+/** A full-width button: the filled main one (the card's lead, the hotel's «Đặt phòng») or an outline one (more bookings, a review). */
 @Composable
-private fun ActionButton(
+private fun WideActionButton(
     label: String,
     icon: ImageVector?,
-    border: Color,
-    tint: Color,
-    onClick: () -> Unit,
+    filled: Boolean,
     modifier: Modifier = Modifier,
-    /** A filled background for the main button (iOS: the card's first action when it finishes a plan). */
-    fill: Color? = null,
+    onClick: () -> Unit,
 ) {
+    val colors = MaterialTheme.colorScheme
+    val tint = if (filled) colors.onPrimary else colors.onSurface
     Row(
         modifier = modifier
+            .fillMaxWidth()
             .clip(TappyShapes.chip)
-            .then(if (fill != null) Modifier.background(fill) else Modifier)
-            .border(1.dp, border, TappyShapes.chip)
+            .then(if (filled) Modifier.background(colors.primary) else Modifier)
+            .border(1.dp, if (filled) colors.primary else colors.outlineVariant, TappyShapes.chip)
             .clickable(onClick = onClick)
-            .padding(horizontal = TappySpacing.sm, vertical = 5.dp),
+            .padding(horizontal = TappySpacing.sm, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(TappySpacing.xs, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(11.dp))
-        }
-        Text(text = label, style = MaterialTheme.typography.labelLarge, fontSize = 12.sp, color = tint)
+        if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
+        Text(text = label, style = MaterialTheme.typography.labelLarge, fontSize = 13.sp, fontWeight = if (filled) FontWeight.Bold else FontWeight.Medium, color = tint, maxLines = 2)
+    }
+}
+
+/** One cell of the compact Maps · Web · Call · Save row (iOS `utilityButton`): icon over a one-line label, equal widths. */
+@Composable
+private fun UtilityButton(label: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .clip(TappyShapes.chip)
+            .border(1.dp, colors.outlineVariant, TappyShapes.chip)
+            .clickable(onClick = onClick)
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(2.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = colors.primary, modifier = Modifier.size(16.dp))
+        Text(text = label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, color = colors.onSurface, maxLines = 1)
     }
 }

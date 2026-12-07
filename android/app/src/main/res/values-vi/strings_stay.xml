@@ -3,4 +3,10 @@
     <string name="place_stay_price_night">Giá tham khảo: {price}/đêm{guests}, chưa gồm thuế và phí; {platform} kiểm tra lúc {time} ngày {date}. Bấm nút đặt phòng để xem giá cuối cùng.</string>
     <string name="place_stay_price_total">Giá tham khảo: {price}{guests}; {platform} kiểm tra lúc {time} ngày {date}. Bấm nút đặt phòng để xem giá cuối cùng.</string>
     <string name="place_stay_guests"> cho {n} người</string>
+    <string name="place_stay_book">Đặt phòng trên %1$s</string>
+    <string name="place_action_maps_short">Maps</string>
+    <string name="place_action_website_short">Website</string>
+    <string name="place_action_call_short">Gọi</string>
+    <string name="place_action_save">Lưu</string>
+    <string name="place_action_saved">Đã lưu</string>
 </resources>
