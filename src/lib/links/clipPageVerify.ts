@@ -46,7 +46,7 @@ export function clipTextFromHtml(html: string): string | null {
   return text.length >= 5 ? text : null
 }
 
-/** Real fetcher: public tiktok/youtube pages only, 3 s, 600 KB, never throws. `null` = could not be read. */
+/** Real fetcher: public tiktok/youtube pages only (redirects checked by hand), 3 s, 1.8 MB cap, never throws. `null` = could not be read. */
 export const fetchClipPageText: PageTextFetcher = async (url) => {
   // One log line per read (host + outcome only; never the link, the text or any user data), so a Vercel log shows WHY a page was unreadable.
   const log = (host: string, outcome: string, extra: Record<string, unknown> = {}) =>
@@ -57,16 +57,43 @@ export const fetchClipPageText: PageTextFetcher = async (url) => {
     const u = new URL(url)
     host = u.hostname.toLowerCase().replace(/^www\./, '')
     if (u.protocol !== 'https:' || !HOSTS.test(host)) { log(host, 'host_refused'); return null }
-    const res = await fetch(url, {
-      redirect: 'follow',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-      headers: { 'user-agent': 'Mozilla/5.0 (compatible; TappyBot/1.0)', 'accept-language': 'vi,en;q=0.8' },
-    })
+    const signal = AbortSignal.timeout(TIMEOUT_MS)
+    const headers = { 'user-agent': 'Mozilla/5.0 (compatible; TappyBot/1.0)', 'accept-language': 'vi,en;q=0.8' }
+    // Redirects are followed by hand (max 3) so that NO request is ever sent to a host outside tiktok/youtube.
+    let target = u
+    let res: Response | null = null
+    for (let hop = 0; hop <= 3; hop++) {
+      res = await fetch(target.toString(), { redirect: 'manual', signal, headers })
+      if (res.status < 300 || res.status >= 400) break
+      const next = res.headers.get('location')
+      if (!next) break
+      const nu = new URL(next, target)
+      if (nu.protocol !== 'https:' || !HOSTS.test(nu.hostname.toLowerCase())) { log(host, 'redirected_away', { ms: Date.now() - t0 }); return null }
+      target = nu
+      res = null
+    }
+    if (!res) { log(host, 'too_many_redirects', { ms: Date.now() - t0 }); return null }
     if (!res.ok) { log(host, 'http_error', { status: res.status, ms: Date.now() - t0 }); return null }
-    if (!HOSTS.test(new URL(res.url || url).hostname.toLowerCase())) { log(host, 'redirected_away', { ms: Date.now() - t0 }); return null }
-    const buf = await res.arrayBuffer()
-    const text = clipTextFromHtml(new TextDecoder('utf-8').decode(buf.byteLength > MAX_BYTES ? buf.slice(0, MAX_BYTES) : buf))
-    log(host, text ? 'read' : 'no_text_in_page', { status: res.status, bytes: buf.byteLength, ms: Date.now() - t0 })
+    // Read only as much as the cap allows, then stop: a huge body never sits in memory.
+    const chunks: Uint8Array[] = []
+    let bytes = 0
+    const reader = res.body?.getReader()
+    if (reader) {
+      while (bytes < MAX_BYTES) {
+        const { done, value } = await reader.read()
+        if (done || !value) break
+        chunks.push(value); bytes += value.byteLength
+      }
+      await reader.cancel().catch(() => undefined)
+    } else {
+      const all = new Uint8Array(await res.arrayBuffer())
+      chunks.push(all.subarray(0, MAX_BYTES)); bytes = Math.min(all.byteLength, MAX_BYTES)
+    }
+    const merged = new Uint8Array(Math.min(bytes, MAX_BYTES))
+    let off = 0
+    for (const c of chunks) { const room = merged.length - off; if (room <= 0) break; merged.set(c.subarray(0, room), off); off += Math.min(c.byteLength, room) }
+    const text = clipTextFromHtml(new TextDecoder('utf-8').decode(merged))
+    log(host, text ? 'read' : 'no_text_in_page', { status: res.status, bytes: merged.length, ms: Date.now() - t0 })
     return text
   } catch (e) {
     log(host, (e as { name?: string })?.name === 'TimeoutError' ? 'timeout' : 'fetch_error', { ms: Date.now() - t0 })
