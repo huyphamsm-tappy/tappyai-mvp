@@ -22,9 +22,19 @@ describe('verified attribution (name + area)', () => {
     expect(isGenericName('Quán Nhà')).toBe(true)
   })
 
-  it('a strong name written whole, with no place named in the clip, is verified', () => {
+  it('a strong name written whole but with NO place named in the clip is NOT verified (could be another branch)', () => {
     const r = [{ title: 'Review Bún bò Huế O Xuân ngon nhất', link: url(2), snippet: '' }]
+    expect(attributeTikTok(r, NAMES, ADDR).perPlace.size).toBe(0)
+  })
+
+  it('a strong name written whole, with the venue\'s own city named, is verified', () => {
+    const r = [{ title: 'Review Bún bò Huế O Xuân ngon nhất ở Huế', link: url(2), snippet: '' }]
     expect(attributeTikTok(r, NAMES, ADDR).perPlace.get('Bún bò Huế O Xuân')).toBe(url(2))
+  })
+
+  it('a strong name whose clip names a branch in another province is not verified', () => {
+    const r = [{ title: 'Cà phê Muối Chú Long đã có mặt tại Vinh Nghệ An', link: url(11), snippet: '' }]
+    expect(attributeTikTok(r, NAMES, ADDR).perPlace.size).toBe(0)
   })
 
   it('a strong name whose clip places it in ANOTHER city is not verified', () => {

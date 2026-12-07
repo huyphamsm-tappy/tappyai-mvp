@@ -2,14 +2,21 @@ import { isValidTikTokContentUrl } from './tiktokReview'
 import {
   areaPhrasesOf, clausesOf, hasStrongName, isGenericName, placeTokensFor, textNamesArea, textNamesWholeHeadName, tokenPresent,
 } from './placeAttribution'
-import { cityInText } from '@/lib/ai/tools/vietnamCities'
+import { cityInText, textNamesCity } from '@/lib/ai/tools/vietnamCities'
+import { normalizeVN } from '@/lib/ai/intent'
 
-/** True when the text names a known city and the venue's address names a DIFFERENT known city (or the text names one the address does not). */
-function placedElsewhere(text: string, address: string | null | undefined): boolean {
-  const textCity = cityInText(text)
-  if (!textCity) return false
+/**
+ * True only when the text POSITIVELY names the same known city as the venue's address. "Names no city" is not proof (07/12 owner check:
+ * a clip about the Vinh branch of a Hanoi brand, and one about another place entirely, passed because their snippet named no city).
+ */
+function namesOwnCity(text: string, address: string | null | undefined, venueName: string): boolean {
   const home = cityInText(address ?? '')
-  return !home || home !== textCity
+  if (!home) return false
+  // The venue's own name often holds a city word ("Bún bò Huế …"): it must not count as the clip naming that city.
+  const fold = (s: string) => normalizeVN(s.toLowerCase())
+  const name = fold(venueName).trim()
+  const hay = name ? fold(text).split(name).join(' ') : text
+  return textNamesCity(hay, home)
 }
 
 /**
@@ -149,10 +156,10 @@ export function attributeTikTok(
         const title = r.title ?? ''
         const snippet = r.snippet ?? ''
         if (!textNamesWholeHeadName(title, snippet, name)) continue
-        // Area: the clip names a place of the venue's own address — or the venue's name is strong enough to stand alone and
-        // the clip does not place it in ANOTHER city (a same-named venue elsewhere is the case this guards).
+        // Area: the clip names a place of the venue's own address — or the venue's name is strong enough to stand alone AND the clip
+        // positively names the venue's own city. A clip that names no place at all is not proof (same brand, another branch).
         const areaOk = textNamesArea(title, snippet, areaPhrases)
-          || (hasStrongName(name) && !placedElsewhere(`${title}\n${snippet}`, addresses.get(name)))
+          || (hasStrongName(name) && namesOwnCity(`${title}\n${snippet}`, addresses.get(name), name))
         if (!areaOk) continue
       }
 
