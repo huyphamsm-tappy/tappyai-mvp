@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { isAuthorizedCronRequest } from '@/lib/security/cronAuth'
 import { fetchPublicPage } from '@/lib/security/safePageFetch'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { supabaseVersionStore } from '@/lib/scam-shield/knowledge/versionStore'
 import { runScamShieldSync, SYNC_USER_AGENT, type PageResult } from '@/lib/scam-shield/sync/run'
 import { isSyncAiEnabled, structureWithAi } from '@/lib/scam-shield/sync/aiStructure'
@@ -31,6 +32,18 @@ async function fetchPage(url: string): Promise<PageResult> {
   return r.ok ? { ok: true, body: r.body, finalUrl: r.finalUrl } : { ok: false, reason: r.reason }
 }
 
+// The Vercel log of a cron lives about an hour, so what each run saw is also kept in cron_diagnostics (service role only; counts, official URLs and error codes —
+// never page text or a secret). Best effort: a missing table or a failed write never touches the sync. Rows older than 30 days are removed.
+async function recordRun(kind: 'run' | 'crashed', detail: Record<string, unknown>) {
+  try {
+    const admin = createAdminClient()
+    await admin.from('cron_diagnostics').insert({ job: 'scam-shield-sync', kind, detail })
+    await admin.from('cron_diagnostics').delete().eq('job', 'scam-shield-sync').lt('created_at', new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString())
+  } catch (e) {
+    console.warn('[scam-shield-sync] run not stored:', e instanceof Error ? e.message : e)
+  }
+}
+
 export async function GET(req: Request) {
   if (!isAuthorizedCronRequest(req)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
 
@@ -42,9 +55,18 @@ export async function GET(req: Request) {
     })
     const failed = report.errors.includes('store_unavailable')
     console.info('[scam-shield-sync]', JSON.stringify({ inserted: report.inserted.length, unchanged: report.unchanged, skipped: report.skipped.length, errors: report.errors.length, ai: isSyncAiEnabled() }))
+    await recordRun('run', {
+      ok: !failed,
+      sources: report.sources,
+      inserted: report.inserted.map(i => ({ url: i.url, status: i.status })),
+      unchanged: report.unchanged,
+      skipped: report.skipped.slice(0, 20),
+      errors: report.errors.slice(0, 20),
+    })
     return NextResponse.json({ ok: !failed, ...report }, { status: failed ? 503 : 200 })
   } catch (err) {
     console.error('[scam-shield-sync] failed:', err instanceof Error ? err.name : 'error')
+    await recordRun('crashed', { error: err instanceof Error ? err.name : 'error' })
     return NextResponse.json({ error: 'sync_failed' }, { status: 500 })
   }
 }
