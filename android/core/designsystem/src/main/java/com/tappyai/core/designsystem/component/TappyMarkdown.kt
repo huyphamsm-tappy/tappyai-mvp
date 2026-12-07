@@ -2,7 +2,15 @@ package com.tappyai.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,16 +76,50 @@ import com.tappyai.core.designsystem.theme.TappySpacing
 fun TappyMarkdown(
     markdown: String,
     modifier: Modifier = Modifier,
+    /**
+     * iOS ee41fe7: an answer with three or more `##` headings is drawn as sections the reader can fold, every one OPEN by itself. The chat
+     * passes true for a whole reply (the view's shape must not change when streaming ends).
+     */
+    foldable: Boolean = false,
 ) {
     // Bold is balanced per line BEFORE parsing: the inline scan below emits an unterminated `**`
     // literally, so an unmatched one (model slip, guard cut, pair split by a line break) must be
     // gone by then (owner UAT 2026-09-28; mirrors web formatMessage).
     val blocks = remember(markdown) { parseMarkdownBlocks(MarkdownNormalize.balanceBoldPerLine(markdown)) }
+    val split = remember(blocks, foldable) {
+        if (foldable) MarkdownPresentation.sections(blocks) { it is MdBlock.Heading && it.level == 2 } else null
+    }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(TappySpacing.md),
     ) {
-        blocks.forEach { block -> MarkdownBlock(block) }
+        if (split == null) {
+            blocks.forEach { block -> MarkdownBlock(block) }
+        } else {
+            split.lead.forEach { block -> MarkdownBlock(block) }
+            split.sections.forEach { section -> FoldableSection(section.heading, section.body) }
+        }
+    }
+}
+
+/** One foldable section: its `##` heading is the button (chevron turns), the body shows while open. Starts open. */
+@Composable
+private fun FoldableSection(heading: MdBlock, body: List<MdBlock>) {
+    var folded by rememberSaveable { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable { folded = !folded },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.weight(1f)) { MarkdownBlock(heading) }
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp).rotate(if (folded) -90f else 0f),
+            )
+        }
+        if (!folded) body.forEach { block -> MarkdownBlock(block) }
     }
 }
 
@@ -489,7 +531,12 @@ private fun MarkdownBlock(block: MdBlock) {
         is MdBlock.Paragraph -> Text(text = inlineText(block.text))
         is MdBlock.CodeBlock -> MarkdownCodeBlock(block.code)
         is MdBlock.BulletList -> Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
-            block.items.forEach { item -> MarkdownListItem(marker = "•", text = item) }
+            MarkdownPresentation.bulletSegments(block.items).forEach { seg ->
+                when (seg) {
+                    is MarkdownPresentation.BulletSegment.Bullets -> seg.items.forEach { item -> MarkdownListItem(marker = "•", text = item) }
+                    is MarkdownPresentation.BulletSegment.Timeline -> MarkdownTimeline(seg.entries)
+                }
+            }
         }
         is MdBlock.NumberedList -> Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
             block.items.forEachIndexed { index, item ->
@@ -599,6 +646,34 @@ private fun MarkdownTable(table: MdBlock.Table) {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** iOS e88c065 "Dòng thời gian": year-opening bullets as a row of cards on a line, scrolling sideways. */
+@Composable
+private fun MarkdownTimeline(entries: List<MarkdownPresentation.TimelineEntry>) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
+    ) {
+        entries.forEach { entry ->
+            Column(
+                modifier = Modifier
+                    .width(176.dp)
+                    .clip(TappyShapes.input)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                    .padding(TappySpacing.md),
+                verticalArrangement = Arrangement.spacedBy(TappySpacing.xs),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                    Box(Modifier.weight(1f).height(2.dp).background(line))
+                }
+                Text(text = entry.label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(text = inlineText(entry.text), style = MaterialTheme.typography.bodySmall, maxLines = 8)
             }
         }
     }

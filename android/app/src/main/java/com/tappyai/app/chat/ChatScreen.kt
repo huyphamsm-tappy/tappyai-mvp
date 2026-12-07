@@ -452,9 +452,9 @@ fun ChatScreen(
                                                     if (split != null) {
                                                         ReaderLinkScope { TappyMarkdown(split.first) }
                                                         embeddedBlocks()
-                                                        if (split.second.isNotEmpty()) ReaderLinkScope { TappyMarkdown(split.second) }
+                                                        if (split.second.isNotEmpty()) ReaderLinkScope { TappyMarkdown(split.second, foldable = true) }
                                                     } else {
-                                                        ReaderLinkScope { TappyMarkdown(part.text) }
+                                                        ReaderLinkScope { TappyMarkdown(part.text, foldable = true) }
                                                     }
                                                 }
                                                 is ArticlePart.Picture -> ArticlePicture(part.item)
@@ -1436,7 +1436,7 @@ private fun StreamingMarkdown(text: String) {
                     val isLast = index == segments.lastIndex
                     when (segment) {
                         is ReplySegment.Text ->
-                            TappyMarkdown(if (isLast && cursorOn) "${segment.markdown}▋" else segment.markdown)
+                            TappyMarkdown(if (isLast && cursorOn) "${segment.markdown}▋" else segment.markdown, foldable = true)
                         is ReplySegment.Images -> {
                             ChatImageCarousel(segment.urls)
                             if (isLast) TappyMarkdown(if (cursorOn) "▋" else "")
