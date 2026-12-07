@@ -21,6 +21,12 @@ describe('the clip page text must name the venue and its own area', () => {
   it('a clip about another place in the same district is refused (the venue is not named)', () => {
     expect(pageTextVerifies('Quán ngon giấu tầng 7 chung cư ở Quận 3, ăn cơm tấm trong nhà dì', 'Cơm tấm 701', '35 Nguyễn Văn Tráng, Quận 3, TP.HCM')).toBe(false)
   })
+  it('a clip that names the home city AND another city is a branch elsewhere: refused (real Sinh Từ description)', () => {
+    expect(pageTextVerifies('Bún chả Sinh Từ, một thương hiệu bún chả nổi tiếng ở Hà Nội đã có mặt tại Vinh #bunchasinhtu #bunchahanoi #nghean', 'Bún chả Sinh Từ', '52 Lê Văn Hưu, Hai Bà Trưng, Hà Nội')).toBe(false)
+  })
+  it('a clip that names the street passes even when it also mentions another city', () => {
+    expect(pageTextVerifies('Phở Sướng - 24B Trung Yên, Hoàn Kiếm, Hà Nội. Từ Sài Gòn ra là phải ăn', 'Phở Sướng', '24B Ngõ Trung Yên, Hoàn Kiếm, Hà Nội')).toBe(true)
+  })
   it('a branch in another province is refused', () => {
     expect(pageTextVerifies('Bún chả Sinh Từ đã có mặt tại Vinh #nghean', 'Bún chả Sinh Từ', '12 Hàng Trống, Hoàn Kiếm, Hà Nội')).toBe(false)
   })
@@ -62,6 +68,11 @@ describe('the page reader says why a page was unreadable (host and outcome only)
   it('timeout', async () => {
     const e = new Error('t'); e.name = 'TimeoutError'
     expect((await run(e)).log).toMatchObject({ outcome: 'timeout' })
+  })
+  it('reads a title that sits far into a big page (YouTube: ~0.87 MB in)', async () => {
+    const big = `${'x'.repeat(900_000)}<meta property="og:title" content="Phở SƯỚNG Phố Cổ Hà Nội">`
+    const r = await run({ ok: true, status: 200, url: 'https://www.youtube.com/watch?v=abc', arrayBuffer: async () => new TextEncoder().encode(big).buffer })
+    expect(r.out).toContain('Phố Cổ Hà Nội')
   })
   it('a read page logs no link and no text', async () => {
     const r = await run({ ok: true, status: 200, url: 'https://www.tiktok.com/x', arrayBuffer: async () => new TextEncoder().encode('"desc":"Chè Kỳ Đồng q3"').buffer })
