@@ -34,7 +34,9 @@ function norm(s: string | null | undefined): string {
 
 export function clipCacheKey(platform: ClipPlatform, name: string, address: string | null | undefined, env: NodeJS.ProcessEnv = process.env): string {
   const h = createHash('sha256').update(`${norm(name)}|${norm(address)}`).digest('hex')
-  return namespacedKey(`venueclip:v1:${platform}:${h}`, env)
+  // v2 (07/12): the verification rule was tightened, so clips stored under v1 (accepted by the looser rule) are dropped, not reused.
+  // Bump this whenever the rule that decides "this clip is about this venue" changes.
+  return namespacedKey(`venueclip:v2:${platform}:${h}`, env)
 }
 
 export function sharedClipCache(env: NodeJS.ProcessEnv = process.env): ClipCache {
