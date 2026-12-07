@@ -232,11 +232,7 @@ internal fun ProfileContentV3(
                 V3Chip(stringResource(t.labelRes), tab == t, { onSelectTab(t) })
             }
         }
-        if (tab == ProfileContentTab.Posts) {
-            Row(modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 12.dp)) {
-                V3AccentPill(text = stringResource(R.string.profile_v3_post_action), onClick = onCompose, minHeight = 32.dp)
-            }
-        }
+        // Owner 07/12: the «Đăng bài mới» button under the tabs is removed (iOS has none); posting stays on the feed's «+».
         HorizontalDivider(color = HomeV3.Outline)
         Box(modifier = Modifier.padding(16.dp)) {
             val rows: List<Any>? = when (tab) {
