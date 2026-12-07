@@ -118,7 +118,7 @@ private fun FoldableSection(heading: MdBlock, body: List<MdBlock>) {
     var folded by rememberSaveable { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
         Row(
-            modifier = Modifier.fillMaxWidth().clickable { folded = !folded },
+            modifier = Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) { folded = !folded },
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(modifier = Modifier.weight(1f)) { MarkdownBlock(heading) }

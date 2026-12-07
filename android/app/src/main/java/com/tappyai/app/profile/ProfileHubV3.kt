@@ -21,15 +21,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.ImageNotSupported
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QrCode2
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -41,7 +37,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -50,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import com.tappyai.app.R
 import com.tappyai.app.account.AccountProfile
 import com.tappyai.app.home.HomeV3
-import com.tappyai.app.personal.V3AccentPill
 import com.tappyai.app.personal.V3Avatar
 import com.tappyai.app.personal.V3Chip
 import com.tappyai.app.personal.V3EmptyPanel
@@ -361,16 +355,6 @@ private fun ReviewTile(r: Review, lockedLabel: Int?, onOpen: (String) -> Unit, m
         }
     }
 }
-
-@Composable
-private fun Badge(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
-        Text(text = text, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-private fun compact(n: Int): String = if (n < 1000) n.toString() else String.format(java.util.Locale.US, if (n < 10000) "%.1fK" else "%.0fK", n / 1000.0)
 
 @Composable
 private fun PlaceList(places: List<FavoritePlace>) {
