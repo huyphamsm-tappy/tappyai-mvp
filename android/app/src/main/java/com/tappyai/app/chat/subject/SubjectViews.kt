@@ -41,10 +41,13 @@ import com.tappyai.core.designsystem.component.TappyImage
 /** A picture that fails to load is a quiet tile, never an error. */
 @Composable
 internal fun SubjectPicture(url: String, modifier: Modifier) {
+    // The whole picture on a white tile, like the web (`object-contain`) and iOS 2c70828: a product shot on a white ground was cropped to its
+    // dark middle by a fill, so a real picture looked like a black square (owner UAT 06/12).
     TappyImage(
         url = url,
         contentDescription = null,
-        modifier = modifier.background(MaterialTheme.colorScheme.surfaceVariant),
+        modifier = modifier.background(androidx.compose.ui.graphics.Color.White).padding(2.dp),
+        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
         onError = {},
     )
 }
@@ -61,7 +64,7 @@ internal fun ProfilesBlock(b: PresentationBlock.Profiles, serverImages: Map<Stri
         if (!asTable) wiki = viewModel.wikiImages(b.items.map { it.name })
     }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("presentation-profiles")) {
-        b.title?.let { Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold) }
+        b.title?.takeIf { it.isNotBlank() }?.let { com.tappyai.app.chat.SectionEyebrow(it) }
         if (asTable) ProfileTable(b) else b.items.forEach { ProfileCard(it, SubjectRules.pictureFor(it.name, wiki, serverImages)) }
     }
 }

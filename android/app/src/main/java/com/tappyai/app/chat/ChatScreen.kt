@@ -408,9 +408,12 @@ fun ChatScreen(
                                     ?: message.places.mapNotNull { it.toCardView() }
                             } else emptyList()
                             val placesMapsUrl = message.livePlaces?.mapsSearchUrl
-                            if (!isResponding) {
+                            // iOS 79b5485 (owner UAT 05/12: asked for a day out, got a list of venues after the plan): a trip plan stands alone, its
+                            // stops are in its days. Owner 07/12: follow iOS. (Supersedes the 02/11 "places also on a plan turn".)
+                            if (!isResponding && message.plan == null) {
                                 PlaceDecisionSection(
                                     places = placeCards,
+                                    onSavePlace = viewModel::addFavorite,
                                     // The durable block never carries `ranked`: it is written only
                                     // from a ranked decision, so its order is a ranking.
                                     ranked = message.livePlaces?.positionsRanked() != false,
@@ -466,7 +469,9 @@ fun ChatScreen(
                             // The blocks the model declared (tappy.presentation.v1): comparison table, subject cards, choices, booking. Choices only work on the last answer.
                             message.presentation?.let { frame ->
                                 if (!isResponding && !message.isError) {
-                                    PresentationBlocksView(frame = frame, enabled = isLast, onSend = viewModel::onFollowupSelected, modifier = Modifier.padding(top = 4.dp), subject = subjectFrame)
+                                    // iOS 79b5485: hotel cards that carry their own «Đặt phòng» make one more hotel booking button at the bottom a duplicate.
+                                    val cardsBook = message.plan == null && placeCards.any { it.stayOffer?.url != null }
+                                    PresentationBlocksView(frame = frame, enabled = isLast, onSend = viewModel::onFollowupSelected, modifier = Modifier.padding(top = 4.dp), subject = subjectFrame, hideHotelBooking = cardsBook)
                                 }
                             }
                             // The emergency hotlines, one tap each (web: the safety card under the reply; iOS EmergencyCardView)
@@ -615,7 +620,8 @@ fun ChatScreen(
                             mascot = ChatCategory.General.mascot,
                             streamingText = streamingText,
                             hint = streamingHint,
-                            places = streamingPlaces,
+                            // iOS 79b5485: the place cards are drawn only when the reply is complete (a streaming preview moves under the text).
+                            places = null,
                             commerce = commerceCallbacks,
                         )
                         }

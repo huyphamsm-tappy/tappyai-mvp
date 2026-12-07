@@ -67,6 +67,8 @@ internal fun PresentationBlocksView(
     onSend: (String) -> Unit,
     modifier: Modifier = Modifier,
     subject: com.tappyai.app.chat.subject.SubjectImagesFrame? = null,
+    /** The hotel cards carry their own booking button: a hotel booking block at the bottom would be a duplicate pointing at no hotel in particular. */
+    hideHotelBooking: Boolean = false,
 ) {
     var sent by rememberSaveable(frame) { mutableStateOf<String?>(null) }
     Column(modifier = modifier.fillMaxWidth().testTag("presentation-blocks"), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -76,7 +78,7 @@ internal fun PresentationBlocksView(
                 is PresentationBlock.Profiles -> com.tappyai.app.chat.subject.ProfilesBlock(block, subject?.images.orEmpty())
                 is PresentationBlock.Gallery -> com.tappyai.app.chat.subject.GalleryBlock(block, subject?.gallery.orEmpty())
                 is PresentationBlock.Ask -> AskBlock(block, locked = !enabled || sent != null, chosen = sent) { option -> sent = option; onSend(option) }
-                is PresentationBlock.Booking -> BookingBlock(block)
+                is PresentationBlock.Booking -> if (!(hideHotelBooking && block.kind == "hotel")) BookingBlock(block)
             }
         }
     }
@@ -84,13 +86,65 @@ internal fun PresentationBlocksView(
 
 private val COMPARE_LABEL_WIDTH = 96.dp
 private val COMPARE_COLUMN_WIDTH = 132.dp
+private val COMPARE_FITTED_LABEL_WIDTH = 78.dp
+
+/** A section's title as the mockup's eyebrow: small, spaced, upper case, quiet (iOS `SectionEyebrow`). */
+@Composable
+internal fun SectionEyebrow(text: String) {
+    Text(
+        text = text.uppercase(),
+        style = MaterialTheme.typography.labelSmall,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Sp),
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
 
 @Composable
 private fun CompareBlock(b: PresentationBlock.Compare) {
     val border = MaterialTheme.colorScheme.outlineVariant
     val pickBg = MaterialTheme.colorScheme.tertiaryContainer.copy(alpha = 0.45f)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        b.title?.let { Text(it, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold) }
+        b.title?.takeIf { it.isNotBlank() }?.let { SectionEyebrow(it) }
+        // iOS 6e58eeb: up to three options the table fits the column (nothing cut off, nothing scrolled sideways); more scroll as before.
+        if (b.columns.size <= 3) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.medium)
+                    .border(1.dp, border, MaterialTheme.shapes.medium)
+                    .testTag("presentation-compare"),
+            ) {
+                Row {
+                    Box(Modifier.width(COMPARE_FITTED_LABEL_WIDTH))
+                    b.columns.forEachIndexed { i, c ->
+                        Column(Modifier.weight(1f).then(if (b.pick == i) Modifier.background(pickBg) else Modifier).padding(8.dp)) {
+                            Text(c, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Bold)
+                            if (b.pick == i) Text(stringResource(R.string.pres_pick), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                        }
+                    }
+                }
+                b.rows.forEach { row ->
+                    HorizontalDivider(color = border)
+                    Row {
+                        Text(
+                            row.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.width(COMPARE_FITTED_LABEL_WIDTH).padding(8.dp),
+                        )
+                        row.cells.forEachIndexed { i, cell ->
+                            Text(
+                                cell,
+                                style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.weight(1f).then(if (b.pick == i) Modifier.background(pickBg) else Modifier).padding(8.dp),
+                            )
+                        }
+                    }
+                }
+            }
+            return@Column
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
