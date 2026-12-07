@@ -46,18 +46,28 @@ export function clipTextFromHtml(html: string): string | null {
 
 /** Real fetcher: public tiktok/youtube pages only, 3 s, 600 KB, never throws. `null` = could not be read. */
 export const fetchClipPageText: PageTextFetcher = async (url) => {
+  // One log line per read (host + outcome only; never the link, the text or any user data), so a Vercel log shows WHY a page was unreadable.
+  const log = (host: string, outcome: string, extra: Record<string, unknown> = {}) =>
+    console.log(JSON.stringify({ type: 'tappyai_clip_page', host, outcome, ...extra }))
+  let host = 'invalid'
+  const t0 = Date.now()
   try {
     const u = new URL(url)
-    if (u.protocol !== 'https:' || !HOSTS.test(u.hostname.toLowerCase())) return null
+    host = u.hostname.toLowerCase().replace(/^www\./, '')
+    if (u.protocol !== 'https:' || !HOSTS.test(host)) { log(host, 'host_refused'); return null }
     const res = await fetch(url, {
       redirect: 'follow',
       signal: AbortSignal.timeout(TIMEOUT_MS),
       headers: { 'user-agent': 'Mozilla/5.0 (compatible; TappyBot/1.0)', 'accept-language': 'vi,en;q=0.8' },
     })
-    if (!res.ok || !HOSTS.test(new URL(res.url || url).hostname.toLowerCase())) return null
+    if (!res.ok) { log(host, 'http_error', { status: res.status, ms: Date.now() - t0 }); return null }
+    if (!HOSTS.test(new URL(res.url || url).hostname.toLowerCase())) { log(host, 'redirected_away', { ms: Date.now() - t0 }); return null }
     const buf = await res.arrayBuffer()
-    return clipTextFromHtml(new TextDecoder('utf-8').decode(buf.byteLength > MAX_BYTES ? buf.slice(0, MAX_BYTES) : buf))
-  } catch {
+    const text = clipTextFromHtml(new TextDecoder('utf-8').decode(buf.byteLength > MAX_BYTES ? buf.slice(0, MAX_BYTES) : buf))
+    log(host, text ? 'read' : 'no_text_in_page', { status: res.status, bytes: buf.byteLength, ms: Date.now() - t0 })
+    return text
+  } catch (e) {
+    log(host, (e as { name?: string })?.name === 'TimeoutError' ? 'timeout' : 'fetch_error', { ms: Date.now() - t0 })
     return null
   }
 }

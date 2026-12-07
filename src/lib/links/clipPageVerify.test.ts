@@ -40,6 +40,37 @@ describe('reading the page text out of the HTML', () => {
   })
 })
 
+describe('the page reader says why a page was unreadable (host and outcome only)', () => {
+  const run = async (res: unknown) => {
+    const logs: string[] = []
+    vi.spyOn(console, 'log').mockImplementation((s: string) => { logs.push(String(s)) })
+    vi.stubGlobal('fetch', vi.fn(async () => { if (res instanceof Error) throw res; return res }))
+    const { fetchClipPageText } = await import('./clipPageVerify')
+    const out = await fetchClipPageText('https://www.tiktok.com/@u/video/1234567890123456789')
+    vi.unstubAllGlobals(); vi.restoreAllMocks()
+    return { out, log: logs.map(l => JSON.parse(l)).find(l => l.type === 'tappyai_clip_page') }
+  }
+  it('http error', async () => {
+    const r = await run({ ok: false, status: 403, url: 'https://www.tiktok.com/x' })
+    expect(r.out).toBeNull()
+    expect(r.log).toMatchObject({ host: 'tiktok.com', outcome: 'http_error', status: 403 })
+  })
+  it('a page that loads but carries no description', async () => {
+    const r = await run({ ok: true, status: 200, url: 'https://www.tiktok.com/x', arrayBuffer: async () => new TextEncoder().encode('<html>verify</html>').buffer })
+    expect(r.log).toMatchObject({ outcome: 'no_text_in_page', status: 200 })
+  })
+  it('timeout', async () => {
+    const e = new Error('t'); e.name = 'TimeoutError'
+    expect((await run(e)).log).toMatchObject({ outcome: 'timeout' })
+  })
+  it('a read page logs no link and no text', async () => {
+    const r = await run({ ok: true, status: 200, url: 'https://www.tiktok.com/x', arrayBuffer: async () => new TextEncoder().encode('"desc":"Chè Kỳ Đồng q3"').buffer })
+    expect(r.out).toContain('Chè Kỳ Đồng')
+    expect(JSON.stringify(r.log)).not.toContain('Kỳ Đồng')
+    expect(JSON.stringify(r.log)).not.toContain('video/')
+  })
+})
+
 describe('wired into the per-venue lookup', () => {
   const mem = () => {
     const store = new Map<string, ClipLookup>()
