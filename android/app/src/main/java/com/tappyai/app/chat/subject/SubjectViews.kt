@@ -3,6 +3,8 @@ package com.tappyai.app.chat.subject
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.graphics.Brush
@@ -96,38 +98,77 @@ private fun ProfileTable(b: PresentationBlock.Profiles) {
 @Composable
 private fun ProfileCard(item: com.tappyai.app.chat.data.ProfileItem, picture: String?) {
     OutlinedCard(modifier = Modifier.fillMaxWidth().testTag("presentation-profile"), border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)) {
-        Row(Modifier.padding(12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (picture != null) {
-                SubjectPicture(picture, Modifier.size(104.dp).clip(RoundedCornerShape(12.dp)))
-            } else {
-                // no picture found anywhere: the subject's initial on a quiet tile, never an invented picture
-                Box(
-                    modifier = Modifier.size(104.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primary),
-                    contentAlignment = Alignment.Center,
+        // iOS EntityKnowledgeBlock (mockup v206 knowledge card): the square picture, the name with its tick, the one-line description, the facts
+        // in an inner box (a dated run as a small timeline), the sources. A part with no data is not drawn. (No «Xem hồ sơ» sheet on Android.)
+        val colors = MaterialTheme.colorScheme
+        val layout = remember(item) { ProfileLayout.of(item.points) }
+        val facts = layout.intro + layout.chips + layout.rows
+        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                EntityPicture(picture, item.name, 64.dp)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(item.name, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f, fill = false))
+                        androidx.compose.material3.Icon(
+                            Icons.Filled.Verified, contentDescription = null, tint = com.tappyai.app.chat.BlockColors.sky, modifier = Modifier.size(16.dp),
+                        )
+                    }
+                    item.subtitle?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant) }
+                }
+            }
+            if (facts.isNotEmpty() || layout.timeline != null) {
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(colors.surfaceVariant.copy(alpha = 0.5f)).padding(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text(item.name.trim().take(1).uppercase(), fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary, style = MaterialTheme.typography.headlineMedium)
+                    facts.forEach { FactRow(it) }
+                    layout.timeline?.forEach { step ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Text(step.label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = com.tappyai.app.chat.BlockColors.sky, modifier = Modifier.width(64.dp))
+                            Text(step.text, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant, modifier = Modifier.weight(1f))
+                        }
+                    }
                 }
             }
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text(item.name, fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.titleSmall)
-                item.subtitle?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                item.points.forEach { p ->
-                    Text(
-                        buildAnnotatedString {
-                            if (p.lead != null) withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) { append(p.lead + " ") }
-                            append(p.text)
-                        },
-                        style = MaterialTheme.typography.bodySmall,
-                    )
-                }
-                if (item.sources.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.pres_profile_sources) + ": " + item.sources.joinToString(", "),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            if (item.sources.isNotEmpty()) {
+                Text(
+                    stringResource(R.string.pres_profile_sources) + ": " + item.sources.joinToString(", "),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = colors.onSurfaceVariant,
+                )
             }
+        }
+    }
+}
+
+/** A fact: «Nhãn» in a 92 dp muted column and its value beside it; a point with no label is one full-width line. */
+@Composable
+private fun FactRow(point: com.tappyai.app.chat.data.ProfilePoint) {
+    val lead = point.lead?.takeIf { it.isNotBlank() }
+    if (lead != null) {
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(lead, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.width(92.dp))
+            Text(point.text, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
+        }
+    } else {
+        Text(point.text, style = MaterialTheme.typography.bodySmall)
+    }
+}
+
+/** A subject's picture whole on a white tile (like the web's object-contain), or its initial on a blue gradient: never an invented picture. */
+@Composable
+private fun EntityPicture(url: String?, name: String, size: androidx.compose.ui.unit.Dp) {
+    val shape = RoundedCornerShape(14.dp)
+    if (url != null) {
+        Box(Modifier.size(size).clip(shape).background(Color.White).padding(2.dp)) { SubjectPicture(url, Modifier.fillMaxSize()) }
+    } else {
+        Box(
+            Modifier.size(size).clip(shape).background(
+                Brush.linearGradient(listOf(Color(0xFF3B82F6), com.tappyai.app.chat.BlockColors.sky)),
+            ),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(name.trim().take(1).uppercase(), fontWeight = FontWeight.Bold, color = Color.White, style = MaterialTheme.typography.headlineSmall)
         }
     }
 }
