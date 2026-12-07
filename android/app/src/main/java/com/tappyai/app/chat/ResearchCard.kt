@@ -128,6 +128,8 @@ internal fun ResearchCard(
             }
         }
         val failed = status.phase !in setOf("planning", "researching", "writing", "done")
+        // iOS ResearchCardView: a failed run says the turn was refunded and what to do next.
+        if (failed) Text(stringResource(R.string.chat_research_failed_note), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         if (failed && (onRetry != null || onRefine != null)) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 4.dp)) {
                 onRetry?.let { ExportButton(stringResource(R.string.chat_research_retry), it) }

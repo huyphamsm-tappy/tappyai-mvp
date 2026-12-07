@@ -37,6 +37,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -253,7 +254,13 @@ internal fun ProfileContentV3(
                     PlaceList(rows as List<FavoritePlace>)
                 } else {
                     @Suppress("UNCHECKED_CAST")
-                    ReviewGrid(rows as List<Review>, hiddenBadge = tab == ProfileContentTab.Hidden) { onOpenReview(tab, it) }
+                    // iOS: restricted and hidden posts are dimmed, labelled and do not open.
+                    val lockedLabel = when (tab) {
+                        ProfileContentTab.Hidden -> R.string.profile_v3_tile_hidden
+                        ProfileContentTab.Restricted -> R.string.profile_v3_tile_unlisted
+                        else -> null
+                    }
+                    ReviewGrid(rows as List<Review>, lockedLabel = lockedLabel) { onOpenReview(tab, it) }
                 }
                 else -> V3Loading(height = 120.dp)
             }
@@ -295,7 +302,7 @@ private fun ContentEmpty(text: String) {
  * column: the play badge only on video posts, counts only when the row carries them.
  */
 @Composable
-private fun ReviewGrid(reviews: List<Review>, hiddenBadge: Boolean = false, onOpen: (String) -> Unit) {
+private fun ReviewGrid(reviews: List<Review>, lockedLabel: Int? = null, onOpen: (String) -> Unit) {
     // Two columns as rows of weighted cells, NOT a FlowRow: FlowRow breaks lines by asking each
     // tile's intrinsic width, and that query reaches the Coil `SubcomposeAsyncImage` inside the
     // tile — "asking for intrinsic measurements of SubcomposeLayout layouts is not supported" —
@@ -305,7 +312,7 @@ private fun ReviewGrid(reviews: List<Review>, hiddenBadge: Boolean = false, onOp
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         reviews.chunked(3).forEach { row ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                row.forEach { r -> ReviewTile(r, hiddenBadge, onOpen, Modifier.weight(1f)) }
+                row.forEach { r -> ReviewTile(r, lockedLabel, onOpen, Modifier.weight(1f)) }
                 repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
         }
@@ -313,7 +320,7 @@ private fun ReviewGrid(reviews: List<Review>, hiddenBadge: Boolean = false, onOp
 }
 
 @Composable
-private fun ReviewTile(r: Review, hiddenBadge: Boolean, onOpen: (String) -> Unit, modifier: Modifier) {
+private fun ReviewTile(r: Review, lockedLabel: Int?, onOpen: (String) -> Unit, modifier: Modifier) {
     run {
         run {
             val image = r.thumbnail ?: r.photos?.firstOrNull()
@@ -323,7 +330,7 @@ private fun ReviewTile(r: Review, hiddenBadge: Boolean, onOpen: (String) -> Unit
                 modifier = modifier
                     .clip(shape)
                     .background(HomeV3.SurfaceVariant)
-                    .clickable { onOpen(r.id) },
+                    .then(if (lockedLabel == null) Modifier.clickable { onOpen(r.id) } else Modifier.alpha(0.5f)),
             ) {
                 Box(modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).background(HomeV3.SurfaceVariant)) {
                     if (image != null) {
@@ -332,12 +339,13 @@ private fun ReviewTile(r: Review, hiddenBadge: Boolean, onOpen: (String) -> Unit
                         Icon(Icons.Filled.ImageNotSupported, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.align(Alignment.Center).size(20.dp))
                     }
                     // The web's own-profile grid marks a hidden post with the eye-off glyph.
-                    if (hiddenBadge) {
-                        Icon(
-                            Icons.Filled.VisibilityOff,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp).clip(CircleShape).background(Color(0x99000000)).padding(4.dp),
+                    if (lockedLabel != null) {
+                        Text(
+                            text = stringResource(lockedLabel),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                     }
                     if (isVideo) {

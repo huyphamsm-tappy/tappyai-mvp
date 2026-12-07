@@ -414,6 +414,7 @@
     <string name="chat_research_saved">Report saved</string>
     <string name="chat_research_save_failed">Couldn\'t save the report. Try again or pick another place.</string>
     <string name="chat_research_failed">The research could not be completed</string>
+    <string name="chat_research_failed_note">This question has been refunded. Try again or ask more specifically.</string>
     <string name="chat_research_retry">Try again</string>
     <string name="chat_research_refine">Ask more specifically</string>
     <string name="chat_research_sources">Sources</string>

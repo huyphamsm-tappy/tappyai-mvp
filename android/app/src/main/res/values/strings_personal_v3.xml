@@ -84,6 +84,8 @@
     <string name="profile_v3_tab_places">Places</string>
     <string name="profile_v3_tab_liked">Liked</string>
     <string name="profile_v3_tab_hidden">Hidden</string>
+    <string name="profile_v3_tile_hidden">Hidden</string>
+    <string name="profile_v3_tile_unlisted">Not public</string>
     <string name="profile_v3_empty_liked">No liked posts yet</string>
     <string name="profile_v3_empty_hidden">You haven\'t hidden any posts.</string>
     <string name="profile_v3_tab_shared">Shared</string>

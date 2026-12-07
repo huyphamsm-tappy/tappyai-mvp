@@ -411,6 +411,7 @@
     <string name="chat_research_saved">Đã lưu báo cáo</string>
     <string name="chat_research_save_failed">Không lưu được báo cáo. Hãy thử lại hoặc chọn nơi lưu khác.</string>
     <string name="chat_research_failed">Không hoàn thành được nghiên cứu</string>
+    <string name="chat_research_failed_note">Lượt hỏi này đã được hoàn lại. Bạn hỏi lại hoặc hỏi cụ thể hơn nhé.</string>
     <string name="chat_research_retry">Thử lại</string>
     <string name="chat_research_refine">Hỏi cụ thể hơn</string>
     <string name="chat_research_sources">Nguồn</string>
