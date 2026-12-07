@@ -83,7 +83,7 @@ import { buildDecisionEvidence, renderDecisionEvidenceBlock, renderMissingEviden
 import { resolveTripContext, buildTransportModeBlock } from '@/lib/ai/consultative/tripContext'
 import { placeRecommendations, productRecommendations, stayRecommendations } from '@/lib/recommendation/fromToolResult'
 import { producerSubject } from '@/lib/recommendation/slotAdmission'
-import { enrichWithTikTok } from '@/lib/links/tiktokEnrichment'
+import { enrichWithTikTok, enrichWithYouTube } from '@/lib/links/tiktokEnrichment'
 import { sharedClipCache } from '@/lib/links/venueClipCache'
 import { serperSearch } from '@/lib/ai/tools/common'
 import { dropInactiveMerchantRows, attachCommerceLinks as attachCommerceLinksBase } from '@/lib/ai/tools/commerce'
@@ -4633,7 +4633,13 @@ ${finalWriteInstruction(lang)}` },
   // typed was never vetted by the guard, so echoing it back must not launder it.
   messages.filter((m: { role: string }) => m.role === 'assistant').map((m: { content?: unknown }) => (typeof m.content === 'string' ? m.content : '')),
   // F-094 measurement: the golden harness's pre-guard capture. Never in production (goldenCapture.ts).
-  goldenCaptureSink(req))
+  goldenCaptureSink(req),
+  // Owner 07/12: a YouTube VIDEO per venue, one search each, kept 30 days (YOUTUBE_PER_VENUE=off disables it).
+  /^(?:off|0|false|no)$/i.test((process.env.YOUTUBE_PER_VENUE ?? '').trim()) ? undefined : async (names, location, addresses) => {
+    const r = await afterLoopSerper(() => enrichWithYouTube(names, location, serperSearch, { cache: sharedClipCache(), addresses }))
+    console.log(JSON.stringify({ type: 'tappyai_youtube_enrichment', entities: names.length, searched: r.searched, attributed: r.perPlace.size }))
+    return { perPlace: r.perPlace, batch: null }
+  })
   // Security audit 04/11 (W-09): the server's working fields in a tool result do not reach the browser (lib/ai/streamInternalFields.ts).
   const finalResponse = withoutInternalToolFields((budget && budget.max < LUXURY_PRICE_FLOOR)
     ? applyLuxuryStreamFilter(enrichedResponse)

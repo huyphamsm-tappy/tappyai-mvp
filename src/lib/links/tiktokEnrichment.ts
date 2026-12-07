@@ -1,6 +1,8 @@
 import { attributeTikTok } from './tiktokAttribution'
 import { cityInText } from '@/lib/ai/tools/vietnamCities'
-import type { ClipCache } from './venueClipCache'
+import type { ClipCache, ClipPlatform } from './venueClipCache'
+import { isValidTikTokContentUrl } from './tiktokReview'
+import { isYouTubeVideoUrl } from '@/lib/ai/consultative/reviewAction'
 
 // ── TIKTOK REVIEW DISCOVERY, TARGETED AT THE ENTITIES ON THE CARD ────────────
 //
@@ -149,11 +151,11 @@ export function worthQuerying(name: string): boolean {
  * Returns null when nothing is worth asking about — the caller must then make
  * NO request at all, which is the difference between a cost gate and a cost bug.
  */
-export function buildTikTokQuery(names: readonly string[], location?: string): string | null {
+export function buildTikTokQuery(names: readonly string[], location?: string, site = 'tiktok.com'): string | null {
   const usable = names.filter(worthQuerying).slice(0, TIKTOK_BATCH_SIZE)
   if (usable.length === 0) return null
 
-  const tail = `${location ? ' ' + location : ''} site:tiktok.com`
+  const tail = `${location ? ' ' + location : ''} site:${site}`
   const chosen: string[] = []
   for (const n of usable) {
     const next = [...chosen, `"${n}"`].join(' OR ') + tail
@@ -284,12 +286,15 @@ async function enrichPerVenue(
   location: string | undefined,
   search: TikTokSearch,
   opts: PerVenueOptions,
+  platform: ClipPlatform = 'tiktok',
 ): Promise<TikTokEnrichmentResult> {
+  const site = platform === 'youtube' ? 'youtube.com' : 'tiktok.com'
+  const isClipUrl = platform === 'youtube' ? (u: string | null | undefined) => isYouTubeVideoUrl(u ?? undefined) : isValidTikTokContentUrl
   const perPlace = new Map<string, string>()
   const claimed = new Set<string>()
   const addressOf = (n: string) => opts.addresses?.get(n) ?? null
 
-  const stored = await Promise.all(usable.map(n => opts.cache.get('tiktok', n, addressOf(n))))
+  const stored = await Promise.all(usable.map(n => opts.cache.get(platform, n, addressOf(n))))
   const todo: string[] = []
   usable.forEach((n, i) => {
     const hit = stored[i]
@@ -300,14 +305,14 @@ async function enrichPerVenue(
   let searched = false
   const found = await Promise.all(todo.map(async (name): Promise<[string, string | null | undefined]> => {
     const asName = tiktokQueryName(name)
-    const query = buildTikTokQuery([asName], location)
+    const query = buildTikTokQuery([asName], location, site)
     if (!query) return [name, undefined]
     searched = true
     try {
       const results = await search(query)
       if (!results) return [name, undefined] // the search itself failed: nothing is stored
       const address = addressOf(name)
-      const attributed = attributeTikTok(results, [asName], address ? new Map([[asName, address]]) : undefined)
+      const attributed = attributeTikTok(results, [asName], address ? new Map([[asName, address]]) : undefined, isClipUrl)
       const url = attributed.perPlace.get(asName)
       if (!url) return [name, null]
       const text = results.filter(r => r.link === url).map(r => `${r.title ?? ''} ${r.snippet ?? ''}`).join(' ')
@@ -319,10 +324,22 @@ async function enrichPerVenue(
 
   for (const [name, url] of found) {
     if (url === undefined) continue
-    if (url && !claimed.has(url)) { perPlace.set(name, url); claimed.add(url); await opts.cache.set('tiktok', name, addressOf(name), url) }
-    else await opts.cache.set('tiktok', name, addressOf(name), null)
+    if (url && !claimed.has(url)) { perPlace.set(name, url); claimed.add(url); await opts.cache.set(platform, name, addressOf(name), url) }
+    else await opts.cache.set(platform, name, addressOf(name), null)
   }
   return { perPlace, batch: null, searched }
+}
+
+/** The same one-search-per-venue lookup for a YouTube VIDEO (watch / youtu.be / shorts), kept 30 days like the TikTok one. */
+export async function enrichWithYouTube(
+  names: readonly string[],
+  location: string | undefined,
+  search: TikTokSearch,
+  perVenue: PerVenueOptions,
+): Promise<TikTokEnrichmentResult> {
+  const usable = names.filter(worthQuerying).slice(0, MAX_TIKTOK_ENTITIES)
+  if (usable.length === 0) return EMPTY
+  return enrichPerVenue(usable, location, search, perVenue, 'youtube')
 }
 
 export async function enrichWithTikTok(
