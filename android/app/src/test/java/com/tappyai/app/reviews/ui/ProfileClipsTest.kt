@@ -44,11 +44,13 @@ class ProfileClipsTest {
     fun `the Self Profile tile opens ProfileClips with userId null and the tapped id`() {
         val self = nav.substring(nav.indexOf("composable<ReviewsRoute.SelfProfile>"), nav.indexOf("composable<ReviewsRoute.EditProfile>"))
         assertTrue(self.contains("navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId))"))
-        // A POST tile never opens the detail. Detail appears in this block only for the two personal
-        // collections that have no pager source (liked, shared) — the Tôi hub's own rule.
+        // A POST tile never opens the detail. iOS 08ec3a2: Liked and Shared now page as a clip sequence
+        // too, through ProfileClips(collection = "liked"/"shared"), so no collection opens the detail.
         val postOpener = self.substringAfter("onReviewClick = { reviewId ->").substringBefore("},")
         assertFalse(postOpener.contains("ReviewsRoute.Detail"))
-        assertTrue(self.substringAfter("onCollectionReviewClick = { collection, reviewId ->").substringBefore("\n                },").contains("CreatorProfileTab.Liked, CreatorProfileTab.Shared ->\n                            navController.navigate(ReviewsRoute.Detail(reviewId = reviewId))"))
+        val collBlock = self.substringAfter("onCollectionReviewClick = { collection, reviewId ->").substringBefore("\n                },")
+        assertTrue(collBlock.contains("CreatorProfileTab.Liked ->\n                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = \"liked\"))"))
+        assertTrue(collBlock.contains("CreatorProfileTab.Shared ->\n                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = \"shared\"))"))
     }
 
     @Test
@@ -59,7 +61,7 @@ class ProfileClipsTest {
         assertFalse(authorPostOpener.contains("ReviewsRoute.Detail"))
         assertFalse("another creator's tiles never open the detail; only the is_self collections may", author.substringBefore("onCollectionReviewClick").contains("ReviewsRoute.Detail"))
         val route = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsRoute.kt")
-        assertTrue(Regex("""@Serializable data class ProfileClips\(\s*val userId: String\?,\s*val startReviewId: String,[\s\S]*?val saved: Boolean = false,\s*\) : ReviewsRoute""").containsMatchIn(route))
+        assertTrue(Regex("""@Serializable data class ProfileClips\(\s*val userId: String\?,\s*val startReviewId: String,[\s\S]*?val saved: Boolean = false,\s*(?:/\*\*[\s\S]*?\*/\s*val collection: String\? = null,\s*)?\) : ReviewsRoute""").containsMatchIn(route))
     }
 
     // ── 3 + 4 + 5 + 11: what each source loads, and what it never loads ──

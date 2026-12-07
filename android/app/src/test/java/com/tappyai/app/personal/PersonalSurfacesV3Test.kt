@@ -142,7 +142,11 @@ class PersonalSurfacesV3Test {
         val open = tab.substring(tab.indexOf("onOpenReview = { collection, reviewId ->"), tab.indexOf("onOpenCreator = { userId ->"))
         assertTrue(open.contains("ProfileContentTab.Posts, ProfileContentTab.Hidden ->") && open.contains("ProfileRoute.ProfileClips(userId = null, startReviewId = reviewId))"))
         assertTrue(open.contains("ProfileContentTab.Saved ->") && open.contains("ProfileRoute.ProfileClips(userId = null, startReviewId = reviewId, saved = true))"))
-        assertTrue(open.contains("ProfileContentTab.Liked, ProfileContentTab.Shared, ProfileContentTab.Places ->") && open.contains("ProfileRoute.ReviewDetail(reviewId))"))
+        // iOS 08ec3a2: Liked and Shared page as a swipeable clip sequence too (collection = "liked"/"shared");
+        // only Places still opens the detail.
+        assertTrue(open.contains("ProfileContentTab.Liked ->") && open.contains("startReviewId = reviewId, collection = \"liked\"))"))
+        assertTrue(open.contains("ProfileContentTab.Shared ->") && open.contains("startReviewId = reviewId, collection = \"shared\"))"))
+        assertTrue(open.contains("ProfileContentTab.Places ->") && open.contains("ProfileRoute.ReviewDetail(reviewId))"))
         assertTrue("the pager is the Explore feature's own screen", tab.contains("ProfileClipsScreen(") && !tab.contains("HorizontalPager("))
         val route = screen("profile", "ProfileRoute")
         val clips = route.substring(route.indexOf("data class ProfileClips("), route.indexOf(") : ProfileRoute", route.indexOf("data class ProfileClips(")))

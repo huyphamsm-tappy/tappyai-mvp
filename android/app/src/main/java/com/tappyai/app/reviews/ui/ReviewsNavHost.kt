@@ -106,8 +106,10 @@ fun ReviewsNavHost(
                             navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId))
                         CreatorProfileTab.Saved ->
                             navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, saved = true))
-                        CreatorProfileTab.Liked, CreatorProfileTab.Shared ->
-                            navController.navigate(ReviewsRoute.Detail(reviewId = reviewId))
+                        CreatorProfileTab.Liked ->
+                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "liked"))
+                        CreatorProfileTab.Shared ->
+                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "shared"))
                     }
                 },
                 // Explore → My Profile → Sửa hồ sơ → Edit Profile → Save → My Profile. Never the Tôi tab.
@@ -173,8 +175,10 @@ fun ReviewsNavHost(
                             navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId))
                         CreatorProfileTab.Saved ->
                             navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, saved = true))
-                        CreatorProfileTab.Liked, CreatorProfileTab.Shared ->
-                            navController.navigate(ReviewsRoute.Detail(reviewId = reviewId))
+                        CreatorProfileTab.Liked ->
+                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "liked"))
+                        CreatorProfileTab.Shared ->
+                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "shared"))
                     }
                 },
                 onBack = { navController.popBackStack() },

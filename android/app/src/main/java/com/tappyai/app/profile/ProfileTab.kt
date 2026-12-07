@@ -121,7 +121,12 @@ fun ProfileTab(
                             navController.navigate(ProfileRoute.ProfileClips(userId = null, startReviewId = reviewId))
                         ProfileContentTab.Saved ->
                             navController.navigate(ProfileRoute.ProfileClips(userId = null, startReviewId = reviewId, saved = true))
-                        ProfileContentTab.Liked, ProfileContentTab.Shared, ProfileContentTab.Places ->
+                        // iOS 08ec3a2: Liked and Shared page as one swipeable sequence too (`/liked`, `/shared`)
+                        ProfileContentTab.Liked ->
+                            navController.navigate(ProfileRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "liked"))
+                        ProfileContentTab.Shared ->
+                            navController.navigate(ProfileRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "shared"))
+                        ProfileContentTab.Places ->
                             navController.navigate(ProfileRoute.ReviewDetail(reviewId))
                     }
                 },

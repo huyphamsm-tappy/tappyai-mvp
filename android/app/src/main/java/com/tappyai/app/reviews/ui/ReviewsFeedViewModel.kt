@@ -69,6 +69,10 @@ sealed interface ReviewsFeedSource {
      * bearer); one unpaged call, each reduced row hydrated through `GET /api/reviews/{id}`.
      */
     data object Saved : ReviewsFeedSource
+    /** iOS 08ec3a2: the self profile's "Đã thích" grid as one swipeable sequence (`GET /api/reviews/liked`, newest like first). */
+    data object Liked : ReviewsFeedSource
+    /** iOS 08ec3a2: the self profile's "Đã share" grid as one swipeable sequence (`GET /api/reviews/shared`, share history, newest first). */
+    data object Shared : ReviewsFeedSource
 }
 
 @HiltViewModel
@@ -79,6 +83,7 @@ class ReviewsFeedViewModel @Inject constructor(
     private val reviewErrorMessages: ReviewErrorMessages,
     private val safety: SafetyRepository,
     private val socialRepository: SocialRepository,
+    private val collectionsRepository: com.tappyai.app.profile.data.ProfileCollectionsRepository,
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
@@ -368,11 +373,13 @@ class ReviewsFeedViewModel @Inject constructor(
             else -> repository.getFeed(page = pageIndex, limit = PAGE_SIZE, sort = "latest", userId = userId)
         }
         ReviewsFeedSource.Saved -> if (pageIndex == 0) loadSaved() else NetworkResult.Success(emptyList())
+        ReviewsFeedSource.Liked -> if (pageIndex == 0) hydrate(collectionsRepository.getLiked()) else NetworkResult.Success(emptyList())
+        ReviewsFeedSource.Shared -> if (pageIndex == 0) hydrate(collectionsRepository.getShared()) else NetworkResult.Success(emptyList())
     }
 
-    /** The viewer's own unpaged lists — own posts (`/mine`) and saved (`/saved`): one call, no page 2. */
+    /** The viewer's own unpaged lists — own posts (`/mine`), saved (`/saved`), liked and shared: one call, no page 2. */
     private val ReviewsFeedSource.isMine: Boolean
-        get() = (this is ReviewsFeedSource.Profile && userId == null) || this is ReviewsFeedSource.Saved
+        get() = (this is ReviewsFeedSource.Profile && userId == null) || this is ReviewsFeedSource.Saved || this is ReviewsFeedSource.Liked || this is ReviewsFeedSource.Shared
 
     /**
      * The saved list, playable: `GET /api/reviews/saved` answers reduced rows (tile fields only —
@@ -381,8 +388,10 @@ class ReviewsFeedViewModel @Inject constructor(
      * longer serves (hidden or deleted since it was saved → 404) is dropped rather than shown
      * empty; only when every row fails does the pager report the failure.
      */
-    private suspend fun loadSaved(): NetworkResult<List<Review>> {
-        val saved = repository.getSaved()
+    private suspend fun loadSaved(): NetworkResult<List<Review>> = hydrate(repository.getSaved())
+
+    /** The same hydration for any reduced list (saved, liked, shared): each row is read in full by id, order kept, a row the server no longer serves dropped. */
+    private suspend fun hydrate(saved: NetworkResult<List<Review>>): NetworkResult<List<Review>> {
         if (saved !is NetworkResult.Success || saved.data.isEmpty()) return saved
         val limit = Semaphore(HYDRATE_CONCURRENCY)
         val full = coroutineScope {
@@ -462,7 +471,11 @@ class ReviewsFeedViewModel @Inject constructor(
 internal fun sourceFrom(savedStateHandle: SavedStateHandle): ReviewsFeedSource =
     if (savedStateHandle.contains("startReviewId")) {
         val route = savedStateHandle.toRoute<ReviewsRoute.ProfileClips>()
-        if (route.saved) ReviewsFeedSource.Saved else ReviewsFeedSource.Profile(userId = route.userId)
+        when (route.collection) {
+            "liked" -> ReviewsFeedSource.Liked
+            "shared" -> ReviewsFeedSource.Shared
+            else -> if (route.saved) ReviewsFeedSource.Saved else ReviewsFeedSource.Profile(userId = route.userId)
+        }
     } else {
         ReviewsFeedSource.Explore
     }

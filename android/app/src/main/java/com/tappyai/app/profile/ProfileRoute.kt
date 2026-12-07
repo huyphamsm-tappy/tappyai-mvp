@@ -90,6 +90,7 @@ sealed interface ProfileRoute {
         val userId: String?,
         val startReviewId: String,
         val saved: Boolean = false,
+        val collection: String? = null,
     ) : ProfileRoute
 
     @Serializable

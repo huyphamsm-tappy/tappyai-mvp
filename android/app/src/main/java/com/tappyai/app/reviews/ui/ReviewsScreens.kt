@@ -259,7 +259,11 @@ internal fun ProfileClipsScreen(
     ) {
         ScreenHeader(
             title = stringResource(
-                if (viewModel.source == ReviewsFeedSource.Saved) R.string.reviews_self_tab_saved else R.string.reviews_profile_stat_posts,
+                when (viewModel.source) {
+                    ReviewsFeedSource.Liked -> R.string.profile_v3_tab_liked
+                    ReviewsFeedSource.Shared -> R.string.profile_v3_tab_shared
+                    else -> if (viewModel.source == ReviewsFeedSource.Saved) R.string.reviews_self_tab_saved else R.string.reviews_profile_stat_posts
+                },
             ),
             onBack = onBack,
         )
