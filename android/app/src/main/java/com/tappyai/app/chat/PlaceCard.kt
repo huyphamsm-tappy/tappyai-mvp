@@ -615,6 +615,9 @@ private fun openUrl(context: android.content.Context, url: String) {
     // A URL the server built. A device with nothing able to open it is not worth a crash on a
     // card the user can still read. Only http(s): the CTA buttons check the scheme too (review 02/11).
     if (!isOpenableLink(url)) return
+    // iOS parity (07/12): a clip opens in the installed TikTok / YouTube app, the web page when there is none (or it refuses the address).
+    val app = appDeepLink(url)
+    if (app != null && runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app))) }.isSuccess) return
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }
 
@@ -628,9 +631,13 @@ internal fun openPlaceUrl(context: android.content.Context, url: String) = openU
  * able to open it reports a failed handoff rather than crashing a card the user can still read.
  */
 internal fun openPlaceAction(context: android.content.Context, action: PlaceCardAction, callbacks: CommerceActionCallbacks) {
-    val opened = isOpenableLink(action.url) && runCatching {
+    // A review clip (no commerce handoff) opens in the installed TikTok / YouTube app (iOS parity 07/12); a commerce URL stays verbatim.
+    val app = if (action.commerce == null && isOpenableLink(action.url)) appDeepLink(action.url) else null
+    val opened = isOpenableLink(action.url) && ((app != null && runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app)))
+    }.isSuccess) || runCatching {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(action.url)))
-    }.isSuccess
+    }.isSuccess)
     action.commerce?.let { callbacks.onHandoff(it, opened) }
 }
 
