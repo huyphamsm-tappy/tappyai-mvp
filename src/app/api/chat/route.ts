@@ -85,6 +85,10 @@ import { placeRecommendations, productRecommendations, stayRecommendations } fro
 import { producerSubject } from '@/lib/recommendation/slotAdmission'
 import { enrichWithTikTok, enrichWithYouTube } from '@/lib/links/tiktokEnrichment'
 import { sharedClipCache } from '@/lib/links/venueClipCache'
+import { fetchClipPageText } from '@/lib/links/clipPageVerify'
+
+/** CLIP_PAGE_VERIFY=off skips reading the clip's own page (emergency switch); default on. */
+const clipPageVerifyOn = () => !/^(?:off|0|false|no)$/i.test((process.env.CLIP_PAGE_VERIFY ?? '').trim())
 import { serperSearch } from '@/lib/ai/tools/common'
 import { dropInactiveMerchantRows, attachCommerceLinks as attachCommerceLinksBase } from '@/lib/ai/tools/commerce'
 import { dropLoginWallRows } from '@/lib/ai/tools/loginWallHosts'
@@ -4614,7 +4618,7 @@ ${finalWriteInstruction(lang)}` },
   async (names, location, addresses) => {
     tiktokEntitiesAsked = names.length
     // Owner 07/12: one search per venue, kept 30 days in the shared store. TIKTOK_PER_VENUE=off returns to the one batched query.
-    const perVenue = /^(?:off|0|false|no)$/i.test((process.env.TIKTOK_PER_VENUE ?? '').trim()) ? undefined : { cache: sharedClipCache(), addresses }
+    const perVenue = /^(?:off|0|false|no)$/i.test((process.env.TIKTOK_PER_VENUE ?? '').trim()) ? undefined : { cache: sharedClipCache(), addresses, fetchText: clipPageVerifyOn() ? fetchClipPageText : undefined }
     const result = await afterLoopSerper(() => enrichWithTikTok(names, location, serperSearch, perVenue))
     tiktokSearched = result.searched
     tiktokAttributed = result.perPlace.size
@@ -4636,7 +4640,7 @@ ${finalWriteInstruction(lang)}` },
   goldenCaptureSink(req),
   // Owner 07/12: a YouTube VIDEO per venue, one search each, kept 30 days (YOUTUBE_PER_VENUE=off disables it).
   /^(?:off|0|false|no)$/i.test((process.env.YOUTUBE_PER_VENUE ?? '').trim()) ? undefined : async (names, location, addresses) => {
-    const r = await afterLoopSerper(() => enrichWithYouTube(names, location, serperSearch, { cache: sharedClipCache(), addresses }))
+    const r = await afterLoopSerper(() => enrichWithYouTube(names, location, serperSearch, { cache: sharedClipCache(), addresses, fetchText: clipPageVerifyOn() ? fetchClipPageText : undefined }))
     console.log(JSON.stringify({ type: 'tappyai_youtube_enrichment', entities: names.length, searched: r.searched, attributed: r.perPlace.size }))
     return { perPlace: r.perPlace, batch: null }
   })
