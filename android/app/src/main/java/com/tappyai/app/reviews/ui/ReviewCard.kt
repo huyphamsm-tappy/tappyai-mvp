@@ -178,11 +178,14 @@ fun ReviewCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(review.id) {
+                .pointerInput(review.id, audioUnlocked, clipMuted) {
                     detectTapGestures(
                         onTap = {
+                            // iOS `unlockSoundNow`: a tap on a clip whose sound is still off (feed not yet
+                            // unlocked, viewer has not muted it) turns the sound on and never pauses.
+                            val soundWasOff = hasOwnSound && !audioUnlocked && !clipMuted
                             onRequestAudioUnlock()
-                            paused = !paused
+                            if (!soundWasOff) paused = !paused
                         },
                         onDoubleTap = {
                             if (!review.likedByMe) onLike()
@@ -267,13 +270,21 @@ fun ReviewCard(
                     .clickable(
                         onClickLabel = stringResource(R.string.reviews_clip_sound),
                     ) {
-                        clipMuted = !clipMuted
-                        ClipMuteStore.setMuted(context, review.mediaUrl, clipMuted)
+                        // The icon shows what is actually heard. While the feed's sound is still locked the
+                        // clip is silent, so one tap must turn sound ON (not "mute" an already silent clip).
+                        if (!audioUnlocked) {
+                            clipMuted = false
+                            ClipMuteStore.setMuted(context, review.mediaUrl, false)
+                            onRequestAudioUnlock()
+                        } else {
+                            clipMuted = !clipMuted
+                            ClipMuteStore.setMuted(context, review.mediaUrl, clipMuted)
+                        }
                     },
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
-                    imageVector = if (clipMuted) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
+                    imageVector = if (clipMuted || !audioUnlocked) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
                     contentDescription = null,
                     tint = Color.White,
                     modifier = Modifier.size(20.dp),
