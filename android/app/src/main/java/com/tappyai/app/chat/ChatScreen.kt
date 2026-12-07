@@ -335,6 +335,105 @@ fun ChatScreen(
                             // opens from it in a four-tab page. The progress card above keeps the Markdown / PDF / Word / HTML downloads. While it is still being
                             // written, or when the research failed, the text is drawn as before.
                             val finishedReport = message.research?.takeIf { it.phase == "done" && !isResponding && !message.isError && message.text.isNotBlank() }
+                            // A4: the answer's pictures and charts under the sections they name (web article layout)
+                            // The server's "🔗 Liên kết đối tác:" / "📎 Tham khảo thêm:" lines leave the prose and draw as cells + chips below it
+                            val (parts, partnerRows) = remember(message) {
+                                val placer = ArticlePlacer(message.docMedia, message.charts)
+                                val partners = mutableListOf<PartnerLink>()
+                                val more = mutableListOf<PartnerLink>()
+                                val placed: List<Any> = segments.flatMap { s ->
+                                    if (s is ReplySegment.Text) {
+                                        val r = extractPartnerRows(s.markdown)
+                                        partners += r.partners
+                                        more += r.more
+                                        if (r.text.isBlank() && !r.isEmpty) emptyList() else placer.place(r.text)
+                                    } else listOf(s)
+                                }
+                                placed to PartnerRows("", partners.sortedBy { partnerRank(it.name) }, more.distinctBy { it.url })
+                            }
+                            // The cards go after the opening paragraph when the answer opens with one; otherwise (a heading, a list, no text) under the text.
+                            val leadPlaced = finishedReport == null && segments.isNotEmpty() && (parts.firstOrNull() as? ArticlePart.Markdown)?.let { splitLead(it.text) } != null
+                            // the pictures the server found for subjects, gallery and plan stops (tappy.subject_images.v1), live and on a reopened chat
+                            val subjectFrame = remember(message.media) { com.tappyai.app.chat.subject.SubjectImages.of(message.media) }
+                            // The place cards: 🔑 LIVE FIRST, DURABLE AS THE FALLBACK — and never both (the live annotation is the richer projection and is
+                            // never persisted; a reopened conversation has only the durable block). A turn that carries a SHOPPING decision shows that
+                            // card and not the places (web `ChatInterface.tsx`).
+                            val placeCards = if (message.shopping == null) {
+                                // Item 2: the model's picks first (renderOrder), engine order after.
+                                message.livePlaces?.renderOrder()
+                                    ?.map { it.toCardView() }
+                                    ?: message.places.mapNotNull { it.toCardView() }
+                            } else emptyList()
+                            val placesMapsUrl = message.livePlaces?.mapsSearchUrl
+                            // iOS `embeddedBlocks`: everything the reply carries as cards, in the web's order: the gallery and table, the subject cards,
+                            // the trip, the places, the news / option blocks, the products. Drawn once the reply is complete (a half-arrived card is not
+                            // a card).
+                            val embeddedBlocks: @Composable () -> Unit = {
+                                if (!isResponding && !message.isError) {
+                                    // the blocks the model declared that sit beside the cards: comparison table, gallery, subject cards
+                                    message.presentation?.let { fullFrame ->
+                                        // with place cards on the page the profiles are drawn BY the cards, never a second time (iOS frameWithoutProfiles)
+                                        val frame = (if (placeCards.isNotEmpty() && message.plan == null) AnswerBlockAssembly.frameWithoutProfiles(fullFrame) else fullFrame)
+                                            ?.let { f -> f.copy(blocks = f.blocks.filter { it is com.tappyai.app.chat.data.PresentationBlock.Compare || it is com.tappyai.app.chat.data.PresentationBlock.Gallery || it is com.tappyai.app.chat.data.PresentationBlock.Profiles }) }
+                                            ?.takeIf { it.blocks.isNotEmpty() }
+                                        if (frame != null) {
+                                            PresentationBlocksView(frame = frame, enabled = false, onSend = {}, modifier = Modifier.padding(top = 4.dp), subject = subjectFrame)
+                                        }
+                                    }
+                                    message.plan?.let { plan -> TripPlanCard(plan, planJson = message.planJson, stopPictures = subjectFrame?.stops.orEmpty()) }
+                                    // iOS 79b5485 (owner UAT 05/12: asked for a day out, got a list of venues after the plan): a trip plan stands alone, its
+                                    // stops are in its days. Owner 07/12: follow iOS. (Supersedes the 02/11 "places also on a plan turn".)
+                                    if (message.plan == null) {
+                                        PlaceDecisionSection(
+                                            places = placeCards,
+                                            onSavePlace = viewModel::addFavorite,
+                                            // the model's profile of each place becomes the lines of that card's «ĐẶC TRƯNG NỔI BẬT» box (iOS AnswerBlockAssembly)
+                                            profiles = AnswerBlockAssembly.profileItems(message.presentation),
+                                            // The durable block never carries `ranked`: it is written only from a ranked decision, so its order is a ranking.
+                                            ranked = message.livePlaces?.positionsRanked() != false,
+                                            mapsSearchUrl = placesMapsUrl,
+                                            commerce = commerceCallbacks,
+                                            // Item 2: three above the fold when the server says so.
+                                            shown = message.livePlaces?.shown,
+                                        )
+                                    }
+                                    // The server's media block ([TAPPY_MEDIA]): news pictures, option cards, topic banner. The subject cards the model
+                                    // declared (presentation profiles) or the place cards replace the server's own subject row: one look, never both.
+                                    if (message.mediaBlocks.isNotEmpty()) {
+                                        // iOS `AnswerBlockAssembly.entities`: with place cards on the page there are no subject cards (their points sit in the cards).
+                                        val cardsDrawn = message.shopping == null && message.plan == null && placeCards.isNotEmpty()
+                                        val hasProfiles = cardsDrawn || message.presentation?.blocks?.any { it is com.tappyai.app.chat.data.PresentationBlock.Profiles } == true
+                                        val shown = if (hasProfiles) message.mediaBlocks.filterNot { it is MediaBlock.Entities } else message.mediaBlocks
+                                        if (shown.isNotEmpty()) MediaBlocksView(shown, modifier = Modifier.padding(top = 4.dp))
+                                    }
+                                    // D1 — the shopping DECISION (a half-arrived decision is not a decision).
+                                    message.shopping?.let { view ->
+                                        ShoppingDecisionCard(
+                                            view = view,
+                                            // Same prefill the composer chip uses, so the two entry points cannot phrase the request differently.
+                                            onPriceWatch = { name -> viewModel.onInputChange(pricePrefill + name) },
+                                            commerce = commerceCallbacks,
+                                        )
+                                        // Comparison (DD-005), derived from the SAME payload the card above renders — no extra request, nothing inferred.
+                                        // Opens in a bottom sheet: a four-column grid is unreadable inline on a phone.
+                                        val labels = comparisonLabels()
+                                        val reasonCopy = rememberPlaceCardCopy()
+                                        val comparison = remember(view, reasonCopy) { shoppingComparisonFrom(view, labels, reasonCopy) }
+                                        if (comparison != null) {
+                                            var showComparison by rememberSaveable(message.id) { mutableStateOf(false) }
+                                            TappyButton(
+                                                text = stringResource(R.string.comparison_open, comparison.entities.size),
+                                                onClick = { showComparison = true },
+                                                variant = TappyButtonVariant.Secondary,
+                                                size = TappyButtonSize.Small,
+                                            )
+                                            if (showComparison) {
+                                                ShoppingComparisonSheet(comparison = comparison, onDismiss = { showComparison = false })
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                             if (finishedReport != null) {
                                 ReportSummaryCard(
                                     report = message.text, title = finishedReport.title, links = finishedReport.links, charts = message.charts,
@@ -343,26 +442,21 @@ fun ChatScreen(
                             } else if (segments.isNotEmpty()) {
                                 TappyChatBubble(role = TappyChatRole.Assistant) {
                                     Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xs)) {
-                                        // A4: the answer's pictures and charts under the sections they name (web article layout)
-                                        // The server's "🔗 Liên kết đối tác:" / "📎 Tham khảo thêm:" lines leave the prose and draw as cells + chips below it
-                                        val (parts, partnerRows) = remember(message) {
-                                            val placer = ArticlePlacer(message.docMedia, message.charts)
-                                            val partners = mutableListOf<PartnerLink>()
-                                            val more = mutableListOf<PartnerLink>()
-                                            val placed: List<Any> = segments.flatMap { s ->
-                                                if (s is ReplySegment.Text) {
-                                                    val r = extractPartnerRows(s.markdown)
-                                                    partners += r.partners
-                                                    more += r.more
-                                                    if (r.text.isBlank() && !r.isEmpty) emptyList() else placer.place(r.text)
-                                                } else listOf(s)
-                                            }
-                                            placed to PartnerRows("", partners.sortedBy { partnerRank(it.name) }, more.distinctBy { it.url })
-                                        }
-                                        parts.forEach { part ->
+                                        // iOS: the cards the reply carries stand right after its OPENING paragraph (the lead, then the cards, then the rest
+                                        // of the text), not under the whole text. One rule for every reply.
+                                        parts.forEachIndexed { index, part ->
                                             when (part) {
                                                 is ReplySegment.Images -> ChatImageCarousel(part.urls)
-                                                is ArticlePart.Markdown -> ReaderLinkScope { TappyMarkdown(part.text) }
+                                                is ArticlePart.Markdown -> {
+                                                    val split = if (index == 0) splitLead(part.text) else null
+                                                    if (split != null) {
+                                                        ReaderLinkScope { TappyMarkdown(split.first) }
+                                                        embeddedBlocks()
+                                                        if (split.second.isNotEmpty()) ReaderLinkScope { TappyMarkdown(split.second) }
+                                                    } else {
+                                                        ReaderLinkScope { TappyMarkdown(part.text) }
+                                                    }
+                                                }
                                                 is ArticlePart.Picture -> ArticlePicture(part.item)
                                                 is ArticlePart.Chart -> ResearchChartView(part.chart)
                                             }
@@ -371,104 +465,22 @@ fun ChatScreen(
                                     }
                                 }
                             }
-                            // The server's media block ([TAPPY_MEDIA]): news pictures, Wikipedia subject cards, option cards, topic banner. The subject cards the model
-                            // declared (presentation profiles) replace the server's own subject row: one look, never both (web `entities && !profilesNode`).
-                            if (message.mediaBlocks.isNotEmpty() && !isResponding && !message.isError) {
-                                val hasProfiles = message.presentation?.blocks?.any { it is com.tappyai.app.chat.data.PresentationBlock.Profiles } == true
-                                val shown = if (hasProfiles) message.mediaBlocks.filterNot { it is MediaBlock.Entities } else message.mediaBlocks
-                                if (shown.isNotEmpty()) MediaBlocksView(shown, modifier = Modifier.padding(top = 4.dp))
-                            }
+                            // An answer that does not open with a paragraph (a heading, a list) or has no text: the cards stand under it.
+                            if (!leadPlaced) embeddedBlocks()
                             // "Sources · N": the links the answer cites, once it is finished; a deep-research report keeps its own list in the card
                             if (!isResponding && !message.isError && message.research == null) ReaderLinkScope { SourcesFooter(message.text) }
                             message.turnStatus?.let { TurnStatusLine(it) }
-                            // the pictures the server found for subjects, gallery and plan stops (tappy.subject_images.v1), live and on a reopened chat
-                            val subjectFrame = remember(message.media) { com.tappyai.app.chat.subject.SubjectImages.of(message.media) }
-                            message.plan?.let { plan -> TripPlanCard(plan, planJson = message.planJson, stopPictures = subjectFrame?.stops.orEmpty()) }
-                            // The place decision. Rendered only once generation is done, like every
-                            // other structured block: a half-arrived card is not a card, and showing
-                            // one mid-stream is how partial JSON reached users before.
-                            //
-                            // 🔑 LIVE FIRST, DURABLE AS THE FALLBACK — and never both, or the turn
-                            // would show the same places twice. The live annotation is the richer
-                            // projection and is present for the session that produced the turn; it
-                            // is never persisted, so a reopened conversation has only the durable
-                            // block, which is exactly what that block exists for.
-                            //
-                            // 02/11 (owner: no client filter the web does not have): the server's places are shown as it sent them,
-                            // also on a plan turn - the old client-side itinerary filter (TravelPlaceFilter) is gone, as on the web.
-                            //
-                            // Web parity (`ChatInterface.tsx`): a turn that carries a SHOPPING
-                            // decision shows that card and not the places, and any model-written
-                            // CTA button that points at a page a place card already offers is a
-                            // duplicate and is dropped — at render, the message keeps every button.
-                            val placeCards = if (message.shopping == null) {
-                                // Item 2: the model's picks first (renderOrder), engine order after.
-                                message.livePlaces?.renderOrder()
-                                    ?.map { it.toCardView() }
-                                    ?: message.places.mapNotNull { it.toCardView() }
-                            } else emptyList()
-                            val placesMapsUrl = message.livePlaces?.mapsSearchUrl
-                            // iOS 79b5485 (owner UAT 05/12: asked for a day out, got a list of venues after the plan): a trip plan stands alone, its
-                            // stops are in its days. Owner 07/12: follow iOS. (Supersedes the 02/11 "places also on a plan turn".)
-                            if (!isResponding && message.plan == null) {
-                                PlaceDecisionSection(
-                                    places = placeCards,
-                                    onSavePlace = viewModel::addFavorite,
-                                    // The durable block never carries `ranked`: it is written only
-                                    // from a ranked decision, so its order is a ranking.
-                                    ranked = message.livePlaces?.positionsRanked() != false,
-                                    mapsSearchUrl = placesMapsUrl,
-                                    commerce = commerceCallbacks,
-                                    // Item 2: three above the fold when the server says so.
-                                    shown = message.livePlaces?.shown,
-                                )
-                            }
-                            // D1 — the shopping DECISION. Rendered only once generation is done,
-                            // like every other structured block: a half-arrived decision is not a
-                            // decision, and showing one mid-stream is how partial JSON reached
-                            // users in the first place.
-                            message.shopping?.let { view ->
-                                if (!isResponding) {
-                                    ShoppingDecisionCard(
-                                        view = view,
-                                        // Same prefill the composer chip uses, so the two entry
-                                        // points cannot phrase the request differently.
-                                        onPriceWatch = { name ->
-                                            viewModel.onInputChange(pricePrefill + name)
-                                        },
-                                        commerce = commerceCallbacks,
-                                    )
-                                    // Comparison (DD-005), derived from the SAME payload the card
-                                    // above renders — no extra request, nothing inferred. Opens in
-                                    // a bottom sheet: a four-column grid is unreadable inline on a
-                                    // phone, so the container differs while the data does not.
-                                    val labels = comparisonLabels()
-                                    val reasonCopy = rememberPlaceCardCopy()
-                                    val comparison = remember(view, reasonCopy) { shoppingComparisonFrom(view, labels, reasonCopy) }
-                                    if (comparison != null) {
-                                        var showComparison by rememberSaveable(message.id) { mutableStateOf(false) }
-                                        TappyButton(
-                                            text = stringResource(R.string.comparison_open, comparison.entities.size),
-                                            onClick = { showComparison = true },
-                                            variant = TappyButtonVariant.Secondary,
-                                            size = TappyButtonSize.Small,
-                                        )
-                                        if (showComparison) {
-                                            ShoppingComparisonSheet(
-                                                comparison = comparison,
-                                                onDismiss = { showComparison = false },
-                                            )
-                                        }
-                                    }
-                                }
-                            }
                             // Free (visitor included) and plans on sale: one line under every finished answer (web ProUpsellNote).
                             if (showProNote && !isResponding && !message.isError) {
                                 ProUpsellNote(onOpenPlans = onOpenMembership)
                             }
-                            // The blocks the model declared (tappy.presentation.v1): comparison table, subject cards, choices, booking. Choices only work on the last answer.
-                            message.presentation?.let { frame ->
-                                if (!isResponding && !message.isError) {
+                            // The blocks the model declared (tappy.presentation.v1) that stand under the answer: the choices and the booking handoff.
+                            // (The table, the gallery and the subject cards stand with the cards, after the opening paragraph.) Choices only work on the last answer.
+                            message.presentation?.let { fullFrame ->
+                                val frame = fullFrame
+                                    .let { f -> f.copy(blocks = f.blocks.filter { it is com.tappyai.app.chat.data.PresentationBlock.Ask || it is com.tappyai.app.chat.data.PresentationBlock.Booking }) }
+                                    .takeIf { it.blocks.isNotEmpty() }
+                                if (frame != null && !isResponding && !message.isError) {
                                     // iOS 79b5485: hotel cards that carry their own «Đặt phòng» make one more hotel booking button at the bottom a duplicate.
                                     val cardsBook = message.plan == null && placeCards.any { it.stayOffer?.url != null }
                                     PresentationBlocksView(frame = frame, enabled = isLast, onSend = viewModel::onFollowupSelected, modifier = Modifier.padding(top = 4.dp), subject = subjectFrame, hideHotelBooking = cardsBook)

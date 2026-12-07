@@ -93,10 +93,12 @@ private val COMPARE_FITTED_LABEL_WIDTH = 78.dp
 internal fun SectionEyebrow(text: String) {
     Text(
         text = text.uppercase(),
-        style = MaterialTheme.typography.labelSmall,
-        fontWeight = FontWeight.Bold,
-        letterSpacing = androidx.compose.ui.unit.TextUnit(0.8f, androidx.compose.ui.unit.TextUnitType.Sp),
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        style = MaterialTheme.typography.labelMedium,
+        fontWeight = FontWeight.SemiBold,
+        fontFamily = androidx.compose.ui.text.font.FontFamily.Monospace,
+        letterSpacing = androidx.compose.ui.unit.TextUnit(0.4f, androidx.compose.ui.unit.TextUnitType.Sp),
+        color = BlockColors.sky,
+        modifier = Modifier.padding(top = 4.dp),
     )
 }
 

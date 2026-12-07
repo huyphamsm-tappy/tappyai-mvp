@@ -7,6 +7,8 @@
     <string name="place_action_maps_short">Maps</string>
     <string name="place_action_website_short">Website</string>
     <string name="place_action_call_short">Gọi</string>
+    <string name="place_highlights_title">ĐẶC TRƯNG NỔI BẬT</string>
+    <string name="place_sources_prefix">Nguồn</string>
     <string name="place_action_save">Lưu</string>
     <string name="place_action_saved">Đã lưu</string>
 </resources>

@@ -7,6 +7,8 @@
     <string name="place_action_maps_short">Maps</string>
     <string name="place_action_website_short">Website</string>
     <string name="place_action_call_short">Call</string>
+    <string name="place_highlights_title">KEY FEATURES</string>
+    <string name="place_sources_prefix">Source</string>
     <string name="place_action_save">Save</string>
     <string name="place_action_saved">Saved</string>
 </resources>

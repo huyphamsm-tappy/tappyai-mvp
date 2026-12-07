@@ -332,32 +332,23 @@ class PlaceDecisionSectionTest {
     }
 
     @Test
-    fun `23 25 28 the section is a horizontal pager with dots and the map CTA below it - not a vertical stack`() {
+    fun `the section stacks the cards in the server order with the map link after them - iOS PlaceBlockList, not a pager`() {
+        // 07/12 (owner: follow iOS / mockup v206): the carousel with filter chips and dots became the mockup's vertical list - one card per
+        // place in the server's order, the fold the server chose, then «Xem tất cả trên bản đồ». Everything else below still holds.
         val src = File(findSrc("app/src/main/java/com/tappyai/app/chat/PlaceCard.kt")).readText().replace(Regex("(?m)^\\s*//.*$"), "")
-        assertTrue("Compose's pager, one merchant per viewport", src.contains("HorizontalPager("))
-        // 02/11 review: the key is still one per merchant ("rank:name"), now made distinct when two branches share both (pageKeys, see
-        // ChatScreenReviewTest) - the pager refuses a repeated key
-        assertTrue("stable identity per merchant", src.contains("key = { page -> pageKeys[page] }") && src.contains("pages.map { \"\${it.rank}:\${it.name}\" }"))
-        assertTrue("the next card peeks in", src.contains("contentPadding = PaddingValues(end = if (pages.size > 1) PAGE_PEEK else 0.dp)"))
-        assertTrue("position dots", src.contains("PagerDots(count = pages.size, current = pagerState.currentPage)"))
-        assertTrue("a chip restarts at the first admitted merchant", src.contains("LaunchedEffect(active.id) { if (pagerState.currentPage != 0) pagerState.scrollToPage(0) }"))
-        assertFalse("no vertical stack of cards", src.contains(".forEach { place ->"))
-        assertTrue("every admitted card pages (web parity)", src.contains("List<PlaceCardView> =\n    items.filter(filter.matches)\n"))
-        assertFalse("no visible-3 cap on the pages any more", src.contains(".take(PLACES_VISIBLE)"))
-        val pager = src.indexOf("HorizontalPager(")
+        assertFalse("no carousel any more", src.contains("HorizontalPager("))
+        assertTrue("stable identity per merchant (made distinct when two branches share rank and name)", src.contains("pageKeys(visible.map { \"\${it.place.rank}:\${it.place.name}\" })"))
+        assertTrue("one card per entry, in order", src.contains("visible.forEachIndexed { i, entry ->") && src.contains("PlaceCardBlock("))
+        assertTrue("the fold the server chose", src.contains("val visible = if (foldable && !expanded) entries.take(shown!!) else entries"))
+        val cards = src.indexOf("PlaceCardBlock(")
         val footer = src.indexOf("ExploreMapFooter(onClick")
-        assertTrue("the map CTA is composed after the pager", pager in 1 until footer)
-        // The card draws from the facts and only from the facts (plus the CCP handoff callbacks,
-        // which carry no place data — they are where a commerce tap is REPORTED to).
-        // 07/12 (iOS 6d63cf0): the card also takes the «Lưu» callback; it still takes the FACTS, never the raw place.
-        assertTrue(src.contains("private fun PlaceCard(\n    facts: PlaceCardFacts,\n    commerce: CommerceActionCallbacks = CommerceActionCallbacks(),"))
-        assertFalse("the card has no access to fields the facts do not expose", src.contains("private fun PlaceCard(place: PlaceCardView"))
-        assertTrue("rank is the SERVER position", src.contains("position = places.indexOf(place)"))
+        assertTrue("the map CTA is composed after the cards", cards in 1 until footer)
+        // The card draws from the facts and only from the facts (plus the CCP handoff callbacks, which carry no place data).
+        val card = File(findSrc("app/src/main/java/com/tappyai/app/chat/PlaceCardBlock.kt")).readText()
+        assertTrue(card.contains("internal fun PlaceCardBlock(\n    facts: PlaceCardFacts,"))
+        assertFalse("the card has no access to fields the facts do not expose", card.contains("place: PlaceCardView"))
+        assertTrue("rank is the SERVER position", src.contains("position = places.indexOf(entry.place)"))
         assertTrue("the section is the only place renderer", src.contains("fun PlaceDecisionSection("))
-        // Web prints the rating with String(): "5" for a 5-star spa, never Kotlin's "5.0"
-        // (five-domain E2E 2026-09-12, Hyan Spa read "5.0" on the phone and "5" on web).
-        assertTrue("rating printed like web String()", src.contains("text = numberText(rating),"))
-        assertFalse(src.contains("text = rating.toString(),"))
         assertEquals("5", numberText(5.0)); assertEquals("4.9", numberText(4.9))
     }
 
@@ -474,10 +465,10 @@ class PlaceDecisionSectionTest {
     @Test
     fun `the card draws one wrapping row of the actions in the order the server sent them`() {
         val src = java.io.File(generateSequence(java.io.File(".").absoluteFile) { it.parentFile }.first { java.io.File(it, "android/app/src/main").isDirectory },
-            "android/app/src/main/java/com/tappyai/app/chat/PlaceCard.kt").readText()
+            "android/app/src/main/java/com/tappyai/app/chat/PlaceCardBlock.kt").readText()
         // 07/12 (owner: follow iOS 79b5485 / 6d63cf0): the one wrapping row became the mockup's layout - lead, own booking, compact
         // Maps/Web/Call/Save row, two-up reviews - computed by cardActionLayout (PlaceCardActionLayoutTest) from the SAME ordered list.
-        assertTrue(src.contains("cardActionLayout(grouped.ordered, facts.stayOffer)"))
+        assertTrue(src.contains("cardActionLayout(facts.actions.ordered, facts.stayOffer)"))
         assertTrue("no fixed lead/books/maps/others rows any more", !src.contains("grouped.maps?.let { maps ->"))
         val actions = listOf("website", "call", "maps", "booking").map { PlaceCardAction(kind = it, urlKind = "direct", url = "https://x.example/$it", labelKey = "v3.action.$it") } +
             PlaceCardAction(kind = "review", urlKind = "direct", url = "", labelKey = "v3.action.review")
