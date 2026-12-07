@@ -121,8 +121,10 @@ export function attributeTikTok(
    * Without it the older, looser rule applies (kept for callers that hold no addresses).
    */
   addresses?: ReadonlyMap<string, string | null | undefined>,
+  /** Which links count as a clip. Default: a TikTok post; the YouTube lookup passes its own (a YouTube video). */
+  isClipUrl: (url: string | null | undefined) => boolean = isValidTikTokContentUrl,
 ): TikTokAttribution {
-  const valid = (results ?? []).filter((r) => isValidTikTokContentUrl(r?.link))
+  const valid = (results ?? []).filter((r) => isClipUrl(r?.link))
   if (valid.length === 0) return { perPlace: new Map(), batch: null }
 
   // How many places in this batch use each token? Only the ones used by exactly one can identify.

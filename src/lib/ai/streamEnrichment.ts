@@ -68,6 +68,7 @@ import { buildActions } from '@/lib/recommendation/actions'
 import { safeFlushPoint, alignReleasedPrefix, agentSafeFlushPoint } from './progressiveFlush'
 import { normalizeReplyMarkdown, plainTextDeep } from '@/lib/chat/markdownNormalize'
 import { isValidTikTokContentUrl } from '@/lib/links/tiktokReview'
+import { isYouTubeVideoUrl } from '@/lib/ai/consultative/reviewAction'
 import { guardSpecClaimsInText, type SpecEvidence } from './consultative/specGuard'
 import { sanitizeUrlForMarkdown, escapeMarkdownLabel } from './tools/common'
 import { riskBackstopEnabled, riskBackstopMode } from '@/lib/config/product'
@@ -1305,6 +1306,11 @@ function hasVerifiedTikTok(r: Recommendation): boolean {
   return r.entity.actions.some(a => a.kind === 'review' && a.attributed === true && typeof a.url === 'string' && isValidTikTokContentUrl(a.url))
 }
 
+/** Same, for a verified direct YouTube VIDEO. */
+function hasVerifiedYouTube(r: Recommendation): boolean {
+  return r.entity.actions.some(a => a.kind === 'review' && a.attributed === true && typeof a.url === 'string' && isYouTubeVideoUrl(a.url))
+}
+
 /** Place names referenced by a [TAPPY_PLAN] block's items. */
 function planItemNames(fullText: string): string[] {
   const start = fullText.indexOf('[TAPPY_PLAN]')
@@ -1614,7 +1620,7 @@ function relatedVideoLabel(lang: string): string {
  * A name with no attributed URL is left exactly as it was: no action, no
  * placeholder. That is what "no coverage" has to look like.
  */
-function withTikTokReviews(recs: Recommendation[], perPlace: Map<string, string>): Recommendation[] {
+function withTikTokReviews(recs: Recommendation[], perPlace: Map<string, string>, platform: 'TikTok' | 'YouTube' = 'TikTok'): Recommendation[] {
   if (perPlace.size === 0) return recs
   const byName = new Map([...perPlace].map(([k, v]) => [k.trim().toLowerCase(), v]))
   /**
@@ -1638,7 +1644,7 @@ function withTikTokReviews(recs: Recommendation[], perPlace: Map<string, string>
       urlKind: 'direct' as const,
       url,
       labelKey: 'v3.action.reviewOn',
-      platform: 'TikTok',
+      platform,
       priority: 0,
       attributed: true,
     }
@@ -1806,6 +1812,8 @@ export function applyPlaceEnrichmentStreamFilter(
    * guard — once the stream ends. Only the golden harness supplies it (see goldenCapture.ts).
    */
   onRawModelText?: (raw: string) => void,
+  /** Finds a YouTube VIDEO review per venue (owner 07/12). Same shape as `resolveTikTok`; optional. */
+  resolveYouTube?: TikTokResolver,
 ): Response {
   const body = response.body
   if (!body) return response
@@ -2700,21 +2708,26 @@ export function applyPlaceEnrichmentStreamFilter(
     // A finished plan asks for nothing more: the review-link lookup attributes TikTok posts to CARD venues, and a plan turn's deliverable
     // is the [TAPPY_PLAN] block, so no extra provider request is sent after it (Phase 8 orchestration fix D).
     const planDelivered = mainText.includes('[TAPPY_PLAN]')
-    if (resolveTikTok && !planDelivered && recsForCard.length > 0 && !pickedRecs.every(hasVerifiedTikTok)) {
-      try {
-        const cardNames = pickedRecs
-          .map(r => r.entity.identity.name)
-          .filter(Boolean)
-        const cardAddresses = new Map<string, string | undefined>(pickedRecs.flatMap(r => {
-          const a = r.entity.location?.address
-          return r.entity.identity.name && typeof a === 'string' && a ? [[r.entity.identity.name, a] as [string, string]] : []
-        }))
-        const found = await resolveTikTok(cardNames, tiktokLocation, cardAddresses)
-        recsForCard = withTikTokReviews(recsForCard, found.perPlace)
-        if (found.batch && !collector?.batchTikTokUrl) collector?.setBatchTikTokUrl(found.batch)
-      } catch {
-        // A TikTok lookup must never cost the recommendation.
+    const wantTikTok = !!resolveTikTok && !planDelivered && recsForCard.length > 0 && !pickedRecs.every(hasVerifiedTikTok)
+    const wantYouTube = !!resolveYouTube && !planDelivered && recsForCard.length > 0 && !pickedRecs.every(hasVerifiedYouTube)
+    if (wantTikTok || wantYouTube) {
+      const cardNames = pickedRecs
+        .map(r => r.entity.identity.name)
+        .filter(Boolean)
+      const cardAddresses = new Map<string, string | undefined>(pickedRecs.flatMap(r => {
+        const a = r.entity.location?.address
+        return r.entity.identity.name && typeof a === 'string' && a ? [[r.entity.identity.name, a] as [string, string]] : []
+      }))
+      // The two lookups run side by side; either failing must never cost the recommendation.
+      const [tt, yt] = await Promise.all([
+        wantTikTok ? resolveTikTok!(cardNames, tiktokLocation, cardAddresses).catch(() => null) : null,
+        wantYouTube ? resolveYouTube!(cardNames, tiktokLocation, cardAddresses).catch(() => null) : null,
+      ])
+      if (tt) {
+        recsForCard = withTikTokReviews(recsForCard, tt.perPlace)
+        if (tt.batch && !collector?.batchTikTokUrl) collector?.setBatchTikTokUrl(tt.batch)
       }
+      if (yt) recsForCard = withTikTokReviews(recsForCard, yt.perPlace, 'YouTube')
     }
 
     // B.2 (2026-09-19): "Vì sao" / `recommended` follow the MODEL's pick (card #1), never the

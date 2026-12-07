@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { enrichWithTikTok } from './tiktokEnrichment'
+import { enrichWithTikTok, enrichWithYouTube } from './tiktokEnrichment'
 import { CLIP_FOUND_TTL_SECONDS, CLIP_MISS_TTL_SECONDS, clipCacheKey, type ClipCache, type ClipLookup } from './venueClipCache'
 
 function memoryCache(seed: Record<string, ClipLookup> = {}) {
@@ -56,6 +56,31 @@ describe('TikTok review per venue, kept in the shared store', () => {
     const search = async () => [clip('333', 'Bún Bò Hoàng Anh và Bún Bò Hoàng Ngọc review')]
     const r = await enrichWithTikTok(['Bún Bò Hoàng Anh', 'Bún Bò Hoàng Ngọc'], 'Gò Vấp', search, { cache })
     expect(new Set(r.perPlace.values()).size).toBe(r.perPlace.size)
+  })
+})
+
+describe('YouTube review per venue (same store, own keys)', () => {
+  const yt = (id: string, title: string) => ({ title, snippet: '', link: `https://www.youtube.com/watch?v=${id}abcdef` })
+  it('searches site:youtube.com per venue and keeps only a real video', async () => {
+    const { cache, sets } = memoryCache()
+    const queries: string[] = []
+    const search = async (q: string) => {
+      queries.push(q)
+      return [
+        { title: 'Kênh ẩm thực', snippet: '', link: 'https://www.youtube.com/@kenh' },
+        { title: 'Review Hải Sản Tư Béo Gò Vấp', snippet: '', link: 'https://www.youtube.com/results?search_query=x' },
+        yt('AAA', 'Review Hải Sản Tư Béo Gò Vấp ngon'),
+      ]
+    }
+    const r = await enrichWithYouTube(['Hải Sản Tư Béo'], 'Gò Vấp TP.HCM', search, { cache, addresses: new Map([['Hải Sản Tư Béo', ADDR]]) })
+    expect(queries[0]).toContain('site:youtube.com')
+    expect(r.perPlace.get('Hải Sản Tư Béo')).toBe('https://www.youtube.com/watch?v=AAAabcdef')
+    expect(sets).toEqual([['Hải Sản Tư Béo', 'https://www.youtube.com/watch?v=AAAabcdef']])
+  })
+  it('a TikTok-only result is not a YouTube clip', async () => {
+    const { cache } = memoryCache()
+    const r = await enrichWithYouTube(['Hải Sản Tư Béo'], 'Gò Vấp', async () => [clip('9', 'Hải Sản Tư Béo Gò Vấp')], { cache })
+    expect(r.perPlace.size).toBe(0)
   })
 })
 
