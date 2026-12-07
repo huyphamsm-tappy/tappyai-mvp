@@ -49,7 +49,7 @@ import com.tappyai.core.designsystem.component.TappyImage
 
 /** A picture that fails to load is a quiet tile, never an error. */
 @Composable
-internal fun SubjectPicture(url: String, modifier: Modifier) {
+internal fun SubjectPicture(url: String, modifier: Modifier, onFailed: () -> Unit = {}) {
     // The whole picture on a white tile, like the web (`object-contain`) and iOS 2c70828: a product shot on a white ground was cropped to its
     // dark middle by a fill, so a real picture looked like a black square (owner UAT 06/12).
     TappyImage(
@@ -59,7 +59,10 @@ internal fun SubjectPicture(url: String, modifier: Modifier) {
         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
         // a picture that is still loading or failed shows a quiet tile, never an empty white square (owner UAT 07/12)
         placeholder = { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) },
-        onError = { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) },
+        onError = {
+            LaunchedEffect(url) { onFailed() }
+            androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant))
+        },
     )
 }
 
@@ -192,8 +195,10 @@ private fun FactRow(point: com.tappyai.app.chat.data.ProfilePoint) {
 @Composable
 private fun EntityPicture(url: String?, name: String, size: androidx.compose.ui.unit.Dp) {
     val shape = RoundedCornerShape(14.dp)
-    if (url != null) {
-        Box(Modifier.size(size).clip(shape).background(Color.White).padding(2.dp)) { SubjectPicture(url, Modifier.fillMaxSize()) }
+    // a picture that cannot load: the initial, not a grey block that stays forever (iOS EntityPicture)
+    var failed by remember(url) { mutableStateOf(false) }
+    if (url != null && !failed) {
+        Box(Modifier.size(size).clip(shape)) { SubjectPicture(url, Modifier.fillMaxSize(), onFailed = { failed = true }) }
     } else {
         Box(
             Modifier.size(size).clip(shape).background(
