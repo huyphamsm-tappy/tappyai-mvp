@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -48,7 +49,9 @@ internal fun SubjectPicture(url: String, modifier: Modifier) {
         contentDescription = null,
         modifier = modifier.background(androidx.compose.ui.graphics.Color.White).padding(2.dp),
         contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-        onError = {},
+        // a picture that is still loading or failed shows a quiet tile, never an empty white square (owner UAT 07/12)
+        placeholder = { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) },
+        onError = { androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant)) },
     )
 }
 
