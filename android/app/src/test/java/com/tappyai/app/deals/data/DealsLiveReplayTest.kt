@@ -31,16 +31,15 @@ class DealsLiveReplayTest {
 
     private val deals = json.decodeFromString<DealsResponseDto>(res("deals-20261202.json"))
         .deals.map { it.toDomain() }
-    private val shown = onlyAllowedPartners(deals)
+    // Web 02/12/2026 and iOS: no partner allowlist, every row of the feed is drawn.
+    private val shown = deals
 
     @Test
-    fun `live feed decodes with every field and the allowlist keeps Shopee Agoda and the real offers`() {
+    fun `live feed decodes with every field and every row is drawn`() {
         assertEquals(11, deals.size)
         assertTrue(deals.all { it.id.isNotBlank() && it.officialUrl.startsWith("https://") && it.partnerName.isNotBlank() })
-        // "ShopeeFood" stays: the rule is "begins with" (same on the web), so it rides with Shopee.
-        assertEquals(listOf("Shopee", "ShopeeFood", "Agoda", "Shopee", "Shopee", "Shopee", "Shopee"), shown.map { it.partnerName })
-        // TikTok Shop, Grab, Be and Booking.com are not on the owner's list (same on web and iOS).
-        assertFalse(shown.any { it.partnerName in setOf("TikTok Shop", "Grab", "Be", "Booking.com") })
+        assertEquals(11, shown.size)
+        assertTrue(shown.any { it.partnerName in setOf("TikTok Shop", "Grab", "Be", "Booking.com") })
     }
 
     @Test
@@ -55,7 +54,9 @@ class DealsLiveReplayTest {
 
     @Test
     fun `the platform rail has one tile per partner not one per offer`() {
-        assertEquals(listOf("Shopee", "ShopeeFood", "Agoda"), distinctPartners(shown).map { it.partnerName })
+        val tiles = distinctPartners(shown).map { it.partnerName }
+        assertEquals(tiles.size, tiles.toSet().size)
+        assertTrue(tiles.size < shown.size)
     }
 
     @Test
@@ -70,11 +71,12 @@ class DealsLiveReplayTest {
     }
 
     @Test
-    fun `live partner cards keep Vexere Agoda and Lazada with https links and drop Traveloka`() {
+    fun `live partner cards keep all four partners with https links`() {
         val dtos = json.decodeFromString<DealPartnersResponseDto>(res("partners-20261202.json")).partners
         assertEquals(4, dtos.size)
         val cards = partnerCardsFrom(dtos, "https://www.tappyai.com")
-        assertEquals(listOf("vexere", "agoda", "lazada"), cards.map { it.providerId })
+        assertEquals(4, cards.size)
+        assertTrue(cards.any { it.providerId == "vexere" })
         cards.forEach { assertNotNull(it.url); assertTrue(it.url!!.startsWith("https://")) }
         assertTrue(cards.all { it.descriptionKey.startsWith("deals.partner.") })
     }

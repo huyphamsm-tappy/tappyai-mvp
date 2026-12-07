@@ -31,8 +31,8 @@ class RealDealsRepository @Inject constructor(
     private fun languageTag(): String = languageManager.currentLanguageTag()
 
     override suspend fun getDeals(): NetworkResult<List<Deal>> =
-        // Web parity (owner 2026-11-20): only Accesstrade, Lazada, Agoda and Vexere cards are shown.
-        safeApiCall { onlyAllowedPartners(api.getDeals(languageTag()).deals.map { it.toDomain() }) }
+        // Web 02/12/2026 and iOS: every deal of the feed is drawn, no partner allowlist.
+        safeApiCall { api.getDeals(languageTag()).deals.map { it.toDomain() } }
 
     override suspend fun getPartnerCards(): List<DealPartnerCard> =
         try {

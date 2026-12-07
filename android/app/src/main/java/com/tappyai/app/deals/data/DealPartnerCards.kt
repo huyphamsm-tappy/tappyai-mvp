@@ -17,15 +17,14 @@ data class DealPartnerDto(
 )
 
 /**
- * The partner cards the page draws, in the server's order: only the allowlisted partners (web
- * `onlyAllowedPartners(body.partners)`, iOS `fetchPartnerCards`), one card per provider, none without
- * an id or a name. The link is resolved against [baseUrl] (a tracked link may be a path on the
+ * The partner cards the page draws, in the server's order: every partner the server returns (iOS
+ * `fetchPartnerCards` has no filter; web dropped its allowlist 02/12/2026), one card per provider, none
+ * without an id or a name. The link is resolved against [baseUrl] (a tracked link may be a path on the
  * server's own origin, `/go/at?...`).
  */
 internal fun partnerCardsFrom(dtos: List<DealPartnerDto>, baseUrl: String): List<DealPartnerCard> =
     dtos.asSequence()
         .filter { it.providerId.isNotBlank() && it.partnerName.isNotBlank() }
-        .filter { isAllowedDealPartner(it.partnerName) }
         .distinctBy { it.providerId }
         .map {
             DealPartnerCard(

@@ -10,7 +10,7 @@ import java.io.File
 
 /**
  * `GET /api/deals/partners` -> the partner cards (iOS `DealPartnerCards.swift`, web `PartnerCard`).
- * The server returns four (Traveloka, Vexere, Agoda, Lazada); the web/iOS allowlist drops Traveloka.
+ * The server returns four (Traveloka, Vexere, Agoda, Lazada); iOS draws all of them (no allowlist).
  */
 class DealPartnerCardsTest {
 
@@ -24,10 +24,10 @@ class DealPartnerCardsTest {
     )
 
     @Test
-    fun `the four server partners become Vexere, Agoda, Lazada in server order - Traveloka is dropped like on the web`() {
+    fun `the four server partners all become cards in server order - no allowlist, like iOS`() {
         val cards = partnerCardsFrom(serverFour, base)
-        assertEquals(listOf("vexere", "agoda", "lazada"), cards.map { it.providerId })
-        assertEquals(listOf("Vexere", "Agoda", "Lazada"), cards.map { it.partnerName })
+        assertEquals(listOf("traveloka", "vexere", "agoda", "lazada"), cards.map { it.providerId })
+        assertEquals(listOf("Traveloka", "Vexere", "Agoda", "Lazada"), cards.map { it.partnerName })
     }
 
     @Test
