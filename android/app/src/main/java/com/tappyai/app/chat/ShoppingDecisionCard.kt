@@ -89,7 +89,7 @@ fun ShoppingDecisionCard(
 
     Column(modifier = modifier.fillMaxWidth()) {
         if (recommended != null) {
-            RecommendedEntity(entity = recommended, recommendation = rec, reasons = reasons, commerce = commerce)
+            RecommendedEntity(entity = recommended, recommendation = rec, commerce = commerce)
         } else {
             Text(
                 text = stringResource(R.string.shopping_decision_options_title),
@@ -127,6 +127,57 @@ fun ShoppingDecisionCard(
                 others.forEach { AlternativeEntity(it, commerce) }
             }
         }
+
+        // iOS ProductListBlock: «Nói gọn» stands under ALL the cards and carries only the server's own reasons for its recommendation.
+        if (recommended != null && rec != null && (reasons.isNotEmpty() || rec.tradeOff != null || rec.conditional)) {
+            InShortBox(recommended, rec, reasons)
+        }
+    }
+}
+
+/** «NÓI GỌN»: the reasons for the recommendation (worded from their params in the app language), the trade-off and the conditional note. */
+@Composable
+private fun InShortBox(recommended: ShoppingEntityView, rec: ShoppingRecommendationView, reasons: List<ShoppingReason>) {
+    val colors = MaterialTheme.colorScheme
+    // iOS 9391ad6: reasons are worded from their params in the app language (never the server's English `evidence` when it sent params),
+    // and the rating facts are left out because the line below the price already shows them.
+    val reasonCopy = rememberPlaceCardCopy()
+    val hasRatingLine = featuredOffer(recommended, rec.seller)?.rating != null
+    val reasonLines = reasonCopy.shoppingReasonList(reasons, hasRatingLine)
+    val shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp)
+    Column(
+        modifier = Modifier
+            .padding(top = TappySpacing.md)
+            .fillMaxWidth()
+            .clip(shape)
+            .background(BlockColors.gold.copy(alpha = 0.12f))
+            .border(1.dp, BlockColors.gold.copy(alpha = 0.4f), shape)
+            .padding(TappySpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(TappySpacing.xs),
+    ) {
+        Text(
+            text = stringResource(R.string.shopping_decision_in_short).uppercase(),
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.ExtraBold,
+            color = BlockColors.gold,
+        )
+        reasonLines.forEach { line ->
+            Text(text = "• $line", style = MaterialTheme.typography.bodySmall, color = colors.onSurface)
+        }
+        rec.tradeOff?.let { t ->
+            Text(
+                text = "${stringResource(R.string.shopping_decision_trade_off)}: ${reasonCopy.reasonText(t.attribute, t.evidence, t.params)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.tertiary,
+            )
+        }
+        if (rec.conditional) {
+            Text(
+                text = stringResource(R.string.shopping_decision_conditional),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -134,16 +185,10 @@ fun ShoppingDecisionCard(
 private fun RecommendedEntity(
     entity: ShoppingEntityView,
     recommendation: ShoppingRecommendationView?,
-    reasons: List<ShoppingReason>,
     commerce: CommerceActionCallbacks,
 ) {
     val colors = MaterialTheme.colorScheme
     val handoffs = entity.commerceHandoffs
-    // iOS 9391ad6: reasons are worded from their params in the app language (never the server's English `evidence` when it sent params),
-    // and the rating facts are left out because the line below the price already shows them.
-    val reasonCopy = rememberPlaceCardCopy()
-    val hasRatingLine = featuredOffer(entity, recommendation?.seller)?.rating != null
-    val reasonLines = reasonCopy.shoppingReasonList(reasons, hasRatingLine)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -166,8 +211,8 @@ private fun RecommendedEntity(
                 Text(
                     text = stringResource(R.string.shopping_decision_recommended).uppercase(),
                     style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = colors.primary,
+                    fontWeight = FontWeight.ExtraBold,
+                    color = BlockColors.green, // iOS ProductListBlock: «NÊN CHỌN» in green
                 )
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -200,34 +245,11 @@ private fun RecommendedEntity(
                 Text(
                     text = priceRange(entity.priceLow, entity.priceHigh),
                     style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
+                    fontWeight = FontWeight.Bold,
+                    color = BlockColors.gold, // iOS: the price range in gold
                     modifier = Modifier.padding(top = TappySpacing.xs),
                 )
                 RatingAndSpecs(entity, recommendation?.seller)
-                reasonLines.forEach { line ->
-                    Text(
-                        text = "· $line",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(top = TappySpacing.xs),
-                    )
-                }
-                recommendation?.tradeOff?.let { t ->
-                    Text(
-                        text = "${stringResource(R.string.shopping_decision_trade_off)}: ${reasonCopy.reasonText(t.attribute, t.evidence, t.params)}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.tertiary,
-                        modifier = Modifier.padding(top = TappySpacing.xs),
-                    )
-                }
-                if (recommendation?.conditional == true) {
-                    Text(
-                        text = stringResource(R.string.shopping_decision_conditional),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                        modifier = Modifier.padding(top = TappySpacing.xs),
-                    )
-                }
             }
         }
 

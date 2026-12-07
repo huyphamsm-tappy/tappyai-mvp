@@ -421,12 +421,24 @@ fun ChatScreen(
                                         val comparison = remember(view, reasonCopy) { shoppingComparisonFrom(view, labels, reasonCopy) }
                                         if (comparison != null) {
                                             var showComparison by rememberSaveable(message.id) { mutableStateOf(false) }
-                                            TappyButton(
-                                                text = stringResource(R.string.comparison_open, comparison.entities.size),
-                                                onClick = { showComparison = true },
-                                                variant = TappyButtonVariant.Secondary,
-                                                size = TappyButtonSize.Small,
-                                            )
+                                            // iOS ProductListBlock: the comparison opens from a full-width gold button
+                                            androidx.compose.foundation.layout.Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(top = TappySpacing.md)
+                                                    .clip(BUTTON_SHAPE)
+                                                    .background(BlockColors.gold)
+                                                    .clickable { showComparison = true }
+                                                    .padding(vertical = 12.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.comparison_open, comparison.entities.size),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = BlockColors.onGold,
+                                                )
+                                            }
                                             if (showComparison) {
                                                 ShoppingComparisonSheet(comparison = comparison, onDismiss = { showComparison = false })
                                             }
