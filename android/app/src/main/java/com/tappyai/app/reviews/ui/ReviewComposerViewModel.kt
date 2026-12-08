@@ -9,6 +9,7 @@ import com.tappyai.app.R
 import com.tappyai.app.reviews.data.LinkAttachment
 import com.tappyai.app.reviews.data.ReviewErrorMessages
 import com.tappyai.app.reviews.data.ReviewsRepository
+import com.tappyai.app.reviews.video.ClipCodecEvent
 import com.tappyai.app.reviews.video.ClipCompression
 import com.tappyai.app.reviews.video.ExploreVideoRemote
 import com.tappyai.app.reviews.video.ExploreVideoState
@@ -139,6 +140,7 @@ class ReviewComposerViewModel @Inject constructor(
     private val exploreRemote: ExploreVideoRemote,
     private val videoCompressor: com.tappyai.app.reviews.video.VideoCompressor,
     private val productFlags: com.tappyai.app.config.ProductFlagsRepository,
+    private val analytics: com.tappyai.core.analytics.AnalyticsProvider,
 ) : ViewModel() {
 
     /**
@@ -367,7 +369,13 @@ class ReviewComposerViewModel @Inject constructor(
             var clipMime = mime!!
             var compressionTried = false
             // An AV1 / VP9 clip (typical of one saved from Facebook) is converted whatever its size: the server's transcoder cannot decode it.
-            val mustConvert = ClipCompression.mustConvert(withContext(Dispatchers.IO) { videoCompressor.videoMimeOf(local) })
+            val pictureMime = withContext(Dispatchers.IO) { videoCompressor.videoMimeOf(local) }
+            val mustConvert = ClipCompression.mustConvert(pictureMime)
+            // The usage measurement (ClipCodecEvent): a closed vocabulary, best effort. A clip that needs no conversion is reported now; an AV1 / VP9 one once its outcome is known.
+            fun reportCodec(outcome: ClipCodecEvent.Outcome) {
+                runCatching { analytics.track(ClipCodecEvent.EVENT, ClipCodecEvent.properties(pictureMime, outcome, originalBytes)) }
+            }
+            if (!mustConvert) reportCodec(ClipCodecEvent.Outcome.AsIs)
             if (ClipCompression.shouldCompress(originalBytes, mustConvert)) {
                 compressionTried = true
                 preparingFile = local
@@ -387,11 +395,13 @@ class ReviewComposerViewModel @Inject constructor(
                     local.delete()
                     clipFile = squeezed
                     clipMime = "video/mp4"
+                    if (mustConvert) reportCodec(ClipCodecEvent.Outcome.Converted)
                 } else {
                     logger.i(TAG, "clip compression skipped, original kept (bytes=$originalBytes)")
                     squeezed?.delete()
                     if (mustConvert) {
                         // The original cannot be used by the server and this phone could not convert it: say so instead of uploading a clip that would never finish.
+                        reportCodec(ClipCodecEvent.Outcome.Unsupported)
                         local.delete(); poster?.delete()
                         _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
                         return@launch _events.send(ComposerEvent.Failed(context.getString(R.string.reviews_composer_video_codec_unsupported)))
