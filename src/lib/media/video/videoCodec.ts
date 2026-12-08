@@ -18,6 +18,23 @@ export function needsReencode(codec: string | null): boolean {
   return codec !== null && REENCODE_CODECS.has(codec)
 }
 
+/**
+ * A closed, privacy-safe label for the codec, for the usage measurement: which kinds of clip people really bring (08/12: is AV1 common enough to justify a server-side
+ * converter?). Only this fixed vocabulary is ever sent - never the fourcc as read from the file, never a name or a size.
+ */
+export type CodecLabel = 'h264' | 'hevc' | 'av1' | 'vp9' | 'other' | 'unknown'
+
+export function codecLabel(fourcc: string | null): CodecLabel {
+  if (fourcc === null) return 'unknown'
+  switch (fourcc) {
+    case 'avc1': case 'avc3': return 'h264'
+    case 'hvc1': case 'hev1': return 'hevc'
+    case 'av01': return 'av1'
+    case 'vp09': return 'vp9'
+    default: return 'other'
+  }
+}
+
 const u32 = (b: Uint8Array, o: number) => ((b[o] << 24) >>> 0) + (b[o + 1] << 16) + (b[o + 2] << 8) + b[o + 3]
 const typeAt = (b: Uint8Array, o: number) => String.fromCharCode(b[o], b[o + 1], b[o + 2], b[o + 3])
 
