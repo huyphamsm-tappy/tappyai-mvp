@@ -334,7 +334,7 @@ final class ScreenshotTests: XCTestCase {
         shot("71-account-list")
     }
 
-    /// A session that cannot be renewed: guest + the plain «đăng nhập đã hết» notice.
+    /// A session that cannot be renewed: guest + the plain «đăng nhập đã hết» notice (on failure the app's DEBUG trace line is printed as EXPIRED-TRACE).
     func testExpiredSessionShowsNotice() {
         let app = launch(route: "hub", extra: ["-uitest-expired", "-uitest-theme", "dark"])
         let notice = app.alerts["Đăng nhập lại nhé"]
