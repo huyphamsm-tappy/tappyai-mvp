@@ -342,6 +342,7 @@ final class ScreenshotTests: XCTestCase {
         if !found {
             // What was on screen instead (the failed run left no picture): the log lines start with EXPIRED-DIAG.
             shot("72-session-expired-MISSING")
+            print("EXPIRED-TRACE \(app.staticTexts["uitest-notice-trace"].exists ? app.staticTexts["uitest-notice-trace"].label : "no trace element")")
             for line in app.debugDescription.split(separator: "\n").prefix(160) { print("EXPIRED-DIAG \(line)") }
         }
         XCTAssertTrue(found, "the session-ended notice")

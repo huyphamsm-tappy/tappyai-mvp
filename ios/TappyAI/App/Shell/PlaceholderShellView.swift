@@ -24,6 +24,8 @@ struct PlaceholderShellView: View {
     @State private var showDiagnostics = false
     /// The «session ended» alert is shown a moment after the notice is raised (see the `.onChange(of: session.notice)` below).
     @State private var showExpiredNotice = false
+    /// DEBUG only, for the `-uitest-expired` CI test: what happened to the notice and when (read by the test through an accessibility label).
+    @State private var noticeTrace: [String] = []
 
     var body: some View {
         TabView(selection: $router.selectedTab) {
@@ -202,6 +204,21 @@ struct PlaceholderShellView: View {
             try? await Task.sleep(nanoseconds: 700_000_000)
             if !Task.isCancelled, session.notice == .sessionExpired { showExpiredNotice = true }
         }
+        #if DEBUG
+        .onChange(of: session.notice) { n in noticeTrace.append("notice=\(String(describing: n))") }
+        .onChange(of: showExpiredNotice) { s in noticeTrace.append("show=\(s)") }
+        .onChange(of: session.state.isAuthenticated) { a in noticeTrace.append("auth=\(a)") }
+        .onAppear { noticeTrace.append("appear notice=\(String(describing: session.notice)) auth=\(session.state.isAuthenticated)") }
+        .overlay(alignment: .bottom) {
+            if ProcessInfo.processInfo.arguments.contains("-uitest-expired") {
+                Text(noticeTrace.joined(separator: " | "))
+                    .font(.system(size: 6))
+                    .accessibilityIdentifier("uitest-notice-trace")
+                    .accessibilityLabel(noticeTrace.joined(separator: " | "))
+                    .allowsHitTesting(false)
+            }
+        }
+        #endif
         .alert(Text("auth.sessionExpired.title"), isPresented: Binding(
             get: { showExpiredNotice && session.notice == .sessionExpired },
             set: { if !$0 { showExpiredNotice = false; session.clearNotice() } }
