@@ -57,7 +57,7 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1"             # iPhone only; must be set HERE: XcodeGen's iOS preset writes "1,2" at target level and overrides the project-level value
         CURRENT_PROJECT_VERSION: "1"
-        MARKETING_VERSION: "1.1.1"            # 07/12: 1.1.0 (build 318) is approved and pending release; the newer code ships as 1.1.1. An App Store update needs a new version string
+        MARKETING_VERSION: "1.1.2"            # 08/12: 1.1.1 (build 444) was approved, so Apple closed that version string; the AV1 clip fix ships as 1.1.2. An App Store update needs a new version string
         CODE_SIGN_ENTITLEMENTS: TappyAI/TappyAI.entitlements
     scheme:
       testTargets:
