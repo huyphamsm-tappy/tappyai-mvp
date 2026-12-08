@@ -108,9 +108,10 @@ zxing = "3.5.3"
 # MediaItem.fromUri() directly at that same URL — no new backend surface needed.
 media3 = "1.5.0"
 
-# Google Play Billing (Plans screen: store prices + purchase flow). 7.x line (stable); the library adds the
+# Google Play Billing (Plans screen: store prices + purchase flow). 8.x: Play Console refuses a release that
+# ships 7.x ("must update to at least 8.0.0"). The library adds the
 # com.android.vending.BILLING permission itself and ships consumer R8 rules.
-playBilling = "7.1.1"
+playBilling = "8.0.0"
 
 # V2-03: the Google Services plugin that reads app/google-services.json. `firebaseBom` and the
 # messaging artifact were already pinned above as "reserved for later phases" — this is the phase.
