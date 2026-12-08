@@ -260,8 +260,9 @@ android {
         // share-into-open-app fix.
         // 2026-11-29: 14 / 1.1.0 - the live release on Play is 13 (1.0.1), so the code must go up (Play rejects a reused or lower
         // versionCode; 6 and 7 are burnt, see above). Carries Google Play Billing (prices + purchase flow, server-gated).
-        versionCode = 14
-        versionName = "1.1.0"
+        // 2026-12-08: 15 / 1.1.1 - clip AV1/VP9 conversion + codec telemetry.
+        versionCode = 15
+        versionName = "1.1.1"
 
         vectorDrawables {
             useSupportLibrary = true
