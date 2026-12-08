@@ -11,6 +11,8 @@ import { defaultTransport, type UploadTransport } from '@/lib/media/client'
 import { neutralizeClipMetadata } from '@/lib/media/clipMetadata'
 import { VIDEO_CLIP_CONSENT_VERSION } from '@/lib/media/video/clipConsent'
 import { reencodeIfNeeded, type ReencodeOptions } from '@/lib/media/video/clientReencode'
+import { clipCodecEvent, type ClipCodecEvent } from '@/lib/media/video/clipCodecEvent'
+import { track } from '@/lib/tracking/tracker'
 import {
   flowReducer, INITIAL_FLOW, isPolling, mapUploadError, newIdempotencyKey, type FlowErrorKey, type FlowState,
 } from '@/lib/media/video/composerState'
@@ -21,6 +23,8 @@ export interface VideoFlowDeps {
   neutralize?: (file: Blob) => Promise<Blob>
   /** Re-encodes an AV1 / VP9 clip to H.264 before the session is opened; any other clip is returned as it is. */
   reencode?: (file: File, opts: ReencodeOptions) => Promise<File>
+  /** Receives the clip-codec usage event (a closed vocabulary, see clipCodecEvent.ts). Default: the shared tracker's `feature_use`. */
+  report?: (event: ClipCodecEvent) => void
   sleep?: (ms: number) => Promise<void>
   /** Milliseconds between two status polls. */
   pollMs?: number
@@ -91,14 +95,21 @@ export function useVideoComposerFlow(deps: VideoFlowDeps = {}): VideoComposerFlo
 
     // 0. A clip the transcoder cannot decode (AV1, VP9: typical of a clip saved from Facebook) is re-encoded to H.264 HERE, before the session is opened: the session pins the
     // size and type of the bytes that will be sent, and the server would otherwise fail the clip after three transcode attempts.
+    // The usage measurement (clipCodecEvent.ts): the codec label and what became of the clip, once per attempt that reaches a verdict. Best effort, never a blocker.
+    const report = d.report ?? ((m: ClipCodecEvent) => track('feature_use', { ...m }))
+    let fourcc: string | null = null
+    let convertStart = 0
     try {
       file = await (d.reencode ?? reencodeIfNeeded)(picked, {
         signal: ac.signal,
-        onStart: () => { if (live()) dispatch({ type: 'converting' }) },
+        onCodec: c => { fourcc = c },
+        onStart: () => { convertStart = Date.now(); if (live()) dispatch({ type: 'converting' }) },
         onProgress: pct => { if (live()) dispatch({ type: 'progress', pct }) },
       })
+      try { report(clipCodecEvent({ fourcc, outcome: file === picked ? 'as_is' : 'converted', sizeBytes: picked.size, convertMs: convertStart ? Date.now() - convertStart : undefined })) } catch { /* measurement only */ }
     } catch (e) {
       if (!live() || (e as { name?: string })?.name === 'AbortError') return 'new'
+      try { report(clipCodecEvent({ fourcc, outcome: 'unsupported', sizeBytes: picked.size })) } catch { /* measurement only */ }
       fail('codec')
       return 'new'
     }

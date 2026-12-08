@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { needsReencode, readVideoCodec } from './videoCodec'
+import { codecLabel, needsReencode, readVideoCodec } from './videoCodec'
+import { clipCodecEvent, sizeBucket, timeBucket } from './clipCodecEvent'
 import { REENCODE_SHORT_SIDE, targetSize } from './clientReencode'
 import { flowReducer, INITIAL_FLOW, mapUploadError } from './composerState'
 
@@ -69,6 +70,34 @@ describe('targetSize', () => {
   it('ignores a size it cannot use', () => {
     expect(targetSize(0, 1080)).toBeNull()
     expect(targetSize(Number.NaN, 1080)).toBeNull()
+  })
+})
+
+describe('clip codec measurement (closed vocabulary, privacy)', () => {
+  it('maps a fourcc to a fixed label, never the raw value', () => {
+    expect(codecLabel('avc1')).toBe('h264')
+    expect(codecLabel('hvc1')).toBe('hevc')
+    expect(codecLabel('hev1')).toBe('hevc')
+    expect(codecLabel('av01')).toBe('av1')
+    expect(codecLabel('vp09')).toBe('vp9')
+    expect(codecLabel('xyzw')).toBe('other')
+    expect(codecLabel(null)).toBe('unknown')
+  })
+  it('buckets size and time, so no exact value leaves the device', () => {
+    expect(sizeBucket(2 * 1024 * 1024)).toBe('lt10mb')
+    expect(sizeBucket(30 * 1024 * 1024)).toBe('10to50mb')
+    expect(sizeBucket(150 * 1024 * 1024)).toBe('50to150mb')
+    expect(sizeBucket(150 * 1024 * 1024 + 1)).toBe('gt150mb')
+    expect(timeBucket(3000)).toBe('lt10s')
+    expect(timeBucket(73_000)).toBe('30to120s')
+    expect(timeBucket(200_000)).toBe('gt120s')
+  })
+  it('the event carries only the closed keys, and convert_time only for a converted clip', () => {
+    const converted = clipCodecEvent({ fourcc: 'av01', outcome: 'converted', sizeBytes: 21 * 1024 * 1024, convertMs: 73_000 })
+    expect(Object.keys(converted).sort()).toEqual(['codec', 'convert_time', 'feature', 'outcome', 'platform', 'size'])
+    expect(Object.keys(clipCodecEvent({ fourcc: 'avc1', outcome: 'as_is', sizeBytes: 1 })).sort()).toEqual(['codec', 'feature', 'outcome', 'platform', 'size'])
+    // nothing in it can look like an email or a phone number to the server's PII filter
+    expect(JSON.stringify(converted)).not.toMatch(/[\w.+-]+@[\w-]+\.[\w-]{2,}|\+?\d[\d\s().-]{7,}\d/)
   })
 })
 

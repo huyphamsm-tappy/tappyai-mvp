@@ -16,6 +16,8 @@ export class ReencodeUnsupportedError extends Error {
 
 export interface ReencodeOptions {
   signal?: AbortSignal
+  /** Called once, right after the picture codec was read (null = unknown), whether or not a re-encode follows. */
+  onCodec?: (codec: string | null) => void
   /** Called once, only when a re-encode really starts (the caller shows its "converting" state then). */
   onStart?: () => void
   /** 0..100 */
@@ -40,6 +42,7 @@ const mp4Name = (name: string) => `${name.replace(/\.[^./\\]+$/, '') || 'clip'}.
 export async function reencodeIfNeeded(file: File, opts: ReencodeOptions = {}): Promise<File> {
   const read: RangeReader = async (o, n) => new Uint8Array(await file.slice(o, o + n).arrayBuffer())
   const codec = await readVideoCodec(read, file.size)
+  opts.onCodec?.(codec)
   if (!needsReencode(codec)) return file
 
   opts.onStart?.()

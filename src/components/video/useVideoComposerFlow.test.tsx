@@ -28,6 +28,7 @@ const file = () => new File([new Uint8Array(10)], 'clip.mp4', { type: 'video/mp4
 const ID = 'a1b2c3d4-0000-0000-0000-000000000001'
 const base = (extra: Partial<VideoFlowDeps> = {}): VideoFlowDeps => ({
   neutralize: async f => f,
+  report: vi.fn(),
   sleep: async () => {},
   pollMs: 5,
   putBytes: vi.fn(async (_u, _f, _c, o) => { o.onProgress?.(50); o.onProgress?.(100); return { readable: false, status: 0 } }),
@@ -101,6 +102,52 @@ describe('useVideoComposerFlow', () => {
     expect(reencode).toHaveBeenCalledTimes(1)
     expect(JSON.parse(calls[0].body!)).toMatchObject({ contentType: 'video/mp4', size: 4 })
     expect((deps.putBytes as ReturnType<typeof vi.fn>).mock.calls[0][1]).toBe(converted)
+  })
+
+  it('measures the codec: an AV1 clip that was converted reports {av1, converted} with size and time BUCKETS only', async () => {
+    const { fetchImpl } = router({
+      'POST /api/video/uploads': created,
+      'POST /api/video/uploads/:id/complete': () => ({ status: 200, body: { assetId: ID, state: 'processing' } }),
+      'GET /api/video/uploads/:id': () => ({ status: 200, body: { state: 'ready' } }),
+    })
+    const converted = new File([new Uint8Array(4)], 'clip.mp4', { type: 'video/mp4' })
+    const report = vi.fn()
+    const reencode = vi.fn(async (_f: File, o: { onCodec?: (c: string | null) => void; onStart?: () => void }) => { o.onCodec?.('av01'); o.onStart?.(); return converted })
+    const { result } = renderHook(() => useVideoComposerFlow(base({ fetchImpl, reencode, report })))
+    await act(async () => { await result.current.start(file()) })
+    expect(report).toHaveBeenCalledTimes(1)
+    expect(report.mock.calls[0][0]).toEqual({ feature: 'clip_codec', codec: 'av1', outcome: 'converted', size: 'lt10mb', convert_time: 'lt10s', platform: 'web' })
+  })
+
+  it('measures the codec: a clip that needs no conversion reports {h264, as_is}; a device that cannot convert reports {av1, unsupported}', async () => {
+    const { fetchImpl } = router({
+      'POST /api/video/uploads': created,
+      'POST /api/video/uploads/:id/complete': () => ({ status: 200, body: { assetId: ID, state: 'processing' } }),
+      'GET /api/video/uploads/:id': () => ({ status: 200, body: { state: 'ready' } }),
+    })
+    const report = vi.fn()
+    const same = vi.fn(async (f: File, o: { onCodec?: (c: string | null) => void }) => { o.onCodec?.('avc1'); return f })
+    const a = renderHook(() => useVideoComposerFlow(base({ fetchImpl, reencode: same, report })))
+    await act(async () => { await a.result.current.start(file()) })
+    expect(report.mock.calls[0][0]).toMatchObject({ codec: 'h264', outcome: 'as_is' })
+    expect(report.mock.calls[0][0]).not.toHaveProperty('convert_time')
+
+    const failing = vi.fn(async (_f: File, o: { onCodec?: (c: string | null) => void }) => { o.onCodec?.('av01'); throw new Error('cannot') })
+    const b = renderHook(() => useVideoComposerFlow(base({ fetchImpl, reencode: failing, report })))
+    await act(async () => { await b.result.current.start(file()) })
+    expect(report.mock.calls[1][0]).toMatchObject({ codec: 'av1', outcome: 'unsupported' })
+  })
+
+  it('a measurement that throws never blocks the upload', async () => {
+    const { fetchImpl } = router({
+      'POST /api/video/uploads': created,
+      'POST /api/video/uploads/:id/complete': () => ({ status: 200, body: { assetId: ID, state: 'processing' } }),
+      'GET /api/video/uploads/:id': () => ({ status: 200, body: { state: 'ready' } }),
+    })
+    const report = vi.fn(() => { throw new Error('tracker down') })
+    const { result } = renderHook(() => useVideoComposerFlow(base({ fetchImpl, report })))
+    await act(async () => { await result.current.start(file()) })
+    await waitFor(() => expect(result.current.state.phase).toBe('ready'))
   })
 
   it('a device that cannot re-encode the clip says so (codec) and opens no session', async () => {
