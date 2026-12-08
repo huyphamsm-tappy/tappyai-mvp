@@ -17,6 +17,19 @@ final class ClipTranscoderTests: XCTestCase {
         XCTAssertTrue(ClipTranscoder.shouldTranscode(fileSize: 120 * 1024 * 1024))
     }
 
+    func testAnAV1OrVP9PictureIsAlwaysConvertedWhateverItsSize() {
+        // 'av01' and 'vp09': the server's transcoder cannot decode them ("Media frames are missing"), so even a 2 MB clip is converted first.
+        XCTAssertTrue(ClipTranscoder.needsH264Copy(codecs: [0x6176_3031]))
+        XCTAssertTrue(ClipTranscoder.needsH264Copy(codecs: [0x7670_3039]))
+        XCTAssertTrue(ClipTranscoder.needsH264Copy(codecs: [0x6176_6331, 0x6176_3031]))
+    }
+
+    func testH264HEVCAndAnUnreadablePictureFollowTheOrdinarySizeRule() {
+        XCTAssertFalse(ClipTranscoder.needsH264Copy(codecs: [0x6176_6331]), "avc1")
+        XCTAssertFalse(ClipTranscoder.needsH264Copy(codecs: [0x6876_6331]), "hvc1")
+        XCTAssertFalse(ClipTranscoder.needsH264Copy(codecs: []))
+    }
+
     func testAMissingFileIsNeverAnError() async {
         let nowhere = FileManager.default.temporaryDirectory.appendingPathComponent("no-such-clip-\(UUID().uuidString).mov")
         let copy = await ClipTranscoder.smallerCopy(of: nowhere)

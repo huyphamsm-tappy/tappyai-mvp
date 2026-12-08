@@ -19736,6 +19736,22 @@
         }
       }
     },
+    "review.video.codecUnsupported": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This phone cannot convert this clip (AV1 format). Please export it again as H.264, or upload it from a computer."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Điện thoại này chưa chuyển được clip (định dạng AV1). Vui lòng xuất lại clip ở dạng H.264, hoặc tải lên từ máy tính."
+          }
+        }
+      }
+    },
     "review.video.tooLargeCompressed": {
       "localizations": {
         "en": {

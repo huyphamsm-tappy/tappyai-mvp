@@ -353,6 +353,12 @@ final class CreateReviewViewModel: AppObservableObject {
         let smaller = await ClipTranscoder.smallerCopy(of: sourceURL)
         defer { if let smaller { try? FileManager.default.removeItem(at: smaller) } }
         try Task.checkCancellation()
+        // An AV1 / VP9 clip (typical of one saved from Facebook) that this phone could not convert to H.264 is NOT uploaded as it is: the server's transcoder cannot decode it
+        // and the clip would sit in «processing» until it failed. The person is told what to do instead.
+        if smaller == nil, await ClipTranscoder.needsH264Copy(of: sourceURL) {
+            failExplore("review.video.codecUnsupported")
+            return true
+        }
         let source = smaller ?? sourceURL
         let ext = source.pathExtension.isEmpty ? "mp4" : source.pathExtension.lowercased()
         guard let contentType = ExploreVideoUploadRules.contentType(forExtension: ext) else { return false }
