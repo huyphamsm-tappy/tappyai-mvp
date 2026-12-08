@@ -80,6 +80,39 @@ describe('useVideoComposerFlow', () => {
     expect(polls).toBeLessThanOrEqual(after + 1) // at most the request already in flight
   })
 
+  it('an AV1 clip is re-encoded BEFORE the session: the session declares the converted file size and type, and the original is kept for a retry', async () => {
+    const { fetchImpl, calls } = router({
+      'POST /api/video/uploads': created,
+      'POST /api/video/uploads/:id/complete': () => ({ status: 200, body: { assetId: ID, state: 'processing' } }),
+      'GET /api/video/uploads/:id': () => ({ status: 200, body: { state: 'ready' } }),
+    })
+    const converted = new File([new Uint8Array(4)], 'clip.mp4', { type: 'video/mp4' })
+    let finish: () => void = () => {}
+    const gate = new Promise<void>(r => { finish = r })
+    const reencode = vi.fn(async (_f: File, o: { onStart?: () => void; onProgress?: (p: number) => void }) => { o.onStart?.(); o.onProgress?.(60); await gate; return converted })
+    const deps = base({ fetchImpl, reencode })
+    const { result } = renderHook(() => useVideoComposerFlow(deps))
+    act(() => { void result.current.start(file()) })
+    await waitFor(() => expect(result.current.state.phase).toBe('converting'))
+    expect(result.current.state.progress).toBe(60)
+    expect(calls).toHaveLength(0) // no session while the clip is still being converted
+    await act(async () => { finish() })
+    await waitFor(() => expect(result.current.state.phase).toBe('ready'))
+    expect(reencode).toHaveBeenCalledTimes(1)
+    expect(JSON.parse(calls[0].body!)).toMatchObject({ contentType: 'video/mp4', size: 4 })
+    expect((deps.putBytes as ReturnType<typeof vi.fn>).mock.calls[0][1]).toBe(converted)
+  })
+
+  it('a device that cannot re-encode the clip says so (codec) and opens no session', async () => {
+    const { fetchImpl, calls } = router({})
+    const reencode = vi.fn(async () => { throw new Error('cannot') })
+    const { result } = renderHook(() => useVideoComposerFlow(base({ fetchImpl, reencode })))
+    await act(async () => { await result.current.start(file()) })
+    expect(result.current.state.phase).toBe('error')
+    expect(result.current.state.error).toBe('codec')
+    expect(calls).toHaveLength(0)
+  })
+
   it('shows review_required, then rejected', async () => {
     const { fetchImpl } = router({
       'POST /api/video/uploads': created,

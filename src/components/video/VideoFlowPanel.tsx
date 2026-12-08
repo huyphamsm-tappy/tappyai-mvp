@@ -32,16 +32,17 @@ export function VideoFlowPanel({ state, onCancel, onRetry, onRemove, consentBusy
   if (phase === 'consent') {
     return <AiConsentDialog onAccept={onAcceptConsent} onDecline={onDeclineConsent} busy={consentBusy} failed={consentError} />
   }
-  if (phase === 'preparing' || phase === 'uploading' || phase === 'finishing') {
+  if (phase === 'preparing' || phase === 'converting' || phase === 'uploading' || phase === 'finishing') {
     return (
       <div className={`${box} space-y-3`} style={boxStyle} data-testid="video-flow-upload">
         <div className="flex items-center justify-between">
           <span className="text-[13px] font-semibold" style={{ color: 'var(--v3-fg-secondary)' }}>
-            {phase === 'preparing' ? t('video.flow.preparing') : phase === 'uploading' ? t('video.flow.uploading') : t('video.flow.finishing')}
+            {phase === 'preparing' ? t('video.flow.preparing') : phase === 'converting' ? t('video.flow.converting') : phase === 'uploading' ? t('video.flow.uploading') : t('video.flow.finishing')}
           </span>
-          {phase === 'uploading' && <span className="text-[13px] font-bold" style={{ color: 'var(--v3-accent)' }}>{state.progress}%</span>}
+          {(phase === 'uploading' || phase === 'converting') && <span className="text-[13px] font-bold" style={{ color: 'var(--v3-accent)' }}>{state.progress}%</span>}
         </div>
-        {phase === 'uploading' && (
+        {phase === 'converting' && <p className="text-[12.5px]" style={{ color: 'var(--v3-fg-secondary)' }}>{t('video.flow.convertingHint')}</p>}
+        {(phase === 'uploading' || phase === 'converting') && (
           <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: 'var(--v3-border)' }}>
             <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={state.progress} className="h-full rounded-full transition-all duration-200" style={{ width: `${state.progress}%`, background: 'var(--v3-accent-fill)' }} />
           </div>
