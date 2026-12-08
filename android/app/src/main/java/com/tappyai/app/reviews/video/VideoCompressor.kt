@@ -1,6 +1,8 @@
 package com.tappyai.app.reviews.video
 
 import android.content.Context
+import android.media.MediaExtractor
+import android.media.MediaFormat
 import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Handler
@@ -52,8 +54,8 @@ class VideoCompressor @Inject constructor(@ApplicationContext private val contex
      * produce a copy. [onProgress] gets 0..100.
      */
     @androidx.annotation.OptIn(UnstableApi::class)
-    suspend fun compress(input: Uri, sizeBytes: Long, onProgress: (Int) -> Unit = {}): File? {
-        if (!ClipCompression.shouldCompress(sizeBytes)) return null
+    suspend fun compress(input: Uri, sizeBytes: Long, mustConvert: Boolean = false, onProgress: (Int) -> Unit = {}): File? {
+        if (!ClipCompression.shouldCompress(sizeBytes, mustConvert)) return null
         val (w, h, rot) = withContext(Dispatchers.IO) { readSize(input) }
         val startedMs = System.currentTimeMillis()
         Log.i(TAG, "start sizeBytes=$sizeBytes src=${w}x$h rot=$rot target=${ClipCompression.targetSize(w, h, rot)}")
@@ -109,6 +111,21 @@ class VideoCompressor @Inject constructor(@ApplicationContext private val contex
                 out.delete()
                 null
             }
+        }
+    }
+
+    /** The MIME of the clip's first picture track (e.g. "video/avc", "video/av01"), or null when it cannot be read. */
+    fun videoMimeOf(file: File): String? {
+        val extractor = MediaExtractor()
+        return try {
+            extractor.setDataSource(file.absolutePath)
+            (0 until extractor.trackCount)
+                .map { extractor.getTrackFormat(it).getString(MediaFormat.KEY_MIME) }
+                .firstOrNull { it != null && it.startsWith("video/") }
+        } catch (e: Exception) {
+            null
+        } finally {
+            extractor.release()
         }
     }
 

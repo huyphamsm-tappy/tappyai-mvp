@@ -189,6 +189,7 @@
     <string name="reviews_composer_video_unsupported">Video này chưa đúng định dạng. Bạn quay hoặc xuất lại thành MP4 hoặc MOV rồi thử lại nhé.</string>
     <string name="reviews_composer_video_too_large">Video quá lớn. Vui lòng chọn video tối đa %1$dMB.</string>
     <string name="reviews_composer_video_too_large_compressed">Clip đã được nén nhưng vẫn lớn hơn %1$dMB. Vui lòng chọn clip ngắn hơn.</string>
+    <string name="reviews_composer_video_codec_unsupported">Điện thoại này chưa chuyển được clip (định dạng AV1). Vui lòng xuất lại clip ở dạng H.264, hoặc tải lên từ máy tính.</string>
     <string name="reviews_composer_video_compressing">Đang nén clip… %1$d%%</string>
     <string name="reviews_composer_video_compress_cancel">Hủy</string>
     <string name="reviews_composer_video_read_error">Không đọc được thông tin video</string>

@@ -21,6 +21,23 @@ class ClipCompressionTest {
         assertTrue(ClipCompression.shouldCompress(400 * mb))
     }
 
+    @Test fun `an AV1 or VP9 picture is always converted, whatever the size, and the copy wins even when larger`() {
+        // The server's transcoder cannot decode them ("Media frames are missing"): a 2 MB clip saved from Facebook is converted too.
+        assertTrue(ClipCompression.mustConvert("video/av01"))
+        assertTrue(ClipCompression.mustConvert("video/x-vnd.on2.vp9"))
+        assertTrue(ClipCompression.shouldCompress(2 * mb, mustConvert = true))
+        assertEquals(ClipCompression.Pick.Compressed, ClipCompression.pickUpload(3 * mb, 7 * mb, mustConvert = true))
+        assertEquals("an empty copy is never used", ClipCompression.Pick.Original, ClipCompression.pickUpload(3 * mb, 0, mustConvert = true))
+        assertEquals("export failed", ClipCompression.Pick.Original, ClipCompression.pickUpload(3 * mb, null, mustConvert = true))
+    }
+
+    @Test fun `H264, HEVC and an unreadable picture follow the ordinary size rule`() {
+        assertFalse(ClipCompression.mustConvert("video/avc"))
+        assertFalse(ClipCompression.mustConvert("video/hevc"))
+        assertFalse(ClipCompression.mustConvert(null))
+        assertFalse(ClipCompression.shouldCompress(2 * mb, mustConvert = false))
+    }
+
     @Test fun `the compressed copy is used only when it is strictly smaller and not empty`() {
         assertEquals(ClipCompression.Pick.Compressed, ClipCompression.pickUpload(100 * mb, 30 * mb))
         assertEquals(ClipCompression.Pick.Compressed, ClipCompression.pickUpload(100 * mb, 100 * mb - 1))

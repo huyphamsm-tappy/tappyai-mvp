@@ -366,12 +366,14 @@ class ReviewComposerViewModel @Inject constructor(
             var clipFile = local
             var clipMime = mime!!
             var compressionTried = false
-            if (ClipCompression.shouldCompress(originalBytes)) {
+            // An AV1 / VP9 clip (typical of one saved from Facebook) is converted whatever its size: the server's transcoder cannot decode it.
+            val mustConvert = ClipCompression.mustConvert(withContext(Dispatchers.IO) { videoCompressor.videoMimeOf(local) })
+            if (ClipCompression.shouldCompress(originalBytes, mustConvert)) {
                 compressionTried = true
                 preparingFile = local
                 _uiState.update { it.copy(isCompressingVideo = true, compressProgress = 0) }
                 val squeezed = try {
-                    videoCompressor.compress(Uri.fromFile(local), originalBytes) { pct -> _uiState.update { it.copy(compressProgress = pct) } }
+                    videoCompressor.compress(Uri.fromFile(local), originalBytes, mustConvert) { pct -> _uiState.update { it.copy(compressProgress = pct) } }
                 } catch (e: kotlinx.coroutines.CancellationException) {
                     local.delete()
                     preparingFile = null
@@ -380,14 +382,20 @@ class ReviewComposerViewModel @Inject constructor(
                 }
                 preparingFile = null
                 _uiState.update { it.copy(isCompressingVideo = false, compressProgress = 100) }
-                if (squeezed != null && ClipCompression.pickUpload(originalBytes, squeezed.length()) == ClipCompression.Pick.Compressed) {
-                    logger.i(TAG, "clip compressed fromBytes=$originalBytes toBytes=${squeezed.length()}")
+                if (squeezed != null && ClipCompression.pickUpload(originalBytes, squeezed.length(), mustConvert) == ClipCompression.Pick.Compressed) {
+                    logger.i(TAG, "clip compressed fromBytes=$originalBytes toBytes=${squeezed.length()} mustConvert=$mustConvert")
                     local.delete()
                     clipFile = squeezed
                     clipMime = "video/mp4"
                 } else {
                     logger.i(TAG, "clip compression skipped, original kept (bytes=$originalBytes)")
                     squeezed?.delete()
+                    if (mustConvert) {
+                        // The original cannot be used by the server and this phone could not convert it: say so instead of uploading a clip that would never finish.
+                        local.delete(); poster?.delete()
+                        _uiState.update { it.copy(isUploadingVideo = false, videoProgress = 0, videoPreview = null, video = null) }
+                        return@launch _events.send(ComposerEvent.Failed(context.getString(R.string.reviews_composer_video_codec_unsupported)))
+                    }
                 }
             }
             if (ClipCompression.sizeVerdict(clipFile.length(), limits) == ClipCompression.Verdict.TooLarge) {

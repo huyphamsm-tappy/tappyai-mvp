@@ -15,14 +15,26 @@ object ClipCompression {
     /** The short side of the exported copy (720p: 1280x720 landscape, 720x1280 portrait). */
     const val TARGET_SHORT_SIDE = 720
 
-    fun shouldCompress(sizeBytes: Long): Boolean = sizeBytes > SKIP_BELOW_BYTES
+    /**
+     * Picture codecs (MediaFormat MIME) the server's transcoder cannot decode: AV1 and VP9 ("Media frames are missing", 08/12 - a clip saved
+     * from Facebook is often AV1). Such a clip is ALWAYS converted to H.264, whatever its size, and the copy is used even when it is larger.
+     */
+    val CODECS_THE_SERVER_CANNOT_DECODE: Set<String> = setOf("video/av01", "video/x-vnd.on2.vp9")
+
+    /** Whether a clip whose picture track has this MIME must be converted to H.264 before it is uploaded. null (unreadable) = the ordinary size rule. */
+    fun mustConvert(videoMime: String?): Boolean = videoMime != null && videoMime.lowercase() in CODECS_THE_SERVER_CANNOT_DECODE
+
+    fun shouldCompress(sizeBytes: Long, mustConvert: Boolean = false): Boolean = mustConvert || sizeBytes > SKIP_BELOW_BYTES
 
     /** Which file goes up. */
     enum class Pick { Original, Compressed }
 
-    /** The compressed copy is used only when it exists, has bytes and is strictly smaller than the original. */
-    fun pickUpload(originalBytes: Long, compressedBytes: Long?): Pick =
-        if (compressedBytes != null && compressedBytes > 0 && compressedBytes < originalBytes) Pick.Compressed else Pick.Original
+    /**
+     * The compressed copy is used only when it exists, has bytes and is strictly smaller than the original - except for a clip that
+     * [mustConvert]: the original cannot be used by the server, so any non-empty copy wins.
+     */
+    fun pickUpload(originalBytes: Long, compressedBytes: Long?, mustConvert: Boolean = false): Pick =
+        if (compressedBytes != null && compressedBytes > 0 && (mustConvert || compressedBytes < originalBytes)) Pick.Compressed else Pick.Original
 
     /**
      * The upright (rotation already applied) size to scale to, or null when the clip is already at or under 720p on its short
