@@ -44,7 +44,7 @@
     "lucide-react": "^0.400.0",
     "matter-js": "^0.20.0",
     "mediabunny": "1.66.5",
-    "next": "14.2.35",
+    "next": "15.5.29",
     "pdfjs-dist": "4.10.38",
     "pdfmake": "0.3.14",
     "posthog-js": "^1.391.1",
