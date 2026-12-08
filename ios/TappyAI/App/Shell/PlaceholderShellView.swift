@@ -24,6 +24,8 @@ struct PlaceholderShellView: View {
     @State private var showDiagnostics = false
     /// The «session ended» alert is shown a moment after the notice is raised (see the `.onChange(of: session.notice)` below).
     @State private var showExpiredNotice = false
+    /// How many times the system-dismissed «session ended» alert was shown again.
+    @State private var noticeRepresents = 0
     /// DEBUG only, for the `-uitest-expired` CI test: what happened to the notice and when (read by the test through an accessibility label).
     @State private var noticeTrace: [String] = []
 
@@ -199,8 +201,17 @@ struct PlaceholderShellView: View {
         // screen with no word of why (CI: the hierarchy showed the guest hub and no alert). Show it once the screens have settled.
         // `.task(id:)` runs when the shell first appears AND on every change of the notice: an expiry that happened before the shell attached its
         // observer (a renewal that fails at launch) is no longer missed, which an `.onChange` alone never saw (CI UI test, intermittent).
+        // The system dismissed the alert while the notice is still pending (the buttons clear it): show it again, at most three times.
+        .onChange(of: showExpiredNotice) { shown in
+            guard !shown, session.notice == .sessionExpired, noticeRepresents < 3 else { return }
+            noticeRepresents += 1
+            Task {
+                try? await Task.sleep(nanoseconds: 700_000_000)
+                if session.notice == .sessionExpired { showExpiredNotice = true }
+            }
+        }
         .task(id: session.notice) {
-            guard session.notice == .sessionExpired else { showExpiredNotice = false; return }
+            guard session.notice == .sessionExpired else { showExpiredNotice = false; noticeRepresents = 0; return }
             try? await Task.sleep(nanoseconds: 700_000_000)
             if !Task.isCancelled, session.notice == .sessionExpired { showExpiredNotice = true }
         }
@@ -221,7 +232,9 @@ struct PlaceholderShellView: View {
         #endif
         .alert(Text("auth.sessionExpired.title"), isPresented: Binding(
             get: { showExpiredNotice && session.notice == .sessionExpired },
-            set: { if !$0 { showExpiredNotice = false; session.clearNotice() } }
+            // Only the two buttons clear the notice. SwiftUI also writes `false` here when it dismisses the alert for its own reasons (a presentation
+            // change underneath); clearing the notice then lost it for good (CI trace 08/12: show=true, then notice=nil, no alert left on screen).
+            set: { if !$0 { showExpiredNotice = false } }
         )) {
             Button { session.clearNotice(); router.requestLogin() } label: { Text("auth.signIn") }
             Button(role: .cancel) { session.clearNotice() } label: { Text("common.close") }
