@@ -72,6 +72,8 @@ const T: Record<string, [string, string]> = {
 
   // ── Upload / processing states ──
   'video.flow.preparing': ['Đang chuẩn bị…', 'Preparing…'],
+  'video.flow.converting': ['Đang chuyển clip sang định dạng tương thích', 'Converting your clip to a compatible format'],
+  'video.flow.convertingHint': ['Clip này dùng định dạng mới (AV1), nên máy đang chuyển nó trước khi tải lên. Bạn vui lòng giữ trang này mở.', 'This clip uses a newer format (AV1), so your device converts it before uploading. Please keep this page open.'],
   'video.flow.uploading': ['Đang tải clip lên', 'Uploading your clip'],
   'video.flow.finishing': ['Đang hoàn tất tải lên…', 'Finishing the upload…'],
   'video.flow.processing': ['Đang xử lý', 'Processing'],
@@ -93,6 +95,7 @@ const T: Record<string, [string, string]> = {
   'video.err.tooLarge': ['Clip quá lớn (tối đa 150 MB).', 'The clip is too large (150 MB maximum).'],
   'video.err.type': ['Chỉ nhận video MP4 hoặc MOV.', 'Only MP4 or MOV videos are accepted.'],
   'video.err.tooLong': ['Clip dài quá 5 phút. Hãy chọn clip ngắn hơn.', 'The clip is longer than 5 minutes. Choose a shorter one.'],
+  'video.err.codec': ['Trình duyệt này chưa chuyển được clip (định dạng AV1). Hãy thử bằng Chrome hoặc Edge trên máy tính, hoặc xuất lại clip ở dạng H.264.', 'This browser cannot convert the clip (AV1 format). Try Chrome or Edge on a computer, or export the clip again as H.264.'],
   'video.err.unreadable': ['Không đọc được clip này. Hãy thử clip khác.', 'This clip could not be read. Try another one.'],
   'video.err.metadata': ['Clip còn chứa thông tin vị trí hoặc thiết bị nên chưa đăng được. Hãy xuất lại clip rồi thử lại.', 'The clip still carries location or device information and cannot be posted. Re-export it and try again.'],
   'video.err.rate': ['Bạn thao tác hơi nhanh. Hãy đợi một lát rồi thử lại.', 'You are going a bit fast. Wait a moment and try again.'],

@@ -5,6 +5,7 @@
 export type FlowPhase =
   | 'idle'
   | 'preparing' // neutralising metadata, opening the session
+  | 'converting' // re-encoding an AV1 / VP9 clip to H.264 on this device, before the session is opened
   | 'consent' // the AI-consent dialog is open
   | 'uploading'
   | 'finishing' // /complete
@@ -18,6 +19,8 @@ export type FlowPhase =
 
 export type FlowErrorKey =
   | 'tooLarge' | 'type' | 'tooLong' | 'unreadable' | 'metadata' | 'rate' | 'unavailable' | 'failed' | 'login' | 'network' | 'generic'
+  /** This device could not re-encode an AV1 / VP9 clip to H.264. */
+  | 'codec'
 
 export interface FlowState {
   phase: FlowPhase
@@ -33,6 +36,7 @@ export const INITIAL_FLOW: FlowState = { phase: 'idle', assetId: null, progress:
 
 export type FlowEvent =
   | { type: 'start' }
+  | { type: 'converting' }
   | { type: 'consent_required' }
   | { type: 'consent_declined' }
   | { type: 'session'; assetId: string }
@@ -69,6 +73,8 @@ export function flowReducer(state: FlowState, ev: FlowEvent): FlowState {
   switch (ev.type) {
     case 'start':
       return { phase: 'preparing', assetId: null, progress: 0, error: null, consentDeclined: false }
+    case 'converting':
+      return state.phase === 'preparing' ? { ...state, phase: 'converting', progress: 0 } : state
     case 'consent_required':
       return { ...state, phase: 'consent', error: null }
     case 'consent_declined':
@@ -76,7 +82,7 @@ export function flowReducer(state: FlowState, ev: FlowEvent): FlowState {
     case 'session':
       return { ...state, phase: 'uploading', assetId: ev.assetId, progress: 0 }
     case 'progress':
-      return state.phase === 'uploading' ? { ...state, progress: Math.max(0, Math.min(100, Math.round(ev.pct))) } : state
+      return state.phase === 'uploading' || state.phase === 'converting' ? { ...state, progress: Math.max(0, Math.min(100, Math.round(ev.pct))) } : state
     case 'uploaded':
       return state.phase === 'uploading' ? { ...state, phase: 'finishing', progress: 100 } : state
     case 'status': {
@@ -106,6 +112,7 @@ export function mapUploadError(status: number, code: string | undefined): Upload
     case 'unreadable_video': return 'unreadable'
     case 'identifying_metadata': return 'metadata'
     case 'unsupported_format': return 'type'
+    case 'unsupported_codec': return 'codec'
     case 'video_unavailable': case 'storage_unavailable': return 'unavailable'
     case 'asset_failed': case 'asset_deleted': return 'failed'
     case 'unauthorized': return 'login'

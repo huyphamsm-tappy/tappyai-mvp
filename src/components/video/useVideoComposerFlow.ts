@@ -10,6 +10,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { defaultTransport, type UploadTransport } from '@/lib/media/client'
 import { neutralizeClipMetadata } from '@/lib/media/clipMetadata'
 import { VIDEO_CLIP_CONSENT_VERSION } from '@/lib/media/video/clipConsent'
+import { reencodeIfNeeded, type ReencodeOptions } from '@/lib/media/video/clientReencode'
 import {
   flowReducer, INITIAL_FLOW, isPolling, mapUploadError, newIdempotencyKey, type FlowErrorKey, type FlowState,
 } from '@/lib/media/video/composerState'
@@ -18,6 +19,8 @@ export interface VideoFlowDeps {
   fetchImpl?: typeof fetch
   putBytes?: UploadTransport['putBytes']
   neutralize?: (file: Blob) => Promise<Blob>
+  /** Re-encodes an AV1 / VP9 clip to H.264 before the session is opened; any other clip is returned as it is. */
+  reencode?: (file: File, opts: ReencodeOptions) => Promise<File>
   sleep?: (ms: number) => Promise<void>
   /** Milliseconds between two status polls. */
   pollMs?: number
@@ -68,8 +71,9 @@ export function useVideoComposerFlow(deps: VideoFlowDeps = {}): VideoComposerFlo
     abortRef.current = null
   }, [])
 
-  const begin = useCallback(async (file: File): Promise<'off' | 'new'> => {
+  const begin = useCallback(async (picked: File): Promise<'off' | 'new'> => {
     const d = depsRef.current
+    let file = picked
     const doFetch = d.fetchImpl ?? fetch
     const sleep = d.sleep ?? defaultSleep
     const putBytes = d.putBytes ?? defaultTransport.putBytes
@@ -80,10 +84,25 @@ export function useVideoComposerFlow(deps: VideoFlowDeps = {}): VideoComposerFlo
     abortRef.current?.abort()
     const ac = new AbortController()
     abortRef.current = ac
-    fileRef.current = file
+    fileRef.current = picked
     dispatch({ type: 'start' })
 
     const fail = (error: FlowErrorKey) => { if (live()) dispatch({ type: 'error', error }) }
+
+    // 0. A clip the transcoder cannot decode (AV1, VP9: typical of a clip saved from Facebook) is re-encoded to H.264 HERE, before the session is opened: the session pins the
+    // size and type of the bytes that will be sent, and the server would otherwise fail the clip after three transcode attempts.
+    try {
+      file = await (d.reencode ?? reencodeIfNeeded)(picked, {
+        signal: ac.signal,
+        onStart: () => { if (live()) dispatch({ type: 'converting' }) },
+        onProgress: pct => { if (live()) dispatch({ type: 'progress', pct }) },
+      })
+    } catch (e) {
+      if (!live() || (e as { name?: string })?.name === 'AbortError') return 'new'
+      fail('codec')
+      return 'new'
+    }
+    if (!live()) return 'new'
     const classify = (status: number, code: string | undefined): 'handled' | FlowErrorKey => {
       const c = mapUploadError(status, code)
       if (c === 'consent') { if (live()) dispatch({ type: 'consent_required' }); return 'handled' }

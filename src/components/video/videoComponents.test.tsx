@@ -65,6 +65,20 @@ describe('VideoFlowPanel', () => {
     fireEvent.click(screen.getByRole('button', { name: /Hủy/ }))
     expect(onCancel).toHaveBeenCalled()
   })
+  it('converting (an AV1 clip being turned into H.264 on this device) shows the percentage, says why, and can be cancelled', () => {
+    const onCancel = vi.fn()
+    panel({ ...INITIAL_FLOW, phase: 'converting', progress: 58 }, { onCancel })
+    expect(screen.getByText('58%')).toBeTruthy()
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('58')
+    expect(screen.getByText(/Đang chuyển clip/)).toBeTruthy()
+    expect(screen.getByText(/AV1/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: /Hủy/ }))
+    expect(onCancel).toHaveBeenCalled()
+  })
+  it('a device that cannot convert the clip shows the codec message, not a bare failure', () => {
+    panel({ ...INITIAL_FLOW, phase: 'error', error: 'codec' })
+    expect(screen.getByRole('alert').textContent).toContain('AV1')
+  })
   it.each([
     ['processing', 'Đang xử lý'],
     ['review', 'Đang chờ duyệt'],
