@@ -15352,6 +15352,74 @@
         }
       }
     },
+    "notif.ask.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on notifications?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bật thông báo nhé?"
+          }
+        }
+      }
+    },
+    "notif.ask.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tappy can tell you when a deal you follow drops in price and when you get a new message. You can turn it off any time in Settings."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tappy sẽ báo khi ưu đãi bạn theo dõi giảm giá và khi bạn có tin nhắn mới. Bạn có thể tắt bất cứ lúc nào trong Cài đặt."
+          }
+        }
+      }
+    },
+    "notif.ask.yes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bật"
+          }
+        }
+      }
+    },
+    "notif.ask.later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để sau"
+          }
+        }
+      }
+    },
     "notif.error.denied": {
       "extractionState": "manual",
       "localizations": {

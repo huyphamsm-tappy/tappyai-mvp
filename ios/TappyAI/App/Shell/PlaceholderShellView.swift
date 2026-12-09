@@ -1,5 +1,6 @@
 import SwiftUI
 import Combine
+import UserNotifications
 
 /// The application shell — the real navigation architecture (ADR-002): a 5-tab `TabView` with a
 /// `NavigationStack` per tab, driven by `AppRouter`. Future feature roots attach here.
@@ -24,6 +25,8 @@ struct PlaceholderShellView: View {
     @State private var showDiagnostics = false
     /// The «session ended» alert is shown a moment after the notice is raised (see the `.onChange(of: session.notice)` below).
     @State private var showExpiredNotice = false
+    /// Our own sentence before the system's notification dialog (see `NotificationAsk`).
+    @State private var showNotificationAsk = false
     /// How many times the system-dismissed «session ended» alert was shown again.
     @State private var noticeRepresents = 0
     /// DEBUG only, for the `-uitest-expired` CI test: what happened to the notice and when (read by the test through an accessibility label).
@@ -241,6 +244,16 @@ struct PlaceholderShellView: View {
         } message: {
             Text("auth.sessionExpired.message")
         }
+        // After the first whole answer, once and with a reason, never at the first launch. «Bật» opens the system dialog; «Để sau» is asked again once, a week later.
+        .onReceive(NotificationCenter.default.publisher(for: .chatAnswerCompleted)) { _ in
+            Task { await considerNotificationAsk() }
+        }
+        .alert(Text("notif.ask.title"), isPresented: $showNotificationAsk) {
+            Button { Task { _ = try? await deps.notificationManager.requestPermissionAndRegister() } } label: { Text("notif.ask.yes") }
+            Button(role: .cancel) {} label: { Text("notif.ask.later") }
+        } message: {
+            Text("notif.ask.message")
+        }
         .confirmationDialog(NSLocalizedString("account.title", comment: ""), isPresented: $showSignOut, titleVisibility: .visible) {
             Button(NSLocalizedString("auth.signOut", comment: ""), role: .destructive) { Task { await deps.authRepository.signOut() } }
             Button(NSLocalizedString("common.cancel", comment: ""), role: .cancel) {}
@@ -250,6 +263,17 @@ struct PlaceholderShellView: View {
             NavigationStack { FoundationDiagnosticsView() }
         }
         #endif
+    }
+
+    /// Decides whether this is the moment to explain the notifications (see `NotificationAsk`); a UI test never gets the sentence over its screens.
+    private func considerNotificationAsk() async {
+        if ProcessInfo.processInfo.arguments.contains(where: { $0.hasPrefix("-uitest") }) { return }
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        let memory = NotificationAskMemory()
+        guard NotificationAsk.shouldAsk(status: settings.authorizationStatus, signedIn: session.state.isAuthenticated,
+                                        asks: memory.asks, lastAskedAt: memory.lastAskedAt, now: Date()) else { return }
+        memory.recordAsk()
+        showNotificationAsk = true
     }
 
     @ViewBuilder

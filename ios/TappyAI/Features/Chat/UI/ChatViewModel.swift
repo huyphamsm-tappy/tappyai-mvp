@@ -957,6 +957,8 @@ final class ChatViewModel: AppObservableObject {
                 self.clearLiveAnnotations()
                 self.stopThinkTimer()
                 self.hasMemory = true
+                // A whole reply (not a cut one): the shell may now ask, once, for the notification permission (see NotificationAsk).
+                if self.endNotice == nil { NotificationCenter.default.post(name: .chatAnswerCompleted, object: nil) }
 
                 // The save is NOT this turn's work: it runs in its own Task, after the message is built, so
                 // Stop cannot cancel it and the input is not locked while the network call is out. A turn
