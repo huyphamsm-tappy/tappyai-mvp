@@ -31,6 +31,12 @@ export const BRAND = {
     vi: 'TappyAI – Trợ lý AI thuần Việt',
     en: 'TappyAI – Your Personal AI Agent',
   },
+  // Official positioning (owner brief 2026-12-10): the one line every public surface agrees on —
+  // site metadata, the Organization node, /startup and /about. `tagline` stays the login/OG brand line.
+  positioning: {
+    vi: 'TappyAI là trợ lý AI cá nhân giúp biến nhu cầu hằng ngày thành những quyết định sáng suốt và hành động thực tế.',
+    en: 'TappyAI is a Vietnam-first Personal AI Agent that turns everyday intentions into informed decisions and real-world actions.',
+  },
 } as const
 
 export type ShareLocale = 'vi' | 'en'
@@ -133,7 +139,7 @@ export function buildSiteMetadata(
   path = '/'
 ): Metadata {
   const title = BRAND.title[locale]
-  const description = BRAND.tagline[locale]
+  const description = BRAND.positioning[locale]
 
   return {
     metadataBase: new URL(siteOrigin(env)),

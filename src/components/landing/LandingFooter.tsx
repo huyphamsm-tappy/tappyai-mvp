@@ -8,6 +8,8 @@ import { BRAND_NAME, LOGO } from './config'
 // Legal links point at the public legal/help pages. /support is the App Store Support URL, so it
 // is linked from the one footer every visitor sees.
 const LEGAL_LINKS = [
+  { href: '/about', key: 'landing.footer.about' },
+  { href: '/subscription', key: 'landing.footer.pricing' },
   { href: '/terms', key: 'landing.footer.terms' },
   { href: '/privacy', key: 'landing.footer.privacy' },
   { href: '/copyright', key: 'landing.footer.copyrightPolicy' },

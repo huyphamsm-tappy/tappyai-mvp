@@ -1,7 +1,6 @@
 'use client'
 
 import Image from 'next/image'
-import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/useTranslation'
 import { HERO_SCREENSHOT } from './config'
@@ -74,18 +73,18 @@ export default function LandingHero() {
 
           <div className="mt-9 flex flex-wrap justify-center gap-4 lg:justify-start">
             <a
-              href="#what-is-tappyai"
+              href="#product"
               className="inline-flex items-center gap-2 rounded-full bg-interactive px-7 py-3.5 text-sm font-semibold text-white shadow-lg shadow-blue-900/40 transition-colors hover:bg-interactive-hover sm:text-base"
             >
               {t('landing.hero.learnMore')}
               <ArrowRight size={18} aria-hidden="true" />
             </a>
-            <Link
-              href="/"
+            <a
+              href="#availability"
               className="inline-flex items-center gap-2 rounded-full border border-white/60 bg-white/5 px-7 py-3.5 text-sm font-semibold text-white backdrop-blur-sm transition-colors hover:bg-white/15 sm:text-base"
             >
-              {t('landing.hero.viewProduct')}
-            </Link>
+              {t('landing.hero.download')}
+            </a>
           </div>
         </div>
 

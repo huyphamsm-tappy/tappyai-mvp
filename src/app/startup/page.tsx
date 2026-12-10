@@ -5,6 +5,8 @@ import LandingWhatIs from '@/components/landing/LandingWhatIs'
 import LandingVision from '@/components/landing/LandingVision'
 import LandingOverview from '@/components/landing/LandingOverview'
 import LandingFeatures from '@/components/landing/LandingFeatures'
+import LandingAvailability from '@/components/landing/LandingAvailability'
+import LandingRecognition from '@/components/landing/LandingRecognition'
 import LandingScreenshots from '@/components/landing/LandingScreenshots'
 import LandingTechnology from '@/components/landing/LandingTechnology'
 import LandingAbout from '@/components/landing/LandingAbout'
@@ -32,6 +34,8 @@ export default function StartupPage() {
         <LandingOverview />
         <LandingFeatures />
         <LandingScreenshots />
+        <LandingAvailability />
+        <LandingRecognition />
         <LandingTechnology />
         <LandingAbout />
         <LandingContact />
