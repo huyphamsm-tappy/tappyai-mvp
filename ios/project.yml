@@ -30,8 +30,10 @@ packages:
     url: https://github.com/supabase/supabase-swift
     from: "2.0.0"
   Firebase:
-    # Cloud Messaging only (push, provider "fcm" — same as Android). No Analytics: iOS does not
-    # collect it, and the privacy manifest / App Privacy answers assume that.
+    # Cloud Messaging (push, provider "fcm" — same as Android) + Analytics WITHOUT the advertising ID
+    # (10/12, 1.1.3: so iOS users show up in the same GA4 property as web and Android). The
+    # "WithoutAdIdSupport" product never reads the IDFA, so no ATT prompt and no tracking declaration.
+    # The privacy manifest and the App Store Connect App Privacy answers must say "Analytics".
     url: https://github.com/firebase/firebase-ios-sdk
     from: "11.0.0"
 
@@ -46,6 +48,8 @@ targets:
         product: Supabase
       - package: Firebase
         product: FirebaseMessaging
+      - package: Firebase
+        product: FirebaseAnalyticsWithoutAdIdSupport
     configFiles:
       Debug: Config/Debug.xcconfig
       Release: Config/Release.xcconfig
