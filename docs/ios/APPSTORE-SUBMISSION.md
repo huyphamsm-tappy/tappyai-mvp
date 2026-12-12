@@ -74,10 +74,11 @@ Nội dung dưới đây lấy từ `PLAY-LISTING.md` §5 (đã được Huy duy
 
 ### Tiếng Việt (vi)
 
+- **Tên (≤ 30, đúng 30):** `TappyAI – Trợ lý AI tiếng Việt` — đổi 12/12/2026 để tìm "TappyAI" không lẫn với Tappy Bird…; điền tay trên App Store Connect (tên dưới biểu tượng, `CFBundleDisplayName`, vẫn là "TappyAI").
 - **Phụ đề (≤ 30):** `Trợ lý AI chọn quán, lên lịch` *(28)*
 - **Văn bản quảng bá (≤ 170):** `Hỏi Tappy: tối nay ăn gì, cuối tuần đi đâu, ở đâu — có lý do rõ ràng, tối đa hai phương án để so sánh, và lịch trình từng ngày khi bạn cần.` *(≈ 150)*
 - **Từ khoá (≤ 100):** `ăn gì,đi đâu,du lịch,quán ăn,lịch trình,khách sạn,cà phê,review,AI,trợ lý,Đà Nẵng,Sài Gòn,Hà Nội,ưu đãi`
-- **Mô tả:** dùng nguyên văn mô tả đầy đủ tiếng Việt ở `docs/release/PLAY-LISTING.md` §5 (2064 ký tự), thay 3 chỗ:
+- **Mô tả:** dùng nguyên văn mô tả đầy đủ tiếng Việt ở `docs/release/PLAY-LISTING.md` §5 (đã mở đầu bằng đoạn "TappyAI là trợ lý AI cá nhân…" từ 12/12/2026; còn dưới 4000 ký tự), thay 3 chỗ:
   1. bỏ câu nhắc "Google Play", nếu có;
   2. nhãn nút "Xem thêm" / "Lên kế hoạch chi tiết" giữ nguyên (app iOS hiện nhãn do server gửi — **CẦN HUY** xác nhận nhãn thật);
   3. thêm dòng vào mục LƯU Ý: `• Đăng nhập bằng Apple, Google, Zalo hoặc email; bạn cũng có thể dùng thử với tư cách khách.`
@@ -86,6 +87,7 @@ Nội dung dưới đây lấy từ `PLAY-LISTING.md` §5 (đã được Huy duy
 ### English (en-US)
 
 - **Subtitle (≤ 30):** `AI helper: where to eat & go` *(28)*
+- **Name (≤ 30, 29 used):** `TappyAI: Vietnam AI Assistant` (changed 12/12/2026)
 - **Promotional text (≤ 170):** `Ask Tappy where to eat, go or stay tonight — clear reasons, up to two alternatives to compare, and a day-by-day plan when you want one.`
 - **Keywords (≤ 100):** `where to eat,travel,itinerary,restaurants,hotel,cafe,reviews,AI assistant,Vietnam,Da Nang,Saigon,Hanoi,deals`
 - **Description:** the English full description in `PLAY-LISTING.md` §5 (2184 characters), with the same three edits.

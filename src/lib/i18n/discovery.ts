@@ -115,7 +115,7 @@ export const vi: Record<string, string> = {
   // G1 completion — Scam Shield SEO + /about entity layer
   'seo.scamShield.description': 'Dán link, quét mã QR hoặc tin nhắn đáng ngờ — Scam Shield của TappyAI kiểm tra dấu hiệu lừa đảo, đối chiếu danh sách cảnh báo và giải thích rõ vì sao. Miễn phí, không cần đăng nhập.',
   'about.title': 'Giới thiệu TappyAI — Tappy là gì và trả lời như thế nào',
-  'about.description': 'TappyAI là trợ lý AI thuần Việt: hỏi bất cứ điều gì để được tư vấn, giải thích, tra cứu thông tin mới, kèm công cụ riêng cho địa điểm, mua sắm, du lịch và Scam Shield kiểm tra lừa đảo. Câu trả lời có lý do, có nguồn, có link khi cần.',
+  'about.description': 'TappyAI là trợ lý AI cá nhân ưu tiên Việt Nam, giúp biến nhu cầu hằng ngày thành quyết định sáng suốt và hành động thực tế: hỏi bất cứ điều gì để được tư vấn, tra cứu thông tin mới, khám phá địa điểm, mua sắm, du lịch và Scam Shield giúp nhận biết lừa đảo. Câu trả lời có lý do, có nguồn, có link khi cần.',
   'about.h1': 'TappyAI là gì?',
   'about.intro': 'TappyAI (gọi tắt là Tappy) là trợ lý AI cá nhân cho cuộc sống hằng ngày ở Việt Nam. Bạn hỏi bằng tiếng Việt hoặc tiếng Anh; Tappy đối chiếu dữ liệu công khai và trả lời bằng một lựa chọn rõ ràng — kèm lý do, nguồn và link để bạn tự kiểm tra.',
   'about.whatTitle': 'Tappy làm được gì',
@@ -304,7 +304,7 @@ export const en: Record<string, string> = {
   // G1 completion — Scam Shield SEO + /about entity layer
   'seo.scamShield.description': 'Paste a link, scan a QR code or drop in a suspicious message — TappyAI’s Scam Shield checks for fraud signals, matches public warning lists and explains why. Free, no sign-in.',
   'about.title': 'About TappyAI — what it is and how it answers',
-  'about.description': 'TappyAI is a Vietnamese-first AI assistant: ask anything for advice, explanations and up-to-date lookups, with extra tools for places, shopping, travel and Scam Shield fraud checks. Answers come with reasons, sources and links where useful.',
+  'about.description': 'TappyAI is a Vietnam-first Personal AI Agent that turns everyday intentions into informed decisions and real-world actions: ask anything for advice, up-to-date lookups, places, shopping, travel and Scam Shield to help spot online scams. Answers come with reasons, sources and links where useful.',
   'about.h1': 'What is TappyAI?',
   'about.intro': 'TappyAI (Tappy for short) is a personal AI assistant for everyday life in Vietnam. Ask in Vietnamese or English; Tappy checks public data and answers with one clear pick — with the reason, the source and a link so you can verify it yourself.',
   'about.whatTitle': 'What Tappy does',

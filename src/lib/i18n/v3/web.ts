@@ -13,14 +13,14 @@ export const vi: Record<string, string> = {
   // V3 shell, so changing it edits Deals, Marketplace, Profile AND Explore. It briefly
   // carried the Home reference's wording and silently changed all of them. The Home-only
   // wording is the next key down and reaches the shell as a PROP.
-  'v3.brand.tagline': 'Your Personal AI Agent',
+  'v3.brand.tagline': 'Trợ lý cá nhân',
   // Home only — the approved wordmark reference reads "Personal AI Agent", no "Your".
   // Passed explicitly by HomeV3; no other page opts in, so none can inherit it.
-  'v3.brand.taglineHome': 'Personal AI Agent',
+  'v3.brand.taglineHome': 'Trợ lý cá nhân',
   'v3.home.title': 'Trang chủ',
   'v3.home.subtitle': 'Hỏi Tappy bất cứ điều gì',
   'v3.page.title': 'TappyAI',
-  'v3.page.subtitle': 'One Agent. One Conversation. Everyday Life.',
+  'v3.page.subtitle': 'Trợ lý AI hiểu cách người Việt sống, mua sắm và ra quyết định',
   'v3.nav.main': 'Trang chính',
   'v3.nav.community': 'Cộng đồng',
   'v3.nav.commerce': 'Thương mại',
@@ -791,7 +791,7 @@ export const en: Record<string, string> = {
   'v3.home.title': 'Home',
   'v3.home.subtitle': 'Ask Tappy anything',
   'v3.page.title': 'TappyAI',
-  'v3.page.subtitle': 'One Agent. One Conversation. Everyday Life.',
+  'v3.page.subtitle': 'An AI assistant that understands how Vietnamese people live, shop and decide',
   'v3.nav.main': 'Main',
   'v3.nav.community': 'Community',
   'v3.nav.commerce': 'Commerce',

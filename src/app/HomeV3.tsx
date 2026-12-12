@@ -551,6 +551,23 @@ export default function HomeV3({ user, userInfo, firstName, suggestions, convers
             {/* after the text field on purpose: the first input of this form is the question, as it always was */}
             <input ref={fileRef} type="file" multiple accept={ATTACH_ACCEPT} className="hidden" data-testid="home-file-input"
               onChange={(e) => { const picked = Array.from(e.target.files ?? []); e.target.value = ''; if (picked.length) void tray.add(picked) }} />
+            {/* The Deep research switch, in the open: it used to live only inside the "+" menu, where
+                nobody looking at the bar could see it existed. Same state as the menu item. */}
+            {deepOffered && (
+              <button
+                type="button"
+                onClick={() => setDeep(v => !v)}
+                aria-pressed={deep}
+                data-testid="home-deep-toggle"
+                title={t('mode.deepHint')}
+                className="flex h-9 flex-shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 text-[12.5px] font-medium transition-colors hover:bg-white/5"
+                style={deep
+                  ? { borderColor: 'color-mix(in srgb, var(--v3-accent) 45%, transparent)', color: 'var(--v3-accent)', background: 'color-mix(in srgb, var(--v3-accent) 12%, transparent)' }
+                  : { borderColor: 'var(--v3-border)', color: 'var(--v3-fg-secondary)' }}
+              >
+                <span aria-hidden="true">🔎</span>{t('mode.deep')}
+              </button>
+            )}
             <button
               type="button"
               aria-label={t('v3.home.voiceAria')}

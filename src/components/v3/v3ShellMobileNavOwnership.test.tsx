@@ -41,31 +41,18 @@ function tabRow(): HTMLElement | null {
   return document.querySelector('nav.v3-scroll-x')
 }
 
-describe('the header tab row is desktop-only', () => {
-  it('renders the row at all', () => {
+describe('the header carries no tab row', () => {
+  // 12/12/2026 (owner): the AI Agent / Explore / Deal / Inbox / Smart Tools strip was a second copy
+  // of the sidebar's navigation, so it was removed. The mobile-duplicate defect described above
+  // cannot recur while the strip does not exist; this holds that line.
+  it('renders no tab row, on any width', () => {
     render(<V3Shell title="t"><div /></V3Shell>)
-    expect(tabRow(), 'the shell must still render its tab row').toBeTruthy()
+    expect(tabRow(), 'the header tab strip must stay removed').toBeNull()
   })
 
-  it('is hidden by default and only becomes a flex row at lg', () => {
+  it('offers the language switch beside the account chip instead', () => {
     render(<V3Shell title="t"><div /></V3Shell>)
-    const cls = tabRow()!.className
-    expect(cls, 'must be hidden at mobile widths').toContain('hidden')
-    expect(cls, 'must come back as a flex row on desktop').toContain('lg:flex')
-  })
-
-  it('carries no unguarded `flex` that would show it below lg', () => {
-    render(<V3Shell title="t"><div /></V3Shell>)
-    const cls = tabRow()!.className
-    // A bare `flex` token (not `lg:flex`) is exactly what made it visible on mobile.
-    const bare = cls.split(/\s+/).filter(c => c === 'flex')
-    expect(bare, 'a bare `flex` token reintroduces the mobile duplicate').toHaveLength(0)
-  })
-
-  it('keeps its destinations unchanged — this is a visibility fix, not an IA change', () => {
-    render(<V3Shell title="t"><div /></V3Shell>)
-    const hrefs = [...tabRow()!.querySelectorAll('a')].map(a => a.getAttribute('href'))
-    expect(hrefs).toEqual(['/', '/reviews', '/deals', '/profile/notifications', '/tools'])
+    expect(screen.getAllByRole('button').some(b => /^(VI|EN)$/.test(b.textContent?.trim() ?? ''))).toBe(true)
   })
 
   it('still renders BottomNav for mobile, inside its own lg:hidden wrapper', () => {

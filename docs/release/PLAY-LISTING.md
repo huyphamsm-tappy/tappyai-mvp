@@ -167,14 +167,16 @@ Chỉ nói điều app làm được hôm nay: không hứa đặt chỗ/thanh t
 
 ### Tiếng Việt (vi-VN — ngôn ngữ mặc định)
 
-**Tên**: `TappyAI – Hỏi đi đâu, ăn gì`
+**Tên** (≤ 30, đúng 30): `TappyAI – Trợ lý AI tiếng Việt` — đổi 12/12/2026: tìm "TappyAI" ra các app tên gần giống (Tappy Bird…), nên tên phải kèm mô tả. Điền tay trên Play Console; tên hiển thị dưới biểu tượng trên máy vẫn là "TappyAI".
 
 **Mô tả ngắn**: `Hỏi Tappy: chọn quán, chỗ ở, chỗ chơi, lên lịch trình – có lý do rõ ràng`
 
 **Mô tả đầy đủ**:
 
 ```
-Phân vân tối nay ăn gì, cuối tuần đi đâu, ở khách sạn nào? Hỏi Tappy — trợ lý AI giúp bạn RA QUYẾT ĐỊNH, không chỉ đưa một danh sách dài.
+TappyAI là trợ lý AI cá nhân, cho phép người dùng diễn đạt nhu cầu bằng ngôn ngữ tự nhiên. Tappy có thể tìm kiếm thông tin, nghiên cứu, phân tích, tư vấn và kết nối với dịch vụ phù hợp.
+
+Phân vân tối nay ăn gì, cuối tuần đi đâu, ở khách sạn nào? Hỏi Tappy — giúp bạn RA QUYẾT ĐỊNH, không chỉ đưa một danh sách dài.
 
 TAPPY TƯ VẤN THẾ NÀO
 • Hỏi đúng điều cần hỏi: nếu thiếu thông tin, Tappy hỏi nhanh vài câu bằng nút bấm (đi mấy người, ngân sách, khu vực…) — trả lời một phần cũng được.
@@ -216,14 +218,16 @@ Góp ý: support@tappyai.com
 
 ### English (en-US)
 
-**Title**: `TappyAI – Where to go & eat`
+**Title** (≤ 30, 29 used): `TappyAI: Vietnam AI Assistant` — changed 12/12/2026 so a search for "TappyAI" is not lost among similarly named apps.
 
 **Short description**: `Ask Tappy to pick a place to eat, stay or go out – with clear reasons`
 
 **Full description**:
 
 ```
-Can't decide where to eat tonight, where to go this weekend, or which hotel to book? Ask Tappy — an AI assistant that helps you DECIDE, not just hands you a long list.
+TappyAI is a personal AI assistant that lets you say what you need in plain, natural language. Tappy can look up information, research, analyze, advise, and connect you with the right services.
+
+Can't decide where to eat tonight, where to go this weekend, or which hotel to book? Ask Tappy — it helps you DECIDE, not just hands you a long list.
 
 HOW TAPPY ADVISES
 • Asks only what matters: if something is missing, Tappy asks a few quick tap-to-answer questions (how many people, budget, area…) — a partial answer is fine.

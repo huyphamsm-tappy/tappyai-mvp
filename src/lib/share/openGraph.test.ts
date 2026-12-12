@@ -145,9 +145,10 @@ describe('buildSiteMetadata — every tag a crawler needs', () => {
     expect(vi.openGraph?.siteName).toBe('TappyAI')
   })
 
-  it('uses the Vietnamese tagline for vi and the English one for en', () => {
-    expect(vi.openGraph?.description).toContain('Chạm đến mọi dịch vụ')
-    expect(en.openGraph?.description).toContain('Touch Every Service')
+  it('uses the Vietnamese positioning line for vi and the English one for en', () => {
+    expect(vi.openGraph?.description).toBe(BRAND.positioning.vi)
+    expect(en.openGraph?.description).toBe(BRAND.positioning.en)
+    expect(en.openGraph?.description).toContain('Personal AI Agent')
   })
 
   it('uses an absolute https og:url', () => {
