@@ -18,6 +18,7 @@ import { SHOW_MARKETPLACE, SHOW_WALLET, SHOW_MUSIC, SHOW_FORTUNE, SHOW_RECOMMEND
 import { useTranslation } from '@/lib/i18n/useTranslation'
 import BottomNav from '@/components/BottomNav'
 import V3BackButton from '@/components/v3/V3BackButton'
+import HeaderLanguageToggle from '@/components/v3/HeaderLanguageToggle'
 import { useNotifications } from '@/components/NotificationProvider'
 import { useMessageUnread, badgeTotal } from '@/lib/messaging/useMessageUnread'
 import { useThemeMode } from '@/lib/theme/useThemeMode'
@@ -286,18 +287,6 @@ function AuthNavRow({ icon: Icon }: { icon: typeof Home }) {
   )
 }
 
-const TABS: { href: string; labelKey: string; icon: typeof Home; badge?: boolean }[] = [
-  { href: '/', labelKey: 'v3.tab.aiAgent', icon: Sparkles },
-  { href: '/reviews', labelKey: 'nav.explore', icon: PlayCircle },
-  { href: '/deals', labelKey: 'nav.deals', icon: Tag },
-  // Gated with the sidebar row above — see `SHOW_MARKETPLACE`.
-  ...(SHOW_MARKETPLACE
-    ? [{ href: '/marketplace', labelKey: 'v3.nav.marketplace', icon: Store }]
-    : []),
-  { href: '/profile/notifications', labelKey: 'v3.nav.inbox', icon: MessageCircle, badge: true },
-  { href: SMART_TOOLS_HREF, labelKey: 'v3.nav.smartTools', icon: Grid3x3 },
-]
-
 export interface V3ShellProps {
   title: string
   subtitle?: string
@@ -354,7 +343,7 @@ function ownChipProfile(): Promise<{ name: string; avatarUrl: string | null } | 
   return p
 }
 
-export default function V3Shell({ title, subtitle, backFallbackHref, brandTagline, wordmarkOnly = false, scenic = false, wide = false, activeTab = '/', user, header, flush = false, children }: V3ShellProps) {
+export default function V3Shell({ title, subtitle, backFallbackHref, brandTagline, wordmarkOnly = false, scenic = false, wide = false, user, header, flush = false, children }: V3ShellProps) {
   const pathname = usePathname()
   const { t } = useTranslation()
   // Presentation only: delivery, consent and push identity are untouched — this reads a count the
@@ -635,44 +624,17 @@ export default function V3Shell({ title, subtitle, backFallbackHref, brandTaglin
                 Smart Tools "see all", and the Inbox via the Explore tab, which BottomNav already
                 badges for exactly that reason (see BottomNav: "Explore (/reviews) hosts the Inbox").
               */}
-              <nav className="v3-scroll-x order-3 hidden w-full min-w-0 gap-1 lg:order-none lg:flex lg:w-auto lg:flex-shrink" aria-label={t('v3.nav.ariaTabs')}>
-                {TABS.map(tab => {
-                  const Icon = tab.icon
-                  const active = tab.href === activeTab
-                  return (
-                    <Link
-                      key={tab.labelKey}
-                      href={tab.href}
-                      aria-current={active ? 'page' : undefined}
-                      className="flex flex-col items-center gap-1 whitespace-nowrap rounded-xl px-2.5 py-1.5 text-[10.5px] font-normal transition-colors lg:px-3 xl:text-[11px]"
-                      style={active
-                        ? { background: 'var(--v3-accent-soft)', color: 'var(--v3-accent)' }
-                        : { color: 'var(--v3-fg-secondary)' }}
-                    >
-                      <span className="relative">
-                        <Icon size={18} aria-hidden="true" />
-                        {tab.badge && unreadCount > 0 && (
-                          <span
-                            className="absolute -right-2 -top-1.5 flex h-4 min-w-[16px] items-center justify-center rounded-full px-1 text-[9px] font-bold leading-none text-white"
-                            style={{ background: 'var(--v3-rose)' }}
-                          >
-                            {unreadCount > 99 ? '99+' : unreadCount}
-                          </span>
-                        )}
-                      </span>
-                      {t(tab.labelKey)}
-                    </Link>
-                  )
-                })}
-              </nav>
-
-              <div className="flex items-center gap-1.5">
+              {/* The top tab strip (AI Agent / Explore / Deal / Inbox / Smart Tools) is gone: each of
+                  those is already a sidebar row, so the strip was a second copy of the same
+                  navigation. */}
+              <div className="ml-auto flex items-center gap-1.5">
                 {/* Light/Dark. Same size and treatment as the notification control beside it.
                     🚨 The icon is `Moon` until `mounted`, deliberately: the stored choice cannot
                     be read during SSR, so rendering the real state on the first client pass is a
                     hydration mismatch and a visible flicker. Rendering the same icon on both
                     passes and correcting it after the effect avoids both — and rendering the
                     button either way keeps the header from shifting 36px on hydration. */}
+                <HeaderLanguageToggle />
                 <button
                   type="button"
                   onClick={toggleTheme}

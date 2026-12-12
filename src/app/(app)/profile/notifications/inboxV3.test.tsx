@@ -486,6 +486,8 @@ describe('the shell keeps a path to the inbox on desktop', () => {
     // rendering. Asserting the link survives keeps the fix from being undone by a nav tidy-up.
     const shell = require('node:fs').readFileSync('src/components/v3/V3Shell.tsx', 'utf8')
     const links = [...shell.matchAll(/href: '\/profile\/notifications'/g)]
-    expect(links.length, 'sidebar row and top tab both point at the inbox').toBeGreaterThanOrEqual(2)
+    // 12/12/2026: the top tab strip is gone, so the sidebar row is the one link (the bell in the
+    // header links to /profile/notifications as well, but through `Link href=`, not this shape).
+    expect(links.length, 'the sidebar row points at the inbox').toBeGreaterThanOrEqual(1)
   })
 })
