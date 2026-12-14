@@ -6,6 +6,8 @@
 import { HOW_TO_USE_DOC } from '@/app/how-to-use/howToUseDoc'
 import { en as guideEn, vi as guideVi } from '@/lib/i18n/guide'
 import { webFeatures } from '@/lib/i18n/features'
+import { smartTools } from '@/lib/tools/registry'
+import { vi as webVi, en as webEn } from '@/lib/i18n/v3/web'
 import type { LegalBlock } from '@/components/legal/legalDoc'
 
 export interface FeatureCard { id: string; title: string; what: string; steps: string[]; more: string[]; where?: string }
@@ -18,7 +20,7 @@ const fold = (s: string): string => s.normalize('NFD').replace(/[̀-ͯ]/g, '').r
 const words = (s: string): string[] => fold(s).split(/[^a-z0-9]+/).filter(Boolean)
 
 // words that say nothing about WHICH feature (question words, "I", "my", "the")
-const STOP = new Set(['la', 'gi', 'the', 'a', 'an', 'of', 'to', 'do', 'i', 'my', 'how', 'what', 'is', 'can', 'where', 'cua', 'toi', 'minh', 'lam', 'sao', 'nhu', 'nao', 'o', 'dau', 'co', 'khong', 'cho', 'va', 'and', 'or', 'in', 'on', 'for', 'tappy', 'ban', 'em', 'anh', 'chi', 'duoc', 'thi', 'muon', 'want', 'use', 'dung', 'su', 'cach', 'huong', 'dan', 'you', 'your', 'tui', 'no', 'vay', 'nhung', 'ra', 'sao'])
+const STOP = new Set(['la', 'gi', 'the', 'a', 'an', 'of', 'to', 'do', 'i', 'my', 'how', 'what', 'is', 'can', 'where', 'cua', 'toi', 'minh', 'lam', 'sao', 'nhu', 'nao', 'o', 'dau', 'co', 'khong', 'cho', 'va', 'and', 'or', 'in', 'on', 'for', 'tappy', 'ban', 'em', 'anh', 'chi', 'duoc', 'thi', 'muon', 'want', 'use', 'dung', 'su', 'cach', 'huong', 'dan', 'you', 'your', 'tui', 'no', 'vay', 'nhung', 'ra', 'sao', 'tinh', 'nang', 'chuc', 'function', 'functions', 'feature', 'features'])
 
 function sectionCard(section: (typeof HOW_TO_USE_DOC.sections)[number], lang: Lang): FeatureCard {
   const dict = lang === 'vi' ? guideVi : guideEn
@@ -37,16 +39,17 @@ function sectionCard(section: (typeof HOW_TO_USE_DOC.sections)[number], lang: La
 
 function cards(lang: Lang): FeatureCard[] {
   const web = webFeatures().map((f): FeatureCard => ({ id: f.id, ...f[lang], ...(f.where ? { where: f.where } : {}) }))
-  return [...web, ...HOW_TO_USE_DOC.sections.map(s => sectionCard(s, lang))]
+  return [...web, ...toolCards(lang), ...HOW_TO_USE_DOC.sections.map(s => sectionCard(s, lang))]
 }
 
 /** Every card of both languages, with the words each one is found by. */
 function index(): Array<{ id: string; titleWords: Set<string>; allWords: Set<string> }> {
   const vi = cards('vi'), en = cards('en')
-  const kw = new Map(webFeatures().map(f => [f.id, f.keywords]))
+  const kw = new Map(webFeatures().map((f): [string, string] => [f.id, f.keywords]))
+  const names = toolNames()
   return vi.map((v, i) => {
     const e = en[i]
-    const title = `${v.title} ${e.title}`
+    const title = `${v.title} ${e.title} ${names.get(v.id) ?? ''}`
     const all = [title, kw.get(v.id) ?? '', v.what, e.what, ...v.steps, ...e.steps, ...v.more, ...e.more].join(' ')
     return { id: v.id, titleWords: new Set(words(title)), allWords: new Set(words(all)) }
   })
@@ -60,10 +63,21 @@ const hit = (token: string, set: Set<string>): boolean => {
   return false
 }
 
-// Names people use for a feature that are not a word of its card: the shield's name in the Scam Alerts tool (owner 14/12: asked for "ScamShield", Tappy answered "not listed").
-// Each is read as the card's own words. Kept short and exact on purpose: a general "starts with a card word" rule matched "quantum" to "quan".
-const ALIASES: Record<string, string[]> = { scamshield: ['scam', 'alerts'], scamsheild: ['scam', 'alerts'] }
-const expand = (tokens: string[]): string[] => tokens.flatMap(t => ALIASES[t] ?? [t])
+// One card per Smart Tool the app really offers (read from the same registry the Tools page uses, so a tool switched off is never explained and a tool added later is found by itself).
+// A tool is also found by the words of its route ("/scam-shield" -> scam, shield, scamshield): owner 14/12 asked for "ScamShield" and Tappy answered "not listed" because the card was titled "Scam Alerts".
+const routeWords = (href: string): string => { const parts = href.split('/').filter(Boolean).join(' ').split('-'); return `${parts.join(' ')} ${parts.join('')}` }
+function toolCards(lang: Lang): FeatureCard[] {
+  const d = lang === 'vi' ? webVi : webEn
+  return smartTools().map((t): FeatureCard => ({
+    id: `tool_${t.id}`,
+    title: d[t.labelKey] ?? '',
+    what: `${d[t.descKey] ?? ''}${t.auth ? (lang === 'vi' ? ' Cần đăng nhập.' : ' Needs sign-in.') : ''}`,
+    steps: [],
+    more: [],
+    where: t.href,
+  }))
+}
+const toolNames = (): Map<string, string> => new Map(smartTools().map(t => [`tool_${t.id}`, `${routeWords(t.href)} ${t.id}`]))
 
 export function featureTopics(lang: Lang): string[] {
   return cards(lang).map(c => c.title).filter(Boolean)
@@ -72,7 +86,7 @@ export function featureTopics(lang: Lang): string[] {
 export function explainFeature(topic: string, lang: Lang): ExplainResult {
   const l: Lang = lang === 'en' ? 'en' : 'vi'
   const topics = featureTopics(l)
-  const tokens = expand(words(typeof topic === 'string' ? topic : '')).filter(t => !STOP.has(t))
+  const tokens = words(typeof topic === 'string' ? topic : '').filter(t => !STOP.has(t))
   const NOT_FOUND = 'This is not listed in what Tappy can explain. Say plainly that you do not have it listed, offer the topics that ARE listed, and do not invent screens, buttons, prices or limits.'
   if (!tokens.length) {
     // a topic of only general words ("what can Tappy do", "lam duoc gi") asks for the overview; no words at all asks for nothing
