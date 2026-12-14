@@ -326,6 +326,7 @@ export default function NewReviewPage() {
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [success, setSuccess] = useState(false)
+  const [reviewing, setReviewing] = useState(false)
   /** The server's authoritative outcome when a post was NOT published. */
   const [moderation, setModeration] = useState<{ title: string; detail: string } | null>(null)
 
@@ -862,6 +863,11 @@ export default function NewReviewPage() {
         setModeration(data.moderation)
         return
       }
+      // Held for the safety check: it is saved, not live yet. Say so instead of "posted".
+      if (data.moderation?.state === 'UNDER_REVIEW') {
+        setReviewing(true)
+        return
+      }
 
       setSuccess(true)
       // Land on the author's own profile grid, where the just-posted clip is at
@@ -909,6 +915,30 @@ export default function NewReviewPage() {
               href="/reviews?tab=profile"
               className="flex-1 text-center bg-interactive text-white px-5 py-2.5 rounded-full text-sm font-semibold"
             >
+              {t('reviewNew.moderationGoToProfile')}
+            </Link>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  /* ─── Saved, waiting for the safety check ─── */
+  if (reviewing) {
+    return (
+      <div className="min-h-dvh bg-gray-50 dark:bg-gray-950 flex items-center justify-center" data-testid="composer-under-review">
+        <div className="max-w-md w-full px-6">
+          <div className="rounded-2xl border border-sky-200 dark:border-sky-800/60 bg-sky-50 dark:bg-sky-900/20 p-5">
+            <div className="flex items-start gap-3">
+              <Loader2 size={22} className="text-sky-600 dark:text-sky-400 flex-shrink-0 mt-0.5 animate-spin" />
+              <div className="min-w-0">
+                <h2 className="text-base font-bold text-sky-900 dark:text-sky-200">{t('reviewNew.reviewingTitle')}</h2>
+                <p className="text-sm text-sky-800 dark:text-sky-300/90 mt-2">{t('reviewNew.reviewingDetail')}</p>
+              </div>
+            </div>
+          </div>
+          <div className="flex gap-3 mt-5">
+            <Link href="/reviews?tab=profile" className="flex-1 text-center bg-interactive text-white px-5 py-2.5 rounded-full text-sm font-semibold">
               {t('reviewNew.moderationGoToProfile')}
             </Link>
           </div>
