@@ -772,6 +772,13 @@ describe('the playing clip can be paused, from the frame and from the playback s
     expect(document.querySelector('[data-xp-fullscreen]')).toBeTruthy()
     // The speaker sits in the same bar and is a real button.
     expect(document.querySelector('[data-xp-sound]')).toBeTruthy()
+    // It really is a volume control, not only an on/off switch.
+    const vol = document.querySelector('[data-xp-volume]') as HTMLInputElement
+    expect(vol).toBeTruthy()
+    fireEvent.change(vol, { target: { value: '0.4' } })
+    expect(video.volume).toBeCloseTo(0.4)
+    // The bar shows when the clip arrives and is only faded (not removed) afterwards.
+    expect(document.querySelector('[data-xp-playback]')!.getAttribute('data-shown')).toBeTruthy()
   })
   it('selects an inactive card rather than pausing it', async () => {
     mockFeed(five())

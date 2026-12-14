@@ -466,6 +466,26 @@ function StageCard({
   // Presentation only. It subscribes to the element `VideoPlayer` mounted and never
   // drives playback itself; a link/YouTube clip has no <video> here, so it draws nothing.
   const [clock, setClock] = useState<{ t: number; d: number } | null>(null)
+  // The bar is not shown all the time: it appears when the clip comes to the front and on any touch of the card, then fades after 5 s.
+  // It stays up while the clip is paused. It is only faded (not unmounted), so it never shifts the layout.
+  const [barShown, setBarShown] = useState(false)
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const reveal = useCallback(() => {
+    setBarShown(true)
+    clearTimeout(hideTimer.current)
+    hideTimer.current = setTimeout(() => setBarShown(false), 5000)
+  }, [])
+  useEffect(() => () => clearTimeout(hideTimer.current), [])
+  useEffect(() => { if (active && clock) { if (!hideTimer.current) reveal() } else { clearTimeout(hideTimer.current); hideTimer.current = undefined; setBarShown(false) } }, [active, clock !== null, reveal]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Per-card volume (0–1), kept across the clip's own re-mounts of <video> while this card is mounted.
+  const [volume, setVolume] = useState(1)
+  const volumeRef = useRef(1)
+  useEffect(() => {
+    if (!active) return
+    const host0 = cardRef.current
+    const vid = host0?.querySelector('video')
+    if (vid) vid.volume = volumeRef.current
+  }, [active, clock !== null]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!active) { setClock(null); return }
     const host = cardRef.current
@@ -501,7 +521,19 @@ function StageCard({
     return () => mo.disconnect()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, clock !== null])
-  const toggleSound = () => { muteBtn()?.click() }
+  const toggleSound = () => { reveal(); muteBtn()?.click() }
+  // The speaker is a real volume control: the slider sets the clip's volume; 0 mutes and anything above 0 unmutes, through the one mute state.
+  const changeVolume = (x: number) => {
+    reveal()
+    if (!Number.isFinite(x)) return
+    const level = Math.max(0, Math.min(1, x))
+    volumeRef.current = level
+    setVolume(level)
+    const v = cardRef.current?.querySelector('video')
+    if (v) v.volume = level
+    if (level === 0 && !soundOff) muteBtn()?.click()
+    else if (level > 0 && soundOff) muteBtn()?.click()
+  }
   const seekTo = (sec: number) => {
     const v = cardRef.current?.querySelector('video')
     if (v && Number.isFinite(sec)) { v.currentTime = sec; setClock(c => (c ? { ...c, t: sec } : c)) }
@@ -532,6 +564,8 @@ function StageCard({
       style={style}
       data-explore-card
       data-xp-bar={clock ? 'on' : undefined}
+      onPointerMove={active && clock ? reveal : undefined}
+      onFocus={active && clock ? reveal : undefined}
       data-role={role}
       data-active={active ? 'true' : 'false'}
       aria-hidden={role === 'hidden' ? true : undefined}
@@ -557,7 +591,7 @@ function StageCard({
           playing one it toggles pause. A button, so it is keyboard-reachable. */}
       <button
         type="button"
-        onClick={() => { if (!active) { onSelect(); return } if (consumeAudioUnlockTap()) return; togglePause() }}
+        onClick={() => { if (!active) { onSelect(); return } reveal(); if (consumeAudioUnlockTap()) return; togglePause() }}
         aria-label={active ? t('v3.explore.togglePlay') : t('v3.explore.playThis')}
         aria-pressed={active}
         tabIndex={role === 'hidden' ? -1 : 0}
@@ -702,7 +736,7 @@ function StageCard({
               )}
             </div>
             {clock && (
-              <div className="v3-xp-bar relative z-10 mt-3" data-xp-playback onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>
+              <div className="v3-xp-bar relative z-10 mt-3" data-xp-playback data-shown={barShown || userPaused ? 'true' : 'false'} onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>
                 <button type="button" className="v3-xp-play-btn" onClick={e => { e.stopPropagation(); togglePause() }} aria-label={t('v3.explore.togglePlay')} data-xp-pause>
                   {userPaused ? <Play size={17} className="fill-white" aria-hidden="true" /> : <Pause size={17} className="fill-white" aria-hidden="true" />}
                 </button>
@@ -719,9 +753,23 @@ function StageCard({
                   data-xp-seek
                 />
                 <span className="v3-xp-time" data-xp-time>{mmss(clock.t)} / {mmss(clock.d)}</span>
-                <button type="button" className="v3-xp-play-btn" onClick={e => { e.stopPropagation(); toggleSound() }} aria-label={soundOff ? t('video.player.soundOn') : t('video.player.soundOff')} aria-pressed={soundOff} data-xp-sound>
-                  {soundOff ? <VolumeX size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
-                </button>
+                <span className="v3-xp-volgroup">
+                  <button type="button" className="v3-xp-play-btn" onClick={e => { e.stopPropagation(); toggleSound() }} aria-label={soundOff ? t('video.player.soundOn') : t('video.player.soundOff')} aria-pressed={soundOff} data-xp-sound>
+                    {soundOff ? <VolumeX size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
+                  </button>
+                  <input
+                    type="range"
+                    className="v3-xp-seek v3-xp-vol"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={soundOff ? 0 : volume}
+                    onChange={e => changeVolume(Number(e.target.value))}
+                    aria-label={t('v3.explore.volume')}
+                    style={{ ['--xp-pct' as string]: `${(soundOff ? 0 : volume) * 100}%` }}
+                    data-xp-volume
+                  />
+                </span>
                 <button type="button" className="v3-xp-play-btn" onClick={e => { e.stopPropagation(); fullscreen() }} aria-label={t('v3.explore.fullscreen')} data-xp-fullscreen>
                   <Maximize2 size={16} aria-hidden="true" />
                 </button>
