@@ -1,6 +1,8 @@
 import { getRequestUser } from '@/lib/auth/getRequestUser'
 import { NextResponse } from 'next/server'
 import type { NotificationDTO } from '@/lib/notifications/contract'
+import { requestLocale } from '@/lib/i18n/requestLocale'
+import { localizeNotificationText } from '@/lib/notifications/localize'
 
 export const runtime = 'edge'
 
@@ -44,16 +46,17 @@ export async function GET(req: Request) {
     profileMap = Object.fromEntries((profiles ?? []).map(p => [p.id, p]))
   }
 
+  // Rows are stored in the language they were written in; the text goes out in the language the request asked for.
+  const locale = requestLocale(req)
   const notifications: NotificationDTO[] = (rows ?? []).map(r => ({
     id: r.id as string,
     type: r.type as string,
     category: r.category as string,
-    title: r.title as string,
-    body: r.body as string,
+    ...localizeNotificationText({ title: r.title as string, body: r.body as string, data: r.data }, locale),
     actor: r.actor_id
       ? {
           id: r.actor_id as string,
-          name: profileMap[r.actor_id as string]?.full_name || 'Ẩn danh',
+          name: profileMap[r.actor_id as string]?.full_name || (locale === 'en' ? 'Anonymous' : 'Ẩn danh'),
           avatar: profileMap[r.actor_id as string]?.avatar_url || null,
         }
       : null,
