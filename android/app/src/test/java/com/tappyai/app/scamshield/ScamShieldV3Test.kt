@@ -173,6 +173,31 @@ class ScamShieldV3Test {
         assertFalse(isOfficialSourceUrl("https://bocongan.gov.vn.evil.com/x"))
     }
 
+    @Test
+    fun `the English twin of the dataset covers every record, line for line, and holds no Vietnamese letters in what it translates`() {
+        val vi = json.decodeFromString<KnowledgeBundle>(raw("app/src/main/assets/scam_knowledge/bocongan2026.json")).dataset
+        val en = json.decodeFromString<KnowledgeBundle>(raw("app/src/main/assets/scam_knowledge/bocongan2026.en.json")).dataset
+        val vietnamese = Regex("[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]", RegexOption.IGNORE_CASE)
+        assertEquals(vi.scenarios.map { it.id }, en.scenarios.map { it.id })
+        assertEquals(vi.groups.map { it.officialNumber }, en.groups.map { it.officialNumber })
+        // the source itself is not translated: the organisation and the published title stay as printed
+        assertEquals(vi.source.url, en.source.url)
+        vi.scenarios.zip(en.scenarios).forEach { (a, b) ->
+            assertEquals("${a.id} category", a.category, b.category)
+            assertEquals("${a.id} goal", a.attackerGoal, b.attackerGoal)
+            assertEquals("${a.id} warningSigns", a.guidance.warningSigns.size, b.guidance.warningSigns.size)
+            assertEquals("${a.id} commonRequests", a.guidance.commonRequests.size, b.guidance.commonRequests.size)
+            assertEquals("${a.id} whatToDo", a.guidance.whatToDo.size, b.guidance.whatToDo.size)
+            assertEquals("${a.id} whatNotToDo", a.guidance.whatNotToDo.size, b.guidance.whatNotToDo.size)
+            val translated = listOf(b.official.title, b.official.summary) + b.guidance.warningSigns + b.guidance.commonRequests + b.guidance.whatToDo + b.guidance.whatNotToDo
+            assertTrue("${b.id} still has Vietnamese letters", translated.none { vietnamese.containsMatchIn(it) })
+        }
+        assertTrue(en.groups.none { vietnamese.containsMatchIn(it.label) || vietnamese.containsMatchIn(it.description) })
+        assertEquals(vi.official.preventionMeasures.size, en.official.preventionMeasures.size)
+        assertTrue(en.official.preventionMeasures.none { vietnamese.containsMatchIn(it) } && !vietnamese.containsMatchIn(en.official.reportAdvice))
+        assertEquals("113", en.official.hotline)
+    }
+
     // ── 3. Recent checks: the web's device-local history ──
 
     @Test
