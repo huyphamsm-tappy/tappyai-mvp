@@ -96,7 +96,7 @@ export const SCENARIOS_EN: Record<number, ScenarioEn> = {
     title: 'Fake refund programmes',
     summary: 'Posing as a service provider, the tax office or a school to offer a refund.',
     warningSigns: ['You are told of a “refund” of tuition, tax or service fees that you never asked for', 'To receive the money you must tap a link, enter card details or “pay a fee first”'],
-    commonRequests: ['Enter your card or account number and OTP on a “claim your refund” page', 'Transfer a fee to “activate” the refund'],
+    commonRequests: ['A “claim your refund” page that asks for your card details, account no. and OTP', 'Transfer a fee to “activate” the refund'],
     whatToDo: ['Contact that organisation through its official channel and ask whether any refund exists', 'A real refund never needs an OTP or an advance fee'],
     whatNotToDo: ['Do not enter card details on a link you were sent', 'Do not pay any fee in order to “receive” money'],
   },
