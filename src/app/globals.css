@@ -3750,6 +3750,12 @@
   background-color: rgba(30, 30, 34, 0.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
   border: 1px solid rgba(255, 255, 255, 0.14);
 }
+.v3-xp-bar { transition: opacity 260ms ease; }
+.v3-xp-bar[data-shown="false"] { opacity: 0; pointer-events: none; }
+/* Speaker + volume: the slider unfolds beside the speaker on hover or keyboard focus. */
+.v3-xp-volgroup { display: inline-flex; align-items: center; }
+.v3-xp-seek.v3-xp-vol { flex: 0 0 auto; width: 0; opacity: 0; margin: 0; transition: width 180ms ease, opacity 180ms ease, margin 180ms ease; }
+.v3-xp-volgroup:hover .v3-xp-seek.v3-xp-vol, .v3-xp-volgroup:focus-within .v3-xp-seek.v3-xp-vol { width: 64px; opacity: 1; margin: 0 4px 0 2px; }
 .v3-xp-seek {
   -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 0; height: 22px; margin: 0; cursor: pointer; background: transparent;
 }
