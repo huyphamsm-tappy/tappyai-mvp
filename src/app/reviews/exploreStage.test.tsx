@@ -780,6 +780,15 @@ describe('the playing clip can be paused, from the frame and from the playback s
     // The bar shows when the clip arrives and is only faded (not removed) afterwards.
     expect(document.querySelector('[data-xp-playback]')!.getAttribute('data-shown')).toBeTruthy()
   })
+  it('a YouTube clip gets the same bar: time and length over the IFrame API, seek, volume and pause through its own player', () => {
+    const src = readFileSync('src/app/reviews/clipStage.tsx', 'utf8')
+    expect(src).toContain('iframe[src*="youtube.com/embed"]')
+    expect(src).toContain("event: 'listening'")
+    expect(src).toContain("m.event !== 'infoDelivery'")
+    expect(src).toContain("ytSend('seekTo', [sec, true])")
+    expect(src).toContain("ytSend('setVolume'")
+    expect(src).toContain("ytSend(userPaused ? 'playVideo' : 'pauseVideo')")
+  })
   it('selects an inactive card rather than pausing it', async () => {
     mockFeed(five())
     render(<ExploreStage />)
