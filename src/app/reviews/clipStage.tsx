@@ -504,7 +504,30 @@ function StageCard({
     attach()
     const mo = new MutationObserver(attach)
     mo.observe(host, { childList: true, subtree: true })
-    return () => { mo.disconnect(); video?.removeEventListener('timeupdate', tick); video?.removeEventListener('loadedmetadata', tick) }
+
+    // A YouTube clip is an iframe, not a <video>: its time and length come over the IFrame Player API (postMessage, no SDK script).
+    // We say "listening" until the player starts reporting, then it sends `infoDelivery` with currentTime / duration.
+    let ytT = 0, ytD = 0
+    const ytFrame = () => host.querySelector<HTMLIFrameElement>('iframe[src*="youtube.com/embed"]')
+    const onMsg = (e: MessageEvent) => {
+      const f = ytFrame()
+      if (!f || e.source !== f.contentWindow || typeof e.data !== 'string') return
+      let m: { event?: string; info?: { currentTime?: number; duration?: number } }
+      try { m = JSON.parse(e.data) } catch { return }
+      if (m.event !== 'infoDelivery' || !m.info) return
+      if (typeof m.info.currentTime === 'number') ytT = m.info.currentTime
+      if (typeof m.info.duration === 'number' && m.info.duration > 0) ytD = m.info.duration
+      if (ytD > 0) setClock({ t: ytT, d: ytD })
+    }
+    window.addEventListener('message', onMsg)
+    const listen = window.setInterval(() => {
+      const f = ytFrame()
+      if (f && ytD === 0) { try { f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*') } catch { /* retried */ } }
+    }, 600)
+    return () => {
+      mo.disconnect(); video?.removeEventListener('timeupdate', tick); video?.removeEventListener('loadedmetadata', tick)
+      window.removeEventListener('message', onMsg); window.clearInterval(listen)
+    }
   }, [active])
 
   // The speaker in the bar drives the player's own per-clip mute button (kept in the DOM, hidden by CSS while the bar shows), so there is ONE mute state.
@@ -533,14 +556,25 @@ function StageCard({
     if (v) v.volume = level
     if (level === 0 && !soundOff) muteBtn()?.click()
     else if (level > 0 && soundOff) muteBtn()?.click()
+    // YouTube: the unmute path resets the player to 100, so the chosen level is sent after it.
+    if (ytFrame()) window.setTimeout(() => ytSend('setVolume', [Math.round(level * 100)]), 80)
+  }
+  const ytFrame = () => cardRef.current?.querySelector<HTMLIFrameElement>('iframe[src*="youtube.com/embed"]') ?? null
+  const ytSend = (func: string, args: unknown[] = []) => {
+    try { ytFrame()?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*') } catch { /* frame gone */ }
   }
   const seekTo = (sec: number) => {
+    if (!Number.isFinite(sec)) return
     const v = cardRef.current?.querySelector('video')
-    if (v && Number.isFinite(sec)) { v.currentTime = sec; setClock(c => (c ? { ...c, t: sec } : c)) }
+    if (v) v.currentTime = sec
+    else ytSend('seekTo', [sec, true])
+    setClock(c => (c ? { ...c, t: sec } : c))
   }
 
   const togglePause = () => {
     playerRef.current?.onUserPauseToggle()
+    // A YouTube clip is paused through its own player (the session only drives a <video>).
+    if (ytFrame()) ytSend(userPaused ? 'playVideo' : 'pauseVideo')
     setUserPaused(v => !v)
   }
   const fullscreen = () => {
