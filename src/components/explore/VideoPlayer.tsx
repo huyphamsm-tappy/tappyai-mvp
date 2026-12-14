@@ -489,7 +489,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
             onLoad={() => { if (feedAudioUnlocked && !clipMutedRef.current) { ytCmd('unMute'); ytCmd('setVolume', [100]) } }}
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
+        <div className="v3-vp-shade absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
         <MuteButton muted={shownMuted} onToggle={toggleClipMuted} />
       </div>
     )
@@ -544,7 +544,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
       />
       {/* The post's text layers (Explore video): drawn from the JSON the playback answer carried; mounted only when there is any, so other posts pay nothing. */}
       {hlsPlayback.overlayDoc && <OverlayOverVideo doc={hlsPlayback.overlayDoc} videoRef={videoRef} />}
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
+      <div className="v3-vp-shade absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
       {hlsPlayback.status === 'error' && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 px-6 text-center" data-testid="video-playback-error">
           <span className="text-white text-sm">

@@ -3670,19 +3670,21 @@
     0 0 160px -20px rgba(251, 146, 60, 0.28),
     0 50px 100px -30px rgba(0, 0, 0, 0.95);
 }
-.v3-xp-card[data-role="near"] { filter: brightness(0.9); cursor: pointer; }
-.v3-xp-card[data-role="far"] { filter: brightness(0.78); cursor: pointer; }
+.v3-xp-card[data-role="near"] { filter: brightness(0.96); cursor: pointer; }
+.v3-xp-card[data-role="far"] { filter: brightness(0.88); cursor: pointer; }
+/* The stage draws its own scrim; the player's built-in shade would stack a second dark layer on the clip. */
+.v3-xp-card .v3-vp-shade { display: none; }
 .v3-xp-card[data-role="hidden"] { pointer-events: none; }
 .v3-xp-card[data-role="near"]:hover, .v3-xp-card[data-role="far"]:hover { filter: brightness(1); }
 .v3-xp-side-scrim {
   position: absolute; inset: 0; pointer-events: none; z-index: 3;
-  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.05) 45%, rgba(0, 0, 0, 0.35) 100%);
+  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.2) 100%);
 }
 /* The active card's scrim: light at the top for the header, heavy at the bottom for the caption
    zone — the middle stays open so the media reads. */
 .v3-xp-scrim {
   position: absolute; inset: 0; pointer-events: none; z-index: 3;
-  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.05) 22%, rgba(0, 0, 0, 0) 48%, rgba(0, 0, 0, 0.55) 72%, rgba(0, 0, 0, 0.9) 100%);
+  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.05) 22%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.25) 80%, rgba(0, 0, 0, 0.55) 100%);
 }
 /* Creator header on the active card. */
 .v3-xp-creator { color: #FFFFFF; }

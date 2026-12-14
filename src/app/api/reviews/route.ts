@@ -278,6 +278,8 @@ export async function POST(req: NextRequest) {
   // While the gate is inactive this adds no columns at all, and the post is
   // stored exactly as it always was. When it is active, an evaluation that fails
   // yields UNDER_REVIEW — held, never restricted, and never an accusation.
+  const isLinkPost = typeof reviewData.source_type === 'string' && reviewData.source_type !== 'upload' && !!reviewData.source_url
+  const textOnlyGate = !!videoReviewId || isLinkPost
   const { columns: lifecycle } = await decidePublication(
     {
       id: 'pending',
@@ -289,10 +291,12 @@ export async function POST(req: NextRequest) {
       // was approved (inspectVideoForPost refuses anything else). This older engine cannot examine a video at all (examination INCOMPLETE ->
       // LEGAL_REVIEW_REQUIRED -> RESTRICTED), which held every approved clip back: the first real clip (26/11/2026) was approved in 70 s and
       // then parked. So for such a post it judges the TEXT (caption, hashtags, place) only; the media was judged by the pipeline.
-      content_type: videoReviewId ? undefined : reviewData.content_type,
-      source_type: videoReviewId ? undefined : reviewData.source_type,
-      media_url: videoReviewId ? undefined : reviewData.media_url,
-      thumbnail: videoReviewId ? undefined : reviewData.thumbnail,
+      // A link post (YouTube etc.) is the same case, by Owner decision 14/12/2026: the video lives on the other platform and is moderated there, and this
+      // engine cannot examine it, so every such post was parked for good (nothing ever re-reviews it). It judges the TEXT only.
+      content_type: textOnlyGate ? undefined : reviewData.content_type,
+      source_type: textOnlyGate ? undefined : reviewData.source_type,
+      media_url: textOnlyGate ? undefined : reviewData.media_url,
+      thumbnail: textOnlyGate ? undefined : reviewData.thumbnail,
     },
     new Date().toISOString(),
   )
