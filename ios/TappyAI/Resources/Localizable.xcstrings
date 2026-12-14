@@ -2890,6 +2890,22 @@
         }
       }
     },
+    "scam.lib.translationNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English translation by TappyAI. The Vietnamese text published by the source is the official version; open the original source to read it."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bản dịch tiếng Anh của TappyAI. Bản chính thức là nguyên văn tiếng Việt của nguồn; mở nguồn gốc để đọc."
+          }
+        }
+      }
+    },
     "scam.lib.notGov": {
       "localizations": {
         "en": {
