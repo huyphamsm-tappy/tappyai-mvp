@@ -218,18 +218,18 @@ export function webFeatures(): WebFeature[] {
     {
       id: 'history',
       where: '/profile/history',
-      keywords: 'lich su hoat dong da hoi ai da xem video da kiem tra link xoa lich su history activity past chats conversations',
+      keywords: 'lich su cuoc tro chuyen chat cu tim lai xoa cuoc tro chuyen ghim luu tru hoat dong da xem video da kiem tra link history activity past chats conversations pinned archived',
       vi: {
-        title: 'Lịch sử hoạt động',
-        what: 'Xem lại những gì bạn đã làm trên TappyAI: câu đã hỏi AI, video đã xem, link đã kiểm tra, kế hoạch và lịch đã đặt.',
-        steps: ['Mở Hồ sơ rồi vào Lịch sử.', 'Chọn nhóm: Đã hỏi AI, Đã xem video, Đã kiểm tra link, Kế hoạch của bạn hoặc Đã đặt lịch.', 'Mở một mục để xem lại hoặc xóa.'],
-        more: ['Bạn có thể xóa lịch sử kiểm tra link.'],
+        title: 'Lịch sử trò chuyện',
+        what: 'Các cuộc trò chuyện với Tappy được lưu lại để bạn mở lại và hỏi tiếp. Trên web, Lịch sử hoạt động còn liệt kê video đã xem, link đã kiểm tra, kế hoạch và lịch đã đặt.',
+        steps: ['Mở Lịch sử (trong Hồ sơ, hoặc danh sách trò chuyện).', 'Tìm theo tiêu đề, hoặc xem theo nhóm ngày: hôm nay, 7 ngày trước, cũ hơn.', 'Mở một cuộc trò chuyện để xem lại và hỏi tiếp, hoặc xóa nó.'],
+        more: ['Cuộc trò chuyện đã ghim nằm ở trên cùng.', 'Cần có tài khoản để lịch sử đi theo bạn giữa các thiết bị.'],
       },
       en: {
-        title: 'Activity history',
-        what: 'Look back at what you did on TappyAI: questions you asked the AI, videos you watched, links you checked, your plans and bookings.',
-        steps: ['Open your Profile and go to History.', 'Pick a group: Asked AI, Watched videos, Checked links, Your plans or Bookings.', 'Open an item to look at it again or delete it.'],
-        more: ['You can clear your link-check history.'],
+        title: 'Chat history',
+        what: 'Your conversations with Tappy are kept so you can reopen them and keep asking. On the web, Activity history also lists videos you watched, links you checked, your plans and bookings.',
+        steps: ['Open History (in your Profile, or the chat list).', 'Search by title, or browse by day group: today, the last 7 days, older.', 'Open a conversation to read it again and ask more, or delete it.'],
+        more: ['Pinned conversations sit at the top.', 'It needs an account so the history follows you between devices.'],
       },
     },
     {
