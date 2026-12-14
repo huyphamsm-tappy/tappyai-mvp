@@ -6,7 +6,7 @@ import Link from 'next/link'
 import Image from '@/components/media/SafeImage'
 import {
   ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Bookmark,
-  Loader2, AlertCircle, PlayCircle, Play, Pause, MapPin, MoreHorizontal, Maximize2, Trash2, EyeOff, Plus,
+  Loader2, AlertCircle, PlayCircle, Play, Pause, MapPin, MoreHorizontal, Maximize2, Trash2, EyeOff, Plus, Volume2, VolumeX,
 } from 'lucide-react'
 import VideoPlayer, { consumeAudioUnlockTap, type VideoPlayerHandle } from '@/components/explore/VideoPlayer'
 import LinkPoster from '@/components/LinkPoster'
@@ -487,6 +487,26 @@ function StageCard({
     return () => { mo.disconnect(); video?.removeEventListener('timeupdate', tick); video?.removeEventListener('loadedmetadata', tick) }
   }, [active])
 
+  // The speaker in the bar drives the player's own per-clip mute button (kept in the DOM, hidden by CSS while the bar shows), so there is ONE mute state.
+  const muteBtn = () => cardRef.current?.querySelector<HTMLButtonElement>('[data-testid="video-mute-toggle"]') ?? null
+  const [soundOff, setSoundOff] = useState(true)
+  useEffect(() => {
+    if (!active || !clock) return
+    const b = muteBtn()
+    if (!b) return
+    const read = () => setSoundOff(b.getAttribute('aria-pressed') === 'true')
+    read()
+    const mo = new MutationObserver(read)
+    mo.observe(b, { attributes: true, attributeFilter: ['aria-pressed'] })
+    return () => mo.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, clock !== null])
+  const toggleSound = () => { muteBtn()?.click() }
+  const seekTo = (sec: number) => {
+    const v = cardRef.current?.querySelector('video')
+    if (v && Number.isFinite(sec)) { v.currentTime = sec; setClock(c => (c ? { ...c, t: sec } : c)) }
+  }
+
   const togglePause = () => {
     playerRef.current?.onUserPauseToggle()
     setUserPaused(v => !v)
@@ -511,6 +531,7 @@ function StageCard({
       className="v3-xp-card"
       style={style}
       data-explore-card
+      data-xp-bar={clock ? 'on' : undefined}
       data-role={role}
       data-active={active ? 'true' : 'false'}
       aria-hidden={role === 'hidden' ? true : undefined}
@@ -681,17 +702,29 @@ function StageCard({
               )}
             </div>
             {clock && (
-              <div className="mt-3" data-xp-playback>
-                <div className="v3-xp-track"><span style={{ width: `${Math.min(100, (clock.t / clock.d) * 100)}%` }} /></div>
-                <div className="mt-1.5 flex items-center gap-2.5">
-                  <button type="button" className="v3-xp-play-btn relative z-10" onClick={e => { e.stopPropagation(); togglePause() }} aria-label={t('v3.explore.togglePlay')} data-xp-pause>
-                    {userPaused ? <Play size={17} className="fill-white" aria-hidden="true" /> : <Pause size={17} className="fill-white" aria-hidden="true" />}
-                  </button>
-                  <span className="v3-xp-time" data-xp-time>{mmss(clock.t)} / {mmss(clock.d)}</span>
-                  <button type="button" className="v3-xp-play-btn relative z-10 ml-auto" onClick={e => { e.stopPropagation(); fullscreen() }} aria-label={t('v3.explore.fullscreen')} data-xp-fullscreen>
-                    <Maximize2 size={16} aria-hidden="true" />
-                  </button>
-                </div>
+              <div className="v3-xp-bar relative z-10 mt-3" data-xp-playback onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>
+                <button type="button" className="v3-xp-play-btn" onClick={e => { e.stopPropagation(); togglePause() }} aria-label={t('v3.explore.togglePlay')} data-xp-pause>
+                  {userPaused ? <Play size={17} className="fill-white" aria-hidden="true" /> : <Pause size={17} className="fill-white" aria-hidden="true" />}
+                </button>
+                <input
+                  type="range"
+                  className="v3-xp-seek"
+                  min={0}
+                  max={clock.d}
+                  step={0.1}
+                  value={Math.min(clock.t, clock.d)}
+                  onChange={e => seekTo(Number(e.target.value))}
+                  aria-label={t('v3.explore.seek')}
+                  style={{ ['--xp-pct' as string]: `${Math.min(100, (clock.t / clock.d) * 100)}%` }}
+                  data-xp-seek
+                />
+                <span className="v3-xp-time" data-xp-time>{mmss(clock.t)} / {mmss(clock.d)}</span>
+                <button type="button" className="v3-xp-play-btn" onClick={e => { e.stopPropagation(); toggleSound() }} aria-label={soundOff ? t('video.player.soundOn') : t('video.player.soundOff')} aria-pressed={soundOff} data-xp-sound>
+                  {soundOff ? <VolumeX size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
+                </button>
+                <button type="button" className="v3-xp-play-btn" onClick={e => { e.stopPropagation(); fullscreen() }} aria-label={t('v3.explore.fullscreen')} data-xp-fullscreen>
+                  <Maximize2 size={16} aria-hidden="true" />
+                </button>
               </div>
             )}
           </div>

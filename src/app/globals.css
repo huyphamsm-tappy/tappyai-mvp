@@ -3744,6 +3744,26 @@
   color: #FFFFFF; transition: background-color 150ms;
 }
 .v3-xp-play-btn:hover { background-color: rgba(255, 255, 255, 0.12); }
+/* The playback pill (play/pause · draggable scrubber · time · speaker · full screen), like the iOS player. */
+.v3-xp-bar {
+  display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 9999px;
+  background-color: rgba(30, 30, 34, 0.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.v3-xp-seek {
+  -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 0; height: 22px; margin: 0; cursor: pointer; background: transparent;
+}
+.v3-xp-seek::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 9999px;
+  background: linear-gradient(to right, #FFFFFF var(--xp-pct, 0%), rgba(255, 255, 255, 0.3) var(--xp-pct, 0%));
+}
+.v3-xp-seek::-moz-range-track { height: 4px; border-radius: 9999px; background: rgba(255, 255, 255, 0.3); }
+.v3-xp-seek::-moz-range-progress { height: 4px; border-radius: 9999px; background: #FFFFFF; }
+.v3-xp-seek::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 9999px; background: #FFFFFF; border: 0; }
+.v3-xp-seek::-moz-range-thumb { width: 12px; height: 12px; border-radius: 9999px; background: #FFFFFF; border: 0; }
+.v3-xp-seek:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+/* While the bar's speaker is shown, the player's own corner button is hidden (the bar clicks it, so there is one mute state). */
+.v3-xp-card[data-xp-bar] [data-testid="video-mute-toggle"] { display: none; }
 .v3-xp-play-btn:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
 /* Ask Tappy — the differentiator, in the bottom zone. */
 .v3-xp-ask {
