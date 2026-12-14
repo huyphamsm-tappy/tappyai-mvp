@@ -3,6 +3,8 @@ import { readdirSync, existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { explainFeature, featureTopics } from './explainFeature'
 import { webFeatures } from '@/lib/i18n/features'
+import { smartTools } from '@/lib/tools/registry'
+import { vi as webVi, en as webEn } from '@/lib/i18n/v3/web'
 import { PLAN_CONFIG } from '@/lib/plans/planConfig'
 import { DEEP_RESEARCH_MONTHLY } from '@/lib/plans/tiers'
 import { ANON_LIFETIME_LIMIT } from '@/lib/config/product'
@@ -10,6 +12,42 @@ import { ANON_LIFETIME_LIMIT } from '@/lib/config/product'
 // Owner 20/11: "Tappy tu giai thich moi tinh nang cho nguoi khong biet dung". The tool answers from ONE place: the shared how-to-use guide (the page /how-to-use, held equal with the mobile apps)
 // plus the web-only features of lib/i18n/features.ts. It never invents: no match means "not listed", with the list of topics to offer.
 const ids = (topic: string, lang: 'vi' | 'en' = 'vi') => explainFeature(topic, lang).matches.map(m => m.id)
+
+describe('explainFeature: EVERY feature the app has is found by its own name (owner 14/12: asked for "ScamShield", got "not listed")', () => {
+  it('every Smart Tool the app offers: by its Vietnamese name, its English name and the words of its route', () => {
+    const tools = smartTools()
+    expect(tools.length).toBeGreaterThan(0)
+    for (const t of tools) {
+      expect(ids(webVi[t.labelKey], 'vi')[0], `vi ${t.id}`).toBe(`tool_${t.id}`)
+      expect(ids(webEn[t.labelKey], 'en')[0], `en ${t.id}`).toBe(`tool_${t.id}`)
+      expect(ids(t.href.replace(/^\//, '').replace(/-/g, ''), 'en')[0], `route ${t.id}`).toBe(`tool_${t.id}`)
+    }
+  })
+  it('"ScamShield", spelled any way, explains Scam Alerts, with the route and the sign-in note', () => {
+    for (const q of ['ScamShield function', 'scam shield', 'tinh nang scamshield la gi']) expect(ids(q)[0]).toBe('tool_safety')
+    const r = explainFeature('ScamShield', 'en')
+    expect(r.found).toBe(true)
+    expect(r.matches[0].where).toBe('/scam-shield')
+    expect(r.matches[0].what).toMatch(/sign-in/)
+  })
+  it('every web-only feature and every guide section is found by its own title, in both languages', () => {
+    for (const lang of ['vi', 'en'] as const) {
+      for (const f of webFeatures()) expect(ids(f[lang].title, lang), `${lang} ${f.id}`).toContain(f.id)
+      for (const title of featureTopics(lang)) expect(explainFeature(title, lang).found, `${lang} ${title}`).toBe(true)
+    }
+  })
+  it('the screens of the app that were not in the guide: deals, history, price watch, bookings, settings', () => {
+    expect(ids('ưu đãi deal ở đâu')[0]).toBe('deals')
+    expect(ids('where do I see my activity history', 'en')[0]).toBe('history')
+    expect(ids('theo dõi giá sản phẩm')[0]).toBe('price_watch')
+    expect(ids('xem lịch đặt chỗ của tôi')[0]).toBe('bookings')
+    expect(ids('how do I change the language', 'en')[0]).toBe('settings')
+  })
+  it('a word that merely starts with a short card word is not matched by accident', () => {
+    expect(ids('quantum', 'en')).toEqual([])
+    expect(ids('xyzscamabc', 'en')).toEqual([])
+  })
+})
 
 describe('explainFeature: finds the feature a person asks about, in either language', () => {
   it('web-only features: deep research, trip plans, plans and payment, memory, my plans', () => {

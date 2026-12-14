@@ -198,5 +198,90 @@ export function webFeatures(): WebFeature[] {
         more: ['Tappy uses memory only to suggest a style; it does not decide the number of travellers or your budget for you.'],
       },
     },
+    {
+      id: 'deals',
+      where: '/deals',
+      keywords: 'uu dai deal khuyen mai giam gia lay deal san thuong mai shopee lazada tiki deals offers discount coupon thong bao deal',
+      vi: {
+        title: 'Ưu đãi (Deals)',
+        what: 'Trang Ưu đãi tổng hợp deal từ các sàn thương mại điện tử để bạn xem nhanh.',
+        steps: ['Mở mục Ưu đãi.', 'Chọn nhóm (Ăn uống, Du lịch, Làm đẹp) hoặc chọn một nền tảng để xem deal từ nguồn đó.', 'Bấm Lấy deal để mở ưu đãi ở trang của sàn.'],
+        more: ['Chưa chắc nên chọn gì thì bấm Hỏi Tappy ngay để được tư vấn và so sánh.', 'Bạn có thể bật thông báo để nhận deal hàng ngày.'],
+      },
+      en: {
+        title: 'Deals',
+        what: 'The Deals page gathers offers from online shopping platforms so you can scan them quickly.',
+        steps: ['Open Deals.', 'Pick a group (Food, Travel, Beauty) or choose a platform to see deals from that source.', "Tap Get deal to open the offer on the platform's own page."],
+        more: ['Not sure what to pick? Tap Ask Tappy to get advice and a comparison.', 'You can turn on notifications to get daily deals.'],
+      },
+    },
+    {
+      id: 'history',
+      where: '/profile/history',
+      keywords: 'lich su cuoc tro chuyen chat cu tim lai xoa cuoc tro chuyen ghim luu tru hoat dong da xem video da kiem tra link history activity past chats conversations pinned archived',
+      vi: {
+        title: 'Lịch sử trò chuyện',
+        what: 'Các cuộc trò chuyện với Tappy được lưu lại để bạn mở lại và hỏi tiếp. Trên web, Lịch sử hoạt động còn liệt kê video đã xem, link đã kiểm tra, kế hoạch và lịch đã đặt.',
+        steps: ['Mở Lịch sử (trong Hồ sơ, hoặc danh sách trò chuyện).', 'Tìm theo tiêu đề, hoặc xem theo nhóm ngày: hôm nay, 7 ngày trước, cũ hơn.', 'Mở một cuộc trò chuyện để xem lại và hỏi tiếp, hoặc xóa nó.'],
+        more: ['Cuộc trò chuyện đã ghim nằm ở trên cùng.', 'Cần có tài khoản để lịch sử đi theo bạn giữa các thiết bị.'],
+      },
+      en: {
+        title: 'Chat history',
+        what: 'Your conversations with Tappy are kept so you can reopen them and keep asking. On the web, Activity history also lists videos you watched, links you checked, your plans and bookings.',
+        steps: ['Open History (in your Profile, or the chat list).', 'Search by title, or browse by day group: today, the last 7 days, older.', 'Open a conversation to read it again and ask more, or delete it.'],
+        more: ['Pinned conversations sit at the top.', 'It needs an account so the history follows you between devices.'],
+      },
+    },
+    {
+      id: 'price_watch',
+      where: '/profile/price-watches',
+      keywords: 'theo doi gia bao gia xuong canh bao gia price watch price drop alert track price',
+      vi: {
+        title: 'Theo dõi giá',
+        what: 'Tappy báo bạn khi giá một sản phẩm xuống mức bạn mong muốn.',
+        steps: ['Nhắn Tappy, ví dụ: "Tappy theo dõi AirPods Pro, báo mình khi dưới 2 triệu".', 'Mở Hồ sơ rồi vào Theo dõi giá để xem các sản phẩm đang theo dõi.', 'Bấm làm mới để kiểm tra lại giá.'],
+        more: ['Cần có tài khoản.'],
+      },
+      en: {
+        title: 'Price watch',
+        what: 'Tappy tells you when the price of a product drops to the level you wanted.',
+        steps: ['Message Tappy, for example: "Tappy, watch AirPods Pro and tell me when it goes under 2 million".', 'Open your Profile and go to Price watch to see the products being watched.', 'Tap refresh to check the prices again.'],
+        more: ['It needs an account.'],
+      },
+    },
+    {
+      id: 'bookings',
+      where: '/profile/bookings',
+      keywords: 'lich dat cho dat ban dat lich booking bookings reservation spa nha hang khach san',
+      vi: {
+        title: 'Lịch đặt chỗ',
+        what: 'Danh sách các lịch đặt chỗ bạn đã đặt qua Tappy, kèm trạng thái: đã xác nhận, đang xử lý hoặc đã hủy.',
+        steps: ['Nhờ Tappy tìm nhà hàng, spa hoặc khách sạn và đặt chỗ.', 'Mở Hồ sơ rồi vào Lịch đặt chỗ để xem lại.'],
+        more: ['Khi đang xử lý, TappyAI đã ghi nhận và cơ sở sẽ liên hệ xác nhận qua số điện thoại bạn cung cấp.'],
+      },
+      en: {
+        title: 'Bookings',
+        what: 'The list of bookings you made through Tappy, with a status: confirmed, in progress or cancelled.',
+        steps: ['Ask Tappy to find a restaurant, spa or hotel and book it.', 'Open your Profile and go to Bookings to look at it again.'],
+        more: ['While a booking is in progress, TappyAI has recorded it and the venue will contact you to confirm on the phone number you gave.'],
+      },
+    },
+    {
+      id: 'settings',
+      where: '/profile/settings',
+      keywords: 'cai dat ngon ngu doi ngon ngu tieng anh tieng viet microphone mic xoa bo nho dem dang xuat xoa tai khoan settings language switch sign out delete account cache',
+      vi: {
+        title: 'Cài đặt',
+        what: 'Nơi chỉnh ngôn ngữ, thông báo, trí nhớ, micrô và quản lý tài khoản.',
+        steps: ['Mở Hồ sơ rồi vào Cài đặt.', 'Chọn mục cần chỉnh: Thông báo, Trí nhớ, Ngôn ngữ, Micrô, Xóa bộ nhớ đệm ảnh.', 'Cuối trang có Hướng dẫn sử dụng, Điều khoản, Chính sách bảo mật, Đăng xuất và Yêu cầu xóa tài khoản.'],
+        more: ['Micrô chỉ bật khi bạn bấm.', 'Xóa bộ nhớ đệm ảnh chỉ giải phóng dung lượng trên thiết bị; ảnh trong tin nhắn vẫn còn.'],
+      },
+      en: {
+        title: 'Settings',
+        what: 'Where you change the language, notifications, memory and microphone, and manage your account.',
+        steps: ['Open your Profile and go to Settings.', 'Pick what to change: Notifications, Memory, Language, Microphone, Clear image cache.', 'At the bottom are How to use, Terms, Privacy policy, Sign out and Request account deletion.'],
+        more: ['The microphone only turns on when you tap it.', 'Clearing the image cache only frees space on this device; images in your messages are kept.'],
+      },
+    },
   ]
 }
