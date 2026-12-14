@@ -753,17 +753,25 @@ describe('the playing clip can be paused, from the frame and from the playback s
   })
   it('the strip reads the player’s own <video> and pauses through the same session call', async () => {
     Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 30 })
-    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get: () => 12, set: () => {} })
+    const seeked: number[] = []
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get: () => 12, set: (v: number) => { seeked.push(v) } })
     mockFeed(five())
     render(<ExploreStage />)
     await untilCards()
     const video = document.querySelector('video')!
     await act(async () => { video.dispatchEvent(new Event('loadedmetadata')) })
     await waitFor(() => expect(document.querySelector('[data-xp-time]')!.textContent).toBe('00:12 / 00:30'))
-    expect((document.querySelector('.v3-xp-track > span') as HTMLElement).style.width).toBe('40%')
+    const seek = document.querySelector('[data-xp-seek]') as HTMLInputElement
+    expect(seek.value).toBe('12')
+    expect(seek.style.getPropertyValue('--xp-pct')).toBe('40%')
+    // The scrubber is draggable: it moves the player's own <video>.
+    fireEvent.change(seek, { target: { value: '20' } })
+    expect(seeked).toContain(20)
     fireEvent.click(document.querySelector('[data-xp-pause]')!)
     expect(pauseToggle).toHaveBeenCalledTimes(1)
     expect(document.querySelector('[data-xp-fullscreen]')).toBeTruthy()
+    // The speaker sits in the same bar and is a real button.
+    expect(document.querySelector('[data-xp-sound]')).toBeTruthy()
   })
   it('selects an inactive card rather than pausing it', async () => {
     mockFeed(five())
