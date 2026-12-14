@@ -60,6 +60,11 @@ const hit = (token: string, set: Set<string>): boolean => {
   return false
 }
 
+// Names people use for a feature that are not a word of its card: the shield's name in the Scam Alerts tool (owner 14/12: asked for "ScamShield", Tappy answered "not listed").
+// Each is read as the card's own words. Kept short and exact on purpose: a general "starts with a card word" rule matched "quantum" to "quan".
+const ALIASES: Record<string, string[]> = { scamshield: ['scam', 'alerts'], scamsheild: ['scam', 'alerts'] }
+const expand = (tokens: string[]): string[] => tokens.flatMap(t => ALIASES[t] ?? [t])
+
 export function featureTopics(lang: Lang): string[] {
   return cards(lang).map(c => c.title).filter(Boolean)
 }
@@ -67,7 +72,7 @@ export function featureTopics(lang: Lang): string[] {
 export function explainFeature(topic: string, lang: Lang): ExplainResult {
   const l: Lang = lang === 'en' ? 'en' : 'vi'
   const topics = featureTopics(l)
-  const tokens = words(typeof topic === 'string' ? topic : '').filter(t => !STOP.has(t))
+  const tokens = expand(words(typeof topic === 'string' ? topic : '')).filter(t => !STOP.has(t))
   const NOT_FOUND = 'This is not listed in what Tappy can explain. Say plainly that you do not have it listed, offer the topics that ARE listed, and do not invent screens, buttons, prices or limits.'
   if (!tokens.length) {
     // a topic of only general words ("what can Tappy do", "lam duoc gi") asks for the overview; no words at all asks for nothing

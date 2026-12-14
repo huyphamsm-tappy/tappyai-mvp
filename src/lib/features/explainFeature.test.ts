@@ -11,6 +11,17 @@ import { ANON_LIFETIME_LIMIT } from '@/lib/config/product'
 // plus the web-only features of lib/i18n/features.ts. It never invents: no match means "not listed", with the list of topics to offer.
 const ids = (topic: string, lang: 'vi' | 'en' = 'vi') => explainFeature(topic, lang).matches.map(m => m.id)
 
+describe('explainFeature: a name people use for a feature finds its card', () => {
+  it('"ScamShield" (owner 14/12) finds the small tools card, which lists Scam Alerts, in both languages', () => {
+    expect(ids('ScamShield function', 'en')).toContain('tools')
+    expect(ids('tinh nang scamshield la gi')).toContain('tools')
+  })
+  it('a word that merely starts with a short card word does not match by accident', () => {
+    expect(ids('xyzscamabc', 'en')).toEqual([])
+    expect(ids('quantum', 'en')).toEqual([])
+  })
+})
+
 describe('explainFeature: finds the feature a person asks about, in either language', () => {
   it('web-only features: deep research, trip plans, plans and payment, memory, my plans', () => {
     expect(ids('nghiên cứu sâu là gì')[0]).toBe('deep_research')
