@@ -10,6 +10,7 @@ import {
   KNOWLEDGE_CATEGORIES, datasetOf, formatKnowledgeDate, scenariosIn,
   type KnowledgeCategory, type KnowledgeMeta, type ScamScenario,
 } from '@/lib/scam-shield/knowledge'
+import { scenarioView, groupView, officialView } from '@/lib/scam-shield/knowledge/localize'
 import KnowledgeFreshness from './KnowledgeFreshness'
 
 export type { KnowledgeMeta }
@@ -65,6 +66,9 @@ export function ScenarioDetail({ scenario }: { scenario: ScamScenario }) {
   const dataset = datasetOf(scenario)
   const group = dataset.groups.find(g => g.category === scenario.category)
   const tone = CATEGORY_TONE[scenario.category]
+  const view = scenarioView(scenario, locale)
+  const groupText = group ? groupView(group, locale) : null
+  const officialText = officialView(dataset, locale)
 
   return (
     <div className="mt-3 space-y-4" data-kb-detail={scenario.id}>
@@ -74,11 +78,18 @@ export function ScenarioDetail({ scenario }: { scenario: ScamScenario }) {
           <BadgeCheck size={15} aria-hidden="true" />
           {t('v3.scam.kb.official')}
         </p>
-        <p className="mt-2 text-[13.5px] leading-relaxed" style={{ color: 'var(--v3-fg)' }}>{scenario.official.summary}</p>
-        {group && (
+        <p className="mt-2 text-[13.5px] leading-relaxed" style={{ color: 'var(--v3-fg)' }}>{view.summary}</p>
+        {group && groupText && (
           <p className="mt-2 text-[12.5px] leading-relaxed" style={{ color: 'var(--v3-fg-secondary)' }}>
-            <span className="font-semibold">{group.officialNumber}. {group.label}:</span> {group.description}
+            <span className="font-semibold">{group.officialNumber}. {groupText.label}:</span> {groupText.description}
           </p>
+        )}
+        {view.original && (
+          <div className="mt-3 border-t pt-2.5 text-[12px] leading-relaxed" style={{ borderColor: 'rgba(16,185,129,0.28)', color: 'var(--v3-fg-muted)' }} data-kb-original lang="vi">
+            <p className="font-semibold">{t('v3.scam.kb.originalVi')}</p>
+            <p className="mt-1">{view.original.title}. {view.original.summary}</p>
+            {group && groupText?.original && <p className="mt-1">{group.officialNumber}. {groupText.original.label}: {groupText.original.description}</p>}
+          </div>
         )}
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px]" style={{ color: 'var(--v3-fg-secondary)' }}>
           <span>{t('v3.scam.kb.source')}: <span className="font-semibold" style={{ color: 'var(--v3-fg)' }}>{scenario.source.organization}</span></span>
@@ -110,21 +121,21 @@ export function ScenarioDetail({ scenario }: { scenario: ScamScenario }) {
         <div className="mt-3 grid gap-4 sm:grid-cols-2">
           <div>
             <p className="mb-1.5 text-[12.5px] font-semibold" style={{ color: tone.fg }}>{t('v3.scam.kb.signs')}</p>
-            <List items={scenario.guidance.warningSigns} icon={ShieldAlert} color={tone.fg} />
+            <List items={view.guidance.warningSigns} icon={ShieldAlert} color={tone.fg} />
           </div>
           <div>
             <p className="mb-1.5 text-[12.5px] font-semibold" style={{ color: tone.fg }}>{t('v3.scam.kb.requests')}</p>
-            <List items={scenario.guidance.commonRequests} icon={Crosshair} color={tone.fg} />
+            <List items={view.guidance.commonRequests} icon={Crosshair} color={tone.fg} />
             <p className="mt-3 mb-1 text-[12.5px] font-semibold" style={{ color: tone.fg }}>{t('v3.scam.kb.goal')}</p>
             <p className="text-[13px]" style={{ color: 'var(--v3-fg)' }}>{t(`v3.scam.msg.goal.${scenario.attackerGoal}`)}</p>
           </div>
           <div>
             <p className="mb-1.5 text-[12.5px] font-semibold" style={{ color: 'var(--v3-rose)' }}>{t('v3.scam.kb.doNot')}</p>
-            <List items={scenario.guidance.whatNotToDo} icon={Ban} color="var(--v3-rose)" />
+            <List items={view.guidance.whatNotToDo} icon={Ban} color="var(--v3-rose)" />
           </div>
           <div>
             <p className="mb-1.5 text-[12.5px] font-semibold" style={{ color: 'var(--v3-emerald)' }}>{t('v3.scam.kb.doNow')}</p>
-            <List items={scenario.guidance.whatToDo} icon={CheckCircle2} color="var(--v3-emerald)" />
+            <List items={view.guidance.whatToDo} icon={CheckCircle2} color="var(--v3-emerald)" />
           </div>
         </div>
       </div>
@@ -133,11 +144,11 @@ export function ScenarioDetail({ scenario }: { scenario: ScamScenario }) {
       <div className="rounded-xl border p-3.5" style={{ borderColor: 'var(--v3-border-strong)' }} data-kb-prevention>
         <p className="text-[12.5px] font-bold" style={{ color: 'var(--v3-fg-secondary)' }}>{t('v3.scam.kb.prevention')}</p>
         <div className="mt-2">
-          <List items={dataset.official.preventionMeasures} icon={CheckCircle2} color="var(--v3-emerald)" />
+          <List items={officialText.preventionMeasures} icon={CheckCircle2} color="var(--v3-emerald)" />
         </div>
         <p className="mt-3 flex items-start gap-2 text-[13px] font-semibold" style={{ color: 'var(--v3-fg)' }}>
           <Phone size={15} className="mt-0.5 flex-shrink-0" style={{ color: 'var(--v3-rose)' }} aria-hidden="true" />
-          <span>{t('v3.scam.kb.report')}: {dataset.official.reportAdvice}</span>
+          <span>{t('v3.scam.kb.report')}: {officialText.reportAdvice}</span>
         </p>
       </div>
       {locale === 'en' && (
@@ -148,7 +159,7 @@ export function ScenarioDetail({ scenario }: { scenario: ScamScenario }) {
 }
 
 export default function ScamKnowledgeSection({ knowledge }: { knowledge?: KnowledgeMeta | null } = {}) {
-  const { t } = useTranslation()
+  const { t, locale } = useTranslation()
   const [category, setCategory] = useState<KnowledgeCategory | 'all'>('all')
   const [openId, setOpenId] = useState<string | null>(null)
   const [expanded, setExpanded] = useState(false)
@@ -233,8 +244,8 @@ export default function ScamKnowledgeSection({ knowledge }: { knowledge?: Knowle
                   <Icon size={18} />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[14px] font-bold leading-tight" style={{ color: 'var(--v3-fg)' }}>{s.official.title}</span>
-                  <span className="mt-0.5 line-clamp-2 block text-[12.5px] leading-snug" style={{ color: 'var(--v3-fg-muted)' }}>{s.official.summary}</span>
+                  <span className="block text-[14px] font-bold leading-tight" style={{ color: 'var(--v3-fg)' }}>{scenarioView(s, locale).title}</span>
+                  <span className="mt-0.5 line-clamp-2 block text-[12.5px] leading-snug" style={{ color: 'var(--v3-fg-muted)' }}>{scenarioView(s, locale).summary}</span>
                 </span>
                 <span className="hidden flex-shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold sm:inline-block" style={{ background: tone.soft, color: tone.fg }}>
                   {t(`v3.scam.kb.cat.${s.category}`)}

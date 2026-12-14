@@ -20,6 +20,9 @@ export const dictionaries: Record<Locale, Record<string, string>> = {
     'auth.emailOtp.errorVerifyFailed': 'Mã không đúng hoặc đã hết hạn',
 
     // Settings
+    'notFound.title': 'Không tìm thấy trang',
+    'notFound.body': 'Trang bạn tìm không tồn tại hoặc đã bị di chuyển.',
+    'notFound.home': 'Về trang chủ',
     'settings.title': 'Cài đặt',
     'settings.options': 'Tùy chọn',
     'settings.other': 'Khác',
@@ -337,6 +340,9 @@ export const dictionaries: Record<Locale, Record<string, string>> = {
     'auth.emailOtp.errorVerifyFailed': 'Incorrect or expired code',
 
     // Settings
+    'notFound.title': 'Page not found',
+    'notFound.body': 'The page you are looking for does not exist or has been moved.',
+    'notFound.home': 'Back to home',
     'settings.title': 'Settings',
     'settings.options': 'Options',
     'settings.other': 'Other',
