@@ -35,6 +35,18 @@ struct ReviewPostView: View {
     @State private var showOwnMenu = false
     @State private var showReportMenu = false
     @State private var showDownload = false
+    /// The scrubber under the clip is not on screen all the time: it shows when the clip arrives and on any tap, and goes after 5 s (a paused clip keeps it).
+    @State private var scrubberShown = false
+    @State private var scrubberHideTask: Task<Void, Never>?
+
+    private func revealScrubber() {
+        scrubberShown = true
+        scrubberHideTask?.cancel()
+        scrubberHideTask = Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if !Task.isCancelled { scrubberShown = false }
+        }
+    }
 
     /// The asset id when this post is an Explore HLS clip, and only for its owner (downloads are owner-only).
     private var exploreAssetId: String? {
@@ -69,7 +81,7 @@ struct ReviewPostView: View {
             }
             // 03/11: the tap that turns the sound ON does it at once. The single tap above waits out SwiftUI's double-tap window AND this view's own
             // 300 ms, so sound came ~0.6 s late and the person tapped again (a second tap = a pause or a like). This gesture runs beside it.
-            .simultaneousGesture(TapGesture().onEnded { unlockSoundNow() })
+            .simultaneousGesture(TapGesture().onEnded { unlockSoundNow(); revealScrubber() })
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // Inside the page controller the hosted view still gets the status bar's safe-area inset, so the GeometryReader
@@ -77,6 +89,7 @@ struct ReviewPostView: View {
         // picture run to the very top. (The caption sits at the bottom and is not affected.)
         .ignoresSafeArea(edges: .top)
         .onChange(of: isActive) { newValue in
+            if newValue, review.isVideo, !isExternalEmbed { revealScrubber() }
             if review.isVideo, !isExternalEmbed, let url = review.mediaUrl, let videoURL = URL(string: url) {
                 if isActive || isNeighbor {
                     videoPlayer.load(url: videoURL)
@@ -175,6 +188,23 @@ struct ReviewPostView: View {
                     // The clip's own speaker button (top right): only this clip changes, and it never pauses or likes.
                     if isActive, review.isVideo, !isExternalEmbed, !videoPlayer.failed {
                         clipMuteButton
+                    }
+                    // The scrubber (time + drag to seek) in the 32 pt under the caption row; faded, never removed, so nothing shifts.
+                    if isActive, review.isVideo, !isExternalEmbed, !videoPlayer.failed, videoPlayer.durationSeconds > 0 {
+                        VStack {
+                            Spacer()
+                            ClipScrubberBar(
+                                position: videoPlayer.positionSeconds,
+                                duration: videoPlayer.durationSeconds,
+                                onSeek: { videoPlayer.seek(toSeconds: $0) },
+                                onInteract: { revealScrubber() }
+                            )
+                            .padding(.horizontal, Spacing.md)
+                            .padding(.bottom, 2)
+                            .opacity(scrubberShown || videoPlayer.userPaused ? 1 : 0)
+                            .allowsHitTesting(scrubberShown || videoPlayer.userPaused)
+                            .animation(.easeInOut(duration: 0.25), value: scrubberShown || videoPlayer.userPaused)
+                        }
                     }
                     // Autoplay starts muted (the Web's policy); say so, and one tap turns the sound on without pausing.
                     if isActive, videoPlayer.isMuted, !videoPlayer.userMuted, videoPlayer.isPlaying, !videoPlayer.failed {

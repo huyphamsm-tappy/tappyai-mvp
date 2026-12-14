@@ -58,14 +58,38 @@ final class FeedVideoPlayer: AppObservableObject {
     /// Players that are currently producing sound or moving pictures (a test pins this to «at most one»).
     static var playingCount: Int { live.allObjects.filter { $0.player.timeControlStatus != .paused }.count }
 
+    /// The clip's clock for the scrubber under it (seconds). `durationSeconds` stays 0 until the clip's length is known.
+    @AppPublished private(set) var positionSeconds: Double = 0
+    @AppPublished private(set) var durationSeconds: Double = 0
+    private var clockObserver: Any?
+
+    /// Moves the playhead (the scrubber's drag). Exact, so the picture is the frame that was asked for.
+    func seek(toSeconds seconds: Double) {
+        guard durationSeconds > 0 else { return }
+        let target = min(max(0, seconds), durationSeconds)
+        positionSeconds = target
+        player.seek(to: CMTime(seconds: target, preferredTimescale: 600), toleranceBefore: .zero, toleranceAfter: .zero)
+    }
+
     init() {
         player.isMuted = true
         player.automaticallyWaitsToMinimizeStalling = true
         configureAudioSession()
         Self.live.add(self)
+        // One observer for the life of this player (it outlives every item it plays): position and length, four times a second.
+        clockObserver = player.addPeriodicTimeObserver(forInterval: CMTime(seconds: 0.25, preferredTimescale: 600), queue: .main) { [weak self] time in
+            Task { @MainActor in
+                guard let self else { return }
+                let length = self.player.currentItem?.duration.seconds ?? 0
+                let known = length.isFinite && length > 0 ? length : 0
+                if abs(known - self.durationSeconds) > 0.01 { self.durationSeconds = known }
+                if time.seconds.isFinite, abs(time.seconds - self.positionSeconds) > 0.01 { self.positionSeconds = max(0, time.seconds) }
+            }
+        }
     }
 
     deinit {
+        if let obs = clockObserver { player.removeTimeObserver(obs) }
         player.pause()
         watchdogTimer?.cancel()
         if let obs = endObserver {
