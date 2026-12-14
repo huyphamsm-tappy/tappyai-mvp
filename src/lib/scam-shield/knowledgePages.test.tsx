@@ -89,11 +89,13 @@ describe('scenario page — render', () => {
     expect(hrefs.filter((h) => h?.startsWith(`${SCAM_KB_PATH}/`)).length).toBeGreaterThan(0)
     expect(hrefs).not.toContain(scenarioPath(s.id)) // a page does not list itself
   })
-  it('chrome reconciles to English while the official content stays as published', () => {
+  it('reconciles to English: chrome and scenario are English, and the published Vietnamese stays in the page', () => {
     const { container } = render(<ScamScenarioPage params={{ id: s.id }} />)
+    expect(container.querySelector('h1')?.textContent).toBe(s.official.title)
     act(() => { setLocale('en') })
     expect(container.textContent).toContain(dictEn['kb.page.checkTitle'])
-    expect(container.querySelector('h1')?.textContent).toBe(s.official.title)
+    expect(container.querySelector('h1')?.textContent).toBe('Impersonating a relative in a deepfake video call')
+    expect(container.querySelector('[data-kb-original]')?.textContent).toContain(s.official.title)
   })
 })
 
