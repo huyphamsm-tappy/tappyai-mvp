@@ -87,6 +87,7 @@ internal fun ReviewFeedVideo(
     onDuration: (Float) -> Unit,
     onRequestAudioUnlock: () -> Unit,
     modifier: Modifier = Modifier,
+    playback: ClipPlayback? = null,
 ) {
     when (sourceType) {
         ReviewSourceType.YouTube -> ReviewYouTubeSurface(mediaUrl, thumbnail, active, modifier)
@@ -94,9 +95,9 @@ internal fun ReviewFeedVideo(
             ReviewExternalClipPreview(thumbnail, sourceUrl, modifier)
         // Explore video (server-side transcode): an `.m3u8` manifest plays through the HLS path; every older MP4 clip is untouched.
         else -> if (isHlsUrl(mediaUrl)) {
-            ReviewHlsVideoSurface(mediaUrl, thumbnail, active, audioUnlocked, paused, onDuration, modifier)
+            ReviewHlsVideoSurface(mediaUrl, thumbnail, active, audioUnlocked, paused, onDuration, modifier, playback)
         } else {
-            ReviewUploadVideoSurface(mediaUrl, thumbnail, active, audioUnlocked, paused, onDuration, modifier)
+            ReviewUploadVideoSurface(mediaUrl, thumbnail, active, audioUnlocked, paused, onDuration, modifier, playback)
         }
     }
 }
@@ -117,6 +118,7 @@ private fun ReviewHlsVideoSurface(
     paused: Boolean,
     onDuration: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    playback: ClipPlayback? = null,
 ) {
     val context = LocalContext.current
     val assetId = remember(url) { videoAssetIdFromManifestUrl(url) }
@@ -180,6 +182,7 @@ private fun ReviewHlsVideoSurface(
     }
     ReviewExoSurface(
         player, thumbnail, active, audioUnlocked, paused, onDuration, granted.grant.overlay,
+        playback = playback,
         onFatalError = {
             // A fatal source error is most often a lapsed or revoked cookie (403): drop the player, ask again, and only after
             // three tries show the error with "Try again" (web parity, useVideoPlayback).
@@ -262,6 +265,7 @@ private fun ReviewUploadVideoSurface(
     paused: Boolean,
     onDuration: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    playback: ClipPlayback? = null,
 ) {
     val context = LocalContext.current
     var attempt by remember(url) { mutableIntStateOf(0) }
@@ -279,7 +283,7 @@ private fun ReviewUploadVideoSurface(
             prepare()
         }
     }
-    ReviewExoSurface(player, thumbnail, active, audioUnlocked, paused, onDuration, null, onFatalError = { failed = true }, modifier = modifier)
+    ReviewExoSurface(player, thumbnail, active, audioUnlocked, paused, onDuration, null, onFatalError = { failed = true }, modifier = modifier, playback = playback)
 }
 
 /**
@@ -298,6 +302,7 @@ private fun ReviewExoSurface(
     overlay: OverlayDoc?,
     onFatalError: () -> Unit,
     modifier: Modifier = Modifier,
+    playback: ClipPlayback? = null,
 ) {
     val url = player
     val latestOnFatalError by rememberUpdatedState(onFatalError)
@@ -354,6 +359,24 @@ private fun ReviewExoSurface(
     LaunchedEffect(active, audioUnlocked, paused) {
         player.volume = if (audioUnlocked) 1f else 0f
         if (active && !paused) player.play() else player.pause()
+    }
+    // The scrubber pill reads this player's clock and seeks it; the handle is cleared when the player is released.
+    if (playback != null) {
+        DisposableEffect(player) {
+            playback.player = player
+            onDispose {
+                if (playback.player === player) playback.player = null
+                playback.durationMs = 0L
+            }
+        }
+        LaunchedEffect(player, active) {
+            while (active) {
+                val d = player.duration
+                if (d > 0L) playback.durationMs = d
+                playback.positionMs = player.currentPosition.coerceAtLeast(0L)
+                delay(250)
+            }
+        }
     }
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
         // Poster first, player on top. Drawn UNDER rather than instead of, so there is no swap and

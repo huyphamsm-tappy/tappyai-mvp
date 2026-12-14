@@ -156,6 +156,9 @@ fun ReviewCard(
     val hasOwnSound = review.contentType == ReviewContentType.Video && review.mediaUrl != null &&
         (review.sourceType == null || review.sourceType == ReviewSourceType.Upload)
     var clipMuted by remember(review.id) { mutableStateOf(hasOwnSound && ClipMuteStore.isMuted(context, review.mediaUrl)) }
+    // The clip's clock, shared with the scrubber pill below (it stays empty for photos and link clips, so no bar appears for them).
+    val playback = remember(review.id) { ClipPlayback() }
+    val (barShown, revealBar) = rememberPlaybackBarShown(trigger = paused, paused = paused, active = active)
 
     Box(
         modifier = modifier
@@ -168,6 +171,7 @@ fun ReviewCard(
             // A tap never un-mutes a clip the viewer silenced: sound = the feed's permission AND this clip not muted.
             audioUnlocked = audioUnlocked && !clipMuted,
             paused = paused,
+            playback = playback,
             onVideoDuration = onVideoDuration,
             onRequestAudioUnlock = onRequestAudioUnlock,
         )
@@ -216,6 +220,16 @@ fun ReviewCard(
         }
 
         HeartBurst(triggerKey = heartBurstKey, modifier = Modifier.align(Alignment.Center))
+
+        // Scrubber pill in the 32 dp under the info row, above the tap layer so dragging it never toggles pause.
+        ReviewPlaybackBar(
+            playback = playback,
+            shown = barShown,
+            onInteract = revealBar,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(start = 16.dp, end = 16.dp, bottom = bottomClearance),
+        )
 
         // Reference design ("TappyAI — Immersive AI Discovery"): everything floats over the
         // full-bleed video. The rail hugs the right edge and ends above the dock; the creator
@@ -300,6 +314,7 @@ private fun ReviewMediaBackground(
     active: Boolean,
     audioUnlocked: Boolean,
     paused: Boolean,
+    playback: ClipPlayback,
     onVideoDuration: (Float) -> Unit,
     onRequestAudioUnlock: () -> Unit,
 ) {
@@ -315,6 +330,7 @@ private fun ReviewMediaBackground(
                     active = active,
                     audioUnlocked = audioUnlocked,
                     paused = paused,
+                    playback = playback,
                     onDuration = onVideoDuration,
                     onRequestAudioUnlock = onRequestAudioUnlock,
                 )
