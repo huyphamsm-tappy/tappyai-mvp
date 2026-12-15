@@ -4,20 +4,37 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.material.icons.filled.Fullscreen
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
+import com.tappyai.app.R
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -37,6 +54,9 @@ import kotlinx.coroutines.delay
 internal class ClipPlayback {
     var positionMs by mutableLongStateOf(0L)
     var durationMs by mutableLongStateOf(0L)
+
+    /** True while the full-screen landscape view of this clip is open (the surface draws it, the pill's button opens it). */
+    var fullscreen by mutableStateOf(false)
 
     /** Set by the surface while its player lives; null otherwise, so a stale bar can never seek a released player. */
     var player: Player? = null
@@ -58,43 +78,119 @@ internal fun clipClock(ms: Long): String {
 
 internal const val PLAYBACK_BAR_HIDE_MS = 5_000L
 
+/** `m:ss / m:ss` (web `mmss(t) / mmss(d)`). */
+internal fun clipTimeLabel(positionMs: Long, durationMs: Long): String = "${clipClock(positionMs)} / ${clipClock(durationMs)}"
+
+/** The one volume level (0..1) the viewer chose, kept for the session and shared by every clip (web `volume`). */
+internal object ClipVolume {
+    var level by mutableFloatStateOf(1f)
+}
+
+/** The volume slider's step (web `step={0.05}`). */
+internal const val CLIP_VOLUME_STEP = 0.05f
+
+/** Snaps a slider value to the 0.05 grid inside 0..1. */
+internal fun snapClipVolume(v: Float): Float = (Math.round(v.coerceIn(0f, 1f) / CLIP_VOLUME_STEP) * CLIP_VOLUME_STEP).coerceIn(0f, 1f)
+
+/** What the player plays at: the chosen [level] while the clip's sound is on, silence otherwise. */
+internal fun clipPlayerVolume(soundOn: Boolean, level: Float): Float = if (soundOn) level.coerceIn(0f, 1f) else 0f
+
 /**
- * The iOS-Photos-style pill under a clip: time, a draggable scrubber, length. It is not always on screen: [shown] comes from
- * [rememberPlaybackBarShown] (it appears when the clip arrives and on any tap, then fades after [PLAYBACK_BAR_HIDE_MS];
- * a paused clip keeps it).
+ * Scale (x, y) about the centre that turns the decoder output - which a TextureView stretches to its bounds - back into the
+ * clip's own aspect: [crop] fills the view and trims the overflow (the feed), otherwise the whole picture sits inside it
+ * with bars (full screen).
+ */
+internal fun videoFitScale(videoAspect: Float, viewAspect: Float, crop: Boolean): Pair<Float, Float> =
+    when {
+        videoAspect > viewAspect && crop -> Pair(videoAspect / viewAspect, 1f)
+        videoAspect > viewAspect -> Pair(1f, viewAspect / videoAspect)
+        crop -> Pair(1f, viewAspect / videoAspect)
+        else -> Pair(videoAspect / viewAspect, 1f)
+    }
+
+/**
+ * The pill under a clip, as on the web (`v3-xp-bar`): play/pause, a draggable scrubber, `m:ss / m:ss`, the speaker with its
+ * volume slider, and full screen. It is not always on screen: [shown] comes from [rememberPlaybackBarShown] (it appears when
+ * the clip arrives and on any tap, then fades after [PLAYBACK_BAR_HIDE_MS]; a paused clip keeps it).
  */
 @Composable
 internal fun ReviewPlaybackBar(
     playback: ClipPlayback,
     shown: Boolean,
+    paused: Boolean,
+    soundHeard: Boolean,
+    volume: Float,
+    onTogglePause: () -> Unit,
+    onToggleSound: () -> Unit,
+    onVolume: (Float) -> Unit,
     onInteract: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val duration = playback.durationMs
     if (duration <= 0L) return
+    val sliderColors = SliderDefaults.colors(
+        thumbColor = Color.White,
+        activeTrackColor = Color.White,
+        inactiveTrackColor = Color(0x4DFFFFFF),
+    )
     AnimatedVisibility(visible = shown, enter = fadeIn(), exit = fadeOut(), modifier = modifier) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(36.dp)
-                .background(Color(0x8C1E1E22), RoundedCornerShape(18.dp))
-                .padding(horizontal = 14.dp),
+                .height(40.dp)
+                .background(Color(0x8C1E1E22), RoundedCornerShape(20.dp))
+                .padding(horizontal = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(clipClock(playback.positionMs), color = Color.White, fontSize = 12.sp, modifier = Modifier.width(34.dp))
+            PillButton(
+                icon = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                label = stringResource(R.string.reviews_clip_toggle_play),
+                onClick = { onInteract(); onTogglePause() },
+            )
             Slider(
                 value = playback.positionMs.coerceIn(0L, duration).toFloat(),
                 onValueChange = { onInteract(); playback.seekTo(it.toLong()) },
                 valueRange = 0f..duration.toFloat(),
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = Color.White,
-                    inactiveTrackColor = Color(0x4DFFFFFF),
-                ),
-                modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
+                colors = sliderColors,
+                modifier = Modifier.weight(1f).padding(horizontal = 2.dp),
             )
-            Text(clipClock(duration), color = Color.White, fontSize = 12.sp, modifier = Modifier.width(34.dp))
+            Text(
+                clipTimeLabel(playback.positionMs, duration),
+                color = Color.White,
+                fontSize = 11.sp,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.padding(horizontal = 4.dp),
+            )
+            PillButton(
+                icon = if (soundHeard) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff,
+                label = stringResource(if (soundHeard) R.string.reviews_clip_mute else R.string.reviews_clip_unmute),
+                onClick = { onInteract(); onToggleSound() },
+            )
+            Slider(
+                value = if (soundHeard) volume.coerceIn(0f, 1f) else 0f,
+                onValueChange = { onInteract(); onVolume(it) },
+                valueRange = 0f..1f,
+                steps = 19,
+                colors = sliderColors,
+                modifier = Modifier.width(60.dp),
+            )
+            PillButton(
+                icon = Icons.Filled.Fullscreen,
+                label = stringResource(R.string.reviews_clip_fullscreen),
+                onClick = { onInteract(); playback.fullscreen = true },
+            )
         }
+    }
+}
+
+@Composable
+private fun PillButton(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Box(
+        modifier = Modifier.size(34.dp).clip(CircleShape).clickable(onClickLabel = label, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = label, tint = Color.White, modifier = Modifier.size(20.dp))
     }
 }
 

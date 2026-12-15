@@ -88,6 +88,8 @@ internal fun ReviewFeedVideo(
     onRequestAudioUnlock: () -> Unit,
     modifier: Modifier = Modifier,
     playback: ClipPlayback? = null,
+    /** The viewer's volume level (0..1) the player plays at while the sound is on (see [ClipVolume]). */
+    volume: Float = 1f,
 ) {
     when (sourceType) {
         ReviewSourceType.YouTube -> ReviewYouTubeSurface(mediaUrl, thumbnail, active, modifier)
@@ -95,9 +97,9 @@ internal fun ReviewFeedVideo(
             ReviewExternalClipPreview(thumbnail, sourceUrl, modifier)
         // Explore video (server-side transcode): an `.m3u8` manifest plays through the HLS path; every older MP4 clip is untouched.
         else -> if (isHlsUrl(mediaUrl)) {
-            ReviewHlsVideoSurface(mediaUrl, thumbnail, active, audioUnlocked, paused, onDuration, modifier, playback)
+            ReviewHlsVideoSurface(mediaUrl, thumbnail, active, audioUnlocked, paused, onDuration, modifier, playback, volume)
         } else {
-            ReviewUploadVideoSurface(mediaUrl, thumbnail, active, audioUnlocked, paused, onDuration, modifier, playback)
+            ReviewUploadVideoSurface(mediaUrl, thumbnail, active, audioUnlocked, paused, onDuration, modifier, playback, volume)
         }
     }
 }
@@ -119,6 +121,7 @@ private fun ReviewHlsVideoSurface(
     onDuration: (Float) -> Unit,
     modifier: Modifier = Modifier,
     playback: ClipPlayback? = null,
+    volume: Float = 1f,
 ) {
     val context = LocalContext.current
     val assetId = remember(url) { videoAssetIdFromManifestUrl(url) }
@@ -175,7 +178,7 @@ private fun ReviewHlsVideoSurface(
     val player = remember(manifestUrl, attempt) {
         ExoPlayer.Builder(context).build().apply {
             repeatMode = Player.REPEAT_MODE_ONE
-            volume = 1f
+            this.volume = clipPlayerVolume(audioUnlocked, volume)
             setMediaSource(HlsMediaSource.Factory(httpFactory).createMediaSource(MediaItem.fromUri(manifestUrl)))
             prepare()
         }
@@ -183,6 +186,7 @@ private fun ReviewHlsVideoSurface(
     ReviewExoSurface(
         player, thumbnail, active, audioUnlocked, paused, onDuration, granted.grant.overlay,
         playback = playback,
+        volume = volume,
         onFatalError = {
             // A fatal source error is most often a lapsed or revoked cookie (403): drop the player, ask again, and only after
             // three tries show the error with "Try again" (web parity, useVideoPlayback).
@@ -266,6 +270,7 @@ private fun ReviewUploadVideoSurface(
     onDuration: (Float) -> Unit,
     modifier: Modifier = Modifier,
     playback: ClipPlayback? = null,
+    volume: Float = 1f,
 ) {
     val context = LocalContext.current
     var attempt by remember(url) { mutableIntStateOf(0) }
@@ -278,12 +283,12 @@ private fun ReviewUploadVideoSurface(
     val player = remember(url, attempt) {
         ExoPlayer.Builder(context).build().apply {
             repeatMode = Player.REPEAT_MODE_ONE
-            volume = 1f
+            this.volume = clipPlayerVolume(audioUnlocked, volume)
             setMediaItem(MediaItem.fromUri(url))
             prepare()
         }
     }
-    ReviewExoSurface(player, thumbnail, active, audioUnlocked, paused, onDuration, null, onFatalError = { failed = true }, modifier = modifier, playback = playback)
+    ReviewExoSurface(player, thumbnail, active, audioUnlocked, paused, onDuration, null, onFatalError = { failed = true }, modifier = modifier, playback = playback, volume = volume)
 }
 
 /**
@@ -303,6 +308,7 @@ private fun ReviewExoSurface(
     onFatalError: () -> Unit,
     modifier: Modifier = Modifier,
     playback: ClipPlayback? = null,
+    volume: Float = 1f,
 ) {
     val url = player
     val latestOnFatalError by rememberUpdatedState(onFatalError)
@@ -322,6 +328,8 @@ private fun ReviewExoSurface(
     // a 9:16 clip fills the full-bleed page edge to edge instead of being distorted (reference
     // design 2026-09-13: the video is the canvas).
     var videoSize by remember(url) { mutableStateOf<VideoSize?>(null) }
+    // The feed's own TextureView, so the full-screen view can hand the player back to it.
+    var feedView by remember(url) { mutableStateOf<TextureView?>(null) }
     DisposableEffect(player) {
         val listener = object : Player.Listener {
             override fun onPlaybackStateChanged(playbackState: Int) {
@@ -356,9 +364,18 @@ private fun ReviewExoSurface(
     }
     // Active (current pager page) and the user's pause toggle drive play/pause; volume follows the
     // feed-level audio flag, which defaults on so autoplay has sound immediately.
-    LaunchedEffect(active, audioUnlocked, paused) {
-        player.volume = if (audioUnlocked) 1f else 0f
+    LaunchedEffect(active, audioUnlocked, paused, volume) {
+        player.volume = clipPlayerVolume(audioUnlocked, volume)
         if (active && !paused) player.play() else player.pause()
+    }
+    // Full screen: the same player, shown on a second view with the picture fitted; closing hands it back to the feed's view.
+    if (playback != null && playback.fullscreen) {
+        ClipFullscreenDialog(
+            player = player,
+            videoSize = videoSize,
+            onClose = { playback.fullscreen = false },
+            restoreFeedView = { feedView?.let { v -> runCatching { player.setVideoTextureView(v) } } },
+        )
     }
     // The scrubber pill reads this player's clock and seeks it; the handle is cleared when the player is released.
     if (playback != null) {
@@ -367,6 +384,7 @@ private fun ReviewExoSurface(
             onDispose {
                 if (playback.player === player) playback.player = null
                 playback.durationMs = 0L
+                playback.fullscreen = false
             }
         }
         LaunchedEffect(player, active) {
@@ -401,6 +419,7 @@ private fun ReviewExoSurface(
             factory = { ctx ->
                 TextureView(ctx).also { view ->
                     player.setVideoTextureView(view)
+                    feedView = view
                     // Re-crop whenever the view's own bounds change (page size, insets).
                     view.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> (v as TextureView).applyCenterCrop(videoSize) }
                 }
@@ -431,19 +450,19 @@ private fun ReviewExoSurface(
  * by the aspect mismatch (about the centre) restores the picture and crops the overflow — what
  * `PlayerView`'s `RESIZE_MODE_ZOOM` does, without adding the media3-ui dependency here.
  */
-private fun TextureView.applyCenterCrop(video: VideoSize?) {
+private fun TextureView.applyCenterCrop(video: VideoSize?) = applyVideoTransform(video, crop = true)
+
+/** [applyCenterCrop] (feed, `crop = true`) or the whole picture inside the view with bars (full screen, `crop = false`); see [videoFitScale]. */
+internal fun TextureView.applyVideoTransform(video: VideoSize?, crop: Boolean) {
     val vw = video?.width ?: return
     val vh = video.height
     if (vw <= 0 || vh <= 0 || width <= 0 || height <= 0) return
     val pixelAspect = video.pixelWidthHeightRatio.takeIf { it > 0f } ?: 1f
     val videoAspect = vw * pixelAspect / vh.toFloat()
     val viewAspect = width / height.toFloat()
+    val (sx, sy) = videoFitScale(videoAspect, viewAspect, crop)
     val matrix = Matrix()
-    if (videoAspect > viewAspect) {
-        matrix.setScale(videoAspect / viewAspect, 1f, width / 2f, height / 2f)
-    } else {
-        matrix.setScale(1f, viewAspect / videoAspect, width / 2f, height / 2f)
-    }
+    matrix.setScale(sx, sy, width / 2f, height / 2f)
     setTransform(matrix)
 }
 

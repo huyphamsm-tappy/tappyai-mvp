@@ -12,6 +12,8 @@
     <string name="reviews_comment_send">Gửi bình luận</string>
     <string name="reviews_comment_delete">Xoá bình luận</string>
     <string name="reviews_clip_sound">Âm thanh</string>
+    <string name="reviews_clip_toggle_play">Phát hoặc tạm dừng</string>
+    <string name="reviews_clip_fullscreen">Toàn màn hình</string>
     <string name="reviews_watch_on_youtube">Xem trên YouTube</string>
     <string name="reviews_clip_mute">Tắt tiếng clip này</string>
     <string name="reviews_clip_unmute">Bật tiếng clip này</string>

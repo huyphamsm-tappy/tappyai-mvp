@@ -135,7 +135,7 @@ fun ReviewCard(
     onOpenLikes: (() -> Unit)? = null,
     /** Space kept free under the rail and the caption (0 now: the feed sits above the standard tab bar, as on iOS). */
     bottomClearance: Dp = 0.dp,
-    /** Where the clip's speaker button sits from the top (iOS: 16 dp; below the tabs and search bar on the feed). */
+    /** Unused since the speaker moved into the playback pill (kept so callers and the feed layout pin stay as they are). */
     soundTopOffset: Dp = 16.dp,
     // Feed video playback: [active] is true only for the current pager page (drives autoplay);
     // [audioUnlocked] follows the feed's first-tap audio permission; [onVideoDuration] reports the
@@ -158,6 +158,8 @@ fun ReviewCard(
     var clipMuted by remember(review.id) { mutableStateOf(hasOwnSound && ClipMuteStore.isMuted(context, review.mediaUrl)) }
     // The clip's clock, shared with the scrubber pill below (it stays empty for photos and link clips, so no bar appears for them).
     val playback = remember(review.id) { ClipPlayback() }
+    // What is actually heard: the feed's permission AND this clip not muted (the pill's speaker icon and slider follow it).
+    val soundHeard = audioUnlocked && !clipMuted
     val (barShown, revealBar) = rememberPlaybackBarShown(trigger = paused, paused = paused, active = active)
 
     Box(
@@ -172,6 +174,7 @@ fun ReviewCard(
             audioUnlocked = audioUnlocked && !clipMuted,
             paused = paused,
             playback = playback,
+            volume = ClipVolume.level,
             onVideoDuration = onVideoDuration,
             onRequestAudioUnlock = onRequestAudioUnlock,
         )
@@ -243,10 +246,41 @@ fun ReviewCard(
             }
         }
 
-        // Scrubber pill in the 32 dp under the info row, above the tap layer so dragging it never toggles pause.
+        // Playback pill in the 32 dp under the info row, above the tap layer so touching it never toggles pause.
         ReviewPlaybackBar(
             playback = playback,
             shown = barShown,
+            paused = paused,
+            soundHeard = soundHeard,
+            volume = ClipVolume.level,
+            onTogglePause = { paused = !paused },
+            // The icon shows what is actually heard. While the feed's sound is still locked the clip is silent,
+            // so one tap must turn sound ON (not "mute" an already silent clip).
+            onToggleSound = {
+                if (!audioUnlocked) {
+                    clipMuted = false
+                    ClipMuteStore.setMuted(context, review.mediaUrl, false)
+                    onRequestAudioUnlock()
+                } else {
+                    clipMuted = !clipMuted
+                    ClipMuteStore.setMuted(context, review.mediaUrl, clipMuted)
+                }
+            },
+            // Dragging up from 0 turns the sound on; dragging to 0 mutes this clip (the level itself is kept).
+            onVolume = { raw ->
+                val level = snapClipVolume(raw)
+                if (level <= 0f) {
+                    clipMuted = true
+                    ClipMuteStore.setMuted(context, review.mediaUrl, true)
+                } else {
+                    ClipVolume.level = level
+                    if (clipMuted || !audioUnlocked) {
+                        clipMuted = false
+                        ClipMuteStore.setMuted(context, review.mediaUrl, false)
+                        onRequestAudioUnlock()
+                    }
+                }
+            },
             onInteract = revealBar,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -294,39 +328,7 @@ fun ReviewCard(
             )
         }
 
-        // iOS `clipMuteButton`: this clip's own speaker, a 40 dp black 45% circle at the top right, 16 dp from the edge.
-        if (hasOwnSound) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = soundTopOffset, end = 16.dp)
-                    .size(40.dp)
-                    .clip(CircleShape)
-                    .background(Color.Black.copy(alpha = 0.45f))
-                    .clickable(
-                        onClickLabel = stringResource(R.string.reviews_clip_sound),
-                    ) {
-                        // The icon shows what is actually heard. While the feed's sound is still locked the
-                        // clip is silent, so one tap must turn sound ON (not "mute" an already silent clip).
-                        if (!audioUnlocked) {
-                            clipMuted = false
-                            ClipMuteStore.setMuted(context, review.mediaUrl, false)
-                            onRequestAudioUnlock()
-                        } else {
-                            clipMuted = !clipMuted
-                            ClipMuteStore.setMuted(context, review.mediaUrl, clipMuted)
-                        }
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (clipMuted || !audioUnlocked) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-        }
+        // The clip's speaker no longer floats top-right: it lives in the playback pill above (web `v3-xp-bar`), next to the volume slider.
     }
 }
 
@@ -337,6 +339,7 @@ private fun ReviewMediaBackground(
     audioUnlocked: Boolean,
     paused: Boolean,
     playback: ClipPlayback,
+    volume: Float,
     onVideoDuration: (Float) -> Unit,
     onRequestAudioUnlock: () -> Unit,
 ) {
@@ -353,6 +356,7 @@ private fun ReviewMediaBackground(
                     audioUnlocked = audioUnlocked,
                     paused = paused,
                     playback = playback,
+                    volume = volume,
                     onDuration = onVideoDuration,
                     onRequestAudioUnlock = onRequestAudioUnlock,
                 )

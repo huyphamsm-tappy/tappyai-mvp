@@ -24,8 +24,11 @@ class FeedSearchAboveTabsTest {
         // sound = feed permission AND not muted; the icon is that same muted flag (no separate "I muted it" flag to drift)
         assertTrue(card.contains("audioUnlocked = audioUnlocked && !clipMuted"))
         // iOS `videoPlayer.isMuted`: the icon is what is actually heard, so a still-locked feed also shows the muted icon
-        // and one tap on the speaker turns sound on.
-        assertTrue(card.contains("if (clipMuted || !audioUnlocked) Icons.AutoMirrored.Filled.VolumeOff else Icons.AutoMirrored.Filled.VolumeUp"))
+        // and one tap on the speaker turns sound on. 14/12: the speaker now lives in the playback pill; the card hands it that same flag.
+        assertTrue(card.contains("val soundHeard = audioUnlocked && !clipMuted"))
+        assertTrue(card.contains("soundHeard = soundHeard"))
+        val bar = File("src/main/java/com/tappyai/app/reviews/ui/ReviewPlaybackBar.kt").readText()
+        assertTrue(bar.contains("if (soundHeard) Icons.AutoMirrored.Filled.VolumeUp else Icons.AutoMirrored.Filled.VolumeOff"))
         assertTrue(File("src/main/java/com/tappyai/app/reviews/ui/ReviewClipPager.kt").readText().contains("var audioUnlocked by rememberSaveable { mutableStateOf(true) }"))
     }
 }

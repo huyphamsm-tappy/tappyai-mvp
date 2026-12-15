@@ -34,7 +34,7 @@ class ScamV3WebParityTest {
         Triple("scam_v3_kb_cat_investment_jobs", "Đầu tư, việc làm", "Investment & jobs"),
         Triple("scam_v3_kb_cat_online_trading", "Mua bán trực tuyến", "Online trading"),
         Triple("scam_v3_kb_close", "Đóng", "Close"),
-        Triple("scam_v3_kb_contentLanguage", "", "Scenario content is shown in Vietnamese, as published by the source."),
+        Triple("scam_v3_kb_contentLanguage", "", "English translation by TappyAI. The Vietnamese text published by the source is the official version."), // web changed in PR #477 (8a622ef): the English scam knowledge is now a translation
         Triple("scam_v3_kb_count", "{n} tình huống", "{n} scenarios"),
         Triple("scam_v3_kb_doNot", "KHÔNG làm", "Do NOT"),
         Triple("scam_v3_kb_doNow", "Nên làm", "Do this"),

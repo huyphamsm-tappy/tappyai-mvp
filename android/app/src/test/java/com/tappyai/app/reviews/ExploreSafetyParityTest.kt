@@ -63,12 +63,13 @@ class ExploreSafetyParityTest {
         assertTrue(card.contains("ClipMuteStore.setMuted(context, review.mediaUrl, clipMuted)"))
         assertTrue("remembered per clip: state is keyed by the review", card.contains("remember(review.id) { mutableStateOf(hasOwnSound && ClipMuteStore.isMuted(context, review.mediaUrl)) }"))
         assertTrue("only clips the app plays itself have a speaker", card.contains("review.sourceType == null || review.sourceType == ReviewSourceType.Upload"))
-        // Layout pin: the speaker is a rail action (never an overlay at TopEnd, which the avatar covered on a 720x1600 phone).
+        // 14/12 (web `v3-xp-bar`): the speaker moved from the 40 dp top-right circle into the playback pill, beside the volume slider.
+        // The mute behaviour (ClipMuteStore, "tap while locked turns sound on") is pinned above; here: no floating circle any more.
         val body = card.substring(card.indexOf("fun ReviewCard("), card.indexOf("private fun ReviewMediaBackground("))
-        // 01/12 (iOS clipMuteButton): the speaker is a 40 dp black-45% circle at the top right, pushed DOWN by soundTopOffset so the
-        // feed's tabs, search bar and "+" never cover it (on iOS they overlap it; Android keeps it reachable). Only for a clip with its own sound.
         assertFalse("no old floating speaker composable", card.contains("ClipSpeakerButton"))
-        assertTrue("the speaker is the iOS 40 dp circle, below the header", body.contains("if (hasOwnSound) {") && body.contains(".padding(top = soundTopOffset, end = 16.dp)") && body.contains(".size(40.dp)") && body.contains("Color.Black.copy(alpha = 0.45f)"))
+        assertFalse("no top-right speaker circle", body.contains(".padding(top = soundTopOffset, end = 16.dp)") || body.contains("Alignment.TopEnd"))
+        assertTrue("the pill carries the speaker and the volume", body.contains("onToggleSound = {") && body.contains("onVolume = { raw ->") && body.contains("onRequestAudioUnlock()"))
+        assertTrue("a muted-clip tap while locked unmutes and unlocks", body.contains("if (!audioUnlocked) {") && body.contains("ClipMuteStore.setMuted(context, review.mediaUrl, false)"))
         val pager = src("src/main/java/com/tappyai/app/reviews/ui/ReviewClipPager.kt")
         assertTrue("the feed's own flag is still a single value, never flipped by the speaker", pager.contains("var audioUnlocked by rememberSaveable { mutableStateOf(true) }"))
     }
