@@ -1098,6 +1098,42 @@
         }
       }
     },
+    "clip.bar.play": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Play" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Phát" } }
+      }
+    },
+    "clip.bar.pause": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pause" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tạm dừng" } }
+      }
+    },
+    "clip.bar.mute": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Mute" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tắt tiếng" } }
+      }
+    },
+    "clip.bar.unmute": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Turn sound on" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bật tiếng" } }
+      }
+    },
+    "clip.bar.volume": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Volume" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Âm lượng" } }
+      }
+    },
+    "clip.bar.fullscreen": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Full screen" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Toàn màn hình" } }
+      }
+    },
     "safety.emergency.cardsTitle": {
       "localizations": {
         "en": {

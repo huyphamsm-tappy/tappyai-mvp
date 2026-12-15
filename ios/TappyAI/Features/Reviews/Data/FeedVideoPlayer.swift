@@ -33,6 +33,23 @@ final class FeedVideoPlayer: AppObservableObject {
     /// This clip is muted by its own button (not by the feed's sound setting).
     @AppPublished private(set) var userMuted = false
 
+    /// The volume slider's value (0...1), one for the whole session: every clip plays at it while it is not muted. Never saved.
+    static var sharedVolume: Double = ClipVolume.default
+    /// This player's copy of `sharedVolume`, published so the slider redraws.
+    @AppPublished private(set) var volumeLevel: Double = ClipVolume.default
+
+    /// The slider. Above 0 it sets the session volume (and turns the sound on if the clip was muted); at 0 it mutes THIS clip, like its speaker button.
+    func setClipVolume(_ value: Double) {
+        let level = ClipVolume.clamp(value)
+        if level <= 0 {
+            if !isMuted { toggleClipMute() }
+            return
+        }
+        Self.sharedVolume = level
+        volumeLevel = level
+        if isMuted { toggleClipMute() } else { player.volume = Float(level) }
+    }
+
     // MARK: - One coherent lifecycle (the invariant: ONLY THE ACTIVE CLIP MAY PLAY)
     //
     // Every player the feed, a profile's clip viewer or a single shared clip creates is registered here. Two guarantees hang off it:
@@ -73,6 +90,8 @@ final class FeedVideoPlayer: AppObservableObject {
 
     init() {
         player.isMuted = true
+        player.volume = Float(Self.sharedVolume)
+        volumeLevel = Self.sharedVolume
         player.automaticallyWaitsToMinimizeStalling = true
         configureAudioSession()
         Self.live.add(self)
@@ -332,6 +351,8 @@ final class FeedVideoPlayer: AppObservableObject {
             if let previous = Self.activePlayer, previous !== self { previous.deactivate() }
             Self.activePlayer = self
             watchStart = Date()
+            player.volume = Float(Self.sharedVolume)
+            volumeLevel = Self.sharedVolume
             // A clip the person muted with its own button stays muted; the feed's sound setting only decides the clips they did not mute.
             userMuted = currentURL.map { Self.clipMutedURLs.contains($0) } ?? false
             if userMuted {
@@ -401,7 +422,8 @@ final class FeedVideoPlayer: AppObservableObject {
     /// Mutes or unmutes the player only. Turning sound ON re-asserts the playback audio session, as `setMuted` does.
     private func applyMute(_ muted: Bool) {
         player.isMuted = muted
-        player.volume = 1
+        player.volume = Float(Self.sharedVolume)
+        volumeLevel = Self.sharedVolume
         isMuted = muted
         if !muted { configureAudioSession() }
     }
@@ -412,7 +434,8 @@ final class FeedVideoPlayer: AppObservableObject {
     func setMuted(_ muted: Bool) {
         Self.feedAudioUnlocked = !muted
         player.isMuted = muted
-        player.volume = 1
+        player.volume = Float(Self.sharedVolume)
+        volumeLevel = Self.sharedVolume
         isMuted = muted
         if !muted { configureAudioSession() }
     }

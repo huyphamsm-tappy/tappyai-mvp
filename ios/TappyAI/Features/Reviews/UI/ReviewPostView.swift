@@ -38,6 +38,8 @@ struct ReviewPostView: View {
     /// The scrubber under the clip is not on screen all the time: it shows when the clip arrives and on any tap, and goes after 5 s (a paused clip keeps it).
     @State private var scrubberShown = false
     @State private var scrubberHideTask: Task<Void, Never>?
+    /// The clip in full screen (from the pill's last button). While it is up the feed page is covered, which must not stop the clip.
+    @State private var showClipFullScreen = false
 
     private func revealScrubber() {
         scrubberShown = true
@@ -113,7 +115,11 @@ struct ReviewPostView: View {
             // a tap that is still waiting out its double-tap window must not start this clip after it left the screen
             singleTapTask?.cancel()
             singleTapTask = nil
-            if review.isVideo, !isExternalEmbed { videoPlayer.setActive(false) }
+            // The full-screen cover hides this page without leaving the clip: the same player keeps playing under it.
+            if review.isVideo, !isExternalEmbed, !showClipFullScreen { videoPlayer.setActive(false) }
+        }
+        .fullScreenCover(isPresented: $showClipFullScreen, onDismiss: { revealScrubber() }) {
+            ClipFullScreenView(player: videoPlayer.player) { showClipFullScreen = false }
         }
         // Leaving the app (Zalo's share target, the lock screen) stops sound; coming back resumes the clip that is on screen.
         .onChange(of: scenePhase) { phase in
@@ -185,19 +191,15 @@ struct ReviewPostView: View {
                     } else if isActive, videoPlayer.isBuffering {
                         ProgressView().tint(.white).scaleEffect(1.3)
                     }
-                    // The clip's own speaker button (top right): only this clip changes, and it never pauses or likes.
-                    if isActive, review.isVideo, !isExternalEmbed, !videoPlayer.failed {
-                        clipMuteButton
-                    }
-                    // The scrubber (time + drag to seek) in the 32 pt under the caption row; faded, never removed, so nothing shifts.
+                    // The playback pill (play / pause, scrubber + time, this clip's speaker + volume, full screen) in the 32 pt under the
+                    // caption row; faded, never removed, so nothing shifts. The speaker lives here now (no separate button top right).
                     if isActive, review.isVideo, !isExternalEmbed, !videoPlayer.failed, videoPlayer.durationSeconds > 0 {
                         VStack {
                             Spacer()
-                            ClipScrubberBar(
-                                position: videoPlayer.positionSeconds,
-                                duration: videoPlayer.durationSeconds,
-                                onSeek: { videoPlayer.seek(toSeconds: $0) },
-                                onInteract: { revealScrubber() }
+                            ClipPlaybackBar(
+                                player: videoPlayer,
+                                onInteract: { revealScrubber() },
+                                onFullScreen: { showClipFullScreen = true }
                             )
                             .padding(.horizontal, Spacing.md)
                             .padding(.bottom, 2)
@@ -513,30 +515,6 @@ struct ReviewPostView: View {
         guard review.isVideo, !isExternalEmbed, isActive, videoPlayer.isMuted, !videoPlayer.userMuted else { return }
         videoPlayer.handleTap()
         soundUnlockTapAt = Date()
-    }
-
-    /// Mute / unmute of THIS clip only (the web's `MuteButton`). Its own Button, so the clip's tap and double-tap gestures do not see it.
-    private var clipMuteButton: some View {
-        VStack {
-            HStack {
-                Spacer()
-                Button { videoPlayer.toggleClipMute() } label: {
-                    Image(systemName: videoPlayer.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 40, height: 40)
-                        .background(.black.opacity(0.45), in: Circle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(Text(verbatim: videoPlayer.isMuted ? "Bật tiếng" : "Tắt tiếng"))
-                .accessibilityIdentifier("feed-clip-mute")
-            }
-            // Below the feed's «+» button (top right, 38 pt, from `Spacing.xxl - 4`): at `Spacing.md` they shared the same column and the «+» sat
-            // over the speaker's lower edge, so a tap near it opened the composer instead of changing the sound.
-            .padding(.top, Spacing.xxl - 4 + 38 + Spacing.sm)
-            .padding(.trailing, Spacing.md)
-            Spacer()
-        }
     }
 
     private func handleDoubleTap() {

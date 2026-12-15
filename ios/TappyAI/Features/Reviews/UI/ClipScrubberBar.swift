@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The pill under a feed clip, like the iOS player: time, a draggable scrubber, length.
-/// Presentation only. It is shown by the page for a few seconds (see `ReviewPostView`), never all the time.
+/// The middle of the playback pill (see `ClipPlaybackBar`): the draggable scrubber and «m:ss / m:ss» (web: `v3-xp-bar`).
+/// Presentation only; the pill around it decides when it shows.
 struct ClipScrubberBar: View {
     let position: Double
     let duration: Double
@@ -10,11 +10,7 @@ struct ClipScrubberBar: View {
     let onInteract: () -> Void
 
     var body: some View {
-        HStack(spacing: Spacing.xs) {
-            Text(Self.clock(position))
-                .font(.system(size: 12).monospacedDigit())
-                .foregroundStyle(.white)
-                .frame(width: 36, alignment: .leading)
+        HStack(spacing: 6) {
             Slider(
                 value: Binding(
                     get: { min(max(0, position), max(duration, 0.1)) },
@@ -24,20 +20,15 @@ struct ClipScrubberBar: View {
             )
             .tint(.white)
             .accessibilityIdentifier("feed-clip-scrubber")
-            Text(Self.clock(duration))
-                .font(.system(size: 12).monospacedDigit())
+            Text(ClipClock.pair(position: position, duration: duration))
+                .font(.system(size: 11).monospacedDigit())
                 .foregroundStyle(.white)
-                .frame(width: 36, alignment: .trailing)
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
+                .fixedSize(horizontal: true, vertical: false)
         }
-        .padding(.horizontal, Spacing.sm)
-        .frame(height: 28)
-        .background(.black.opacity(0.45), in: Capsule())
     }
 
     /// `m:ss`.
-    static func clock(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds > 0 else { return "0:00" }
-        let total = Int(seconds)
-        return String(format: "%d:%02d", total / 60, total % 60)
-    }
+    static func clock(_ seconds: Double) -> String { ClipClock.text(seconds) }
 }
