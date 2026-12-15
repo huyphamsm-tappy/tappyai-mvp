@@ -66,4 +66,5 @@
     <string name="msg_v3_message_action">Message</string>
     <string name="msg_v3_message_failed">Could not open the conversation. Please try again.</string>
     <string name="inbox_v3_new_messages">%1$d new messages</string>
+    <string name="inbox_v3_open_actor_profile">Open %1$s\'s profile</string>
 </resources>

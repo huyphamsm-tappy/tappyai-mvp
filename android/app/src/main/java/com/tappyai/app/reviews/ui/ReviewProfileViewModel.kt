@@ -31,6 +31,8 @@ import javax.inject.Inject
 data class ReviewProfileUiState(
     val profile: ReviewProfile? = null,
     val reviews: List<Review> = emptyList(),
+    /** Posts this person reposted to their profile (`reshared=true`); merged into the "Chia sẻ" tab. */
+    val resharedReviews: List<Review> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
     val isTogglingFollow: Boolean = false,
@@ -93,6 +95,7 @@ class ReviewProfileViewModel @Inject constructor(
                     _uiState.update { s ->
                         s.copy(
                             reviews = s.reviews.withoutHidden(blocked, reported, safety.me),
+                            resharedReviews = s.resharedReviews.withoutHidden(blocked, reported, safety.me),
                             isBlocked = loadedUserId?.let { it in blocked } ?: false,
                         )
                     }
@@ -144,11 +147,15 @@ class ReviewProfileViewModel @Inject constructor(
                 }
                 return@launch
             }
+            // The posts this person REPOSTED fill their "Chia sẻ" tab too. Best effort: a failure here is an empty list, never a broken profile.
+            val reshared = (repository.getFeed(page = 0, limit = REVIEWS_LIMIT, sort = "latest", userId = userId, reshared = true) as? NetworkResult.Success)?.data
+                ?: emptyList()
             // Fall back to the author info embedded in their reviews if the profile call failed.
             val resolvedProfile = profile ?: reviews?.firstOrNull()?.profiles ?: ReviewProfile(null, null)
             _uiState.update {
                 it.copy(
                     profile = resolvedProfile,
+                    resharedReviews = reshared.withoutHidden(safety.blockedIds.value, safety.reportedIds.value, safety.me),
                     // Posts this device already reported stay out of the grid (the viewer's own are never filtered).
                     reviews = (reviews ?: emptyList()).withoutHidden(safety.blockedIds.value, safety.reportedIds.value, safety.me),
                     isLoading = false,

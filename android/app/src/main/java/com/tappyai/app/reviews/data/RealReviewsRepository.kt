@@ -48,6 +48,7 @@ class RealReviewsRepository @Inject constructor(
         userId: String?,
         search: String?,
         following: Boolean,
+        reshared: Boolean,
     ): NetworkResult<List<Review>> {
         val result = safeApiCall {
             // Send following=true only when set; null keeps it off the query string (web parity).
@@ -58,6 +59,7 @@ class RealReviewsRepository @Inject constructor(
                 userId = userId,
                 search = search,
                 following = if (following) true else null,
+                reshared = if (reshared) true else null,
             ).reviews.map { it.toDomain() }
         }
         if (result is NetworkResult.Success) {

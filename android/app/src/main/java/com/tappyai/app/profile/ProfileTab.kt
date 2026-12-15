@@ -209,6 +209,7 @@ fun ProfileTab(
                 onOpenSettings = { navController.navigate(ProfileRoute.Notifications) },
                 onSignIn = onSignIn,
                 onOpenThread = { threadId -> navController.navigate(ProfileRoute.MessageThread(threadId)) },
+                onOpenActor = { userId -> navController.navigate(ProfileRoute.AuthorProfile(userId)) },
             )
         }
         composable<ProfileRoute.MessageThread> {

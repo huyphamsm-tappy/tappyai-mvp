@@ -39,6 +39,8 @@ interface ReviewsRepository {
         userId: String? = null,
         search: String? = null,
         following: Boolean = false,
+        /** With [userId]: that user's REPOSTED posts (`reshared=true`) instead of their own. */
+        reshared: Boolean = false,
     ): NetworkResult<List<Review>>
 
     /** Toggles like; returns the new liked state. Backend returns no count — caller adjusts locally. */

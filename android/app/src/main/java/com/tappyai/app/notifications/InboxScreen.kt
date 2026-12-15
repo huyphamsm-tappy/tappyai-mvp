@@ -107,6 +107,8 @@ fun InboxScreen(
     onSignIn: (() -> Unit)?,
     /** The Messages tab: a conversation row (or a freshly started thread) opens as its own screen. */
     onOpenThread: (String) -> Unit,
+    /** The avatar of a like / follow / comment / share row opens that person's public profile. */
+    onOpenActor: (String) -> Unit = {},
     viewModel: InboxViewModel = hiltViewModel(),
     messagesViewModel: MessagesViewModel = hiltViewModel(),
 ) {
@@ -138,7 +140,7 @@ fun InboxScreen(
                     onChange = { tab = it; tabDecided = true },
                 )
                 if (tab == 0) MessagesPane(viewModel = messagesViewModel, onOpenThread = onOpenThread)
-                else InboxContent(viewModel = viewModel, onOpenNotification = onOpenNotification, onOpenSettings = onOpenSettings)
+                else InboxContent(viewModel = viewModel, onOpenNotification = onOpenNotification, onOpenSettings = onOpenSettings, onOpenActor = onOpenActor)
             }
         }
     }
@@ -167,6 +169,7 @@ private fun InboxContent(
     viewModel: InboxViewModel,
     onOpenNotification: (ReviewGroupedNotification) -> Unit,
     onOpenSettings: () -> Unit,
+    onOpenActor: (String) -> Unit,
 ) {
     // ── Filters + actions ──
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -246,7 +249,7 @@ private fun InboxContent(
                     ) {
                         rows.forEachIndexed { index, group ->
                             if (index > 0) HorizontalDivider(color = HomeV3.Outline)
-                            InboxRow(group = group, onOpen = { viewModel.markRead(it); onOpenNotification(it) })
+                            InboxRow(group = group, onOpen = { viewModel.markRead(it); onOpenNotification(it) }, onOpenActor = { viewModel.markRead(group); onOpenActor(it) })
                         }
                     }
                 }
@@ -257,7 +260,7 @@ private fun InboxContent(
 
 /** `NotifRow`. */
 @Composable
-internal fun InboxRow(group: ReviewGroupedNotification, onOpen: (ReviewGroupedNotification) -> Unit) {
+internal fun InboxRow(group: ReviewGroupedNotification, onOpen: (ReviewGroupedNotification) -> Unit, onOpenActor: (String) -> Unit = {}) {
     val interactive = group.url.isNotBlank()
     Row(
         modifier = Modifier
@@ -275,7 +278,7 @@ internal fun InboxRow(group: ReviewGroupedNotification, onOpen: (ReviewGroupedNo
                 .clip(CircleShape)
                 .background(if (group.unread) HomeV3.Purple else Color.Transparent),
         )
-        if (group.isSocial) ActorStack(group) else CategoryGlyph(group.category)
+        if (group.isSocial) ActorStack(group, onOpenActor) else CategoryGlyph(group.category)
         Column(modifier = Modifier.weight(1f)) {
             Text(
                 text = group.title.ifBlank { group.text },
@@ -316,7 +319,7 @@ internal fun InboxRow(group: ReviewGroupedNotification, onOpen: (ReviewGroupedNo
 
 /** Up to three actors, 36dp each, an 8dp step, a panel-coloured ring; an initial when there is no picture. */
 @Composable
-private fun ActorStack(group: ReviewGroupedNotification) {
+private fun ActorStack(group: ReviewGroupedNotification, onOpenActor: (String) -> Unit) {
     val actors = group.actors.take(3)
     val tint = notifTypeColor(group.type)
     Box(modifier = Modifier.width(if (actors.size > 1) 44.dp else 36.dp).height(36.dp)) {
@@ -328,7 +331,13 @@ private fun ActorStack(group: ReviewGroupedNotification) {
                     .size(36.dp)
                     .clip(CircleShape)
                     .border(2.dp, HomeV3.Surface, CircleShape)
-                    .background(tint),
+                    .background(tint)
+                    // The avatar opens the person's profile; the rest of the row keeps opening the post.
+                    .then(
+                        if (actor.id.isNotBlank()) {
+                            Modifier.clickable(role = Role.Button, onClickLabel = stringResource(R.string.inbox_v3_open_actor_profile, actor.name)) { onOpenActor(actor.id) }
+                        } else Modifier,
+                    ),
                 contentAlignment = Alignment.Center,
             ) {
                 if (!actor.avatar.isNullOrBlank()) {

@@ -66,4 +66,5 @@
     <string name="msg_v3_message_action">Nhắn tin</string>
     <string name="msg_v3_message_failed">Không mở được cuộc trò chuyện. Vui lòng thử lại.</string>
     <string name="inbox_v3_new_messages">%1$d tin nhắn mới</string>
+    <string name="inbox_v3_open_actor_profile">Mở trang của %1$s</string>
 </resources>

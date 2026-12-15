@@ -42,9 +42,14 @@ data class ReviewGroupedNotification(
     /** The server ids of every row this group stands for (a "like" stack has several): opening it marks exactly these read. */
     val memberIds: List<String> = emptyList(),
 ) {
-    /** `isSocialGroup`: like / follow / comment WITH an actor renders the avatar stack; all else the category glyph. */
-    val isSocial: Boolean get() = (type == "like" || type == "follow" || type == "comment") && actors.isNotEmpty()
+    /** `isSocialGroup`: like / follow / comment / share WITH an actor renders the avatar stack; all else the category glyph. */
+    val isSocial: Boolean get() = isSocialNotificationType(type) && actors.isNotEmpty()
 }
+
+/** The notification types that are about a person doing something to you (their avatar leads the row and opens their profile). */
+internal val SOCIAL_NOTIFICATION_TYPES = setOf("like", "follow", "comment", "share")
+
+internal fun isSocialNotificationType(type: String): Boolean = type in SOCIAL_NOTIFICATION_TYPES
 
 /** The Inbox page: the grouped rows plus the server's unread total. */
 data class NotificationInbox(

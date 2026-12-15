@@ -236,6 +236,7 @@ fun ReviewsNavHost(
                 onOpenSettings = { navController.navigate(ReviewsRoute.NotificationSettings) },
                 onSignIn = onSignIn,
                 onOpenThread = { threadId -> navController.navigate(ReviewsRoute.MessageThread(threadId)) },
+                onOpenActor = { userId -> navController.navigate(ReviewsRoute.AuthorProfile(userId = userId)) },
             )
         }
 

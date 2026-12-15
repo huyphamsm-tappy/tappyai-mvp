@@ -356,7 +356,7 @@ internal fun ReviewProfileScreen(
                     onRetry = viewModel::retry,
                 )
             profile != null -> {
-                val split = remember(uiState.reviews) { splitVisitorPosts(uiState.reviews) }
+                val split = remember(uiState.reviews, uiState.resharedReviews) { splitVisitorPosts(uiState.reviews, uiState.resharedReviews) }
                 CreatorProfileContent(
                     facts = creatorProfileFacts(profile, uiState.reviews),
                     posts = split.posts,
@@ -474,10 +474,14 @@ internal data class VisitorPosts(val posts: List<Review>, val shares: List<Revie
 }
 
 /** "Chia sẻ" = rows with no real place (`isShareOnlyName`: clips/links posted as "Chia sẻ"); "Bài đăng" = the rest. */
-internal fun splitVisitorPosts(reviews: List<Review>): VisitorPosts {
+internal fun splitVisitorPosts(reviews: List<Review>, reposted: List<Review> = emptyList()): VisitorPosts {
     val (shares, posts) = reviews.partition { isShareOnlyName(it.placeName) }
-    return VisitorPosts(posts = posts, shares = shares)
+    return VisitorPosts(posts = posts, shares = mergeShares(shares, reposted))
 }
+
+/** The "Chia sẻ" rows: the person's own link-only posts first, then what they reposted, one row per review id. */
+internal fun mergeShares(ownLinkOnly: List<Review>, reposted: List<Review>): List<Review> =
+    (ownLinkOnly + reposted).distinctBy { it.id }
 
 /**
  * The profile body both screens draw: the header ([CreatorProfileHeader]) spanning the grid,

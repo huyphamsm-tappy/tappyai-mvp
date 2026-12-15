@@ -39,6 +39,8 @@ interface ReviewsApi {
         // Only sent (as true) for the Following tab; null is omitted from the query string, matching
         // the web which appends `&following=true` only for that tab.
         @Query("following") following: Boolean? = null,
+        // `reshared=true` with `userId`: the posts that user REPOSTED to their profile (omitted otherwise).
+        @Query("reshared") reshared: Boolean? = null,
     ): FeedResponseDto
 
     @POST("api/reviews/{id}/like")

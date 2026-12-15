@@ -6,6 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import com.tappyai.app.BuildConfig
 import com.tappyai.app.R
@@ -99,6 +101,9 @@ internal fun ReviewShareSheetHost(review: Review, onDismiss: () -> Unit) {
         )
     }
     val isUploadedClip = shareMediaFor(review)?.family == "video"
+    // "Repost to my profile": unknown (= not reposted) each time the sheet opens, like the web.
+    var repostState by androidx.compose.runtime.remember(review.id) { androidx.compose.runtime.mutableStateOf(RepostState()) }
+    val genericRepostError = androidx.compose.ui.res.stringResource(R.string.share_v6_repost_failed)
     com.tappyai.app.share.TappyShareSheet(
         artifact = artifact,
         onDismiss = onDismiss,
@@ -108,6 +113,24 @@ internal fun ReviewShareSheetHost(review: Review, onDismiss: () -> Unit) {
         clipVideo = if (isUploadedClip) ({ uploadedClipUri(context, review) }) else null,
         onNativeShare = { scope.launch { shareReview(context, review) } },
         onShared = { channel -> ShareHistoryRecorder.recordChannel(context, review.id, channel) },
+        repost = com.tappyai.app.share.ShareRepostRow(
+            reposted = repostState.reposted,
+            busy = repostState.busy,
+            error = if (repostState.failed) (repostState.errorMessage ?: genericRepostError) else null,
+            onClick = {
+                val before = repostState
+                if (RepostMachine.actionFor(before) != null) {
+                    repostState = RepostMachine.begin(before)
+                    scope.launch {
+                        val repository = runCatching {
+                            dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, ShareHistoryRecorder.Deps::class.java).collectionsRepository()
+                        }.getOrNull()
+                        repostState = if (repository == null) RepostMachine.failed(before, null)
+                        else RepostMachine.perform(repository, review.id, before)
+                    }
+                }
+            },
+        ),
     )
 }
 
