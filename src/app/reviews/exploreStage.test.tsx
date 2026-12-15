@@ -447,7 +447,9 @@ describe('the approved composition is on screen', () => {
     expect(card.querySelector('[data-xp-like-count]')!.textContent).toBe('1.2k')
     expect(card.querySelector('[data-xp-comment-count]')!.textContent).toBe('128')
     expect(card.querySelector('[data-xp-comment]')!.getAttribute('href')).toBe('/reviews/a')
-    expect(card.querySelector('[data-xp-share]')!.getAttribute('href')).toBe('/reviews/a')
+    // 15/12/2026: the arrow opens the share sheet (with "Đăng lại lên trang của tôi") instead of navigating away to the clip page.
+    expect(card.querySelector('[data-xp-share]')!.tagName).toBe('BUTTON')
+    expect(card.querySelector('[data-xp-share]')!.getAttribute('href')).toBeNull()
     expect(card.querySelector('[data-xp-save]')).toBeTruthy()
     // A share-only clip never prints its sentinel as a place.
     expect(cards()[1].textContent).not.toContain('Chia sẻ')

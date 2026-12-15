@@ -16,7 +16,7 @@ import { createClient } from '@/lib/supabase/client'
 import { useNotifications } from '@/components/NotificationProvider'
 import { useMessageUnread, badgeTotal } from '@/lib/messaging/useMessageUnread'
 import { useTranslation } from '@/lib/i18n/useTranslation'
-import { isShareOnlyName, type Review } from './feedShared'
+import { isShareOnlyName, ShareModal, type Review } from './feedShared'
 import { ClipStage, useClipActions, Avatar, type Me } from './clipStage'
 
 // Kept importable from here: the unit tests and other modules know these by this path.
@@ -110,6 +110,7 @@ export default function ExploreStage() {
 
   // 🚨 The one index. See the note at the top.
   const [active, setActive] = useState(0)
+  const [shareOf, setShareOf] = useState<Review | null>(null)
 
   // Who is looking — for Follow (not on your own post) and the overflow menu (only on
   // your own post). Read from the session the way the phone feed reads it.
@@ -243,7 +244,10 @@ export default function ExploreStage() {
             onSave={r => void toggle(r, 'save')}
             onFollow={r => void follow(r)}
             onRemoved={remove}
+            // 15/12/2026 (owner: "no share arrow"): the rail's arrow was a plain link to the clip page, so the sheet (and "Đăng lại lên trang của tôi") never opened here.
+            onShare={r => { setShareOf(r); track('review_share', { review_id: r.id, place: r.place_name }) }}
           />
+          {shareOf && <ShareModal review={shareOf} onClose={() => setShareOf(null)} />}
 
           {/* ── RIGHT COLUMN: real discovery data ───────────────────────── */}
           <RightColumn rows={rows} me={me} onFollow={r => void follow(r)} t={t} />
