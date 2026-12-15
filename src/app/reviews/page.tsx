@@ -198,7 +198,9 @@ function NotifRow({ g, onNav, onOpenTarget }: { g: GroupedNotif; onNav: () => vo
       {actors.map((actor, i) => {
         const n = actor.name.split(' ').pop() || '?'
         return (
-          <div key={i} className="absolute rounded-full overflow-hidden border-2 border-black"
+          <div key={i} className={'absolute rounded-full overflow-hidden border-2 border-black' + (actor.id ? ' cursor-pointer' : '')}
+            role={actor.id ? 'link' : undefined} aria-label={actor.id ? actor.name : undefined}
+            onClick={actor.id ? (e) => { e.stopPropagation(); notifRouter.push(`/users/${actor.id}`) } : undefined}
             style={{ left: i * 8, top: 0, zIndex: 3 - i, width: 36, height: 36 }}>
             {actor.avatar
               ? <Image src={actor.avatar} alt={n} width={36} height={36} className="object-cover w-full h-full" />
@@ -220,7 +222,7 @@ function NotifRow({ g, onNav, onOpenTarget }: { g: GroupedNotif; onNav: () => vo
       <p className="text-white text-sm leading-snug">
         <span className="font-semibold">{actorLabel}</span>{' '}
         <span className="text-gray-300">
-          {g.type === 'like' ? t('reviews.notifLiked') : g.type === 'follow' ? t('reviews.notifFollowed') : t('reviews.notifCommented')}
+          {g.type === 'like' ? t('reviews.notifLiked') : g.type === 'follow' ? t('reviews.notifFollowed') : g.type === 'share' ? t('reviews.notifShared') : t('reviews.notifCommented')}
         </span>
       </p>
       {g.type === 'comment' && g.comment_body && (

@@ -120,6 +120,10 @@ describe('isSocialGroup', () => {
     const g = groupNotifs([inbox({ type: 'comment', actor_id: 'a1' })])[0]
     expect(isSocialGroup(g)).toBe(true)
   })
+  it('a share WITH an actor renders social (its avatar opens the sharer\'s profile); without one it stays generic', () => {
+    expect(isSocialGroup(groupNotifs([inbox({ type: 'share', actor_id: 'a1' })])[0])).toBe(true)
+    expect(isSocialGroup(groupNotifs([inbox({ type: 'share', actor_id: '' })])[0])).toBe(false)
+  })
   it('milestone / deal / system render generic', () => {
     for (const type of ['milestone', 'deal', 'lunch', 'broadcast', 'system']) {
       const g = groupNotifs([inbox({ type, actor_id: '' })])[0]

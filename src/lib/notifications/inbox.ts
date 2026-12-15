@@ -172,5 +172,6 @@ export function notifSection(created_at: string, now: number = Date.now()): stri
 // a like/follow/comment WITH at least one actor. Everything else (milestone,
 // deal, explore reminders, broadcast, system) renders the generic title/body row.
 export function isSocialGroup(g: GroupedNotif): boolean {
-  return (g.type === 'like' || g.type === 'follow' || g.type === 'comment') && g.actors.length > 0
+  // 15/12/2026 (owner): a share names who shared, like a like does, so its avatar opens that person's profile.
+  return (g.type === 'like' || g.type === 'follow' || g.type === 'comment' || g.type === 'share') && g.actors.length > 0
 }
