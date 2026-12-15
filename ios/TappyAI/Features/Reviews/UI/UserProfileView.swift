@@ -22,7 +22,9 @@ struct UserProfileView: View {
         ComposerSentinel.isSharePlaceholder(review.placeName)
     }
     private var posts: [Review] { vm.reviews.filter { !Self.isShareOnly($0) } }
-    private var shares: [Review] { vm.reviews.filter { Self.isShareOnly($0) } }
+    private var shares: [Review] {
+        RepostMerge.sharesTab(ownLinkOnly: vm.reviews.filter { Self.isShareOnly($0) }, reposted: vm.reposted)
+    }
     /// The web opens on "Chia sẻ" when the creator has shares and no real-place posts.
     private var tab: Tab { pickedTab ?? (posts.isEmpty && !shares.isEmpty ? .shares : .posts) }
     private var shown: [Review] { tab == .shares ? shares : posts }

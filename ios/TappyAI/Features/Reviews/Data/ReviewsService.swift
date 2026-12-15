@@ -273,6 +273,21 @@ struct ReviewsService: Sendable {
         _ = try? await api.send(endpoint)
     }
 
+    /// Repost to my profile (`channel: "profile"`). Throws on refusal: `.validation("own_post"…)` for one's own post, auth errors signed out.
+    func repost(reviewId: String) async throws {
+        _ = try await api.send(RepostRequests.add(reviewId: reviewId))
+    }
+
+    func removeRepost(reviewId: String) async throws {
+        _ = try await api.send(RepostRequests.remove(reviewId: reviewId))
+    }
+
+    /// The posts a person reposted. Never throws: a failure is an empty list so the profile still loads.
+    func fetchResharedReviews(userId: String) async -> [Review] {
+        let feed = try? await api.send(RepostRequests.resharedFeed(userId: userId), as: FeedResponse.self)
+        return feed?.reviews ?? []
+    }
+
     // MARK: - Report review
 
     /// `POST /api/reviews/{id}/report {"reason": …}` — account session required.

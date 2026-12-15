@@ -1098,6 +1098,48 @@
         }
       }
     },
+    "review.repost.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Repost to my profile" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đăng lại lên trang của tôi" } }
+      }
+    },
+    "review.repost.subtitle": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Shows in the Shares tab of your profile" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bài hiện ở tab Chia sẻ trên hồ sơ của bạn" } }
+      }
+    },
+    "review.repost.done": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Added to your profile" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã thêm vào trang của bạn" } }
+      }
+    },
+    "review.repost.undoHint": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tap to remove the repost" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bấm để bỏ đăng lại" } }
+      }
+    },
+    "review.repost.failed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Couldn't repost. Please sign in and try again." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa đăng lại được. Bạn đăng nhập rồi thử lại nhé." } }
+      }
+    },
+    "review.repost.ownPost": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This is your own post, so there is nothing to repost." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đây là bài của chính bạn nên không cần đăng lại." } }
+      }
+    },
+    "notif.share.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%@ shared your post" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "%@ đã chia sẻ bài của bạn" } }
+      }
+    },
     "clip.bar.play": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Play" } },

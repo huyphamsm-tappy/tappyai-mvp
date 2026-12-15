@@ -77,15 +77,35 @@ struct NotificationsInboxView: View {
 
     @ViewBuilder
     private func row(_ item: NotificationDTO) -> some View {
+        HStack(alignment: .top, spacing: Spacing.sm) {
+            if let actorId = NotificationSocial.profileActorId(type: item.type, actorId: item.actor?.id) {
+                // The actor's avatar opens their public profile; the rest of the row keeps its own action.
+                Button {
+                    vm.markOpened(item)
+                    router.handle(.userProfile(id: actorId))
+                } label: { avatar(item.actor?.avatar) }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(item.actor?.name ?? "")
+                    .accessibilityIdentifier("notif-actor-avatar")
+            } else {
+                avatar(item.actor?.avatar)
+            }
+            rowBody(item)
+        }
+        .padding(.horizontal, Spacing.md)
+        .padding(.vertical, Spacing.sm)
+        .background(vm.isUnread(item) ?TappyColor.primary.opacity(0.04) : Color.clear)
+    }
+
+    @ViewBuilder
+    private func rowBody(_ item: NotificationDTO) -> some View {
         Button {
             vm.markOpened(item)
             navigate(item)
         } label: {
             HStack(alignment: .top, spacing: Spacing.sm) {
-                avatar(item.actor?.avatar)
-
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title)
+                    Text(Self.titleText(for: item))
                         .font(.system(size: 14, weight: vm.isUnread(item) ? .semibold : .regular))
                         .foregroundStyle(TappyColor.textPrimary)
                     // A collapsed message row stands for `count` unread messages: the web's "N tin nhắn mới" replaces its own text.
@@ -103,9 +123,6 @@ struct NotificationsInboxView: View {
                     Circle().fill(TappyColor.primary).frame(width: 8, height: 8)
                 }
             }
-            .padding(.horizontal, Spacing.md)
-            .padding(.vertical, Spacing.sm)
-            .background(vm.isUnread(item) ?TappyColor.primary.opacity(0.04) : Color.clear)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -141,6 +158,15 @@ struct NotificationsInboxView: View {
             return String(format: NSLocalizedString("notif.newMessages", comment: ""), count)
         }
         return item.body
+    }
+
+    /// A `share` row reads like a like ("X shared your post") even if the server left its title empty.
+    static func titleText(for item: NotificationDTO) -> String {
+        if item.type == "share", item.title.isEmpty {
+            let name = item.actor?.name ?? ""
+            return String(format: NSLocalizedString("notif.share.title", comment: ""), name)
+        }
+        return item.title
     }
 
     private func navigate(_ item: NotificationDTO) {

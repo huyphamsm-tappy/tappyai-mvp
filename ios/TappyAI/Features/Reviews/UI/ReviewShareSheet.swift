@@ -24,6 +24,7 @@ struct ReviewShareSheet: View {
     @State private var rendering = false
     @State private var feedback: String?
     @State private var fetchingVideo = false
+    @State private var repost = RepostState()
     private let cardFiles = ShareCardFiles()
 
     private var shareURL: String { TappyShare.reviewURL(review.id) }
@@ -63,6 +64,7 @@ struct ReviewShareSheet: View {
                             .disabled(fetchingVideo)
                     }
                     actionButton("review.share.via", system: "square.and.arrow.up", id: "share-link-via") { shareLink() }
+                    repostRow
 
                     if let feedback {
                         Text(feedback).font(TappyFont.footnote).foregroundStyle(TappyColor.textSecondary)
@@ -108,6 +110,56 @@ struct ReviewShareSheet: View {
             .clipShape(RoundedRectangle(cornerRadius: Radius.sm))
         }
         .buttonStyle(.plain)
+    }
+
+    /// "Đăng lại lên trang của tôi": first tap reposts, the row then reads "Đã thêm vào trang của bạn" and a second tap removes it.
+    private var repostRow: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Button { tapRepost() } label: {
+                HStack(spacing: Spacing.sm) {
+                    Image(systemName: repost.isReposted ? "checkmark.circle.fill" : "arrow.2.squarepath")
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(LocalizedStringKey(repost.isReposted ? "review.repost.done" : "review.repost.title"))
+                            .font(TappyFont.button)
+                        Text(LocalizedStringKey(repost.isReposted ? "review.repost.undoHint" : "review.repost.subtitle"))
+                            .font(TappyFont.footnote)
+                            .foregroundStyle(TappyColor.textSecondary)
+                    }
+                    Spacer()
+                    if repost.isBusy { ProgressView() }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.vertical, Spacing.sm)
+                .padding(.horizontal, Spacing.md)
+                .background(TappyColor.surface)
+                .foregroundStyle(repost.isReposted ? TappyColor.success : TappyColor.textPrimary)
+                .clipShape(RoundedRectangle(cornerRadius: Radius.sm))
+            }
+            .buttonStyle(.plain)
+            .disabled(repost.isBusy)
+            .accessibilityIdentifier("share-repost")
+            if let message = repost.errorMessage {
+                Text(message).font(TappyFont.footnote).foregroundStyle(TappyColor.textSecondary)
+            }
+        }
+    }
+
+    private func tapRepost() {
+        guard let action = repost.tap() else { return }
+        let service = ReviewsService(api: deps.api)
+        let id = review.id
+        Task { @MainActor in
+            do {
+                if action == .add { try await service.repost(reviewId: id) } else { try await service.removeRepost(reviewId: id) }
+                repost.finish(action, success: true)
+            } catch {
+                var message = NSLocalizedString("review.repost.failed", comment: "")
+                if case AppError.validation(let m) = error {
+                    message = m == "own_post" ? NSLocalizedString("review.repost.ownPost", comment: "") : m
+                }
+                repost.finish(action, success: false, message: message)
+            }
+        }
     }
 
     @ViewBuilder
