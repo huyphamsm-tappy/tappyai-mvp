@@ -78,6 +78,7 @@ struct SubscriptionView: View {
         .background(TappyColor.background)
         .navigationTitle("sub.title")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { AppAnalytics.log(.screen("subscription")) }
         .task {
             async let a: () = loadStatus()
             async let b: () = loadProduct()

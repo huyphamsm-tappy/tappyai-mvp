@@ -520,6 +520,7 @@ final class ChatViewModel: AppObservableObject {
 
         let userMsg = ChatMessage(role: .user, content: text, status: .complete, attachments: attachments)
         messages.append(userMsg)
+        AppAnalytics.log(.chatSent(hasAttachment: !attachments.isEmpty))   // never the text
 
         startStreaming()
     }
@@ -531,6 +532,7 @@ final class ChatViewModel: AppObservableObject {
 
         let userMsg = ChatMessage(role: .user, content: text, status: .complete)
         messages.append(userMsg)
+        AppAnalytics.log(.chatSent(hasAttachment: false))
 
         startStreaming()
     }

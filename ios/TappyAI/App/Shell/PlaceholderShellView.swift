@@ -149,7 +149,14 @@ struct PlaceholderShellView: View {
         .onChange(of: session.state.isAuthenticated) { signedIn in
             if !signedIn { router.resetAfterSignOut() }
         }
-        .onAppear { lastAccountId = session.userId }
+        .onAppear {
+            lastAccountId = session.userId
+            AppAnalytics.log(.screen(router.selectedTab.rawValue))
+        }
+        // SwiftUI does not record `screen_view` by itself: one per tab the person moves to.
+        .onChange(of: router.selectedTab) { tab in
+            AppAnalytics.log(.screen(tab.rawValue))
+        }
         // Owner UAT 29/11: after sign-out and a sign-in as another account the Chat tab still showed the first account's conversation.
         .onChange(of: session.userId) { newId in
             if AccountSwitch.resetsScreens(from: lastAccountId, to: newId) {

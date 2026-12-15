@@ -152,6 +152,7 @@ struct ReviewShareSheet: View {
             do {
                 if action == .add { try await service.repost(reviewId: id) } else { try await service.removeRepost(reviewId: id) }
                 repost.finish(action, success: true)
+                if action == .add { AppAnalytics.log(.repost()) }
             } catch {
                 repost.finish(action, success: false, message: RepostPolicy.failureMessage(error))
             }

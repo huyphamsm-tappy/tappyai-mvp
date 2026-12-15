@@ -140,16 +140,19 @@ jobs:
           fi
           f="$RUNNER_TEMP/g.plist"
           printf '%s' "$GOOGLE_SERVICE_INFO_PLIST_BASE64" | base64 --decode > "$f" || { echo "::error::not valid base64"; exit 1; }
-          read -r bundle project has_sender < <(python3 - "$f" <<'PY'
+          read -r bundle project has_sender analytics has_appid < <(python3 - "$f" <<'PY'
           import plistlib, sys
           try:
               d = plistlib.load(open(sys.argv[1], "rb"))
           except Exception:
-              print("INVALID INVALID no"); sys.exit(0)
-          print(d.get("BUNDLE_ID", "-"), d.get("PROJECT_ID", "-"), "yes" if d.get("GCM_SENDER_ID") else "no")
+              print("INVALID INVALID no INVALID no"); sys.exit(0)
+          print(d.get("BUNDLE_ID", "-"), d.get("PROJECT_ID", "-"), "yes" if d.get("GCM_SENDER_ID") else "no",
+                str(d.get("IS_ANALYTICS_ENABLED", "missing")).lower(), "yes" if d.get("GOOGLE_APP_ID") else "no")
           PY
           )
           rm -f "$f"
+          echo "IS_ANALYTICS_ENABLED  : $analytics   (must be true for Google Analytics to send)"
+          echo "has GOOGLE_APP_ID     : $has_appid"
           [ "$bundle" != "INVALID" ] || { echo "::error::decoded, but not a valid plist"; exit 1; }
           echo "valid plist           : yes"
           echo "bundle id             : $bundle"
