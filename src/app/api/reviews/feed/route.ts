@@ -8,6 +8,7 @@ import { searchParam } from '@/lib/http/searchParams'
 import { publicRateLimit } from '@/lib/security/publicRateLimit'
 import { clientIpKey } from '@/lib/security/rateLimit'
 import { rateLimitedResponse } from '@/lib/security/rateLimitResponse'
+import { createAdminClient } from '@/lib/supabase/admin'
 import { requestLocale } from '@/lib/i18n/requestLocale'
 import { serverMessage } from '@/lib/i18n/serverMessages'
 export const runtime = 'edge'
@@ -39,7 +40,23 @@ export async function GET(req: NextRequest) {
   const { user, supabase } = await getRequestUser(req)
   // Identity-scoped: only the author's OWN profile steps past the publication
   // boundary, and only that branch is told the moderation state.
-  const isOwnProfile = Boolean(filterUserId && user && filterUserId === user.id)
+  // `?reshared=true` (with ?userId=): the OTHER people's posts this user reposted to their profile ("Đăng lại"). They are not this user's own rows, so the
+  // own-profile exemption from the publication gate never applies to them.
+  const reshared = Boolean(filterUserId) && searchParam(req, 'reshared') === 'true'
+  const isOwnProfile = Boolean(filterUserId && user && filterUserId === user.id) && !reshared
+  let resharedIds: string[] = []
+  if (reshared && filterUserId) {
+    // `review_shares` is readable by its owner only; a repost is public by design, so the list of ids for ONE profile is read with the service key and nothing else from the table leaves.
+    const { data: rows } = await createAdminClient()
+      .from('review_shares')
+      .select('review_id, created_at')
+      .eq('user_id', filterUserId)
+      .eq('channel', 'profile')
+      .order('created_at', { ascending: false })
+      .limit(100)
+    resharedIds = [...new Set((rows ?? []).map(r => r.review_id as string))]
+    if (resharedIds.length === 0) return NextResponse.json({ reviews: [], page: 0, limit, hasMore: false }, { headers: { 'Cache-Control': 'private, no-store' } })
+  }
 
   // For "following" feed: get list of followed user IDs
   let followingIds: string[] | null = null
@@ -161,7 +178,8 @@ export async function GET(req: NextRequest) {
     // (hoisted above the branch — see declaration near the top of the handler)
     if (!isOwnProfile) query = query.or(publishableFilter())
 
-    if (filterUserId) query = query.eq('user_id', filterUserId)
+    if (reshared) query = query.in('id', resharedIds)
+    else if (filterUserId) query = query.eq('user_id', filterUserId)
     if (followingIds) query = query.in('user_id', followingIds)
     else query = excludeOwn(query)
     if (search) {

@@ -14,6 +14,7 @@ import { absoluteUrl } from '@/lib/share/openGraph'
 import { reviewShareTitle } from '@/lib/share/reviewShareTitle'
 import ShareMenu from '@/components/share/ShareMenu'
 import { recordReviewShare } from '@/lib/share/recordReviewShare'
+import { useRepost } from '@/lib/share/useRepost'
 import type { SharePostCard } from '@/lib/share/contentCards'
 
 export default function ReviewShareButton({
@@ -45,8 +46,10 @@ export default function ReviewShareButton({
 
   // `placeName` may be the composer's share-only sentinel ("Chia sẻ"); the title
   // helper never lets that reach the preview or the outgoing message.
+  const repost = useRepost(reviewId)
   const menu = (
     <ShareMenu
+      repost={repost}
       url={url}
       title={reviewShareTitle({ place_name: placeName, body })}
       // Same approved sheet (and card layout) as the Explore feed's ShareModal.

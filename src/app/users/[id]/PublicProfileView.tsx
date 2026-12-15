@@ -98,6 +98,7 @@ export default function PublicProfileView({ userId, viewer, onBack }: { userId: 
 
   const [profile, setProfile] = useState<PublicProfile | null>(null)
   const [reviews, setReviews] = useState<Review[]>([])
+  const [reshared, setReshared] = useState<Review[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [iBlocked, setIBlocked] = useState(false)
@@ -120,11 +121,18 @@ export default function PublicProfileView({ userId, viewer, onBack }: { userId: 
       setLoading(true)
       setLoadError(false)
       try {
+        // Reposts ("Đăng lại lên trang của tôi"): best-effort, never blocks the profile.
+        const resharedReq = fetch(`/api/reviews/feed?userId=${userId}&reshared=true&limit=20&lang=${encodeURIComponent(locale)}`)
+          .then(r => r.ok ? r.json() : { reviews: [] }).catch(() => ({ reviews: [] }))
         const [p, feed] = await Promise.all([
           fetch(`/api/users/${userId}`).then(r => { if (!r.ok) throw new Error('profile_failed'); return r.json() as Promise<PublicProfile> }),
           fetch(`/api/reviews/feed?userId=${userId}&limit=50&lang=${encodeURIComponent(locale)}`).then(r => { if (!r.ok) throw new Error('feed_failed'); return r.json() }),
         ])
+        const re = await resharedReq
         if (cancelled) return
+        setReshared(((re.reviews || []) as Array<Review & { publication_state?: string | null }>)
+          .filter(r => !r.publication_state || r.publication_state === 'PUBLISHED')
+          .map(r => ({ ...r, is_hidden: false, liked_by_me: r.liked_by_me ?? false, saved_by_me: r.saved_by_me ?? false })))
         setProfile(p)
         setFollowing(!!p.is_following)
         // The owner's own request also returns posts the safety gate is still holding
@@ -171,7 +179,8 @@ export default function PublicProfileView({ userId, viewer, onBack }: { userId: 
   }, [tab, collections, loadCollection])
 
   const posts = useMemo(() => reviews.filter(r => !isShareOnlyName(r.place_name)), [reviews])
-  const shares = useMemo(() => reviews.filter(r => isShareOnlyName(r.place_name)), [reviews])
+  // "Chia sẻ" = the link posts this person made + the posts of others they reposted to their profile.
+  const shares = useMemo(() => [...reviews.filter(r => isShareOnlyName(r.place_name)), ...reshared.filter(r => !reviews.some(o => o.id === r.id))], [reviews, reshared])
   const shown: Review[] = tab === 'posts' ? posts : tab === 'shares' ? shares : collections[tab].rows
   const tabs = isOwn ? OWNER_TAB_ORDER : VISITOR_TAB_ORDER
 

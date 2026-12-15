@@ -12,6 +12,7 @@ import Image from '@/components/media/SafeImage'
 import ShareMenu from '@/components/share/ShareMenu'
 import EmojiInsertButton from '@/components/EmojiInsertButton'
 import { recordReviewShare } from '@/lib/share/recordReviewShare'
+import { useRepost } from '@/lib/share/useRepost'
 import { reviewShareVideoUrl } from '@/lib/share/reviewShareMedia'
 import { REPORT_REASONS } from '@/lib/reviews/reportReasons'
 import { absoluteUrl } from '@/lib/share/openGraph'
@@ -348,8 +349,10 @@ export function CommentDrawer({ review, me, onClose, onAdded, onNavigate }: {
 // the canonical URL rather than window.location.origin (which on a preview
 // deployment would hand out a non-canonical host).
 export function ShareModal({ review, onClose }: { review: Review; onClose: () => void }) {
+  const repost = useRepost(review.id)
   return (
     <ShareMenu
+      repost={repost}
       url={absoluteUrl(`/reviews/${review.id}`)}
       // The place when there is one, else the caption, else the brand — never the sentinel.
       title={reviewShareTitle(review)}
