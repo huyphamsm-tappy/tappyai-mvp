@@ -23,6 +23,7 @@ import { claimVideoForPost, inspectVideoForPost, parseVideoAssetId, videoPostDep
 import { notifyFollowersOfPost } from '@/lib/notifications/friendPost'
 import { refuseUnsafeText } from '@/lib/safety/autoModeration/http'
 import { checkPostMediaFields } from '@/lib/reviews/postMediaFields'
+import { isYouTubeEmbeddable } from '@/lib/links/resolve'
 
 const MUSIC_PAYLOAD_VERSION = 1
 
@@ -197,6 +198,11 @@ export async function POST(req: NextRequest) {
   })
   if (!mediaCheck.ok) {
     return NextResponse.json({ error: 'invalid_media', field: mediaCheck.field, message: serverMessage('review.invalidMedia', requestLocale(req)) }, { status: 400 })
+  }
+  // A YouTube link whose owner forbids playing it outside YouTube would show "video unavailable" in every feed (web, iPhone and Android all pass through here).
+  // Refused only when YouTube explicitly says so; a network error or timeout never blocks a post.
+  if (!serverOwnsMedia && source_type === 'youtube' && source_url && !(await isYouTubeEmbeddable(source_url))) {
+    return NextResponse.json({ error: 'video_not_embeddable', message: serverMessage('links.notEmbeddable', requestLocale(req)) }, { status: 400 })
   }
   if (parsedVideo.id && videoDeps) {
     const inspected = await inspectVideoForPost({ assetId: parsedVideo.id, ownerId: user.id }, videoDeps)

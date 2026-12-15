@@ -23,23 +23,36 @@ export interface ResolvedLink {
   thumbnail: string
   title: string
   author: string
+  /** False only when YouTube itself says the owner forbids playing the video outside YouTube (oEmbed answers 401/403). */
+  embeddable: boolean
 }
 
 const FETCH_TIMEOUT_MS = 5000
 const UA = 'Mozilla/5.0 (compatible; TappyAI/1.0)'
 
-async function youtubeMeta(url: string): Promise<{ title: string; author: string }> {
+/**
+ * YouTube's oEmbed answers 401 (or 403) for a video whose owner turned off "allow embedding": the in-app player then shows
+ * "Video unavailable - the owner disabled playback on other sites". Anything else (a network error, a timeout, a 5xx, a 404) is
+ * NOT proof, so a post is never refused for it: `embeddable` is false only on that explicit answer.
+ */
+async function youtubeMeta(url: string): Promise<{ title: string; author: string; embeddable: boolean }> {
   try {
     const res = await fetch(
       `https://www.youtube.com/oembed?url=${encodeURIComponent(url)}&format=json`,
       { headers: { 'User-Agent': UA }, signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) }
     )
-    if (!res.ok) return { title: '', author: '' }
+    if (res.status === 401 || res.status === 403) return { title: '', author: '', embeddable: false }
+    if (!res.ok) return { title: '', author: '', embeddable: true }
     const d = await res.json()
-    return { title: typeof d.title === 'string' ? d.title : '', author: typeof d.author_name === 'string' ? d.author_name : '' }
+    return { title: typeof d.title === 'string' ? d.title : '', author: typeof d.author_name === 'string' ? d.author_name : '', embeddable: true }
   } catch {
-    return { title: '', author: '' }
+    return { title: '', author: '', embeddable: true }
   }
+}
+
+/** True unless YouTube explicitly says this video cannot be played outside YouTube (see `youtubeMeta`). */
+export async function isYouTubeEmbeddable(url: string): Promise<boolean> {
+  return (await youtubeMeta(url)).embeddable
 }
 
 /**
@@ -55,8 +68,8 @@ export async function resolveLink(rawUrl: string): Promise<ResolvedLink | null> 
   if (source === 'youtube') {
     const id = extractYouTubeId(source_url)
     if (!id) return null // recognizably YouTube but no parseable id → not storable
-    const { title, author } = await youtubeMeta(source_url)
-    return { source_type: 'youtube', source_url, thumbnail: youTubeThumbnail(id), title, author }
+    const { title, author, embeddable } = await youtubeMeta(source_url)
+    return { source_type: 'youtube', source_url, thumbnail: youTubeThumbnail(id), title, author, embeddable }
   }
 
   return null
