@@ -405,6 +405,7 @@ const MESSAGES = {
 
   // ── W2 · link resolution (the chat composer) ────────────────────────────────
   'links.urlRequired': { vi: 'Vui lòng nhập đường liên kết.', en: 'Please enter a link.' },
+  'links.notEmbeddable': { vi: 'Chủ video này đã tắt tính năng phát ngoài YouTube nên không xem được trong Tappy. Hãy chọn video khác.', en: "This video's owner turned off playback outside YouTube, so it can't be watched in Tappy. Please pick another video." },
   'links.unsupportedSource': { vi: 'Nguồn liên kết này chưa được hỗ trợ.', en: 'That kind of link is not supported yet.' },
 
   'notif.markReadFailed': { vi: 'Không thể đánh dấu đã đọc.', en: "Couldn't mark these as read." },

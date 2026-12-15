@@ -688,7 +688,7 @@ export default function NewReviewPage() {
    */
   const handleUrlChange = (val: string) => {
     const seq = ++urlReqSeqRef.current
-    setSource_url(val); setUrlMeta(null); setAiHashtags([]); setUrlUnsupported(false)
+    setSource_url(val); setUrlMeta(null); setAiHashtags([]); setUrlUnsupported(false); setError('')
     if (areaFromAi) { setPlaceArea(''); setAreaFromAi(false) }
     if (urlDebounceRef.current) clearTimeout(urlDebounceRef.current)
     const trimmed = val.trim()
@@ -723,7 +723,14 @@ export default function NewReviewPage() {
         body: JSON.stringify({ url: trimmed }),
       })
       if (urlReqSeqRef.current !== seq) return // stale: the user has moved on to another URL
-      if (!res.ok) { setUrlMeta({ thumbnail_url: placeholderFor(detected), title: '' }); return }
+      if (!res.ok) {
+        // The video's owner forbids playing it outside YouTube: say so now, while the person is still choosing, instead of after the post is made.
+        const failure = await res.json().catch(() => null) as { error?: string; message?: string } | null
+        if (urlReqSeqRef.current !== seq) return
+        if (failure?.error === 'video_not_embeddable' && failure.message) setError(failure.message)
+        setUrlMeta({ thumbnail_url: placeholderFor(detected), title: '' })
+        return
+      }
       const { data } = await res.json()
       if (urlReqSeqRef.current !== seq) return
       const thumb = data?.thumbnail || placeholderFor(detected)
