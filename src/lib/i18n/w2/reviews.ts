@@ -17,6 +17,8 @@ export const vi: Record<string, string> = {
   // Action rail
   'reviews.railSave': 'Lưu',
   'reviews.railShare': 'Chia sẻ',
+  'reviews.railRepost': 'Đăng lại',
+  'reviews.railReposted': 'Đã thêm',
   'reviews.askAboutPlace': 'Hỏi Tappy về chỗ này',
   // Offline. Says what is missing and what to do — never a status code, and never
   // a promise that it will retry by itself.
@@ -185,6 +187,8 @@ export const en: Record<string, string> = {
   // Action rail
   'reviews.railSave': 'Save',
   'reviews.railShare': 'Share',
+  'reviews.railRepost': 'Repost',
+  'reviews.railReposted': 'Added',
   'reviews.askAboutPlace': 'Ask Tappy about this place',
   'reviews.askOfflineReason': 'You need a connection to ask Tappy',
 

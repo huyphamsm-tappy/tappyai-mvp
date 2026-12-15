@@ -17,7 +17,7 @@ import { reviewShareVideoUrl } from '@/lib/share/reviewShareMedia'
 import { REPORT_REASONS } from '@/lib/reviews/reportReasons'
 import { absoluteUrl } from '@/lib/share/openGraph'
 import {
-  Heart, MessageCircle, Bookmark, Share2,
+  Heart, MessageCircle, Bookmark, Share2, Repeat2,
   ChevronLeft, ChevronRight, MoreVertical, Trash2, Eye, EyeOff,
   X, Loader2, Plus, AlertCircle, Flag,
 } from 'lucide-react'
@@ -403,6 +403,7 @@ export function Post({ r, me, feedType, renderVideo, active = false, showFeedTab
   const online = useOnlineStatus()
   const photos = (r.photos || []).filter(Boolean)
   const isMe = me === r.user_id
+  const repost = useRepost(r.id)
   const name = r.profiles?.full_name || t('reviews.anonymous')
   const handle = '@' + name.replace(/\s+/g, '').toLowerCase()
   const [menu, setMenu] = useState(false)
@@ -687,6 +688,22 @@ export function Post({ r, me, feedType, renderVideo, active = false, showFeedTab
         <RAction icon={<Bookmark size={24} className={r.saved_by_me ? 'fill-amber-400 text-amber-400' : 'text-white'} />} label={t('reviews.railSave')} onClick={() => onSave(r.id)} />
         {/* Share */}
         <RAction icon={<Share2 size={24} className="text-white" />} label={t('reviews.railShare')} onClick={() => onShare(r)} />
+        {/* Repost: one tap puts the clip on the viewer's own profile (tab "Chia sẻ"); a second tap takes it off. Not on your own clip. */}
+        {!isMe && (
+          <div className="relative flex flex-col items-center" data-repost-action>
+            <RAction
+              icon={<Repeat2 size={26} className={repost.reposted ? 'text-[#4ade80]' : 'text-white'} />}
+              label={repost.reposted ? t('reviews.railReposted') : t('reviews.railRepost')}
+              onClick={() => { if (!repost.busy) void repost.toggle() }}
+              iconAriaLabel={repost.reposted ? t('share.reposted') : t('share.repost')}
+            />
+            {repost.message !== null && (
+              <span role="status" data-repost-error className="absolute right-full top-0 mr-2 w-44 rounded-lg bg-black/80 px-2.5 py-1.5 text-left text-[11.5px] font-medium leading-snug text-white">
+                {repost.message || t('share.repostFailed')}
+              </span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Bottom info */}

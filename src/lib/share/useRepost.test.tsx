@@ -39,6 +39,16 @@ describe('useRepost', () => {
   })
 })
 
+describe('repost button on the clip rails (pinned)', () => {
+  it('both rails (phone feed Post and desktop ClipStage) carry a one-tap repost, hidden on your own clip', () => {
+    const feed = readFileSync('src/app/reviews/feedShared.tsx', 'utf8')
+    const stage = readFileSync('src/app/reviews/clipStage.tsx', 'utf8')
+    expect(feed).toMatch(/\{!isMe && \(\s*<div[^>]*data-repost-action/)
+    expect(feed).toContain('useRepost(r.id)')
+    expect(stage).toMatch(/\{!isMe && \(\s*<span className="relative">\s*<button[^>]*data-kind="repost"/)
+  })
+})
+
 describe('repost server contract (pinned)', () => {
   const share = readFileSync('src/app/api/reviews/[id]/share/route.ts', 'utf8')
   const feed = readFileSync('src/app/api/reviews/feed/route.ts', 'utf8')
