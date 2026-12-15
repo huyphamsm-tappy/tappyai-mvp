@@ -153,11 +153,7 @@ struct ReviewShareSheet: View {
                 if action == .add { try await service.repost(reviewId: id) } else { try await service.removeRepost(reviewId: id) }
                 repost.finish(action, success: true)
             } catch {
-                var message = NSLocalizedString("review.repost.failed", comment: "")
-                if case AppError.validation(let m) = error {
-                    message = m == "own_post" ? NSLocalizedString("review.repost.ownPost", comment: "") : m
-                }
-                repost.finish(action, success: false, message: message)
+                repost.finish(action, success: false, message: RepostPolicy.failureMessage(error))
             }
         }
     }

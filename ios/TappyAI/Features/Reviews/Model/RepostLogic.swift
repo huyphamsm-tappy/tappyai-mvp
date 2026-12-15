@@ -61,6 +61,20 @@ struct RepostState: Equatable, Sendable {
     var isBusy: Bool { phase == .busy }
 }
 
+enum RepostPolicy {
+    /// The one-tap repost button on a clip's action rail: never on the viewer's own clip (the server refuses it with `own_post`).
+    static func showsRailButton(isOwnPost: Bool) -> Bool { !isOwnPost }
+
+    /// What to tell the person when a repost / un-repost failed: the server's own sentence for a validation refusal
+    /// (own post → its localized sentence), else the generic "sign in and try again".
+    static func failureMessage(_ error: Error) -> String {
+        if case AppError.validation(let m) = error {
+            return m == "own_post" ? NSLocalizedString("review.repost.ownPost", comment: "") : m
+        }
+        return NSLocalizedString("review.repost.failed", comment: "")
+    }
+}
+
 enum RepostMerge {
     /// The Shares tab of a profile: the person's own link-only posts plus the posts they reposted, one row per review id
     /// (first occurrence wins, own posts first).

@@ -452,6 +452,7 @@ struct ReviewPostView: View {
                     review: review,
                     isAuthenticated: isAuthenticated,
                     isPlaying: videoPlayer.isPlaying,
+                    isOwnPost: isOwnPost,
                     onLike: onLike,
                     onComment: onComment,
                     onSave: onSave,

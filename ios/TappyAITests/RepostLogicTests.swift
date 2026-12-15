@@ -79,6 +79,24 @@ final class RepostLogicTests: XCTestCase {
         XCTAssertTrue(s.isReposted)
     }
 
+    // MARK: - Rail button policy
+
+    func testRailButtonIsHiddenOnOwnClipOnly() {
+        XCTAssertFalse(RepostPolicy.showsRailButton(isOwnPost: true))
+        XCTAssertTrue(RepostPolicy.showsRailButton(isOwnPost: false))
+    }
+
+    func testFailureMessageKeepsServerValidationSentence() {
+        XCTAssertEqual(RepostPolicy.failureMessage(AppError.validation(message: "Bài này đã bị ẩn")), "Bài này đã bị ẩn")
+    }
+
+    func testFailureMessageForOtherErrorsIsGeneric() {
+        let generic = NSLocalizedString("review.repost.failed", comment: "")
+        XCTAssertEqual(RepostPolicy.failureMessage(AppError.offline), generic)
+        XCTAssertEqual(RepostPolicy.failureMessage(AppError.authentication(reason: .unauthenticated)), generic)
+        XCTAssertNotEqual(RepostPolicy.failureMessage(AppError.validation(message: "own_post")), "own_post")
+    }
+
     // MARK: - Merge
 
     func testSharesTabIsDeduplicatedByIdOwnFirst() throws {
