@@ -45,7 +45,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -68,6 +70,8 @@ private val FeedTextPrimary = Color.White
 private val FeedTextSecondary = Color(0x99EBEBF5)
 private val FeedSecondary = Color(0xFFFF9500)
 private val FeedRed = Color(0xFFFF3B30)
+/** The repost icon while the clip is reposted to the viewer's profile (web #4ADE80). */
+private val FeedReposted = Color(0xFF4ADE80)
 
 /**
  * The bottom-left column of an Explore post, in iOS order (`ReviewPostView.contentOverlay`), 8 dp apart: the creator row (36 dp avatar, name in
@@ -228,6 +232,8 @@ internal fun ReviewActionRail(
     onShare: () -> Unit,
     onSave: () -> Unit,
     modifier: Modifier = Modifier,
+    /** One-tap "Đăng lại lên trang của tôi"; null (the viewer's own clip, previews) hides it. */
+    repost: RailRepost? = null,
 ) {
     Column(modifier = modifier, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(24.dp)) {
         RailButton(
@@ -254,6 +260,17 @@ internal fun ReviewActionRail(
             tint = if (review.savedByMe) FeedSecondary else FeedTextPrimary,
             onClick = onSave,
         )
+        if (repost != null) {
+            val description = stringResource(if (repost.reposted) R.string.share_v6_reposted else R.string.share_v6_repost)
+            RailButton(
+                icon = Icons.Filled.Repeat,
+                label = "",
+                tint = if (repost.reposted) FeedReposted else FeedTextPrimary,
+                onClick = repost.onClick,
+                enabled = !repost.busy,
+                contentDescription = description,
+            )
+        }
         RailButton(Icons.AutoMirrored.Filled.Reply, "", FeedTextPrimary, onShare, iconModifier = Modifier.graphicsLayer { scaleX = -1f })
         // Owner 07/12 (iOS Khám phá shows only like / comment / save / share): the «Hỏi Tappy» button is hidden. The
         // callback stays wired so the button can come back by flipping this flag.
@@ -271,6 +288,8 @@ private fun RailButton(
     onClick: () -> Unit,
     iconModifier: Modifier = Modifier,
     below: (@Composable () -> Unit)? = null,
+    enabled: Boolean = true,
+    contentDescription: String? = null,
 ) {
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Column(
@@ -278,9 +297,10 @@ private fun RailButton(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier
                 .defaultMinSize(minWidth = TappyMinTouchTarget, minHeight = TappyMinTouchTarget)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
+                .alpha(if (enabled) 1f else 0.5f)
+                .clickable(enabled = enabled, interactionSource = remember { MutableInteractionSource() }, indication = null, onClick = onClick),
         ) {
-            if (icon != null) Icon(icon, contentDescription = null, tint = tint, modifier = iconModifier.size(26.dp))
+            if (icon != null) Icon(icon, contentDescription = contentDescription, tint = tint, modifier = iconModifier.size(26.dp))
             else Text(text = "✦", color = FeedTextPrimary, fontSize = 24.sp, lineHeight = 26.sp)
             if (label.isNotEmpty()) Text(text = label, color = FeedTextPrimary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }

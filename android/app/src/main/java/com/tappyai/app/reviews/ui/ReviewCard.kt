@@ -325,6 +325,7 @@ fun ReviewCard(
                 onAskTappy = onAskTappy,
                 onShare = onShare,
                 onSave = onSave,
+                repost = rememberRepostRail(review.id, isMe),
             )
         }
 

@@ -1,8 +1,51 @@
 package com.tappyai.app.reviews.ui
 
+import android.widget.Toast
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import com.tappyai.app.R
 import com.tappyai.app.profile.data.ProfileCollectionsRepository
+import com.tappyai.app.profile.data.ShareHistoryRecorder
+import dagger.hilt.android.EntryPointAccessors
+import kotlinx.coroutines.launch
 import com.tappyai.core.network.NetworkError
 import com.tappyai.core.network.NetworkResult
+
+/** The rail's one-tap repost button: [reposted] turns the icon green, [busy] dims it and ignores taps. */
+internal class RailRepost(val reposted: Boolean, val busy: Boolean, val onClick: () -> Unit)
+
+/**
+ * The clip rail's repost button state: unknown (= not reposted) per card, like the web; the
+ * same [RepostMachine] as the share-sheet row. Null (button hidden) on the viewer's own clip.
+ * A failure shows the server `message`, else the generic sentence, as a short Toast.
+ */
+@Composable
+internal fun rememberRepostRail(reviewId: String, isMe: Boolean): RailRepost? {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var state by remember(reviewId) { mutableStateOf(RepostState()) }
+    if (isMe) return null
+    val generic = stringResource(R.string.share_v6_repost_failed)
+    return RailRepost(reposted = state.reposted, busy = state.busy) {
+        val before = state
+        if (RepostMachine.actionFor(before) != null) {
+            state = RepostMachine.begin(before)
+            scope.launch {
+                val repository = runCatching {
+                    EntryPointAccessors.fromApplication(context.applicationContext, ShareHistoryRecorder.Deps::class.java).collectionsRepository()
+                }.getOrNull()
+                state = if (repository == null) RepostMachine.failed(before, null) else RepostMachine.perform(repository, reviewId, before)
+                if (state.failed) Toast.makeText(context, state.errorMessage ?: generic, Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
+}
 
 /**
  * "Repost to my profile" row of the post / clip share sheet (web parity). The state starts as

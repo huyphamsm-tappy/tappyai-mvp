@@ -124,6 +124,25 @@ class RepostToProfileTest {
     }
 
     @Test
+    fun `the rail has a one-tap repost button - between save and share, green when reposted, dimmed when busy, hidden on own clip`() {
+        val overlay = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewFeedOverlay.kt")
+        val rail = overlay.substring(overlay.indexOf("internal fun ReviewActionRail("), overlay.indexOf("private fun RailButton("))
+        val save = rail.indexOf("R.string.reviews_action_save")
+        val repost = rail.indexOf("Icons.Filled.Repeat")
+        val share = rail.indexOf("Icons.AutoMirrored.Filled.Reply")
+        assertTrue("save → repost → share", save in 0 until repost && repost < share)
+        assertTrue(rail.contains("if (repost != null) {") && rail.contains("tint = if (repost.reposted) FeedReposted else FeedTextPrimary") && rail.contains("enabled = !repost.busy"))
+        assertTrue(rail.contains("R.string.share_v6_reposted else R.string.share_v6_repost"))
+        assertTrue(overlay.contains("private val FeedReposted = Color(0xFF4ADE80)"))
+        assertTrue("dimmed + not clickable while busy", overlay.contains(".alpha(if (enabled) 1f else 0.5f)") && overlay.contains(".clickable(enabled = enabled,"))
+        val state = src("app/src/main/java/com/tappyai/app/reviews/ui/RepostState.kt")
+        assertTrue("hidden on the viewer's own clip", state.contains("if (isMe) return null"))
+        assertTrue("failure toast: server message else generic", state.contains("Toast.makeText(context, state.errorMessage ?: generic, Toast.LENGTH_SHORT).show()"))
+        assertTrue("per card, starts not reposted", state.contains("remember(reviewId) { mutableStateOf(RepostState()) }"))
+        assertTrue(src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewCard.kt").contains("repost = rememberRepostRail(review.id, isMe),"))
+    }
+
+    @Test
     fun `the sheet row, the avatar tap and both hosts are wired, with EN and VI strings`() {
         val host = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewShare.kt")
         assertTrue(host.contains("repost = com.tappyai.app.share.ShareRepostRow("))
