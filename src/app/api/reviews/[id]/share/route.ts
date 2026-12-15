@@ -45,6 +45,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   const { data: review } = await supabase.from('reviews').select('id, user_id, place_name').eq('id', params.id).maybeSingle()
   if (!review) return NextResponse.json({ error: 'not_found', message: serverMessage('server.notFound', requestLocale(req)) }, { status: 404 })
 
+  // "Đăng lại lên trang của tôi": the channel 'profile' is a REPOST, shown on the sharer's profile (tab "Chia sẻ"). It is a state, not a history: one per person per post,
+  // so a second tap changes nothing and sends no second notification. Reposting your own post is meaningless and refused.
+  if (channel === 'profile') {
+    if ((review as { user_id?: string }).user_id === user.id) return NextResponse.json({ error: 'own_post', message: serverMessage('share.ownPost', requestLocale(req)) }, { status: 400 })
+    const { data: already } = await supabase.from('review_shares').select('id, created_at').eq('review_id', params.id).eq('user_id', user.id).eq('channel', 'profile').limit(1).maybeSingle()
+    if (already) return NextResponse.json({ shared: true, id: already.id, created_at: already.created_at, already: true })
+  }
+
   const { data, error } = await supabase
     .from('review_shares')
     .insert({ review_id: params.id, user_id: user.id, channel })
@@ -88,4 +96,14 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   }
 
   return NextResponse.json({ shared: true, id: data.id, created_at: data.created_at })
+}
+
+// DELETE /api/reviews/[id]/share — take the caller's repost off their profile ("Bỏ đăng lại"). Only the 'profile' rows of the CALLER go; the history of
+// outside shares (copy, Facebook, Zalo…) stays. The row is pinned to the bearer by the owner-only delete policy.
+export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+  const { user, supabase } = await getRequestUser(req)
+  if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', requestLocale(req)) }, { status: 401 })
+  const { error } = await supabase.from('review_shares').delete().eq('review_id', params.id).eq('user_id', user.id).eq('channel', 'profile')
+  if (error) return NextResponse.json({ error: 'unshare_failed', message: serverMessage('server.saveFailed', requestLocale(req)) }, { status: 500 })
+  return NextResponse.json({ shared: false })
 }

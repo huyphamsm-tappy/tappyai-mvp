@@ -260,6 +260,7 @@ const MESSAGES = {
   'content.badFormat': { vi: 'Kết quả không đúng định dạng, vui lòng thử lại.', en: 'The result came back malformed — please try again.' },
 
   // Per-feature rate limits. `{n}` is the daily allowance.
+  'share.ownPost': { vi: 'Đây là bài của bạn, không cần đăng lại.', en: "This is your own post, so there's nothing to repost." },
   'share.notShareable': { vi: 'Kết quả này chưa thể chia sẻ công khai.', en: 'This result cannot be shared publicly.' },
   'share.publicUnavailable': { vi: 'Chia sẻ công khai đang tạm tắt.', en: 'Public sharing is turned off for now.' },
   'chat.shareFollowUpLimit': { vi: 'Bạn đã hỏi đủ số câu cho kết quả này hôm nay. Đăng nhập để hỏi Tappy thoải mái hơn nhé.', en: "You've asked all the follow-ups this result allows today. Sign in to keep asking Tappy." },
