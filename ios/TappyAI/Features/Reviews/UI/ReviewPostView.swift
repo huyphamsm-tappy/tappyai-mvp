@@ -243,6 +243,17 @@ struct ReviewPostView: View {
         ZStack {
             thumbnailView(size: size)
 
+            // YouTube plays right here (muted, looping), like the Web. Only the active slide loads the player;
+            // taps pass through so the feed keeps paging. A video that forbids embedding just shows the cover
+            // and the "watch on YouTube" link below, which is always there.
+            if review.sourceType == "youtube",
+               let sourceUrl = review.sourceUrl,
+               let videoId = ExternalSource.extractYouTubeId(sourceUrl) {
+                YouTubeEmbedView(videoId: videoId, isActive: isActive)
+                    .frame(width: size.width, height: size.height)
+                    .allowsHitTesting(false)
+            }
+
             if let sourceUrl = review.sourceUrl, let url = safeWebURL(sourceUrl) {
                 VStack {
                     Spacer()
@@ -258,10 +269,21 @@ struct ReviewPostView: View {
                         .background(.ultraThinMaterial)
                         .clipShape(RoundedRectangle(cornerRadius: Radius.pill))
                     }
-                    Spacer()
+                    if playsInline {
+                        // The video is playing behind: the link moves down above the caption instead of covering it.
+                        Color.clear.frame(height: 150)
+                    } else {
+                        Spacer()
+                    }
                 }
             }
         }
+    }
+
+    /// True when this clip is a YouTube link with a usable id, i.e. the in-app player is shown.
+    private var playsInline: Bool {
+        guard review.sourceType == "youtube", let s = review.sourceUrl else { return false }
+        return ExternalSource.extractYouTubeId(s) != nil
     }
 
     private var externalLabel: String {
