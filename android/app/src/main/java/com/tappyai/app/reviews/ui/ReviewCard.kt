@@ -221,6 +221,28 @@ fun ReviewCard(
 
         HeartBurst(triggerKey = heartBurstKey, modifier = Modifier.align(Alignment.Center))
 
+        // A YouTube clip plays in the app, but some videos forbid embedding and YouTube then says nothing (a frozen picture):
+        // this link is always there, above the tap layer, so there is always a way to watch it.
+        if (review.sourceType == ReviewSourceType.YouTube) {
+            val ytUrl = review.sourceUrl ?: review.mediaUrl
+            if (ytUrl != null) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = bottomClearance + 210.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .clickable { com.tappyai.app.openSafeWebUrl(context, ytUrl) } // UGC address: gated
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.reviews_watch_on_youtube), color = Color.White)
+                }
+            }
+        }
+
         // Scrubber pill in the 32 dp under the info row, above the tap layer so dragging it never toggles pause.
         ReviewPlaybackBar(
             playback = playback,

@@ -458,6 +458,15 @@ private fun ReviewYouTubeSurface(
 ) {
     val videoId = remember(mediaUrl) { extractYoutubeId(mediaUrl) }
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+        // The cover is always underneath, so a player that cannot start never leaves a black screen.
+        if (thumbnail != null) {
+            TappyImage(
+                url = thumbnail,
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
         if (active && videoId != null) {
             AndroidView(
                 factory = { ctx ->
@@ -466,17 +475,12 @@ private fun ReviewYouTubeSurface(
                         @Suppress("SetJavaScriptEnabled")
                         settings.javaScriptEnabled = true
                         settings.mediaPlaybackRequiresUserGesture = false
-                        setBackgroundColor(android.graphics.Color.BLACK)
-                        loadData(youtubeEmbedHtml(videoId), "text/html", "utf-8")
+                        setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                        // A page loaded with no address of its own reaches YouTube with no origin, and YouTube refuses to play it
+                        // (a frozen picture, no message). The same base address iOS uses makes the embed behave like the web's.
+                        loadDataWithBaseURL("https://www.youtube.com", youtubeEmbedHtml(videoId), "text/html", "utf-8", null)
                     }
                 },
-                modifier = Modifier.fillMaxSize(),
-            )
-        } else if (thumbnail != null) {
-            TappyImage(
-                url = thumbnail,
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
         }
