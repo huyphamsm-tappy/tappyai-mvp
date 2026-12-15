@@ -49,6 +49,16 @@ struct AnalyticsEvent: Equatable {
 /// configures Firebase itself, so it cannot configure it twice. No advertising ID is read (the SDK product is
 /// `FirebaseAnalyticsWithoutAdIdSupport`) and no App Tracking Transparency prompt is involved.
 enum AppAnalytics {
+    /// The `GoogleService-Info.plist` the Firebase Console hands out for this app carries
+    /// `IS_ANALYTICS_ENABLED = false` (checked 15/12 on a freshly downloaded file), and with that flag the SDK
+    /// may collect nothing — the most likely reason the iOS stream stayed empty (to be confirmed with DebugView).
+    /// An explicit runtime switch overrides the plist. Call once, right after `FirebaseSetup.configureIfAvailable()`.
+    /// Analytics only: no advertising ID is read (WithoutAdIdSupport) and there is no tracking prompt.
+    static func enableCollection() {
+        guard FirebaseSetup.isAvailable else { return }
+        Analytics.setAnalyticsCollectionEnabled(true)
+    }
+
     static func log(_ event: AnalyticsEvent?) {
         guard let event else { return }
         #if DEBUG
