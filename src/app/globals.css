@@ -3734,6 +3734,8 @@
 .v3-xp-rail-btn:active { transform: scale(0.95); }
 .v3-xp-rail-btn:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; border-radius: 10px; }
 .v3-xp-rail-btn[data-on="true"] { color: #FB7185; }
+.v3-xp-rail-btn[data-kind="repost"][data-on="true"] { color: #4ADE80; }
+.v3-xp-rail-btn:disabled { opacity: 0.6; }
 .v3-xp-rail-btn[data-on="true"][data-kind="save"] { color: #FDE68A; }
 /* Playback strip. */
 .v3-xp-track { position: relative; height: 3px; border-radius: 9999px; background-color: rgba(255, 255, 255, 0.28); overflow: hidden; }

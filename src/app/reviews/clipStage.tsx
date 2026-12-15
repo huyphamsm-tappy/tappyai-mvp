@@ -5,7 +5,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import Link from 'next/link'
 import Image from '@/components/media/SafeImage'
 import {
-  ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Bookmark,
+  ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Bookmark, Repeat2,
   Loader2, AlertCircle, PlayCircle, Play, Pause, MapPin, MoreHorizontal, Maximize2, Trash2, EyeOff, Plus, Volume2, VolumeX,
 } from 'lucide-react'
 import VideoPlayer, { consumeAudioUnlockTap, type VideoPlayerHandle } from '@/components/explore/VideoPlayer'
@@ -13,6 +13,7 @@ import LinkPoster from '@/components/LinkPoster'
 import { TappyMascot } from '@/components/TappyMascot'
 import { useTranslation } from '@/lib/i18n/useTranslation'
 import { isShareOnlyName, ago, type Review } from './feedShared'
+import { useRepost } from '@/lib/share/useRepost'
 import { track } from '@/lib/tracking/tracker'
 import { askTappyPlaceEvent, type AskTappyPlaceSurface } from '@/lib/explore/clipVenueEvidence'
 import { SafetyMenu } from '@/components/safety/SafetyMenu'
@@ -451,6 +452,7 @@ function StageCard({
   t: (key: string, vars?: Record<string, string>) => string
 }) {
   const active = role === 'active'
+  const repost = useRepost(r.id)
   const [avatarBroken, setAvatarBroken] = useState(false)
   const [menu, setMenu] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -725,6 +727,21 @@ function StageCard({
               <Link href={`/reviews/${r.id}`} onClick={e => e.stopPropagation()} className="v3-xp-rail-btn" aria-label={t('v3.explore.share')} data-xp-share>
                 <Share2 size={24} aria-hidden="true" />
               </Link>
+            )}
+            {/* One tap reposts the clip to the viewer's own profile (tab "Chia sẻ"); a second tap takes it off. Not on your own clip. */}
+            {!isMe && (
+              <span className="relative">
+                <button type="button" className="v3-xp-rail-btn" data-kind="repost" data-on={repost.reposted} disabled={repost.busy}
+                  onClick={e => { e.stopPropagation(); void repost.toggle() }}
+                  aria-label={repost.reposted ? t('share.reposted') : t('share.repost')} aria-pressed={repost.reposted} title={repost.reposted ? t('share.repostedDesc') : t('share.repost')} data-xp-repost>
+                  <Repeat2 size={24} aria-hidden="true" />
+                </button>
+                {repost.message !== null && (
+                  <span role="status" data-xp-repost-error className="absolute right-full top-1/2 mr-2 w-44 -translate-y-1/2 rounded-lg bg-black/80 px-2.5 py-1.5 text-left text-[11.5px] font-medium leading-snug text-white">
+                    {repost.message || t('share.repostFailed')}
+                  </span>
+                )}
+              </span>
             )}
             <button type="button" className="v3-xp-rail-btn" data-kind="save" data-on={!!r.saved_by_me} onClick={e => { e.stopPropagation(); onSave() }} aria-label={t('v3.explore.save')} aria-pressed={!!r.saved_by_me} data-xp-save>
               <Bookmark size={24} fill={r.saved_by_me ? 'currentColor' : 'none'} aria-hidden="true" />
