@@ -450,6 +450,10 @@ describe('the approved composition is on screen', () => {
     // 15/12/2026: the arrow opens the share sheet (with "Đăng lại lên trang của tôi") instead of navigating away to the clip page.
     expect(card.querySelector('[data-xp-share]')!.tagName).toBe('BUTTON')
     expect(card.querySelector('[data-xp-share]')!.getAttribute('href')).toBeNull()
+    // 15/12/2026 (owner): a one-tap repost button sits on the rail itself, so nobody has to find it inside the share sheet.
+    const repostBtn = card.querySelector('[data-xp-repost]') as HTMLButtonElement
+    expect(repostBtn.tagName).toBe('BUTTON')
+    expect(repostBtn.getAttribute('aria-pressed')).toBe('false')
     expect(card.querySelector('[data-xp-save]')).toBeTruthy()
     // A share-only clip never prints its sentinel as a place.
     expect(cards()[1].textContent).not.toContain('Chia sẻ')
