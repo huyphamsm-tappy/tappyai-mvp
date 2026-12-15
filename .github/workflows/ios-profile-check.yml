@@ -151,7 +151,7 @@ jobs:
           PY
           )
           rm -f "$f"
-          echo "IS_ANALYTICS_ENABLED  : $analytics   (must be true for Google Analytics to send)"
+          echo "IS_ANALYTICS_ENABLED  : $analytics   (must be true for Google Analytics to send; \"missing\" = the plist predates the GA link)"
           echo "has GOOGLE_APP_ID     : $has_appid"
           [ "$bundle" != "INVALID" ] || { echo "::error::decoded, but not a valid plist"; exit 1; }
           echo "valid plist           : yes"
