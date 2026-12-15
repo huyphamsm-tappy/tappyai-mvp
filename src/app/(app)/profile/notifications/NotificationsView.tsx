@@ -459,7 +459,13 @@ function NotifRow({ g, locale, first, onRead }: { g: GroupedNotif; locale: 'vi' 
             return (
               <span
                 key={a.id || i}
-                className="absolute overflow-hidden rounded-full"
+                // Owner 15/12/2026: tapping the person's avatar opens THEIR profile (the row itself still opens the clip).
+                role={a.id ? 'link' : undefined}
+                aria-label={a.id ? a.name : undefined}
+                tabIndex={a.id ? 0 : undefined}
+                onClick={a.id ? (e) => { e.stopPropagation(); if (g.unreadIds.length > 0) void onRead(g.unreadIds); router.push(`/users/${a.id}`) } : undefined}
+                onKeyDown={a.id ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); if (g.unreadIds.length > 0) void onRead(g.unreadIds); router.push(`/users/${a.id}`) } } : undefined}
+                className={'absolute overflow-hidden rounded-full' + (a.id ? ' cursor-pointer' : '')}
                 style={{ left: i * 8, zIndex: 3 - i, width: 36, height: 36, boxShadow: '0 0 0 2px var(--v3-panel)' }}
               >
                 {a.avatar
