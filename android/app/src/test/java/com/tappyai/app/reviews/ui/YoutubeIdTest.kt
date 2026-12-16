@@ -31,7 +31,7 @@ class YoutubeIdTest {
 
     @Test
     fun `the player error codes that mean it cannot play here drop the player`() {
-        for (code in listOf("2", "5", "100", "101", "150", "153")) assertEquals(code, true, isYoutubePlaybackError(code))
+        for (code in listOf("2", "5", "100", "101", "150", "152", "153", "timeout")) assertEquals(code, true, isYoutubePlaybackError(code))
         for (code in listOf("", "0", "1", "3", "abc")) assertEquals(code, false, isYoutubePlaybackError(code))
     }
 }

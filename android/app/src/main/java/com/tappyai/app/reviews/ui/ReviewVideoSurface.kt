@@ -567,7 +567,7 @@ private fun ReviewExternalClipPreview(
 
 /** IFrame API error codes that mean "this video will not play here": 2 bad id, 5 HTML5 error, 100 removed/private,
  *  101 / 150 embedding not allowed, 153 player configuration (missing referrer). */
-internal fun isYoutubePlaybackError(code: String): Boolean = code in setOf("2", "5", "100", "101", "150", "153")
+internal fun isYoutubePlaybackError(code: String): Boolean = code in setOf("2", "5", "100", "101", "150", "152", "153", "timeout")
 
 /** Receives the player's error code from the embed page's script and reports a playback error once, on the main thread. */
 private class YoutubeErrorBridge(private val onCannotPlay: () -> Unit) {
@@ -588,8 +588,13 @@ private fun youtubeEmbedHtml(videoId: String): String =
         "</iframe>" +
         // The IFrame API reports "cannot play here" as an onError message; ask the player to send its events, relay the error code.
         "<script>" +
-        "window.addEventListener('message',function(e){try{var d=typeof e.data==='string'?JSON.parse(e.data):e.data;" +
-        "if(d&&d.event==='onError'){YtBridge.onError(String(d.info));}}catch(_){}});" +
+        "var alive=false;" +
+        "window.addEventListener('message',function(e){try{var d=typeof e.data==='string'?JSON.parse(e.data):e.data;if(!d)return;" +
+        "if(d.event==='onError'){YtBridge.onError(String(d.info));}" +
+        "if(d.event==='onStateChange'&&d.info===1)alive=true;" +
+        "if(d.event==='infoDelivery'&&d.info&&d.info.playerState===1)alive=true;}catch(_){}});" +
+        // YouTube's own error box (e.g. «152 - 4») is drawn inside the frame and is not always reported as a code: a video that never starts is "cannot play here".
+        "setTimeout(function(){if(!alive){YtBridge.onError('timeout');}},12000);" +
         "var f=document.getElementById('yt');" +
         "function listen(){try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'*');}catch(_){}}" +
         "f.addEventListener('load',function(){listen();setTimeout(listen,800);});" +
