@@ -476,7 +476,11 @@ private fun ReviewYouTubeSurface(
     modifier: Modifier = Modifier,
 ) {
     val videoId = remember(mediaUrl) { extractYoutubeId(mediaUrl) }
-    Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+    // YouTube said "cannot play here" (embedding switched off, removed, private, or the player refused the page): the player is dropped
+    // and the cover stays with a play control that opens the video on YouTube, instead of YouTube's own grey error box.
+    var cannotPlay by remember(mediaUrl) { mutableStateOf(false) }
+    val context = LocalContext.current
+    Box(modifier = modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         // The cover is always underneath, so a player that cannot start never leaves a black screen.
         if (thumbnail != null) {
             TappyImage(
@@ -486,13 +490,25 @@ private fun ReviewYouTubeSurface(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        if (active && videoId != null) {
+        if (cannotPlay) {
+            Box(
+                modifier = Modifier
+                    .size(64.dp)
+                    .clip(CircleShape)
+                    .background(Color(0x33FFFFFF))
+                    .clickable { com.tappyai.app.openSafeWebUrl(context, mediaUrl) }, // UGC address: gated
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
+            }
+        } else if (active && videoId != null) {
             AndroidView(
                 factory = { ctx ->
                     WebView(ctx).apply {
                         webViewClient = WebViewClient()
                         @Suppress("SetJavaScriptEnabled")
                         settings.javaScriptEnabled = true
+                        addJavascriptInterface(YoutubeErrorBridge { cannotPlay = true }, "YtBridge")
                         settings.mediaPlaybackRequiresUserGesture = false
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         // A page loaded with no address of its own reaches YouTube with no origin, and YouTube refuses to play it
@@ -549,11 +565,35 @@ private fun ReviewExternalClipPreview(
     }
 }
 
+/** IFrame API error codes that mean "this video will not play here": 2 bad id, 5 HTML5 error, 100 removed/private,
+ *  101 / 150 embedding not allowed, 153 player configuration (missing referrer). */
+internal fun isYoutubePlaybackError(code: String): Boolean = code in setOf("2", "5", "100", "101", "150", "153")
+
+/** Receives the player's error code from the embed page's script and reports a playback error once, on the main thread. */
+private class YoutubeErrorBridge(private val onCannotPlay: () -> Unit) {
+    private var reported = false
+
+    @android.webkit.JavascriptInterface
+    fun onError(code: String) {
+        if (reported || !isYoutubePlaybackError(code)) return
+        reported = true
+        android.os.Handler(android.os.Looper.getMainLooper()).post(onCannotPlay)
+    }
+}
+
 private fun youtubeEmbedHtml(videoId: String): String =
     "<html><body style=\"margin:0;background:#000\">" +
-        "<iframe width=\"100%\" height=\"100%\" frameborder=\"0\" allow=\"autoplay; encrypted-media\" " +
-        "src=\"https://www.youtube.com/embed/$videoId?autoplay=1&mute=1&playsinline=1&loop=1&playlist=$videoId&controls=0&modestbranding=1\">" +
-        "</iframe></body></html>"
+        "<iframe id=\"yt\" width=\"100%\" height=\"100%\" frameborder=\"0\" allow=\"autoplay; encrypted-media\" " +
+        "src=\"https://www.youtube.com/embed/$videoId?enablejsapi=1&autoplay=1&mute=1&playsinline=1&loop=1&playlist=$videoId&controls=0&modestbranding=1\">" +
+        "</iframe>" +
+        // The IFrame API reports "cannot play here" as an onError message; ask the player to send its events, relay the error code.
+        "<script>" +
+        "window.addEventListener('message',function(e){try{var d=typeof e.data==='string'?JSON.parse(e.data):e.data;" +
+        "if(d&&d.event==='onError'){YtBridge.onError(String(d.info));}}catch(_){}});" +
+        "var f=document.getElementById('yt');" +
+        "function listen(){try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'*');}catch(_){}}" +
+        "f.addEventListener('load',function(){listen();setTimeout(listen,800);});" +
+        "</script></body></html>"
 
 /**
  * Mirrors the web's `extractYoutubeId` regex, then keeps only a real YouTube id (exactly 11 of `A-Za-z0-9_-`). Security audit 04/11 (A-02): the
