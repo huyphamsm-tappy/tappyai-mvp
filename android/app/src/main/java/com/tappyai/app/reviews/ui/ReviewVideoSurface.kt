@@ -606,5 +606,5 @@ private fun youtubeEmbedHtml(videoId: String): String =
  * to the page every viewer loads. A link that is not a plain id plays nothing.
  */
 internal fun extractYoutubeId(url: String): String? =
-    Regex("(?:youtube\\.com/watch\\?v=|youtu\\.be/)([^&?/]+)").find(url)?.groupValues?.getOrNull(1)
+    Regex("(?:youtube\\.com/(?:watch\\?v=|shorts/|embed/|live/)|youtu\\.be/)([^&?/]+)").find(url)?.groupValues?.getOrNull(1)
         ?.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) }

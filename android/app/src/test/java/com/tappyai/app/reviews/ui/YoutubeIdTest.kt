@@ -15,6 +15,13 @@ class YoutubeIdTest {
     }
 
     @Test
+    fun `a Shorts, embed or live link gives its id, like the web`() {
+        assertEquals("vL4QGiYFw80", extractYoutubeId("https://www.youtube.com/shorts/vL4QGiYFw80?feature=share"))
+        assertEquals("dQw4w9WgXcQ", extractYoutubeId("https://www.youtube.com/embed/dQw4w9WgXcQ"))
+        assertEquals("dQw4w9WgXcQ", extractYoutubeId("https://www.youtube.com/live/dQw4w9WgXcQ?si=x"))
+    }
+
+    @Test
     fun `an id carrying a quote, angle bracket, space or any other character plays nothing`() {
         assertNull(extractYoutubeId("https://youtu.be/x\"onload=\"alert(1)"))
         assertNull(extractYoutubeId("https://youtu.be/dQw4w9WgXc\"><script>"))
