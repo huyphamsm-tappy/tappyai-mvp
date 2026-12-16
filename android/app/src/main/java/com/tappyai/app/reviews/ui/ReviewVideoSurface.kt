@@ -479,7 +479,6 @@ private fun ReviewYouTubeSurface(
     // YouTube said "cannot play here" (embedding switched off, removed, private, or the player refused the page): the player is dropped
     // and the cover stays with a play control that opens the video on YouTube, instead of YouTube's own grey error box.
     var cannotPlay by remember(mediaUrl) { mutableStateOf(false) }
-    val context = LocalContext.current
     Box(modifier = modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         // The cover is always underneath, so a player that cannot start never leaves a black screen.
         if (thumbnail != null) {
@@ -490,18 +489,9 @@ private fun ReviewYouTubeSurface(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        if (cannotPlay) {
-            Box(
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
-                    .background(Color(0x33FFFFFF))
-                    .clickable { com.tappyai.app.openSafeWebUrl(context, mediaUrl) }, // UGC address: gated
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(imageVector = Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(32.dp))
-            }
-        } else if (active && videoId != null) {
+        // When the player cannot play, only the cover stays: the card's always-visible "Xem trên YouTube" pill (above the tap layer,
+        // verified on a Samsung A12 16/12) is the one way to open the video. A second play circle here sat under the tap layer and did nothing.
+        if (!cannotPlay && active && videoId != null) {
             AndroidView(
                 factory = { ctx ->
                     WebView(ctx).apply {
