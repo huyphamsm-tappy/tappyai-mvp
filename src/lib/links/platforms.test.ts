@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   detectSource,
   extractYouTubeId,
+  canonicalYouTubeUrl,
   youTubeThumbnail,
   placeholderFor,
   posterFor,
@@ -65,6 +66,20 @@ describe('extractYouTubeId — every way a person copies a YouTube link', () => 
     'https://evil.example/?x=youtube.com/watch?v=dQw4w9WgXcQ',
     'https://youtu.be/x"onload="alert(1)',
   ])('not a single video: %s', (u) => { expect(extractYouTubeId(u)).toBeNull() })
+})
+
+describe('canonicalYouTubeUrl', () => {
+  it('stores every shape as watch?v=<id>, which every client version reads', () => {
+    for (const u of [
+      'https://www.youtube.com/shorts/dQw4w9WgXcQ?feature=share', 'https://youtu.be/dQw4w9WgXcQ?si=x',
+      'https://www.youtube.com/watch?feature=share&v=dQw4w9WgXcQ', 'youtu.be/dQw4w9WgXcQ',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    ]) expect(canonicalYouTubeUrl(u)).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    expect(canonicalYouTubeUrl('https://www.youtube.com/@channel')).toBeNull()
+  })
+  it('a nocookie link is detected as YouTube', () => {
+    expect(detectSource('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')).toBe('youtube')
+  })
 })
 
 describe('extractYouTubeId', () => {

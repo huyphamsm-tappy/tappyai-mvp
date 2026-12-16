@@ -24,6 +24,7 @@ import { notifyFollowersOfPost } from '@/lib/notifications/friendPost'
 import { refuseUnsafeText } from '@/lib/safety/autoModeration/http'
 import { checkPostMediaFields } from '@/lib/reviews/postMediaFields'
 import { isYouTubeEmbeddable } from '@/lib/links/resolve'
+import { canonicalYouTubeUrl } from '@/lib/links/platforms'
 
 const MUSIC_PAYLOAD_VERSION = 1
 
@@ -127,6 +128,8 @@ export async function POST(req: NextRequest) {
     content_type = b.content_type?.trim() || 'photo'
     source_type = b.source_type?.trim() || 'upload'
     source_url = b.source_url?.trim() || ''
+    // Whatever shape of YouTube link the client sent is stored as `watch?v=<id>` (every client, old versions included, reads that).
+    if (source_type === 'youtube' && source_url) source_url = canonicalYouTubeUrl(source_url) ?? source_url
     hashtags = Array.isArray(b.hashtags) ? b.hashtags.filter((t: unknown) => typeof t === 'string').slice(0, 10) : []
     videoDuration = Number(b.duration) || 0
     if (exploreVideoPipelineEnabled()) videoAssetRaw = b.videoAssetId

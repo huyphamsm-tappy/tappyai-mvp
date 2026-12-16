@@ -33,7 +33,7 @@ export const POSTER_PLACEHOLDER = {
 // Per-provider URL matchers. Keyed by LinkVideoProvider so the set stays in
 // lockstep with the config list (missing matcher = compile error).
 const MATCHERS: Record<LinkVideoProvider, (u: string) => boolean> = {
-  youtube: u => u.includes('youtube.com') || u.includes('youtu.be'),
+  youtube: u => u.includes('youtube.com') || u.includes('youtu.be') || u.includes('youtube-nocookie.com'),
 }
 
 /** Detect a SUPPORTED link source, or null. Driven by LINK_VIDEO_PROVIDERS. */
@@ -69,6 +69,16 @@ export function extractYouTubeId(url: string, depth = 0): string | null {
     }
   }
   return id && ID.test(id) ? id : null
+}
+
+/**
+ * The ONE stored shape of a YouTube link: `https://www.youtube.com/watch?v=<id>`. Whatever a person pasted (Shorts, m., music.,
+ * nocookie, `v=` after other parameters, no https://, …) is stored as this, so every client — including app versions that only
+ * read `watch?v=` — can play it. Null when the address is not a single video.
+ */
+export function canonicalYouTubeUrl(url: string): string | null {
+  const id = extractYouTubeId(url)
+  return id ? `https://www.youtube.com/watch?v=${id}` : null
 }
 
 /**

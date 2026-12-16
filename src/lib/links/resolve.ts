@@ -68,8 +68,9 @@ export async function resolveLink(rawUrl: string): Promise<ResolvedLink | null> 
   if (source === 'youtube') {
     const id = extractYouTubeId(source_url)
     if (!id) return null // recognizably YouTube but no parseable id → not storable
-    const { title, author, embeddable } = await youtubeMeta(source_url)
-    return { source_type: 'youtube', source_url, thumbnail: youTubeThumbnail(id), title, author, embeddable }
+    const canonical = `https://www.youtube.com/watch?v=${id}` // one stored shape; also what oEmbed answers best
+    const { title, author, embeddable } = await youtubeMeta(canonical)
+    return { source_type: 'youtube', source_url: canonical, thumbnail: youTubeThumbnail(id), title, author, embeddable }
   }
 
   return null
