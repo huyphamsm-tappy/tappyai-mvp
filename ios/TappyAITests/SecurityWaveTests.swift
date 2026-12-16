@@ -16,6 +16,26 @@ final class SecurityWaveTests: XCTestCase {
         }
     }
 
+    func testEveryWayAPersonCopiesAYouTubeLinkGivesItsId() {
+        let id = "dQw4w9WgXcQ"
+        let links = [
+            "https://www.youtube.com/watch?feature=share&v=\(id)", "https://www.youtube.com/watch?app=desktop&v=\(id)",
+            "https://www.youtube.com/watch?list=PL123&v=\(id)", "https://www.youtube.com/watch?v=\(id)&list=PL123&index=2",
+            "https://m.youtube.com/watch?v=\(id)", "https://music.youtube.com/watch?v=\(id)&si=abc",
+            "https://youtu.be/\(id)?list=RD\(id)", "youtu.be/\(id)", "youtube.com/watch?v=\(id)",
+            "https://m.youtube.com/shorts/\(id)", "https://www.youtube-nocookie.com/embed/\(id)",
+            "https://www.youtube.com/v/\(id)", "https://www.youtube.com/e/\(id)",
+            "https://www.youtube.com/attribution_link?a=x&u=%2Fwatch%3Fv%3D\(id)%26feature%3Dshare",
+            "HTTPS://WWW.YOUTUBE.COM/watch?v=\(id)", "  https://youtu.be/\(id)  ",
+        ]
+        for u in links { XCTAssertEqual(ExternalSource.extractYouTubeId(u), id, u) }
+        for u in ["https://www.youtube.com/playlist?list=PL123", "https://www.youtube.com/@somechannel",
+                  "https://www.youtube.com/clip/UgkxABCDEF", "https://www.youtube.com/",
+                  "https://evil.example/?x=youtube.com/watch?v=\(id)"] {
+            XCTAssertNil(ExternalSource.extractYouTubeId(u), u)
+        }
+    }
+
     func testShortsEmbedAndLiveLinksGiveTheirId() {
         XCTAssertEqual(ExternalSource.extractYouTubeId("https://www.youtube.com/shorts/vL4QGiYFw80?feature=share"), "vL4QGiYFw80")
         XCTAssertEqual(ExternalSource.extractYouTubeId("https://www.youtube.com/embed/dQw4w9WgXcQ"), "dQw4w9WgXcQ")

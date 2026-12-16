@@ -65,17 +65,31 @@ enum ExternalSource: String, CaseIterable, Sendable {
         ReviewMediaPolicy.isYouTubeURL(url) ? .youtube : nil
     }
 
-    static func extractYouTubeId(_ url: String) -> String? {
-        // Same links as the web's `extractYouTubeId`: watch, youtu.be, and also Shorts / embed / live (a Shorts link was posted
-        // fine but had no id here, so the clip showed only its cover and never played).
-        let pattern = #"(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([^&?/]+)"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
-        let range = NSRange(url.startIndex..., in: url)
-        guard let match = regex.firstMatch(in: url, range: range),
-              match.numberOfRanges > 1,
-              let idRange = Range(match.range(at: 1), in: url) else { return nil }
-        let id = String(url[idRange])
-        return isValidYouTubeId(id) ? id : nil
+    /// Mirrors the web's `extractYouTubeId`: the address is read as an address (host, path, `v` parameter), so every way a person
+    /// copies a YouTube link gives its id — `v=` anywhere in the query, m./music. hosts, youtube-nocookie, /shorts/ /embed/ /live/
+    /// /v/ /e/, an upper-case host, a missing https://, surrounding spaces, the attribution_link wrapper.
+    static func extractYouTubeId(_ url: String, depth: Int = 0) -> String? {
+        let raw = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty, depth <= 2 else { return nil }
+        let hasScheme = raw.range(of: #"^[A-Za-z][A-Za-z0-9+.-]*://"#, options: .regularExpression) != nil
+        guard let comps = URLComponents(string: hasScheme ? raw : "https://" + raw), var host = comps.host?.lowercased() else { return nil }
+        for p in ["www.", "m.", "music.", "gaming."] where host.hasPrefix(p) { host = String(host.dropFirst(p.count)); break }
+        let seg = comps.path.split(separator: "/").map(String.init)
+        var id: String?
+        if host == "youtu.be" {
+            id = seg.first
+        } else if host == "youtube.com" || host == "youtube-nocookie.com" {
+            if seg.first == "watch" {
+                id = comps.queryItems?.first(where: { $0.name == "v" })?.value
+            } else if let first = seg.first, ["shorts", "embed", "live", "v", "e"].contains(first), seg.count > 1 {
+                id = seg[1]
+            } else if seg.first == "attribution_link" {
+                guard let inner = comps.queryItems?.first(where: { $0.name == "u" })?.value else { return nil }
+                return extractYouTubeId("https://www.youtube.com" + (inner.hasPrefix("/") ? "" : "/") + inner, depth: depth + 1)
+            }
+        }
+        guard let id, isValidYouTubeId(id) else { return nil }
+        return id
     }
 
     /// Security audit 04/11 (I-01): a YouTube id is exactly 11 of `A-Za-z0-9_-`. The id is written into an HTML page, and the
