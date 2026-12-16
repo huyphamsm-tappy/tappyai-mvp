@@ -26,7 +26,7 @@ final class SecurityWaveTests: XCTestCase {
     }
 
     func testYouTubeErrorCodesThatMeanItCannotPlayHere() {
-        for code in ["2", "5", "100", "101", "150", "153"] { XCTAssertTrue(YouTubeEmbedView.isPlaybackError(code), code) }
+        for code in ["2", "5", "100", "101", "150", "152", "153", "timeout"] { XCTAssertTrue(YouTubeEmbedView.isPlaybackError(code), code) }
         for code in ["", "0", "1", "3", "abc"] { XCTAssertFalse(YouTubeEmbedView.isPlaybackError(code), code) }
     }
 

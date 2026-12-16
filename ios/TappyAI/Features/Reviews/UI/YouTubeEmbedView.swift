@@ -33,9 +33,10 @@ struct YouTubeEmbedView: UIViewRepresentable {
     var onFailure: (() -> Void)?
 
     /// IFrame API error codes that mean "this video will not play here": 2 bad id, 5 HTML5 error, 100 removed/private,
-    /// 101 / 150 embedding not allowed, 153 player configuration (missing referrer).
+    /// 101 / 150 embedding not allowed, 152 / 153 player configuration (missing referrer), and "timeout": the player never
+    /// started in 12 s — YouTube's own «Mã lỗi: 152 - 4» box is drawn inside the frame and is NOT always reported as an error code.
     static func isPlaybackError(_ code: String) -> Bool {
-        ["2", "5", "100", "101", "150", "153"].contains(code)
+        ["2", "5", "100", "101", "150", "152", "153", "timeout"].contains(code)
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
@@ -100,12 +101,18 @@ struct YouTubeEmbedView: UIViewRepresentable {
         allow="autoplay; encrypted-media" playsinline></iframe>
         <script>
         // The IFrame API reports "cannot play here" (embedding off, removed, private) as an onError message.
+        var alive = false;
         window.addEventListener('message', function (e) {
           try {
             var d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
-            if (d && d.event === 'onError') { window.webkit.messageHandlers.ytError.postMessage(String(d.info)); }
+            if (!d) return;
+            if (d.event === 'onError') { window.webkit.messageHandlers.ytError.postMessage(String(d.info)); }
+            if (d.event === 'onStateChange' && d.info === 1) alive = true;
+            if (d.event === 'infoDelivery' && d.info && d.info.playerState === 1) alive = true;
           } catch (_) {}
         });
+        // A video that never starts (YouTube draws its own error box inside the frame) is treated as "cannot play here".
+        setTimeout(function () { if (!alive) { window.webkit.messageHandlers.ytError.postMessage('timeout'); } }, 12000);
         var f = document.getElementById('yt');
         function listen() { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (_) {} }
         f.addEventListener('load', function () { listen(); setTimeout(listen, 800); });
