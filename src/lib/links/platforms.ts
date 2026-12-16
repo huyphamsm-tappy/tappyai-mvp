@@ -47,10 +47,28 @@ export function detectSource(url: string): LinkSource | null {
 }
 
 /** Extract an 11-char YouTube video id from watch / youtu.be / shorts / embed URLs. */
-export function extractYouTubeId(url: string): string | null {
-  return url.match(
-    /(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/
-  )?.[1] ?? null
+export function extractYouTubeId(url: string, depth = 0): string | null {
+  // Read the address as an address (host, path, `v` parameter) — not by matching text — so every way a person can copy a
+  // YouTube link works: v= anywhere in the query, m./music. hosts, youtube-nocookie, /v/ /e/ /embed/ /shorts/ /live/,
+  // an upper-case host, a missing https://, surrounding spaces, and the attribution_link wrapper.
+  const raw = url.trim()
+  if (!raw || depth > 2) return null
+  let u: URL
+  try { u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(raw) ? raw : `https://${raw}`) } catch { return null }
+  const host = u.hostname.toLowerCase().replace(/^(www|m|music|gaming)\./, '')
+  const ID = /^[A-Za-z0-9_-]{11}$/
+  const seg = u.pathname.split('/').filter(Boolean)
+  let id: string | undefined
+  if (host === 'youtu.be') id = seg[0]
+  else if (host === 'youtube.com' || host === 'youtube-nocookie.com') {
+    if (seg[0] === 'watch') id = u.searchParams.get('v') ?? undefined
+    else if (['shorts', 'embed', 'live', 'v', 'e'].includes(seg[0])) id = seg[1]
+    else if (seg[0] === 'attribution_link') {
+      const inner = u.searchParams.get('u') // "/watch?v=ID&feature=share"
+      return inner ? extractYouTubeId(`https://www.youtube.com${inner.startsWith('/') ? '' : '/'}${inner}`, depth + 1) : null
+    }
+  }
+  return id && ID.test(id) ? id : null
 }
 
 /**
