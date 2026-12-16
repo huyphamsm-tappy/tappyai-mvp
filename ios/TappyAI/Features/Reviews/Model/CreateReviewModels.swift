@@ -66,7 +66,9 @@ enum ExternalSource: String, CaseIterable, Sendable {
     }
 
     static func extractYouTubeId(_ url: String) -> String? {
-        let pattern = #"(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&?/]+)"#
+        // Same links as the web's `extractYouTubeId`: watch, youtu.be, and also Shorts / embed / live (a Shorts link was posted
+        // fine but had no id here, so the clip showed only its cover and never played).
+        let pattern = #"(?:youtube\.com\/(?:watch\?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([^&?/]+)"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
         let range = NSRange(url.startIndex..., in: url)
         guard let match = regex.firstMatch(in: url, range: range),

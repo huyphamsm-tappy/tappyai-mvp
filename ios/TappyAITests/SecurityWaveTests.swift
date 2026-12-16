@@ -16,6 +16,12 @@ final class SecurityWaveTests: XCTestCase {
         }
     }
 
+    func testShortsEmbedAndLiveLinksGiveTheirId() {
+        XCTAssertEqual(ExternalSource.extractYouTubeId("https://www.youtube.com/shorts/vL4QGiYFw80?feature=share"), "vL4QGiYFw80")
+        XCTAssertEqual(ExternalSource.extractYouTubeId("https://www.youtube.com/embed/dQw4w9WgXcQ"), "dQw4w9WgXcQ")
+        XCTAssertEqual(ExternalSource.extractYouTubeId("https://www.youtube.com/live/dQw4w9WgXcQ?si=x"), "dQw4w9WgXcQ")
+    }
+
     func testExtractYouTubeIdReturnsOnlyAPlainId() {
         XCTAssertEqual(ExternalSource.extractYouTubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), "dQw4w9WgXcQ")
         XCTAssertEqual(ExternalSource.extractYouTubeId("https://youtu.be/dQw4w9WgXcQ?t=10"), "dQw4w9WgXcQ")
