@@ -25,6 +25,11 @@ final class SecurityWaveTests: XCTestCase {
         XCTAssertNil(ExternalSource.extractYouTubeId("https://example.com/watch?v=dQw4w9WgXcQ"))
     }
 
+    func testYouTubeErrorCodesThatMeanItCannotPlayHere() {
+        for code in ["2", "5", "100", "101", "150", "153"] { XCTAssertTrue(YouTubeEmbedView.isPlaybackError(code), code) }
+        for code in ["", "0", "1", "3", "abc"] { XCTAssertFalse(YouTubeEmbedView.isPlaybackError(code), code) }
+    }
+
     func testEmbedPageMayOnlyNavigateToYouTube() {
         XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: nil))
         XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: "about:blank")))

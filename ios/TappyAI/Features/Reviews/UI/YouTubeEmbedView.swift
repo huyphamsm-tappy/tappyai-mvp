@@ -27,7 +27,28 @@ struct YouTubeEmbedView: UIViewRepresentable {
         return host == "youtube.com" || host.hasSuffix(".youtube.com")
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    /// Called once, on the main thread, when YouTube says the video cannot play in an embed (the owner switched
+    /// embedding off, it is private/removed, or the player refused the page). The caller then drops the player and
+    /// shows the cover with the "watch on YouTube" link, instead of YouTube's own grey error box.
+    var onFailure: (() -> Void)?
+
+    /// IFrame API error codes that mean "this video will not play here": 2 bad id, 5 HTML5 error, 100 removed/private,
+    /// 101 / 150 embedding not allowed, 153 player configuration (missing referrer).
+    static func isPlaybackError(_ code: String) -> Bool {
+        ["2", "5", "100", "101", "150", "153"].contains(code)
+    }
+
+    final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
+        var onFailure: (() -> Void)?
+        private var reported = false
+
+        func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard message.name == "ytError", let code = message.body as? String,
+                  YouTubeEmbedView.isPlaybackError(code), !reported else { return }
+            reported = true
+            DispatchQueue.main.async { [weak self] in self?.onFailure?() }
+        }
+
         func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction,
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             let isMainFrame = navigationAction.targetFrame?.isMainFrame ?? true
@@ -41,6 +62,8 @@ struct YouTubeEmbedView: UIViewRepresentable {
         let config = WKWebViewConfiguration()
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
+        config.userContentController.add(context.coordinator, name: "ytError")
+        context.coordinator.onFailure = onFailure
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.scrollView.isScrollEnabled = false
@@ -50,7 +73,12 @@ struct YouTubeEmbedView: UIViewRepresentable {
         return webView
     }
 
+    static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "ytError")
+    }
+
     func updateUIView(_ webView: WKWebView, context: Context) {
+        context.coordinator.onFailure = onFailure
         guard isActive else {
             if webView.url != nil { webView.loadHTMLString("", baseURL: nil) }
             return
@@ -68,8 +96,20 @@ struct YouTubeEmbedView: UIViewRepresentable {
         <style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
         iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style>
         </head><body>
-        <iframe src="https://www.youtube.com/embed/\(videoId)?autoplay=1&mute=1&loop=1&playlist=\(videoId)&controls=0&playsinline=1&modestbranding=1&rel=0"
+        <iframe id="yt" src="https://www.youtube.com/embed/\(videoId)?enablejsapi=1&autoplay=1&mute=1&loop=1&playlist=\(videoId)&controls=0&playsinline=1&modestbranding=1&rel=0"
         allow="autoplay; encrypted-media" playsinline></iframe>
+        <script>
+        // The IFrame API reports "cannot play here" (embedding off, removed, private) as an onError message.
+        window.addEventListener('message', function (e) {
+          try {
+            var d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
+            if (d && d.event === 'onError') { window.webkit.messageHandlers.ytError.postMessage(String(d.info)); }
+          } catch (_) {}
+        });
+        var f = document.getElementById('yt');
+        function listen() { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (_) {} }
+        f.addEventListener('load', function () { listen(); setTimeout(listen, 800); });
+        </script>
         </body></html>
         """
     }

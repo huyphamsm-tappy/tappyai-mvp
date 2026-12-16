@@ -29,6 +29,8 @@ struct ReviewPostView: View {
 
     @Environment(\.scenePhase) private var scenePhase
     @State private var showHeartBurst = false
+    /// YouTube refused to play this video in an embed: the player is dropped and the cover + "watch on YouTube" link stay.
+    @State private var youTubeCannotPlay = false
     @State private var singleTapTask: Task<Void, Never>?
     /// When the last tap turned the sound on, so the deferred single-tap handler does not also treat that same tap as pause/resume.
     @State private var soundUnlockTapAt: Date?
@@ -250,8 +252,9 @@ struct ReviewPostView: View {
             // and the "watch on YouTube" link below, which is always there.
             if review.sourceType == "youtube",
                let sourceUrl = review.sourceUrl,
-               let videoId = ExternalSource.extractYouTubeId(sourceUrl) {
-                YouTubeEmbedView(videoId: videoId, isActive: isActive)
+               let videoId = ExternalSource.extractYouTubeId(sourceUrl),
+               !youTubeCannotPlay {
+                YouTubeEmbedView(videoId: videoId, isActive: isActive, onFailure: { youTubeCannotPlay = true })
                     .frame(width: size.width, height: size.height)
                     .allowsHitTesting(false)
             }
