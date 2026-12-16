@@ -5,7 +5,7 @@ import { SUPPORTED_LINK_SOURCES, type LinkSource } from '@/lib/links/platforms'
 /** The hosts a provider's links live on. Keyed by LinkSource, so adding a provider without its hosts is a compile error.
  *  (`detectSource` is a substring match and would accept `https://evil.example/?x=youtube.com`; this checks the host.) */
 const PROVIDER_HOSTS: Record<LinkSource, RegExp> = {
-  youtube: /^(([a-z0-9-]+\.)*youtube\.com|youtu\.be)$/i,
+  youtube: /^(([a-z0-9-]+\.)*youtube\.com|([a-z0-9-]+\.)*youtube-nocookie\.com|([a-z0-9-]+\.)*youtu\.be)$/i,
 }
 
 function belongsToProvider(url: string, provider: string): boolean {

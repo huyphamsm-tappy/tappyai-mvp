@@ -85,6 +85,11 @@ export function consumeAudioUnlockTap(): boolean {
   return was
 }
 
+/** IFrame API error codes that mean "this video will not play in an embed": bad id, HTML5 error, removed/private,
+ *  embedding not allowed (101/150), player configuration (153). */
+const YT_PLAYBACK_ERRORS = new Set(['2', '5', '100', '101', '150', '152', '153'])
+/** A YouTube frame that has not reported "playing" after this long is treated as unable to play here. */
+const YT_START_TIMEOUT_MS = 12000
 const audioSubs = new Set<() => void>()
 function notifyAudio() { audioSubs.forEach(fn => { try { fn() } catch {} }) }
 
@@ -163,6 +168,29 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
   const ytCmd = (func: string, args: unknown[] = []) => {
     try { ytFrameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*') } catch {}
   }
+
+  // YouTube says "cannot play here" (embedding switched off by the owner, removed, private, or the player refused the page)
+  // as an onError message from the IFrame API. Then the player is dropped and the card shows the cover with a
+  // "watch on YouTube" link (the same branch old external rows use) instead of YouTube's own grey error box.
+  const [ytFailed, setYtFailed] = useState(false)
+  useEffect(() => {
+    if (sourceType !== 'youtube') return
+    // YouTube's own error box (e.g. "Mã lỗi: 152 - 4") is drawn inside the frame and is not always reported as a code, so a
+    // frame that never reports "playing" within 12 s counts as "cannot play here" too.
+    let alive = false
+    const timer = ytActive ? window.setTimeout(() => { if (!alive) setYtFailed(true) }, YT_START_TIMEOUT_MS) : undefined
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== ytFrameRef.current?.contentWindow) return
+      try {
+        const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data
+        if (d?.event === 'onError' && YT_PLAYBACK_ERRORS.has(String(d.info))) setYtFailed(true)
+        if (d?.event === 'onStateChange' && d.info === 1) alive = true
+        if (d?.event === 'infoDelivery' && d.info?.playerState === 1) alive = true
+      } catch {}
+    }
+    window.addEventListener('message', onMessage)
+    return () => { window.removeEventListener('message', onMessage); if (timer) window.clearTimeout(timer) }
+  }, [sourceType, ytActive])
 
   // YouTube embeds only stream while in view — otherwise every mounted card
   // autoplayed its own iframe simultaneously (bandwidth/CPU/battery drain).
@@ -471,7 +499,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
   }
 
   // YouTube: iframe embed, autoplay muted, tap-to-unmute via the IFrame API.
-  if (sourceType === 'youtube') {
+  if (sourceType === 'youtube' && !ytFailed) {
     const videoId = extractYouTubeId(url)
     const ytPoster = thumbnail || placeholderFor('youtube')
     if (!videoId) return <img src={ytPoster} alt="" className="absolute inset-0 w-full h-full object-cover" />
@@ -486,7 +514,12 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
             allow="autoplay; encrypted-media"
             allowFullScreen
             title="video"
-            onLoad={() => { if (feedAudioUnlocked && !clipMutedRef.current) { ytCmd('unMute'); ytCmd('setVolume', [100]) } }}
+            onLoad={() => {
+              // Ask the player to report its events (including onError) back to this page.
+              const listen = () => { try { ytFrameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*') } catch {} }
+              listen(); setTimeout(listen, 800)
+              if (feedAudioUnlocked && !clipMutedRef.current) { ytCmd('unMute'); ytCmd('setVolume', [100]) }
+            }}
           />
         )}
         <div className="v3-vp-shade absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
