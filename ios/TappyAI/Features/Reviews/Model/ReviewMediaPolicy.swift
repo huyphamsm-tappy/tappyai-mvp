@@ -14,7 +14,8 @@ enum ReviewMediaPolicy {
     /// The host of a YouTube link: youtube.com, a subdomain of it, or youtu.be (never a look-alike path or query).
     static func isYouTubeURL(_ s: String) -> Bool {
         guard let host = URL(string: withScheme(s))?.host?.lowercased() else { return false }
-        return host == "youtu.be" || host == "youtube.com" || host.hasSuffix(".youtube.com")
+        return host == "youtu.be" || host == "www.youtu.be" || host == "youtube.com" || host.hasSuffix(".youtube.com")
+            || host == "youtube-nocookie.com" || host.hasSuffix(".youtube-nocookie.com")
     }
 
     /// Empty is fine (nothing sent). Otherwise an https address of a public host that is ours or a YouTube poster / watch page.
