@@ -605,6 +605,29 @@ private fun youtubeEmbedHtml(videoId: String): String =
  * id is written into the embed page's HTML, and `[^&?/]+` also matches `"`, so a posted link like `youtu.be/x"onload="…` could add attributes
  * to the page every viewer loads. A link that is not a plain id plays nothing.
  */
-internal fun extractYoutubeId(url: String): String? =
-    Regex("(?:youtube\\.com/(?:watch\\?v=|shorts/|embed/|live/)|youtu\\.be/)([^&?/]+)").find(url)?.groupValues?.getOrNull(1)
-        ?.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) }
+internal fun extractYoutubeId(url: String, depth: Int = 0): String? {
+    // Read the address as an address (host, path, `v` parameter) so every way a person copies a YouTube link gives its id: `v=` anywhere
+    // in the query, m./music. hosts, youtube-nocookie, /shorts/ /embed/ /live/ /v/ /e/, an upper-case host, a missing https://, spaces,
+    // and the attribution_link wrapper. Same rules as the web's `extractYouTubeId`.
+    val raw = url.trim()
+    if (raw.isEmpty() || depth > 2) return null
+    val uri = runCatching { java.net.URI(if (Regex("^[A-Za-z][A-Za-z0-9+.-]*://").containsMatchIn(raw)) raw else "https://$raw") }.getOrNull() ?: return null
+    var host = uri.host?.lowercase() ?: return null
+    for (p in listOf("www.", "m.", "music.", "gaming.")) if (host.startsWith(p)) { host = host.removePrefix(p); break }
+    val seg = (uri.rawPath ?: "").split('/').filter { it.isNotEmpty() }
+    val query = (uri.rawQuery ?: "").split('&').filter { it.isNotEmpty() }.associate { kv ->
+        kv.substringBefore('=') to runCatching { java.net.URLDecoder.decode(kv.substringAfter('=', ""), "UTF-8") }.getOrDefault("")
+    }
+    val id: String? = when {
+        host == "youtu.be" -> seg.firstOrNull()
+        host == "youtube.com" || host == "youtube-nocookie.com" -> when {
+            seg.firstOrNull() == "watch" -> query["v"]
+            seg.firstOrNull() in setOf("shorts", "embed", "live", "v", "e") -> seg.getOrNull(1)
+            seg.firstOrNull() == "attribution_link" ->
+                return query["u"]?.let { inner -> extractYoutubeId("https://www.youtube.com" + (if (inner.startsWith("/")) "" else "/") + inner, depth + 1) }
+            else -> null
+        }
+        else -> null
+    }
+    return id?.takeIf { Regex("[A-Za-z0-9_-]{11}").matches(it) }
+}
