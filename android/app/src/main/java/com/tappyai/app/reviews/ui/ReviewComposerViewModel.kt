@@ -606,10 +606,6 @@ class ReviewComposerViewModel @Inject constructor(
         return provider?.takeIf { it in supportedLinkProviders }
     }
 
-    /** YouTube id extraction — mirrors the web's `extractYoutubeId` regex. */
-    private fun extractYoutubeId(url: String): String? =
-        Regex("(?:youtube\\.com/watch\\?v=|youtu\\.be/)([^&?/]+)").find(url)?.groupValues?.getOrNull(1)
-
     companion object {
         private const val TAG = "ReviewComposerViewModel"
         /** Web MAX_VIDEO_SIZE_MB / MAX_VIDEO_DURATION_ACCEPT_SEC (src/lib/config/product.ts); MP4/MOV only (F-102). */
@@ -640,10 +636,12 @@ class ReviewComposerViewModel @Inject constructor(
          * `contains("youtube.com")` let `https://evil.com/?youtube.com` and `https://youtube.com.evil.com/` through the composer.
          */
         internal fun isYoutubeUrl(raw: String): Boolean {
-            val u = runCatching { java.net.URI(raw.trim()) }.getOrNull() ?: return false
+            val t = raw.trim()
+            // A link pasted without https:// (youtu.be/ID, youtube.com/watch?v=ID) is still a YouTube link.
+            val u = runCatching { java.net.URI(if (Regex("^[A-Za-z][A-Za-z0-9+.-]*://").containsMatchIn(t)) t else "https://$t") }.getOrNull() ?: return false
             if (u.scheme?.lowercase() !in setOf("https", "http") || u.rawUserInfo != null) return false
             val host = u.host?.lowercase()?.removePrefix("www.") ?: return false
-            return host == "youtube.com" || host == "m.youtube.com" || host == "music.youtube.com" || host == "youtu.be"
+            return host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtube-nocookie.com" || host == "youtu.be"
         }
         // Matches the web's MAX_PHOTOS_PER_REVIEW (src/lib/config/product.ts) and the backend's
         // photos.slice(0, 6) cap; and the per-file limit the upload route enforces.
