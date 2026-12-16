@@ -59,6 +59,27 @@ describe('YouTube clip that cannot play in an embed', () => {
     expect(container.querySelector('iframe')).not.toBeNull()
   })
 
+  it('a frame that never starts (YouTube\'s own "152 - 4" box, no error code) is dropped after 12 s', () => {
+    vi.useFakeTimers()
+    try {
+      const { container } = renderYt()
+      expect(container.querySelector('iframe')).not.toBeNull()
+      act(() => { vi.advanceTimersByTime(12100) })
+      expect(container.querySelector('iframe')).toBeNull()
+      expect(screen.getByRole('link').getAttribute('href')).toBe(WATCH)
+    } finally { vi.useRealTimers() }
+  })
+
+  it('a frame that reports "playing" is kept past 12 s', () => {
+    vi.useFakeTimers()
+    try {
+      const { container } = renderYt()
+      sendFromFrame(container, { event: 'onStateChange', info: 1 })
+      act(() => { vi.advanceTimersByTime(20000) })
+      expect(container.querySelector('iframe')).not.toBeNull()
+    } finally { vi.useRealTimers() }
+  })
+
   it('a message from another window is ignored', () => {
     const { container } = renderYt()
     act(() => { window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify({ event: 'onError', info: 150 }), source: window })) })
