@@ -41,6 +41,12 @@ internal fun rememberRepostRail(reviewId: String, isMe: Boolean): RailRepost? {
                     EntryPointAccessors.fromApplication(context.applicationContext, ShareHistoryRecorder.Deps::class.java).collectionsRepository()
                 }.getOrNull()
                 state = if (repository == null) RepostMachine.failed(before, null) else RepostMachine.perform(repository, reviewId, before)
+                // GA4 review_repost: a successful ADD only, no parameters (never the review id).
+                if (!before.reposted && state.reposted) {
+                    runCatching {
+                        EntryPointAccessors.fromApplication(context.applicationContext, ShareHistoryRecorder.Deps::class.java).analytics().track("review_repost")
+                    }
+                }
                 if (state.failed) Toast.makeText(context, state.errorMessage ?: generic, Toast.LENGTH_SHORT).show()
             }
         }

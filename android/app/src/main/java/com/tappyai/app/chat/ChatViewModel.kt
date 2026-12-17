@@ -786,6 +786,7 @@ class ChatViewModel @Inject constructor(
     private fun sendUserMessage(text: String, attachments: List<ChatAttachment> = emptyList()) {
         _messages.update { it + ChatMessage(id = nextId++, role = TappyChatRole.User, text = text, attachments = attachments) }
         input = ""
+        analytics.track("chat_message_sent")
         streamAssistantReply(_messages.value)
     }
 

@@ -42,6 +42,11 @@ object Ga4Taxonomy {
         // from affiliate_click (this is a search redirect, not an affiliate link).
         // `platform` is the marketplace enum only, never the seller string / product / URL.
         "shopping_search_click" to setOf("domain", "platform"),
+        // Same names as the iOS app (1.1.7), so one GA4 report reads both phones. Counts only:
+        // no message text, no review id.
+        "chat_message_sent" to emptySet(),
+        "scam_shield_check" to setOf("check_type", "risk_level"),
+        "review_repost" to emptySet(),
     )
 
     /** A param key must never read like an id, name, query, url, contact or free text. */

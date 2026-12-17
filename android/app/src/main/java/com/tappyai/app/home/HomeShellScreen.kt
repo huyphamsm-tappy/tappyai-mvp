@@ -110,6 +110,7 @@ fun HomeShellScreen(
         backStackEntry?.destination?.hasRoute(tab.route::class) == true
     }
     val currentTab = matchedTab ?: HomeTab.Home
+    androidx.compose.runtime.LaunchedEffect(currentTab) { viewModel.onTabShown(currentTab.name) }
 
     // Which tabs are currently showing a nested screen. See [ReportNestedScreen]: each tab's own
     // host writes its entry, and a tab with no entry is simply not nested.

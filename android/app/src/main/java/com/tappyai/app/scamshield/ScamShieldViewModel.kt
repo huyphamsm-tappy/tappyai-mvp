@@ -230,6 +230,7 @@ class ScamShieldViewModel @Inject constructor(
      */
     private fun trackScamCheck(checkType: String, level: RiskLevel) {
         analytics.track("scam_check", mapOf("check_type" to checkType, "risk_level" to level.name))
+        analytics.track("scam_shield_check", mapOf("check_type" to checkType, "risk_level" to level.name))
     }
 
     private fun run(call: suspend () -> ScamShieldUiState) {
