@@ -398,15 +398,7 @@ private fun ReviewMediaBackground(
             }
         }
 
-        // iOS `gradientOverlay`: clear -> black 70 %, the bottom 300 dp only; nothing at the top.
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(300.dp)
-                // a fitted clip already sits on a dark blurred cover: no extra dark foot
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))), alpha = if (playback.fitted) 0f else 1f),
-        )
+        // The dark foot (a clear-to-black gradient over the bottom 300 dp) is gone for every clip: the picture shows at its normal brightness (owner 19/12).
     }
 }
 
