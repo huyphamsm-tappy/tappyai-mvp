@@ -285,7 +285,8 @@ fun ReviewCard(
             onInteract = revealBar,
             modifier = Modifier
                 .align(Alignment.BottomCenter)
-                .padding(start = 16.dp, end = 16.dp, bottom = bottomClearance),
+                // 14 dp of air under the pill: it floats above the dock like the web's strip instead of lying on it
+                .padding(start = 16.dp, end = 16.dp, bottom = bottomClearance + 14.dp),
             showFullscreen = review.sourceType != ReviewSourceType.YouTube,
         )
 
@@ -303,7 +304,7 @@ fun ReviewCard(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .padding(start = 16.dp, end = 16.dp, bottom = bottomClearance + 32.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = bottomClearance + 46.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.Bottom,
         ) {
