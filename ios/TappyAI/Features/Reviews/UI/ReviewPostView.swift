@@ -177,7 +177,16 @@ struct ReviewPostView: View {
                 // never a black rectangle. Spinner while it loads; a plain message + «try again» if it cannot.
                 ZStack {
                     thumbnailView(size: size)
-                    FeedVideoView(player: videoPlayer.player)
+                    if clipFits {
+                        // Square / landscape clip: shown whole over a blurred, enlarged copy of its cover instead of being cropped.
+                        thumbnailView(size: size)
+                            .scaleEffect(1.25)
+                            .blur(radius: 30)
+                            .overlay(Color.black.opacity(0.35))
+                            .frame(width: size.width, height: size.height)
+                            .clipped()
+                    }
+                    FeedVideoView(player: videoPlayer.player, gravity: clipFits ? .resizeAspect : .resizeAspectFill)
                         .frame(width: size.width, height: size.height)
                         .clipped()
                     // Explore clip text (already validated by the player; nil for every other clip).
@@ -358,7 +367,14 @@ struct ReviewPostView: View {
             )
             .frame(height: 300)
         }
+        .opacity(clipFits ? 0 : 1)   // a fitted clip already sits on a dark blurred cover: no extra dark foot
         .allowsHitTesting(false)
+    }
+
+    /// An uploaded clip that is square or landscape (a TikTok / Facebook re-upload) is fitted, not cropped. Needs the real size, so
+    /// it fills until the first frame is known.
+    private var clipFits: Bool {
+        review.isVideo && !isExternalEmbed && ClipFit.shouldFit(videoPlayer.videoSize)
     }
 
     // MARK: - Content overlay
