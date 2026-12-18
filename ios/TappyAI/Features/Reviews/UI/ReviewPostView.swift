@@ -33,8 +33,11 @@ struct ReviewPostView: View {
     @State private var youTubeCannotPlay = false
     /// Why the in-app player gave up (YouTube error code, or "timeout|<last event>"); shown next to the link so a screenshot says what failed.
     @State private var youTubeFailCode: String?
-    /// DIAGNOSTIC BUILD ONLY (1.1.10): live player log drawn over the clip. Remove before release.
-    @State private var youTubeDiag: String = ""
+    /// Sound / pause of the in-app YouTube player.
+    @StateObject private var youTubeController = YouTubePlayerController()
+    /// True between onAppear and onDisappear. `isActive` alone goes stale for a page that left the screen (a page controller does not re-send it),
+    /// which let an off-screen clip start again — with sound — when the app came back to the front.
+    @State private var onScreen = false
     @State private var singleTapTask: Task<Void, Never>?
     /// When the last tap turned the sound on, so the deferred single-tap handler does not also treat that same tap as pause/resume.
     @State private var soundUnlockTapAt: Date?
@@ -106,6 +109,7 @@ struct ReviewPostView: View {
             }
         }
         .onAppear {
+            onScreen = true
             if review.isVideo, !isExternalEmbed, let url = review.mediaUrl, let videoURL = URL(string: url) {
                 if isActive || isNeighbor {
                     videoPlayer.load(url: videoURL)
@@ -121,6 +125,7 @@ struct ReviewPostView: View {
             // a tap that is still waiting out its double-tap window must not start this clip after it left the screen
             singleTapTask?.cancel()
             singleTapTask = nil
+            onScreen = false
             // The full-screen cover hides this page without leaving the clip: the same player keeps playing under it.
             if review.isVideo, !isExternalEmbed, !showClipFullScreen { videoPlayer.setActive(false) }
         }
@@ -130,7 +135,7 @@ struct ReviewPostView: View {
         // Leaving the app (Zalo's share target, the lock screen) stops sound; coming back resumes the clip that is on screen.
         .onChange(of: scenePhase) { phase in
             guard review.isVideo, !isExternalEmbed else { return }
-            if phase == .active { if isActive { videoPlayer.setActive(true) } } else { videoPlayer.setActive(false) }
+            if phase == .active { if isActive, onScreen { videoPlayer.setActive(true) } } else { videoPlayer.setActive(false) }
         }
         .sheet(isPresented: $showDownload) {
             if let assetId = exploreAssetId, let service = ExploreVideoRuntime.service {
@@ -258,24 +263,35 @@ struct ReviewPostView: View {
                let sourceUrl = review.sourceUrl,
                let videoId = ExternalSource.extractYouTubeId(sourceUrl),
                !youTubeCannotPlay {
-                YouTubeEmbedView(videoId: videoId, isActive: isActive, onFailure: { code in youTubeFailCode = code; youTubeCannotPlay = true },
-                                 onDiag: { youTubeDiag = $0 })
+                YouTubeEmbedView(videoId: videoId, isActive: isActive && onScreen && scenePhase == .active, controller: youTubeController,
+                                 onFailure: { code in youTubeFailCode = code; youTubeCannotPlay = true })
                     .frame(width: size.width, height: size.height)
                     .allowsHitTesting(false)
-            }
 
-            if review.sourceType == "youtube" {
-                VStack {
-                    Text(verbatim: "post: type=\(review.sourceType ?? "nil") id=\(review.sourceUrl.flatMap { ExternalSource.extractYouTubeId($0) } ?? "NONE") active=\(isActive) giveUp=\(youTubeCannotPlay)\(youTubeFailCode.map { " code=\($0)" } ?? "")\n" + youTubeDiag)
-                        .font(.system(size: 11, design: .monospaced))
-                        .foregroundStyle(.yellow)
-                        .padding(6)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.black.opacity(0.7))
-                        .padding(.top, 120)
-                    Spacer()
+                if isActive, !youTubeCannotPlay {
+                    // Pause / play and sound for the in-app player, in the strip above the "watch on YouTube" link.
+                    VStack {
+                        Spacer()
+                        HStack(spacing: Spacing.md) {
+                            Button { youTubeController.togglePause() } label: {
+                                Image(systemName: youTubeController.isPaused ? "play.fill" : "pause.fill")
+                                    .frame(width: 44, height: 44)
+                            }
+                            .accessibilityIdentifier("youtube-play-pause")
+                            Button { youTubeController.setMuted(!youTubeController.isMuted) } label: {
+                                Image(systemName: youTubeController.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                                    .frame(width: 44, height: 44)
+                            }
+                            .accessibilityIdentifier("youtube-sound")
+                        }
+                        .font(.system(size: 18, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, Spacing.sm)
+                        .background(.black.opacity(0.45))
+                        .clipShape(Capsule())
+                        .padding(.bottom, 215)
+                    }
                 }
-                .allowsHitTesting(false)
             }
 
             if let sourceUrl = review.sourceUrl, let url = safeWebURL(sourceUrl) {
@@ -535,6 +551,11 @@ struct ReviewPostView: View {
 
     /// A tap on a clip whose sound is still off turns it on straight away and keeps the clip playing (it never pauses on this tap).
     private func unlockSoundNow() {
+        if playsInline, !youTubeCannotPlay, isActive, youTubeController.isMuted {
+            youTubeController.setMuted(false)
+            soundUnlockTapAt = Date()
+            return
+        }
         guard review.isVideo, !isExternalEmbed, isActive, videoPlayer.isMuted, !videoPlayer.userMuted else { return }
         videoPlayer.handleTap()
         soundUnlockTapAt = Date()
@@ -567,6 +588,8 @@ struct ReviewPostView: View {
             if let at = soundUnlockTapAt, Date().timeIntervalSince(at) < 1.5 { soundUnlockTapAt = nil; return }
             if review.isVideo, !isExternalEmbed {
                 videoPlayer.handleTap()
+            } else if playsInline, !youTubeCannotPlay, isActive {
+                youTubeController.togglePause()
             }
         }
     }
