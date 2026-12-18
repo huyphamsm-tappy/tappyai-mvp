@@ -100,7 +100,7 @@ struct ReviewPostView: View {
         // picture run to the very top. (The caption sits at the bottom and is not affected.)
         .ignoresSafeArea(edges: .top)
         .onChange(of: isActive) { newValue in
-            if newValue, review.isVideo, !isExternalEmbed { revealScrubber() }
+            if newValue, (review.isVideo && !isExternalEmbed) || playsInline { revealScrubber() }
             if review.isVideo, !isExternalEmbed, let url = review.mediaUrl, let videoURL = URL(string: url) {
                 if isActive || isNeighbor {
                     videoPlayer.load(url: videoURL)
@@ -110,6 +110,7 @@ struct ReviewPostView: View {
         }
         .onAppear {
             onScreen = true
+            if isActive, playsInline { revealScrubber() }
             if review.isVideo, !isExternalEmbed, let url = review.mediaUrl, let videoURL = URL(string: url) {
                 if isActive || isNeighbor {
                     videoPlayer.load(url: videoURL)
@@ -269,27 +270,15 @@ struct ReviewPostView: View {
                     .allowsHitTesting(false)
 
                 if isActive, !youTubeCannotPlay {
-                    // Pause / play and sound for the in-app player, in the strip above the "watch on YouTube" link.
+                    // The same playback pill as an uploaded clip (play / pause, scrubber, speaker + volume), same place, same fade.
                     VStack {
                         Spacer()
-                        HStack(spacing: Spacing.md) {
-                            Button { youTubeController.togglePause() } label: {
-                                Image(systemName: youTubeController.isPaused ? "play.fill" : "pause.fill")
-                                    .frame(width: 44, height: 44)
-                            }
-                            .accessibilityIdentifier("youtube-play-pause")
-                            Button { youTubeController.setMuted(!youTubeController.isMuted) } label: {
-                                Image(systemName: youTubeController.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                                    .frame(width: 44, height: 44)
-                            }
-                            .accessibilityIdentifier("youtube-sound")
-                        }
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, Spacing.sm)
-                        .background(.black.opacity(0.45))
-                        .clipShape(Capsule())
-                        .padding(.bottom, 215)
+                        ClipPlaybackBar(youTube: youTubeController, onInteract: { revealScrubber() })
+                            .padding(.horizontal, Spacing.md)
+                            .padding(.bottom, 2)
+                            .opacity(scrubberShown || youTubeController.isPaused ? 1 : 0)
+                            .allowsHitTesting(scrubberShown || youTubeController.isPaused)
+                            .animation(.easeInOut(duration: 0.25), value: scrubberShown || youTubeController.isPaused)
                     }
                 }
             }
@@ -551,11 +540,6 @@ struct ReviewPostView: View {
 
     /// A tap on a clip whose sound is still off turns it on straight away and keeps the clip playing (it never pauses on this tap).
     private func unlockSoundNow() {
-        if playsInline, !youTubeCannotPlay, isActive, youTubeController.isMuted {
-            youTubeController.setMuted(false)
-            soundUnlockTapAt = Date()
-            return
-        }
         guard review.isVideo, !isExternalEmbed, isActive, videoPlayer.isMuted, !videoPlayer.userMuted else { return }
         videoPlayer.handleTap()
         soundUnlockTapAt = Date()
@@ -589,7 +573,8 @@ struct ReviewPostView: View {
             if review.isVideo, !isExternalEmbed {
                 videoPlayer.handleTap()
             } else if playsInline, !youTubeCannotPlay, isActive {
-                youTubeController.togglePause()
+                // First tap turns the sound on (autoplay is muted); after that a tap pauses / resumes, like an uploaded clip.
+                if youTubeController.isMuted { youTubeController.setMuted(false) } else { youTubeController.togglePause() }
             }
         }
     }

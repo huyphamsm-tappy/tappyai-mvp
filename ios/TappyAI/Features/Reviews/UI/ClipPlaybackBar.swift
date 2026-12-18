@@ -5,52 +5,91 @@ import SwiftUI
 /// The page shows it for a few seconds after a tap (and while the clip is paused); every control is its own Button / Slider, so a touch on
 /// the pill never reaches the clip's tap (pause) or double-tap (like) gestures.
 struct ClipPlaybackBar: View {
-    @ObservedObject var player: FeedVideoPlayer
+    let isPaused: Bool
+    let position: Double
+    let duration: Double
+    let isMuted: Bool
+    let volume: Double
+    let onTogglePlay: () -> Void
+    let onSeek: (Double) -> Void
+    let onToggleMute: () -> Void
+    let onVolume: (Double) -> Void
     /// Called on every touch, so the page keeps the bar up.
     let onInteract: () -> Void
-    let onFullScreen: () -> Void
+    /// nil = no full-screen button (the in-app YouTube player has none).
+    let onFullScreen: (() -> Void)?
+
+    /// The bar of an uploaded clip (an AVPlayer).
+    init(player: FeedVideoPlayer, onInteract: @escaping () -> Void, onFullScreen: @escaping () -> Void) {
+        isPaused = player.userPaused
+        position = player.positionSeconds
+        duration = player.durationSeconds
+        isMuted = player.isMuted
+        volume = player.volumeLevel
+        onTogglePlay = { player.togglePlay() }
+        onSeek = { player.seek(toSeconds: $0) }
+        onToggleMute = { player.toggleClipMute() }
+        onVolume = { player.setClipVolume($0) }
+        self.onInteract = onInteract
+        self.onFullScreen = onFullScreen
+    }
+
+    /// The same bar for a YouTube clip (the in-app web player).
+    init(youTube controller: YouTubePlayerController, onInteract: @escaping () -> Void) {
+        isPaused = controller.isPaused
+        position = controller.positionSeconds
+        duration = controller.durationSeconds
+        isMuted = controller.isMuted
+        volume = controller.volume
+        onTogglePlay = { controller.togglePause() }
+        onSeek = { controller.seek(toSeconds: $0) }
+        onToggleMute = { controller.setMuted(!controller.isMuted) }
+        onVolume = { controller.setVolume($0) }
+        self.onInteract = onInteract
+        onFullScreen = nil
+    }
 
     var body: some View {
         HStack(spacing: 6) {
             Button {
                 onInteract()
-                player.togglePlay()
+                onTogglePlay()
             } label: {
-                Image(systemName: player.userPaused ? "play.fill" : "pause.fill")
+                Image(systemName: isPaused ? "play.fill" : "pause.fill")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(player.userPaused ? "clip.bar.play" : "clip.bar.pause"))
+            .accessibilityLabel(Text(isPaused ? "clip.bar.play" : "clip.bar.pause"))
             .accessibilityIdentifier("feed-clip-play")
 
             ClipScrubberBar(
-                position: player.positionSeconds,
-                duration: player.durationSeconds,
-                onSeek: { player.seek(toSeconds: $0) },
+                position: position,
+                duration: duration,
+                onSeek: { onSeek($0) },
                 onInteract: onInteract
             )
 
             Button {
                 onInteract()
-                player.toggleClipMute()
+                onToggleMute()
             } label: {
-                Image(systemName: player.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                Image(systemName: isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(.white)
                     .frame(width: 28, height: 28)
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(Text(player.isMuted ? "clip.bar.unmute" : "clip.bar.mute"))
+            .accessibilityLabel(Text(isMuted ? "clip.bar.unmute" : "clip.bar.mute"))
             .accessibilityIdentifier("feed-clip-mute")
 
             Slider(
                 value: Binding(
-                    get: { ClipVolume.shown(volume: player.volumeLevel, isMuted: player.isMuted) },
-                    set: { onInteract(); player.setClipVolume($0) }
+                    get: { ClipVolume.shown(volume: volume, isMuted: isMuted) },
+                    set: { onInteract(); onVolume($0) }
                 ),
                 in: 0...1
             )
@@ -59,19 +98,21 @@ struct ClipPlaybackBar: View {
             .accessibilityLabel(Text("clip.bar.volume"))
             .accessibilityIdentifier("feed-clip-volume")
 
-            Button {
-                onInteract()
-                onFullScreen()
-            } label: {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white)
-                    .frame(width: 28, height: 28)
-                    .contentShape(Rectangle())
+            if let onFullScreen {
+                Button {
+                    onInteract()
+                    onFullScreen()
+                } label: {
+                    Image(systemName: "arrow.up.left.and.arrow.down.right")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(Text("clip.bar.fullscreen"))
+                .accessibilityIdentifier("feed-clip-fullscreen")
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(Text("clip.bar.fullscreen"))
-            .accessibilityIdentifier("feed-clip-fullscreen")
         }
         .padding(.horizontal, 6)
         .frame(height: 32)

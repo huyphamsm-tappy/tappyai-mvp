@@ -8,16 +8,37 @@ final class YouTubePlayerController: ObservableObject {
     /// Autoplay starts muted (the only way a browser lets a video start by itself); the person turns the sound on.
     @Published private(set) var isMuted = true
     @Published private(set) var isPaused = false
+    @Published private(set) var positionSeconds: Double = 0
+    @Published private(set) var durationSeconds: Double = 0
+    /// 0...1. UNVERIFIED on iPhone: iOS may ignore a web player's volume (the side buttons always work).
+    @Published private(set) var volume: Double = ClipVolume.default
     fileprivate weak var webView: WKWebView?
 
     /// A fresh page was loaded: it starts muted and playing again.
-    func reset() { isMuted = true; isPaused = false }
+    func reset() { isMuted = true; isPaused = false; positionSeconds = 0; durationSeconds = 0 }
+
+    func update(position: Double, duration: Double) {
+        positionSeconds = position.isFinite ? max(0, position) : 0
+        durationSeconds = duration.isFinite ? max(0, duration) : 0
+    }
 
     func setMuted(_ muted: Bool) {
         isMuted = muted
         send(muted ? "mute" : "unMute")
-        // iPhone volume is the side buttons' (a web page cannot set it): the player is only told "full".
-        if !muted { send("setVolume", args: "100") }
+        if !muted { send("setVolume", args: "\(Int((volume * 100).rounded()))") }
+    }
+
+    func setVolume(_ value: Double) {
+        volume = ClipVolume.clamp(value)
+        send("setVolume", args: "\(Int((volume * 100).rounded()))")
+        // Moving the slider up is asking for sound; down to zero is the same as mute.
+        if volume > 0, isMuted { isMuted = false; send("unMute") }
+        if volume == 0, !isMuted { isMuted = true; send("mute") }
+    }
+
+    func seek(toSeconds seconds: Double) {
+        positionSeconds = seconds
+        send("seekTo", args: "\(seconds), true")
     }
 
     func togglePause() {
@@ -74,7 +95,15 @@ struct YouTubeEmbedView: UIViewRepresentable {
         /// Whether the player page is loaded (not blank). `webView.url` cannot tell: a blank page has a URL too.
         var loaded = false
 
+        weak var controller: YouTubePlayerController?
+
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            // "position,duration" in seconds, from the player's own info messages.
+            if message.name == "ytTime", let text = message.body as? String {
+                let parts = text.split(separator: ",").compactMap { Double($0) }
+                if parts.count == 2 { DispatchQueue.main.async { [weak self] in self?.controller?.update(position: parts[0], duration: parts[1]) } }
+                return
+            }
             guard message.name == "ytError", let code = message.body as? String,
                   YouTubeEmbedView.isPlaybackError(code), !reported else { return }
             reported = true
@@ -95,7 +124,9 @@ struct YouTubeEmbedView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(context.coordinator, name: "ytError")
+        config.userContentController.add(context.coordinator, name: "ytTime")
         context.coordinator.onFailure = onFailure
+        context.coordinator.controller = controller
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.scrollView.isScrollEnabled = false
@@ -110,10 +141,12 @@ struct YouTubeEmbedView: UIViewRepresentable {
         // Leaving the screen for good: stop the page (and its sound) before the web view goes.
         webView.loadHTMLString("", baseURL: nil)
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "ytError")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "ytTime")
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
         context.coordinator.onFailure = onFailure
+        context.coordinator.controller = controller
         controller.webView = webView
         guard isActive else {
             if context.coordinator.loaded {
@@ -142,12 +175,18 @@ struct YouTubeEmbedView: UIViewRepresentable {
         allow="autoplay; encrypted-media" playsinline></iframe>
         <script>
         // The IFrame API reports "cannot play here" (embedding off, removed, private) as an onError message.
-        var alive = false, last = 'none';
+        var alive = false, last = 'none', lastDur = 0;
         window.addEventListener('message', function (e) {
           try {
             var d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
             if (!d) return;
             if (d.event) last = String(d.event) + (d.info !== undefined && typeof d.info !== 'object' ? ':' + d.info : '');
+            if (d.event === 'infoDelivery' && d.info && d.info.currentTime !== undefined && d.info.duration !== undefined) {
+              window.webkit.messageHandlers.ytTime.postMessage(d.info.currentTime + ',' + d.info.duration);
+            } else if (d.event === 'infoDelivery' && d.info && d.info.currentTime !== undefined) {
+              window.webkit.messageHandlers.ytTime.postMessage(d.info.currentTime + ',' + (lastDur || 0));
+            }
+            if (d.event === 'infoDelivery' && d.info && d.info.duration) lastDur = d.info.duration;
             if (d.event === 'onError') { window.webkit.messageHandlers.ytError.postMessage(String(d.info)); }
             if (d.event === 'onStateChange' && d.info === 1) alive = true;
             if (d.event === 'infoDelivery' && d.info && d.info.playerState === 1) alive = true;
