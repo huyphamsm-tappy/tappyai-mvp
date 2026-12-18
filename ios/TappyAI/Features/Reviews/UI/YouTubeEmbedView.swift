@@ -31,6 +31,8 @@ struct YouTubeEmbedView: UIViewRepresentable {
     /// embedding off, it is private/removed, or the player refused the page). The caller then drops the player and
     /// shows the cover with the "watch on YouTube" link, instead of YouTube's own grey error box.
     var onFailure: ((String) -> Void)?
+    /// DIAGNOSTIC BUILD ONLY (1.1.10, TestFlight): the player's live state, printed on screen so a screenshot shows what YouTube does on a real iPhone. Remove before release.
+    var onDiag: ((String) -> Void)?
 
     /// IFrame API error codes that mean "this video will not play here": 2 bad id, 5 HTML5 error, 100 removed/private,
     /// 101 / 150 embedding not allowed, 152 / 153 player configuration (missing referrer), and "timeout": the player never
@@ -43,9 +45,14 @@ struct YouTubeEmbedView: UIViewRepresentable {
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKScriptMessageHandler {
         var onFailure: ((String) -> Void)?
+        var onDiag: ((String) -> Void)?
         private var reported = false
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
+            if message.name == "ytDiag", let text = message.body as? String {
+                DispatchQueue.main.async { [weak self] in self?.onDiag?(text) }
+                return
+            }
             guard message.name == "ytError", let code = message.body as? String,
                   YouTubeEmbedView.isPlaybackError(code), !reported else { return }
             reported = true
@@ -66,7 +73,9 @@ struct YouTubeEmbedView: UIViewRepresentable {
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         config.userContentController.add(context.coordinator, name: "ytError")
+        config.userContentController.add(context.coordinator, name: "ytDiag")
         context.coordinator.onFailure = onFailure
+        context.coordinator.onDiag = onDiag
         let webView = WKWebView(frame: .zero, configuration: config)
         webView.navigationDelegate = context.coordinator
         webView.scrollView.isScrollEnabled = false
@@ -78,10 +87,12 @@ struct YouTubeEmbedView: UIViewRepresentable {
 
     static func dismantleUIView(_ webView: WKWebView, coordinator: Coordinator) {
         webView.configuration.userContentController.removeScriptMessageHandler(forName: "ytError")
+        webView.configuration.userContentController.removeScriptMessageHandler(forName: "ytDiag")
     }
 
     func updateUIView(_ webView: WKWebView, context: Context) {
         context.coordinator.onFailure = onFailure
+        context.coordinator.onDiag = onDiag
         guard isActive else {
             if webView.url != nil { webView.loadHTMLString("", baseURL: nil) }
             return
@@ -104,20 +115,29 @@ struct YouTubeEmbedView: UIViewRepresentable {
         <script>
         // The IFrame API reports "cannot play here" (embedding off, removed, private) as an onError message.
         var alive = false, last = 'none';
+        // DIAGNOSTIC: last lines of what the player did, shown on screen (consecutive repeats are counted, not repeated).
+        var lines = [], t0 = Date.now();
+        function dg(s) {
+          var sec = Math.round((Date.now() - t0) / 1000) + 's ';
+          var n = lines.length;
+          if (n && lines[n - 1].txt === s) { lines[n - 1].c++; lines[n - 1].sec = sec; } else { lines.push({ txt: s, c: 1, sec: sec }); if (lines.length > 7) lines.shift(); }
+          window.webkit.messageHandlers.ytDiag.postMessage(lines.map(function (l) { return l.sec + l.txt + (l.c > 1 ? ' x' + l.c : ''); }).join('\\n'));
+        }
+        dg('MSE=' + typeof MediaSource + ' MMS=' + typeof ManagedMediaSource + ' HLS=' + document.createElement('video').canPlayType('application/vnd.apple.mpegurl'));
         window.addEventListener('message', function (e) {
           try {
             var d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
             if (!d) return;
             if (d.event) last = String(d.event) + (d.info !== undefined && typeof d.info !== 'object' ? ':' + d.info : '');
+            if (d.event === 'infoDelivery' && d.info && d.info.playerState !== undefined) dg('state ' + d.info.playerState + ' t=' + d.info.currentTime);
+            else if (d.event !== 'infoDelivery') dg(last);
             if (d.event === 'onError') { window.webkit.messageHandlers.ytError.postMessage(String(d.info)); }
-            // The player loaded and reported no error: it is a playable video, even if autoplay is a moment late.
-            if (d.event === 'onReady') alive = true;
             if (d.event === 'onStateChange' && d.info === 1) alive = true;
             if (d.event === 'infoDelivery' && d.info && d.info.playerState === 1) alive = true;
           } catch (_) {}
         });
         // A video that never starts (YouTube draws its own error box inside the frame) is treated as "cannot play here".
-        setTimeout(function () { if (!alive) { window.webkit.messageHandlers.ytError.postMessage('timeout|' + last); } }, 20000);
+        setTimeout(function () { if (!alive) { dg('GAVE UP: never playing'); window.webkit.messageHandlers.ytError.postMessage('timeout|' + last); } }, 12000);
         var f = document.getElementById('yt');
         function listen() { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (_) {} }
         f.addEventListener('load', function () { listen(); setTimeout(listen, 800); });

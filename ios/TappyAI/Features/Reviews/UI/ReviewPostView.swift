@@ -33,6 +33,8 @@ struct ReviewPostView: View {
     @State private var youTubeCannotPlay = false
     /// Why the in-app player gave up (YouTube error code, or "timeout|<last event>"); shown next to the link so a screenshot says what failed.
     @State private var youTubeFailCode: String?
+    /// DIAGNOSTIC BUILD ONLY (1.1.10): live player log drawn over the clip. Remove before release.
+    @State private var youTubeDiag: String = ""
     @State private var singleTapTask: Task<Void, Never>?
     /// When the last tap turned the sound on, so the deferred single-tap handler does not also treat that same tap as pause/resume.
     @State private var soundUnlockTapAt: Date?
@@ -256,9 +258,24 @@ struct ReviewPostView: View {
                let sourceUrl = review.sourceUrl,
                let videoId = ExternalSource.extractYouTubeId(sourceUrl),
                !youTubeCannotPlay {
-                YouTubeEmbedView(videoId: videoId, isActive: isActive, onFailure: { code in youTubeFailCode = code; youTubeCannotPlay = true })
+                YouTubeEmbedView(videoId: videoId, isActive: isActive, onFailure: { code in youTubeFailCode = code; youTubeCannotPlay = true },
+                                 onDiag: { youTubeDiag = $0 })
                     .frame(width: size.width, height: size.height)
                     .allowsHitTesting(false)
+            }
+
+            if !youTubeDiag.isEmpty {
+                VStack {
+                    Text(verbatim: youTubeDiag)
+                        .font(.system(size: 11, design: .monospaced))
+                        .foregroundStyle(.yellow)
+                        .padding(6)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .background(.black.opacity(0.7))
+                        .padding(.top, 120)
+                    Spacer()
+                }
+                .allowsHitTesting(false)
             }
 
             if let sourceUrl = review.sourceUrl, let url = safeWebURL(sourceUrl) {
