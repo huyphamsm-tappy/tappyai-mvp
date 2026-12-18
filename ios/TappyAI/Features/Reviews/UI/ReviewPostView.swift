@@ -299,7 +299,7 @@ struct ReviewPostView: View {
                     Link(destination: url) {
                         HStack(spacing: Spacing.xs) {
                             Image(systemName: "play.fill")
-                            Text(youTubeFailCode.map { "\(externalLabel) (\($0))" } ?? externalLabel)
+                            Text(externalLabel)
                         }
                         .font(TappyFont.bodyEmphasis)
                         .foregroundStyle(.white)
@@ -367,7 +367,8 @@ struct ReviewPostView: View {
             )
             .frame(height: 300)
         }
-        .opacity(clipFits ? 0 : 1)   // a fitted clip already sits on a dark blurred cover: no extra dark foot
+        // a fitted clip already sits on a dark blurred cover, and a YouTube clip fills the page itself: no extra dark foot
+        .opacity(clipFits || (playsInline && !youTubeCannotPlay) ? 0 : 1)
         .allowsHitTesting(false)
     }
 

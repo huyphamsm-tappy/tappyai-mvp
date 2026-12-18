@@ -196,7 +196,9 @@ struct YouTubeEmbedView: UIViewRepresentable {
         <!doctype html><html><head>
         <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
         <style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
-        iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style>
+        /* A Short is 9:16 and YouTube letterboxes it inside whatever frame it gets: the frame is made at least as wide as 9:16 at the page's
+           height, so a Short fills the page (the overflow at the sides is cut) instead of leaving black bars above and below. */
+        iframe{position:absolute;top:0;left:50%;transform:translateX(-50%);width:max(100vw,calc(100vh * 0.5625));height:100%;border:0}</style>
         </head><body>
         <iframe id="yt" src="https://www.youtube.com/embed/\(videoId)?enablejsapi=1&origin=https%3A%2F%2Fwww.tappyai.com&autoplay=1&mute=1&loop=1&playlist=\(videoId)&controls=0&playsinline=1&modestbranding=1&rel=0"
         allow="autoplay; encrypted-media" playsinline></iframe>
@@ -227,6 +229,8 @@ struct YouTubeEmbedView: UIViewRepresentable {
         var f = document.getElementById('yt');
         function listen() { try { f.contentWindow.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*'); } catch (_) {} }
         f.addEventListener('load', function () { listen(); setTimeout(listen, 800); });
+        // Autoplay sometimes stays at "ready" without starting: ask the player to play (muted) a few times before the 12 s give-up.
+        [1500, 3500, 6000].forEach(function (ms) { setTimeout(function () { if (!alive) cmd('playVideo'); }, ms); });
         // Native buttons (sound, pause) call this.
         function cmd(fn, args) { try { f.contentWindow.postMessage(JSON.stringify({ event: 'command', func: fn, args: args || [] }), '*'); } catch (_) {} }
         </script>
