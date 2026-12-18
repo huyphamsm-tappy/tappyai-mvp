@@ -87,7 +87,7 @@ struct YouTubeEmbedView: UIViewRepresentable {
         guard webView.url == nil else { return }
         // Only a plain id is ever written into the page (see ExternalSource.isValidYouTubeId).
         guard ExternalSource.isValidYouTubeId(videoId) else { return }
-        webView.loadHTMLString(Self.embedHTML(videoId: videoId), baseURL: URL(string: "https://www.youtube.com"))
+        webView.loadHTMLString(Self.embedHTML(videoId: videoId), baseURL: URL(string: "https://www.tappyai.com"))
     }
 
     private static func embedHTML(videoId: String) -> String {
@@ -97,7 +97,7 @@ struct YouTubeEmbedView: UIViewRepresentable {
         <style>html,body{margin:0;padding:0;background:#000;height:100%;overflow:hidden}
         iframe{position:absolute;top:0;left:0;width:100%;height:100%;border:0}</style>
         </head><body>
-        <iframe id="yt" src="https://www.youtube.com/embed/\(videoId)?enablejsapi=1&autoplay=1&mute=1&loop=1&playlist=\(videoId)&controls=0&playsinline=1&modestbranding=1&rel=0"
+        <iframe id="yt" src="https://www.youtube.com/embed/\(videoId)?enablejsapi=1&origin=https%3A%2F%2Fwww.tappyai.com&autoplay=1&mute=1&loop=1&playlist=\(videoId)&controls=0&playsinline=1&modestbranding=1&rel=0"
         allow="autoplay; encrypted-media" playsinline></iframe>
         <script>
         // The IFrame API reports "cannot play here" (embedding off, removed, private) as an onError message.
