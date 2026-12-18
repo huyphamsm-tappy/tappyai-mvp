@@ -75,8 +75,6 @@ struct ReviewPostView: View {
 
                 mediaLayer(size: geo.size)
 
-                gradientOverlay
-
                 contentOverlay(size: geo.size)
 
                 if showHeartBurst {
@@ -357,20 +355,7 @@ struct ReviewPostView: View {
 
     // MARK: - Gradient
 
-    private var gradientOverlay: some View {
-        VStack {
-            Spacer()
-            LinearGradient(
-                colors: [.clear, .black.opacity(0.7)],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .frame(height: 300)
-        }
-        // a fitted clip already sits on a dark blurred cover, and a YouTube clip fills the page itself: no extra dark foot
-        .opacity(clipFits || (playsInline && !youTubeCannotPlay) ? 0 : 1)
-        .allowsHitTesting(false)
-    }
+    // The dark foot (a clear-to-black gradient over the bottom 300 pt) is gone for every clip: the picture shows at its normal brightness (owner 19/12).
 
     /// An uploaded clip that is square or landscape (a TikTok / Facebook re-upload) is fitted, not cropped. Needs the real size, so
     /// it fills until the first frame is known.
