@@ -264,9 +264,9 @@ struct ReviewPostView: View {
                     .allowsHitTesting(false)
             }
 
-            if !youTubeDiag.isEmpty {
+            if review.sourceType == "youtube" {
                 VStack {
-                    Text(verbatim: youTubeDiag)
+                    Text(verbatim: "post: type=\(review.sourceType ?? "nil") id=\(review.sourceUrl.flatMap { ExternalSource.extractYouTubeId($0) } ?? "NONE") active=\(isActive) giveUp=\(youTubeCannotPlay)\(youTubeFailCode.map { " code=\($0)" } ?? "")\n" + youTubeDiag)
                         .font(.system(size: 11, design: .monospaced))
                         .foregroundStyle(.yellow)
                         .padding(6)

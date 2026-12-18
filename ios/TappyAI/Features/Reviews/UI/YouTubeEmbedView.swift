@@ -47,10 +47,20 @@ struct YouTubeEmbedView: UIViewRepresentable {
         var onFailure: ((String) -> Void)?
         var onDiag: ((String) -> Void)?
         private var reported = false
+        /// DIAGNOSTIC: what the web view itself did (Swift side), shown above what the page reported.
+        var nav = "web view: not loaded yet"
+        var js = ""
+        func push() { DispatchQueue.main.async { [weak self] in guard let self else { return }; self.onDiag?(self.nav + "\n" + self.js) } }
+
+        func webView(_ webView: WKWebView, didCommit navigation: WKNavigation!) { nav = "web view: committed"; push() }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { nav = "web view: finished loading"; push() }
+        func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { nav = "web view: FAILED \(error.localizedDescription)"; push() }
+        func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { nav = "web view: FAILED to start \(error.localizedDescription)"; push() }
+        func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { nav = "web view: content process KILLED"; push() }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             if message.name == "ytDiag", let text = message.body as? String {
-                DispatchQueue.main.async { [weak self] in self?.onDiag?(text) }
+                js = text; push()
                 return
             }
             guard message.name == "ytError", let code = message.body as? String,
@@ -100,6 +110,7 @@ struct YouTubeEmbedView: UIViewRepresentable {
         guard webView.url == nil else { return }
         // Only a plain id is ever written into the page (see ExternalSource.isValidYouTubeId).
         guard ExternalSource.isValidYouTubeId(videoId) else { return }
+        context.coordinator.nav = "web view: loading html"; context.coordinator.push()
         webView.loadHTMLString(Self.embedHTML(videoId: videoId), baseURL: URL(string: "https://www.tappyai.com"))
     }
 
