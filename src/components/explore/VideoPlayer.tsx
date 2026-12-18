@@ -2,6 +2,7 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
 import { Play, Volume2, VolumeX } from 'lucide-react'
 import { extractYouTubeId, placeholderFor } from '@/lib/links/platforms'
+import { FIT_ASPECT_THRESHOLD, shouldFitClip, youTubeAspect } from '@/lib/explore/clipFit'
 import { DefaultPlaybackSession } from '@/lib/playback/PlaybackSession'
 import { createController } from '@/lib/playback/createController'
 import type { LegacyUploadHandle } from '@/lib/playback/UploadCompatAdapter'
@@ -140,6 +141,8 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
   const startRef = useRef<number | null>(null)
   const watchedRef = useRef(0)
   const [playing, setPlaying] = useState(false)
+  // Set from the clip's real pixel size once known (see lib/explore/clipFit): true → shown whole over a blur instead of cropped to fill.
+  const [fitVideo, setFitVideo] = useState(false)
   const [showPlayIcon, setShowPlayIcon] = useState(false)
   const userPausedRef = useRef(false) // true only while the user long-pressed to pause
   const activeRef = useRef(active)
@@ -503,14 +506,25 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
     const videoId = extractYouTubeId(url)
     const ytPoster = thumbnail || placeholderFor('youtube')
     if (!videoId) return <img src={ytPoster} alt="" className="absolute inset-0 w-full h-full object-cover" />
+    // A normal (landscape) YouTube link is shown whole, centred over a blurred copy of its cover; a Shorts link fills the page.
+    const ytAspect = youTubeAspect(url)
+    const ytFit = ytAspect > FIT_ASPECT_THRESHOLD
     return (
-      <div ref={ytContainerRef} className="absolute inset-0 bg-black">
-        <img src={ytPoster} alt="" className={`absolute inset-0 w-full h-full object-cover ${ytActive ? 'opacity-30' : 'opacity-100'}`} onError={e => { (e.currentTarget as HTMLImageElement).src = placeholderFor('youtube') }} />
+      <div ref={ytContainerRef} className="absolute inset-0 bg-black overflow-hidden">
+        {ytFit ? (
+          <>
+            <img src={ytPoster} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover blur-2xl scale-125 opacity-70" onError={e => { (e.currentTarget as HTMLImageElement).src = placeholderFor('youtube') }} />
+            {!ytActive && <img src={ytPoster} alt="" className="absolute left-0 right-0 top-1/2 -translate-y-1/2 w-full object-contain" style={{ aspectRatio: ytAspect }} />}
+          </>
+        ) : (
+          <img src={ytPoster} alt="" className={`absolute inset-0 w-full h-full object-cover ${ytActive ? 'opacity-30' : 'opacity-100'}`} onError={e => { (e.currentTarget as HTMLImageElement).src = placeholderFor('youtube') }} />
+        )}
         {ytActive && (
           <iframe
             ref={ytFrameRef}
             src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1&autoplay=1&mute=1&playsinline=1&loop=1&playlist=${videoId}&controls=0&modestbranding=1`}
-            className="absolute inset-0 w-full h-full"
+            className={ytFit ? 'absolute left-0 right-0 top-1/2 -translate-y-1/2 w-full' : 'absolute inset-0 w-full h-full'}
+            style={ytFit ? { aspectRatio: ytAspect } : undefined}
             allow="autoplay; encrypted-media"
             allowFullScreen
             title="video"
@@ -554,15 +568,19 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
   // Native upload video. No tap handler here — the feed's gesture layer owns
   // taps (double-tap = like); pause is via long-press → togglePlay().
   return (
-    <div className="absolute inset-0 bg-black">
+    <div className="absolute inset-0 bg-black overflow-hidden">
+      {/* A square / landscape / pre-framed clip is shown whole: the blurred cover fills what the picture leaves. */}
+      {fitVideo && (
+        <img src={thumbnail || placeholderFor('upload')} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover blur-2xl scale-125 opacity-70" />
+      )}
       {!playing && (
-        <img src={thumbnail || placeholderFor('upload')} alt="" className="absolute inset-0 w-full h-full object-cover" onError={e => { (e.currentTarget as HTMLImageElement).src = placeholderFor('upload') }} />
+        <img src={thumbnail || placeholderFor('upload')} alt="" className={`absolute inset-0 w-full h-full ${fitVideo ? 'object-contain' : 'object-cover'}`} onError={e => { (e.currentTarget as HTMLImageElement).src = placeholderFor('upload') }} />
       )}
       <video
         ref={videoRef}
         // HLS: the hook attaches the stream (native or hls.js) once the server has allowed it; setting the manifest URL here would hit the CDN without its cookie.
         src={hlsPlayback.isHls ? undefined : url}
-        className="absolute inset-0 w-full h-full object-cover"
+        className={`absolute inset-0 w-full h-full ${fitVideo ? 'object-contain' : 'object-cover'}`}
         muted
         playsInline
         loop
@@ -572,7 +590,10 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
         preload="auto"
         onPlay={() => setPlaying(true)}
         onPause={handlePause}
-        onLoadedMetadata={e => onDurationKnown?.(e.currentTarget.duration)}
+        onLoadedMetadata={e => {
+          onDurationKnown?.(e.currentTarget.duration)
+          setFitVideo(shouldFitClip(e.currentTarget.videoWidth, e.currentTarget.videoHeight))
+        }}
         onError={() => { setPlaying(false) }}
       />
       {/* The post's text layers (Explore video): drawn from the JSON the playback answer carried; mounted only when there is any, so other posts pay nothing. */}
