@@ -63,6 +63,7 @@ final class FeedVideoPlayer: AppObservableObject {
     /// Stops every clip and gives the audio session back (so other apps' audio can resume). Idempotent.
     static func pauseAll() {
         for p in live.allObjects { p.deactivate() }
+        YouTubePlayerController.stopAll()
         activePlayer = nil
         try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
     }

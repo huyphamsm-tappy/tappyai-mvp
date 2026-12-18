@@ -120,6 +120,10 @@ struct ReviewsFeedView: View {
         .fullScreenCover(isPresented: $showCreateReview) {
             CreateReviewView(deps: deps)
         }
+        // The create-post screen covers the feed without taking its pages off screen: the clip under it must stop (it kept playing).
+        .onChange(of: showCreateReview) { isShown in
+            if isShown { FeedVideoPlayer.pauseAll() }
+        }
         .fullScreenCover(isPresented: $showSearch) {
             NavigationStack {
                 UserSearchView(deps: deps, autoFocus: true)
@@ -299,6 +303,8 @@ struct ReviewsFeedView: View {
             onPageChange: { index in
                 // The clip that was on screen stops the moment the swipe completes, whatever the next post is (a photo or a link post activates no player).
                 FeedVideoPlayer.deactivateActive()
+                // A YouTube clip is stopped too, unless the page just reached is itself a YouTube clip (it stops the others when its own player loads).
+                if !(vm.reviews.indices.contains(index) && vm.reviews[index].sourceType == "youtube") { YouTubePlayerController.stopAll() }
                 vm.checkLoadMore(currentIndex: index)
             },
             onNearEnd: {

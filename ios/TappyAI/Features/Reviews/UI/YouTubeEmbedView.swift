@@ -3,9 +3,31 @@ import WebKit
 
 /// Drives the in-app YouTube player from native buttons (sound on/off, pause/play). The player lives in a web page, so
 /// each command is posted to YouTube's IFrame API from inside that page (`cmd(...)`, defined in the embed HTML).
-@MainActor
 final class YouTubePlayerController: ObservableObject {
-    /// Autoplay starts muted (the only way a browser lets a video start by itself); the person turns the sound on.
+    /// Every controller that has a page, so a clip that is left, covered or replaced can be silenced from outside (the feed's pager does
+    /// not reliably tell a page that is no longer on screen to stop). Same idea as `FeedVideoPlayer.pauseAll()`.
+    private static let live = NSHashTable<YouTubePlayerController>.weakObjects()
+
+    /// Pauses every YouTube clip (a swipe to a post without a player, the create-post screen, leaving Explore).
+    static func stopAll() {
+        for c in live.allObjects { c.stop() }
+    }
+
+    init() { Self.live.add(self) }
+
+    /// This clip's page just loaded and is the one playing: every other YouTube clip stops, so two can never be heard together.
+    fileprivate func becomeActive() {
+        for c in Self.live.allObjects where c !== self { c.stop() }
+    }
+
+    private func stop() {
+        guard !isPaused else { return }
+        isPaused = true
+        send("pauseVideo")
+    }
+
+    /// Starts muted (the only way a browser lets a video start by itself), then the page unmutes once it is playing; this is what the
+    /// player really reports (the page sends it back), so the speaker never shows a sound that is not there.
     @Published private(set) var isMuted = true
     @Published private(set) var isPaused = false
     @Published private(set) var positionSeconds: Double = 0
@@ -17,9 +39,10 @@ final class YouTubePlayerController: ObservableObject {
     /// A fresh page was loaded: it starts muted and playing again.
     func reset() { isMuted = true; isPaused = false; positionSeconds = 0; durationSeconds = 0 }
 
-    func update(position: Double, duration: Double) {
+    func update(position: Double, duration: Double, muted: Bool?) {
         positionSeconds = position.isFinite ? max(0, position) : 0
         durationSeconds = duration.isFinite ? max(0, duration) : 0
+        if let muted, muted != isMuted { isMuted = muted }
     }
 
     func setMuted(_ muted: Bool) {
@@ -100,8 +123,12 @@ struct YouTubeEmbedView: UIViewRepresentable {
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {
             // "position,duration" in seconds, from the player's own info messages.
             if message.name == "ytTime", let text = message.body as? String {
-                let parts = text.split(separator: ",").compactMap { Double($0) }
-                if parts.count == 2 { DispatchQueue.main.async { [weak self] in self?.controller?.update(position: parts[0], duration: parts[1]) } }
+                let parts = text.split(separator: ",", omittingEmptySubsequences: false).map { Double($0) }
+                if parts.count >= 2, let position = parts[0], let duration = parts[1] {
+                    // third field: 1 = the player says it is muted, 0 = it is not, empty = not reported yet
+                    let muted: Bool? = parts.count >= 3 ? parts[2].map { $0 != 0 } : nil
+                    DispatchQueue.main.async { [weak self] in self?.controller?.update(position: position, duration: duration, muted: muted) }
+                }
                 return
             }
             guard message.name == "ytError", let code = message.body as? String,
@@ -160,7 +187,7 @@ struct YouTubeEmbedView: UIViewRepresentable {
         guard ExternalSource.isValidYouTubeId(videoId) else { return }
         context.coordinator.loaded = true
         // A new page starts muted and playing; the buttons must say so (not during this view update).
-        DispatchQueue.main.async { [controller] in controller.reset() }
+        DispatchQueue.main.async { [controller] in controller.reset(); controller.becomeActive() }
         webView.loadHTMLString(Self.embedHTML(videoId: videoId), baseURL: URL(string: "https://www.tappyai.com"))
     }
 
@@ -175,18 +202,21 @@ struct YouTubeEmbedView: UIViewRepresentable {
         allow="autoplay; encrypted-media" playsinline></iframe>
         <script>
         // The IFrame API reports "cannot play here" (embedding off, removed, private) as an onError message.
-        var alive = false, last = 'none', lastDur = 0;
+        var alive = false, last = 'none', lastDur = 0, lastMuted = null, unmuted = false;
         window.addEventListener('message', function (e) {
           try {
             var d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data;
             if (!d) return;
             if (d.event) last = String(d.event) + (d.info !== undefined && typeof d.info !== 'object' ? ':' + d.info : '');
-            if (d.event === 'infoDelivery' && d.info && d.info.currentTime !== undefined && d.info.duration !== undefined) {
-              window.webkit.messageHandlers.ytTime.postMessage(d.info.currentTime + ',' + d.info.duration);
-            } else if (d.event === 'infoDelivery' && d.info && d.info.currentTime !== undefined) {
-              window.webkit.messageHandlers.ytTime.postMessage(d.info.currentTime + ',' + (lastDur || 0));
+            if (d.event === 'infoDelivery' && d.info) {
+              if (d.info.duration) lastDur = d.info.duration;
+              if (d.info.muted !== undefined) lastMuted = d.info.muted ? 1 : 0;
+              // The clip starts muted (autoplay); once it is playing, ask for sound once (the speaker button can mute it again).
+              if (d.info.playerState === 1 && !unmuted) { unmuted = true; cmd('unMute'); cmd('setVolume', [100]); }
+              if (d.info.currentTime !== undefined) {
+                window.webkit.messageHandlers.ytTime.postMessage(d.info.currentTime + ',' + (lastDur || 0) + ',' + (lastMuted === null ? '' : lastMuted));
+              }
             }
-            if (d.event === 'infoDelivery' && d.info && d.info.duration) lastDur = d.info.duration;
             if (d.event === 'onError') { window.webkit.messageHandlers.ytError.postMessage(String(d.info)); }
             if (d.event === 'onStateChange' && d.info === 1) alive = true;
             if (d.event === 'infoDelivery' && d.info && d.info.playerState === 1) alive = true;
