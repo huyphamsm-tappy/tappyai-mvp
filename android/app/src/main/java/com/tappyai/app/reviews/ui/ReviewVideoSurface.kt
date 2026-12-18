@@ -24,7 +24,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -92,7 +94,7 @@ internal fun ReviewFeedVideo(
     volume: Float = 1f,
 ) {
     when (sourceType) {
-        ReviewSourceType.YouTube -> ReviewYouTubeSurface(mediaUrl, thumbnail, active, modifier)
+        ReviewSourceType.YouTube -> ReviewYouTubeSurface(mediaUrl, thumbnail, active, audioUnlocked, paused, volume, playback, modifier)
         ReviewSourceType.TikTok, ReviewSourceType.Facebook ->
             ReviewExternalClipPreview(thumbnail, sourceUrl, modifier)
         // Explore video (server-side transcode): an `.m3u8` manifest plays through the HLS path; every older MP4 clip is untouched.
@@ -396,10 +398,26 @@ private fun ReviewExoSurface(
             }
         }
     }
+    // A square or landscape clip (a TikTok / Facebook re-upload) is shown whole over a blurred, enlarged cover instead of being cropped;
+    // a phone-shaped clip keeps filling the page. Same rule as the web and iOS: width / height above 0.62 is fitted.
+    val fit = videoSize?.let { shouldFitClip(it.width * (it.pixelWidthHeightRatio.takeIf { r -> r > 0f } ?: 1f), it.height.toFloat()) } == true
+    val fitNow by rememberUpdatedState(fit)
+    LaunchedEffect(fit, playback) { playback?.fitted = fit }
     Box(modifier = modifier.fillMaxSize().background(Color.Black)) {
+        if (fit) {
+            if (thumbnail != null && android.os.Build.VERSION.SDK_INT >= 31) {
+                TappyImage(
+                    url = thumbnail,
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize().graphicsLayer { scaleX = 1.25f; scaleY = 1.25f }.blur(30.dp),
+                )
+            }
+            Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = if (android.os.Build.VERSION.SDK_INT >= 31) 0.35f else 0.85f)))
+        }
         // Poster first, player on top. Drawn UNDER rather than instead of, so there is no swap and
         // therefore no flash between the two.
-        if (!firstFrameRendered && thumbnail != null) {
+        if (!firstFrameRendered && thumbnail != null && !fit) {
             TappyImage(
                 url = thumbnail,
                 contentDescription = null,
@@ -421,10 +439,10 @@ private fun ReviewExoSurface(
                     player.setVideoTextureView(view)
                     feedView = view
                     // Re-crop whenever the view's own bounds change (page size, insets).
-                    view.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> (v as TextureView).applyCenterCrop(videoSize) }
+                    view.addOnLayoutChangeListener { v, _, _, _, _, _, _, _, _ -> (v as TextureView).applyVideoTransform(videoSize, crop = !fitNow) }
                 }
             },
-            update = { view -> view.applyCenterCrop(videoSize) },
+            update = { view -> view.applyVideoTransform(videoSize, crop = !fit) },
             modifier = Modifier.fillMaxSize(),
         )
         // Explore video text: the same normalised geometry as the editor, over the centre-cropped picture. The text is the
@@ -439,7 +457,7 @@ private fun ReviewExoSurface(
                 }
             }
             val pixelAspect = vs.pixelWidthHeightRatio.takeIf { it > 0f } ?: 1f
-            OverlayCanvas(overlay, positionMs, (vs.width * pixelAspect).toInt(), vs.height, crop = true, modifier = Modifier.fillMaxSize())
+            OverlayCanvas(overlay, positionMs, (vs.width * pixelAspect).toInt(), vs.height, crop = !fit, modifier = Modifier.fillMaxSize())
         }
     }
 }
@@ -450,9 +468,7 @@ private fun ReviewExoSurface(
  * by the aspect mismatch (about the centre) restores the picture and crops the overflow — what
  * `PlayerView`'s `RESIZE_MODE_ZOOM` does, without adding the media3-ui dependency here.
  */
-private fun TextureView.applyCenterCrop(video: VideoSize?) = applyVideoTransform(video, crop = true)
-
-/** [applyCenterCrop] (feed, `crop = true`) or the whole picture inside the view with bars (full screen, `crop = false`); see [videoFitScale]. */
+/** The feed's picture (`crop = true`: fills the page, trims the overflow), a fitted clip (`crop = false`) or the whole picture inside the view with bars (full screen, `crop = false`); see [videoFitScale]. */
 internal fun TextureView.applyVideoTransform(video: VideoSize?, crop: Boolean) {
     val vw = video?.width ?: return
     val vh = video.height
@@ -473,12 +489,39 @@ private fun ReviewYouTubeSurface(
     mediaUrl: String,
     thumbnail: String?,
     active: Boolean,
+    audioUnlocked: Boolean,
+    paused: Boolean,
+    volume: Float,
+    playback: ClipPlayback?,
     modifier: Modifier = Modifier,
 ) {
     val videoId = remember(mediaUrl) { extractYoutubeId(mediaUrl) }
     // YouTube said "cannot play here" (embedding switched off, removed, private, or the player refused the page): the player is dropped
     // and the cover stays with a play control that opens the video on YouTube, instead of YouTube's own grey error box.
     var cannotPlay by remember(mediaUrl) { mutableStateOf(false) }
+    LaunchedEffect(cannotPlay) { playback?.youtubeFailed = cannotPlay }
+    var webView by remember(mediaUrl) { mutableStateOf<WebView?>(null) }
+    var playerReady by remember(mediaUrl) { mutableStateOf(false) }
+    // The card's play / pause, speaker and volume drive the page's player; the page reports its clock back for the scrubber.
+    LaunchedEffect(webView, playerReady, paused, audioUnlocked, volume) {
+        if (!playerReady) return@LaunchedEffect
+        val w = webView ?: return@LaunchedEffect
+        w.evaluateJavascript("cmd('${if (paused) "pauseVideo" else "playVideo"}')", null)
+        w.evaluateJavascript(if (audioUnlocked) "cmd('unMute');cmd('setVolume',[${(volume.coerceIn(0f, 1f) * 100).toInt()}])" else "cmd('mute')", null)
+    }
+    DisposableEffect(webView, playback) {
+        val w = webView
+        playback?.onSeek = { ms -> w?.evaluateJavascript("cmd('seekTo',[${ms / 1000.0},true])", null) }
+        onDispose {
+            playback?.onSeek = null
+            playback?.durationMs = 0L
+        }
+    }
+    // The app leaves the screen (home button, lock): the page stops, so its sound never carries over to another clip.
+    androidx.lifecycle.compose.LifecycleResumeEffect(webView) {
+        webView?.onResume()
+        onPauseOrDispose { webView?.onPause() }
+    }
     Box(modifier = modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
         // The cover is always underneath, so a player that cannot start never leaves a black screen.
         if (thumbnail != null) {
@@ -498,14 +541,21 @@ private fun ReviewYouTubeSurface(
                         webViewClient = WebViewClient()
                         @Suppress("SetJavaScriptEnabled")
                         settings.javaScriptEnabled = true
-                        addJavascriptInterface(YoutubeErrorBridge { cannotPlay = true }, "YtBridge")
+                        addJavascriptInterface(YoutubeErrorBridge({ cannotPlay = true }, { posMs, durMs ->
+                            playback?.positionMs = posMs
+                            if (durMs > 0L) playback?.durationMs = durMs
+                        }, { playerReady = true }), "YtBridge")
                         settings.mediaPlaybackRequiresUserGesture = false
                         setBackgroundColor(android.graphics.Color.TRANSPARENT)
                         // A page loaded with no address of its own reaches YouTube with no origin, and YouTube refuses to play it
-                        // (a frozen picture, no message). The same base address iOS uses makes the embed behave like the web's.
-                        loadDataWithBaseURL("https://www.youtube.com", youtubeEmbedHtml(videoId), "text/html", "utf-8", null)
+                        // (a frozen picture, no message). The page's own address is tappyai.com, the same as the web and iOS: with a
+                        // youtube.com base address and no `origin`, the player reached "ready" and then never started (iOS 1.1.7).
+                        loadDataWithBaseURL("https://www.tappyai.com", youtubeEmbedHtml(videoId), "text/html", "utf-8", null)
+                        playerReady = false
+                        webView = this
                     }
                 },
+                onRelease = { webView = null; playerReady = false },
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -560,8 +610,27 @@ private fun ReviewExternalClipPreview(
 internal fun isYoutubePlaybackError(code: String): Boolean = code in setOf("2", "5", "100", "101", "150", "152", "153", "timeout")
 
 /** Receives the player's error code from the embed page's script and reports a playback error once, on the main thread. */
-private class YoutubeErrorBridge(private val onCannotPlay: () -> Unit) {
+private class YoutubeErrorBridge(
+    private val onCannotPlay: () -> Unit,
+    private val onClock: (positionMs: Long, durationMs: Long) -> Unit,
+    private val onPlayerReady: () -> Unit,
+) {
     private var reported = false
+
+    /** The player is ready for commands (sound, pause): until then they would be lost. */
+    @android.webkit.JavascriptInterface
+    fun onReady() {
+        android.os.Handler(android.os.Looper.getMainLooper()).post(onPlayerReady)
+    }
+
+    /** The player's clock in seconds, for the scrubber; runs on a WebView thread, so it is handed to the main thread. */
+    @android.webkit.JavascriptInterface
+    fun onTime(positionSeconds: Double, durationSeconds: Double) {
+        if (!positionSeconds.isFinite() || !durationSeconds.isFinite()) return
+        val pos = (positionSeconds * 1000).toLong().coerceAtLeast(0L)
+        val dur = (durationSeconds * 1000).toLong().coerceAtLeast(0L)
+        android.os.Handler(android.os.Looper.getMainLooper()).post { onClock(pos, dur) }
+    }
 
     @android.webkit.JavascriptInterface
     fun onError(code: String) {
@@ -574,12 +643,15 @@ private class YoutubeErrorBridge(private val onCannotPlay: () -> Unit) {
 private fun youtubeEmbedHtml(videoId: String): String =
     "<html><body style=\"margin:0;background:#000\">" +
         "<iframe id=\"yt\" width=\"100%\" height=\"100%\" frameborder=\"0\" allow=\"autoplay; encrypted-media\" " +
-        "src=\"https://www.youtube.com/embed/$videoId?enablejsapi=1&autoplay=1&mute=1&playsinline=1&loop=1&playlist=$videoId&controls=0&modestbranding=1\">" +
+        "src=\"https://www.youtube.com/embed/$videoId?enablejsapi=1&origin=https%3A%2F%2Fwww.tappyai.com&autoplay=1&mute=1&playsinline=1&loop=1&playlist=$videoId&controls=0&modestbranding=1&rel=0\">" +
         "</iframe>" +
         // The IFrame API reports "cannot play here" as an onError message; ask the player to send its events, relay the error code.
         "<script>" +
-        "var alive=false;" +
+        "var alive=false,lastDur=0;" +
+        "function cmd(fn,args){try{document.getElementById('yt').contentWindow.postMessage(JSON.stringify({event:'command',func:fn,args:args||[]}),'*');}catch(_){}}" +
         "window.addEventListener('message',function(e){try{var d=typeof e.data==='string'?JSON.parse(e.data):e.data;if(!d)return;" +
+        "if(d.event==='infoDelivery'&&d.info){if(d.info.duration)lastDur=d.info.duration;if(d.info.currentTime!==undefined)YtBridge.onTime(d.info.currentTime,lastDur||0);}" +
+        "if(d.event==='onReady'){YtBridge.onReady();}" +
         "if(d.event==='onError'){YtBridge.onError(String(d.info));}" +
         "if(d.event==='onStateChange'&&d.info===1)alive=true;" +
         "if(d.event==='infoDelivery'&&d.info&&d.info.playerState===1)alive=true;}catch(_){}});" +

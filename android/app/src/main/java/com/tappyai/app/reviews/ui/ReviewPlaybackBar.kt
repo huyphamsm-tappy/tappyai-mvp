@@ -61,12 +61,21 @@ internal class ClipPlayback {
     /** Set by the surface while its player lives; null otherwise, so a stale bar can never seek a released player. */
     var player: Player? = null
 
+    /** The in-app YouTube player has no media3 [player]: its surface sets this to seek the web page's player instead. */
+    var onSeek: ((Long) -> Unit)? = null
+
+    /** True while the clip is shown whole over a blurred cover (square / landscape), so the dark foot under the page is dropped. */
+    var fitted by mutableStateOf(false)
+
+    /** True once YouTube said this video cannot play in an embed: the card then offers the "watch on YouTube" link. */
+    var youtubeFailed by mutableStateOf(false)
+
     fun seekTo(ms: Long) {
         val d = durationMs
         if (d <= 0L) return
         val target = ms.coerceIn(0L, d)
         positionMs = target
-        player?.seekTo(target)
+        player?.seekTo(target) ?: onSeek?.invoke(target)
     }
 }
 
@@ -80,6 +89,13 @@ internal const val PLAYBACK_BAR_HIDE_MS = 5_000L
 
 /** `m:ss / m:ss` (web `mmss(t) / mmss(d)`). */
 internal fun clipTimeLabel(positionMs: Long, durationMs: Long): String = "${clipClock(positionMs)} / ${clipClock(durationMs)}"
+
+/** Width / height above this is fitted whole over a blurred cover; below it (9:16 is 0.5625) the clip fills the page. Same as the web and iOS. */
+internal const val FIT_ASPECT_THRESHOLD = 0.62f
+
+/** A size that is not known yet (zero, not a number) keeps filling. */
+internal fun shouldFitClip(width: Float, height: Float): Boolean =
+    width.isFinite() && height.isFinite() && width > 0f && height > 0f && width / height > FIT_ASPECT_THRESHOLD
 
 /** The one volume level (0..1) the viewer chose, kept for the session and shared by every clip (web `volume`). */
 internal object ClipVolume {
@@ -125,6 +141,8 @@ internal fun ReviewPlaybackBar(
     onVolume: (Float) -> Unit,
     onInteract: () -> Unit,
     modifier: Modifier = Modifier,
+    /** False for the in-app YouTube player, which has no full-screen view of its own. */
+    showFullscreen: Boolean = true,
 ) {
     val duration = playback.durationMs
     if (duration <= 0L) return
@@ -175,11 +193,13 @@ internal fun ReviewPlaybackBar(
                 colors = sliderColors,
                 modifier = Modifier.width(60.dp),
             )
-            PillButton(
-                icon = Icons.Filled.Fullscreen,
-                label = stringResource(R.string.reviews_clip_fullscreen),
-                onClick = { onInteract(); playback.fullscreen = true },
-            )
+            if (showFullscreen) {
+                PillButton(
+                    icon = Icons.Filled.Fullscreen,
+                    label = stringResource(R.string.reviews_clip_fullscreen),
+                    onClick = { onInteract(); playback.fullscreen = true },
+                )
+            }
         }
     }
 }

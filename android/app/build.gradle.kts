@@ -264,8 +264,8 @@ android {
         // (Play Billing 7.1.1 < 8.0.0), so the same release is vc16 with Billing 8.0.0.
         // 2026-12-14: 17 / 1.1.2 - scrubber (time + drag to seek) under Explore clips, shown on a tap and hidden after 5 s.
         // 2026-12-14: 18 / 1.1.3 - same release plus the English translation of the 25 official scam scenarios (vc17 was still in review and is replaced by this one).
-        versionCode = 22
-        versionName = "1.1.7"
+        versionCode = 23
+        versionName = "1.1.8"
 
         vectorDrawables {
             useSupportLibrary = true

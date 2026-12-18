@@ -190,7 +190,7 @@ fun ReviewCard(
                         onTap = {
                             // iOS `unlockSoundNow`: a tap on a clip whose sound is still off (feed not yet
                             // unlocked, viewer has not muted it) turns the sound on and never pauses.
-                            val soundWasOff = hasOwnSound && !audioUnlocked && !clipMuted
+                            val soundWasOff = (hasOwnSound || review.sourceType == ReviewSourceType.YouTube) && !audioUnlocked && !clipMuted
                             onRequestAudioUnlock()
                             if (!soundWasOff) paused = !paused
                         },
@@ -226,7 +226,8 @@ fun ReviewCard(
 
         // A YouTube clip plays in the app, but some videos forbid embedding and YouTube then says nothing (a frozen picture):
         // this link is always there, above the tap layer, so there is always a way to watch it.
-        if (review.sourceType == ReviewSourceType.YouTube) {
+        // Only the fallback: shown once the in-app player has said it cannot play this video, not on top of a working player.
+        if (review.sourceType == ReviewSourceType.YouTube && playback.youtubeFailed) {
             val ytUrl = review.sourceUrl ?: review.mediaUrl
             if (ytUrl != null) {
                 Row(
@@ -285,6 +286,7 @@ fun ReviewCard(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .padding(start = 16.dp, end = 16.dp, bottom = bottomClearance),
+            showFullscreen = review.sourceType != ReviewSourceType.YouTube,
         )
 
         // Reference design ("TappyAI — Immersive AI Discovery"): everything floats over the
@@ -401,7 +403,8 @@ private fun ReviewMediaBackground(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .height(300.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000)))),
+                // a fitted clip already sits on a dark blurred cover: no extra dark foot
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))), alpha = if (playback.fitted) 0f else 1f),
         )
     }
 }
