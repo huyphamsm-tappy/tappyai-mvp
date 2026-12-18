@@ -15,7 +15,7 @@ final class ClipFitTests: XCTestCase {
 
     func testAnUnknownSizeKeepsFilling() {
         XCTAssertFalse(ClipFit.shouldFit(.zero))
-        XCTAssertFalse(ClipFit.shouldFit(CGSize(width: .nan, height: 100)))
+        XCTAssertFalse(ClipFit.shouldFit(CGSize(width: CGFloat.nan, height: 100)))
         XCTAssertFalse(ClipFit.shouldFit(CGSize(width: 100, height: -1)))
     }
 }
