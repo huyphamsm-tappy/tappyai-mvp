@@ -31,6 +31,8 @@ struct ReviewPostView: View {
     @State private var showHeartBurst = false
     /// YouTube refused to play this video in an embed: the player is dropped and the cover + "watch on YouTube" link stay.
     @State private var youTubeCannotPlay = false
+    /// Why the in-app player gave up (YouTube error code, or "timeout|<last event>"); shown next to the link so a screenshot says what failed.
+    @State private var youTubeFailCode: String?
     @State private var singleTapTask: Task<Void, Never>?
     /// When the last tap turned the sound on, so the deferred single-tap handler does not also treat that same tap as pause/resume.
     @State private var soundUnlockTapAt: Date?
@@ -254,7 +256,7 @@ struct ReviewPostView: View {
                let sourceUrl = review.sourceUrl,
                let videoId = ExternalSource.extractYouTubeId(sourceUrl),
                !youTubeCannotPlay {
-                YouTubeEmbedView(videoId: videoId, isActive: isActive, onFailure: { youTubeCannotPlay = true })
+                YouTubeEmbedView(videoId: videoId, isActive: isActive, onFailure: { code in youTubeFailCode = code; youTubeCannotPlay = true })
                     .frame(width: size.width, height: size.height)
                     .allowsHitTesting(false)
             }
@@ -265,7 +267,7 @@ struct ReviewPostView: View {
                     Link(destination: url) {
                         HStack(spacing: Spacing.xs) {
                             Image(systemName: "play.fill")
-                            Text(externalLabel)
+                            Text(youTubeFailCode.map { "\(externalLabel) (\($0))" } ?? externalLabel)
                         }
                         .font(TappyFont.bodyEmphasis)
                         .foregroundStyle(.white)
