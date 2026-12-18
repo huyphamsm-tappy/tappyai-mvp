@@ -223,7 +223,7 @@ struct ReviewPostView: View {
                                 onFullScreen: { showClipFullScreen = true }
                             )
                             .padding(.horizontal, Spacing.md)
-                            .padding(.bottom, 2)
+                            .padding(.bottom, 16)
                             .opacity(scrubberShown || videoPlayer.userPaused ? 1 : 0)
                             .allowsHitTesting(scrubberShown || videoPlayer.userPaused)
                             .animation(.easeInOut(duration: 0.25), value: scrubberShown || videoPlayer.userPaused)
@@ -284,7 +284,7 @@ struct ReviewPostView: View {
                         Spacer()
                         ClipPlaybackBar(youTube: youTubeController, onInteract: { revealScrubber() })
                             .padding(.horizontal, Spacing.md)
-                            .padding(.bottom, 2)
+                            .padding(.bottom, 16)
                             .opacity(scrubberShown || youTubeController.isPaused ? 1 : 0)
                             .allowsHitTesting(scrubberShown || youTubeController.isPaused)
                             .animation(.easeInOut(duration: 0.25), value: scrubberShown || youTubeController.isPaused)
@@ -507,7 +507,8 @@ struct ReviewPostView: View {
                 )
             }
             .padding(.horizontal, Spacing.md)
-            .padding(.bottom, Spacing.xl)
+            // 32 pt for the playback pill + 14 pt of air under it: the pill floats above the tab bar like the web's strip instead of lying on it
+            .padding(.bottom, Spacing.xl + 14)
         }
     }
 
