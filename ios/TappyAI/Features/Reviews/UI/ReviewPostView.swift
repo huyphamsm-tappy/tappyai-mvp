@@ -283,7 +283,8 @@ struct ReviewPostView: View {
                 }
             }
 
-            if let sourceUrl = review.sourceUrl, let url = safeWebURL(sourceUrl) {
+            // The link is the fallback: shown when the clip cannot play here (or is not a YouTube clip), not on top of a working player.
+            if let sourceUrl = review.sourceUrl, let url = safeWebURL(sourceUrl), !playsInline || youTubeCannotPlay {
                 VStack {
                     Spacer()
                     Link(destination: url) {
