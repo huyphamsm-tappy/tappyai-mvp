@@ -500,6 +500,8 @@ private fun ReviewYouTubeSurface(
     // and the cover stays with a play control that opens the video on YouTube, instead of YouTube's own grey error box.
     var cannotPlay by remember(mediaUrl) { mutableStateOf(false) }
     LaunchedEffect(cannotPlay) { playback?.youtubeFailed = cannotPlay }
+    // A YouTube clip fills the page itself: no dark foot under it (until it turns out it cannot play).
+    LaunchedEffect(cannotPlay, playback) { playback?.fitted = !cannotPlay }
     var webView by remember(mediaUrl) { mutableStateOf<WebView?>(null) }
     var playerReady by remember(mediaUrl) { mutableStateOf(false) }
     // The card's play / pause, speaker and volume drive the page's player; the page reports its clock back for the scrubber.
@@ -641,8 +643,10 @@ private class YoutubeErrorBridge(
 }
 
 private fun youtubeEmbedHtml(videoId: String): String =
-    "<html><body style=\"margin:0;background:#000\">" +
-        "<iframe id=\"yt\" width=\"100%\" height=\"100%\" frameborder=\"0\" allow=\"autoplay; encrypted-media\" " +
+    // A Short is 9:16 and YouTube letterboxes it inside whatever frame it gets: the frame is at least as wide as 9:16 at the page's height,
+    // so a Short fills the page (overflow at the sides is cut) instead of leaving black bars above and below.
+    "<html><body style=\"margin:0;background:#000;overflow:hidden\">" +
+        "<iframe id=\"yt\" style=\"position:absolute;top:0;left:50%;transform:translateX(-50%);width:max(100vw,calc(100vh * 0.5625));height:100%\" frameborder=\"0\" allow=\"autoplay; encrypted-media\" " +
         "src=\"https://www.youtube.com/embed/$videoId?enablejsapi=1&origin=https%3A%2F%2Fwww.tappyai.com&autoplay=1&mute=1&playsinline=1&loop=1&playlist=$videoId&controls=0&modestbranding=1&rel=0\">" +
         "</iframe>" +
         // The IFrame API reports "cannot play here" as an onError message; ask the player to send its events, relay the error code.
@@ -660,6 +664,8 @@ private fun youtubeEmbedHtml(videoId: String): String =
         "var f=document.getElementById('yt');" +
         "function listen(){try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'*');}catch(_){}}" +
         "f.addEventListener('load',function(){listen();setTimeout(listen,800);});" +
+        // Autoplay sometimes stays at "ready" without starting: ask the player to play (muted) a few times before the 12 s give-up.
+        "[1500,3500,6000].forEach(function(ms){setTimeout(function(){if(!alive)cmd('playVideo');},ms);});" +
         "</script></body></html>"
 
 /**
