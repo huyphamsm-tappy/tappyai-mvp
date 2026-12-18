@@ -62,7 +62,10 @@ final class SecurityWaveTests: XCTestCase {
         XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: "https://www.youtube.com/")))
         XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: "https://youtube.com/watch?v=dQw4w9WgXcQ")))
         XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: "https://m.youtube.com/x")))
-        for bad in ["https://evil.example/x", "http://www.youtube.com/", "https://youtube.com.evil.example/", "https://notyoutube.com/",
+        // the player page's own base address: it must load, or the player never starts
+        XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: "https://www.tappyai.com")))
+        XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: "https://www.tappyai.com/")))
+        for bad in ["https://www.tappyai.com.evil.example/", "http://www.tappyai.com/", "https://evil.example/www.tappyai.com", "https://evil.example/x", "http://www.youtube.com/", "https://youtube.com.evil.example/", "https://notyoutube.com/",
                     "javascript:alert(1)", "file:///etc/hosts", "tel:+84123456789"] {
             XCTAssertFalse(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: bad)), bad)
         }

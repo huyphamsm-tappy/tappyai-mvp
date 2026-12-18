@@ -24,7 +24,9 @@ struct YouTubeEmbedView: UIViewRepresentable {
         guard let url else { return true }
         if url.scheme == "about" { return true }
         guard url.scheme == "https", let host = url.host?.lowercased() else { return false }
-        return host == "youtube.com" || host.hasSuffix(".youtube.com")
+        // www.tappyai.com is the player page's own base address (loadHTMLString): without it the page's first navigation is
+        // cancelled and the player never loads (1.1.8–1.1.10 showed a black clip for this reason).
+        return host == "youtube.com" || host.hasSuffix(".youtube.com") || host == "www.tappyai.com"
     }
 
     /// Called once, on the main thread, when YouTube says the video cannot play in an embed (the owner switched
