@@ -1,11 +1,18 @@
 import SwiftUI
+import UIKit
 
 struct DealsView: View {
     @AppStateObject private var vm: DealsViewModel
+    /// The voucher code the person copied last, so its button can say so.
+    @State private var copiedCode: String?
     @AppEnvironmentState private var localization: LocalizationManager
     @AppEnvironmentState private var router: AppRouter
 
+    /// The server's own origin: a partner card's tracked link may be a path on it (`/go/at?...`).
+    private let baseURL: URL
+
     init(deps: AppDependencies) {
+        baseURL = deps.env.apiBaseURL
         _vm = AppStateObject(wrappedValue: DealsViewModel(service: DealsService(api: deps.api)))
     }
 
@@ -39,7 +46,11 @@ struct DealsView: View {
                     ScrollView {
                         VStack(spacing: Spacing.lg) {
                             askHero(partners: [])
-                            TappyEmptyState(systemImage: "tag", title: "deals.empty")
+                            if vm.partnerCards.isEmpty {
+                                TappyEmptyState(systemImage: "tag", title: "deals.empty")
+                            } else {
+                                partnerSection
+                            }
                         }
                         .padding(Spacing.md)
                     }
@@ -55,13 +66,73 @@ struct DealsView: View {
         .refreshable { await vm.load(lang: localization.language.rawValue) }
     }
 
+    /// Web `/deals` with no managed deal: the booking partners that really have a tracked link, as "open the partner's site" cards.
+    /// No price, discount or availability is claimed (the hint says Tappy has not verified them).
+    private var partnerSection: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text("deals.partnersTitle").font(.system(size: 14, weight: .semibold)).foregroundStyle(TappyColor.textPrimary)
+                Text("deals.partnersHint").font(.system(size: 11.5)).foregroundStyle(TappyColor.textSecondary)
+            }
+            ForEach(vm.partnerCards) { card in
+                partnerCard(card)
+            }
+        }
+        .accessibilityIdentifier("deal-partners")
+    }
+
+    @ViewBuilder
+    private func partnerCard(_ card: DealPartnerCard) -> some View {
+        Button {
+            if let url = DealPartnerCardLink.url(for: card, base: baseURL) { UIApplication.shared.open(url) }
+        } label: {
+            HStack(spacing: Spacing.md) {
+                if let brand = BrandRegistry.resolve(card.partnerName) {
+                    BrandLogoView(brand: brand, size: 40, decorative: true)
+                } else {
+                    Text(String(card.partnerName.prefix(1)).uppercased())
+                        .font(.system(size: 16, weight: .bold)).foregroundStyle(TappyColor.primary)
+                        .frame(width: 40, height: 40)
+                        .background(TappyColor.surface).clipShape(RoundedRectangle(cornerRadius: Radius.lg))
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(card.partnerName).font(.system(size: 13, weight: .semibold)).foregroundStyle(TappyColor.textPrimary)
+                    Text(LocalizedStringKey(card.descriptionKey)).font(.system(size: 11.5)).foregroundStyle(TappyColor.textSecondary)
+                }
+                Spacer()
+                HStack(spacing: 4) {
+                    Text(String(format: NSLocalizedString("deals.partnerCta", comment: ""), card.partnerName))
+                        .font(.system(size: 11, weight: .semibold))
+                    Image(systemName: "arrow.up.right.square").font(.system(size: 12))
+                }
+                .foregroundStyle(TappyColor.primary)
+            }
+            .padding(Spacing.md)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(TappyColor.cardBackground)
+        .clipShape(RoundedRectangle(cornerRadius: Radius.xl))
+        .overlay(RoundedRectangle(cornerRadius: Radius.xl).stroke(TappyColor.border, lineWidth: 1))
+        .accessibilityIdentifier("deal-partner-" + card.providerId)
+    }
+
     private var list: some View {
         ScrollView {
             VStack(spacing: Spacing.sm) {
-                askHero(partners: vm.deals.map(\.partnerName).reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } })
+                askHero(partners: DealPlatforms.tiles(vm.deals).map(\.name))
+                // The partners first (their links carry the server's tracking), then the deals.
+                if !vm.partnerCards.isEmpty { partnerSection }
                 ForEach(vm.deals) { deal in
                     dealCard(deal)
                 }
+                // The web's footer: the deals are the platforms' own offers, not paid advertising.
+                Text("deals.footer")
+                    .font(.system(size: 11)).foregroundStyle(TappyColor.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, Spacing.xs)
+                    .accessibilityIdentifier("deals-footer")
             }
             .padding(Spacing.md)
         }
@@ -127,8 +198,43 @@ struct DealsView: View {
         // exactly as it did the hub's guest sign-in button in the first run.
     }
 
+    /// «Hỏi Tappy về chỗ này» on a deal card is hidden for now (owner, 02/12/2026: the answers are not good enough yet; turn it on when the data is
+    /// larger). The same switch as the web's SHOW_DEAL_ASK_TAPPY. One place to flip.
+    static let showAskTappyOnDeal = false
+
+    /// "Còn 3 ngày" or "Hôm nay là ngày cuối" from the deal's `endAt`; nil when there is no usable date or it has passed.
+    static func endLabel(_ endAt: String?, now: Date = Date()) -> String? {
+        guard let endAt, let end = ISO8601Timestamp.date(from: endAt) else { return nil }
+        let secs = end.timeIntervalSince(now)
+        guard secs > 0 else { return nil }
+        let days = Int(min(secs / 86_400, 100_000))
+        return days >= 1 ? "Còn \(days) ngày" : "Hôm nay là ngày cuối"
+    }
+
+    /// The voucher code with its own copy button. A separate control, so the card's tap still opens the partner.
+    private func copyRow(_ code: String) -> some View {
+        HStack(spacing: Spacing.xs) {
+            Text(verbatim: code)
+                .font(.system(size: 13, weight: .bold, design: .monospaced))
+                .foregroundStyle(TappyColor.textPrimary)
+            Spacer()
+            Button {
+                UIPasteboard.general.string = code
+                copiedCode = code
+            } label: {
+                Text(verbatim: NSLocalizedString(copiedCode == code ? "deals.code.copied" : "deals.code.copy", comment: ""))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(TappyColor.primary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("deal-copy-code")
+        }
+        .padding(.horizontal, Spacing.md).padding(.bottom, Spacing.sm)
+    }
+
     @ViewBuilder
     private func dealCard(_ deal: PartnerDeal) -> some View {
+        VStack(spacing: 0) {
         Button { open(deal) } label: {
             HStack(spacing: Spacing.md) {
                 logo(deal)
@@ -153,15 +259,24 @@ struct DealsView: View {
                             .foregroundStyle(TappyColor.textPrimary)
                             .lineLimit(2)
                     }
-                    if let discount = deal.discountLabel {
+                    if let desc = deal.description?.trimmingCharacters(in: .whitespacesAndNewlines), !desc.isEmpty, desc != sub {
+                        Text(desc)
+                            .font(.system(size: 12))
+                            .foregroundStyle(TappyColor.textSecondary)
+                            .lineLimit(3)
+                    }
+                    Text(String(format: NSLocalizedString("deals.via", comment: ""), deal.partnerName))
+                        .font(.system(size: 11))
+                        .foregroundStyle(TappyColor.textSecondary)
+                    if let discount = deal.discountLabel, !discount.isEmpty {
                         Text(discount)
                             .font(.system(size: 12, weight: .bold))
                             .foregroundStyle(TappyColor.danger)
                     }
-                    if let code = deal.voucherCode {
-                        Text("Mã: \(code)")
+                    if let left = Self.endLabel(deal.endAt) {
+                        Text(left)
                             .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(TappyColor.primary)
+                            .foregroundStyle(TappyColor.textSecondary)
                     }
                 }
                 Spacer()
@@ -170,8 +285,34 @@ struct DealsView: View {
                     .foregroundStyle(TappyColor.textSecondary)
             }
             .padding(Spacing.md)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        if let code = deal.voucherCode, !code.isEmpty { copyRow(code) }
+        HStack(spacing: Spacing.sm) {
+            if Self.showAskTappyOnDeal {
+                Button {
+                    router.chatSeed = String(format: NSLocalizedString("deals.askPrompt", comment: ""), deal.partnerName, Self.subtitle(for: deal))
+                    router.popToRoot(on: .chat)
+                    router.switchTo(.chat)
+                } label: {
+                    Text("deals.askAbout").font(.system(size: 12, weight: .semibold)).foregroundStyle(TappyColor.primary)
+                        .frame(maxWidth: .infinity).padding(.vertical, Spacing.xs)
+                        .overlay(Capsule().stroke(TappyColor.primary.opacity(0.4), lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("deal-ask-" + deal.id)
+            }
+            Button { open(deal) } label: {
+                Text("deals.getDeal").font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                    .frame(maxWidth: .infinity).padding(.vertical, Spacing.xs)
+                    .background(Capsule().fill(TappyColor.primary))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("deal-get-" + deal.id)
+        }
+        .padding(.horizontal, Spacing.md).padding(.bottom, Spacing.sm)
+        }
         .background(TappyColor.cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: Radius.xl))
         .overlay(RoundedRectangle(cornerRadius: Radius.xl).stroke(TappyColor.border, lineWidth: 1))

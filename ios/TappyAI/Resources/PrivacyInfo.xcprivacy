@@ -157,7 +157,9 @@
         </dict>
 
         <!-- Device ID: the Firebase Cloud Messaging registration token, stored server-side so push
-             notifications can be delivered (Data safety: "Mã thiết bị", purpose app functionality). -->
+             notifications can be delivered (Data safety: "Mã thiết bị", purpose app functionality), and
+             the Firebase app-instance ID that Google Analytics for Firebase uses (purpose analytics;
+             advertising ID is NOT read — FirebaseAnalyticsWithoutAdIdSupport). -->
         <dict>
             <key>NSPrivacyCollectedDataType</key>
             <string>NSPrivacyCollectedDataTypeDeviceID</string>
@@ -168,6 +170,7 @@
             <key>NSPrivacyCollectedDataTypePurposes</key>
             <array>
                 <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
+                <string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
             </array>
         </dict>
 
@@ -201,8 +204,9 @@
         </dict>
 
         <!-- Product interaction: the watch time / completion rate a clip reports (POST
-             /api/reviews/{id}/interact), likes, saves, follows, and the conversation history. There is no
-             analytics SDK in the iOS app (only FirebaseMessaging). -->
+             /api/reviews/{id}/interact), likes, saves, follows, and the conversation history; plus the
+             usage events (app open, sessions, engagement time) Google Analytics for Firebase records
+             (FirebaseAnalyticsWithoutAdIdSupport, since 1.1.3). -->
         <dict>
             <key>NSPrivacyCollectedDataType</key>
             <string>NSPrivacyCollectedDataTypeProductInteraction</string>
@@ -214,6 +218,7 @@
             <array>
                 <string>NSPrivacyCollectedDataTypePurposeAppFunctionality</string>
                 <string>NSPrivacyCollectedDataTypePurposeProductPersonalization</string>
+                <string>NSPrivacyCollectedDataTypePurposeAnalytics</string>
             </array>
         </dict>
 

@@ -20,7 +20,9 @@ import SwiftUI
 /// Google Places content must not be stored, so a Google-sourced row persists only its identifiers
 /// and our own derived values (`mayPersist` on the server). That is a licensing outcome, not a bug,
 /// and it must never be "fixed" here by re-fetching or by inventing a value.
-struct PlaceCardsView: View {
+/// The card layout before the step-1 rework (`PlaceCardsView` in `PlaceCardsSection.swift` is the one the chat draws now). Kept for reference
+/// until the rework is signed off; nothing draws it.
+struct LegacyPlaceCardsView: View {
     let places: [PlaceCardView]
     /// «Xem tất cả trên bản đồ» — the live annotation's own Maps search URL; nil hides the footer.
     var mapsSearchURL: String? = nil
@@ -172,15 +174,18 @@ private struct PlaceCardRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             if let image = place.image, !image.isEmpty, let url = safeWebURL(image) {
+                // The slot is as tall as the picture only while it loads or once it shows: an image that cannot be loaded leaves NO slot.
+                // Owner UAT 26/11: the card kept an empty dark block 120 pt tall above the name when the picture failed to load.
                 AsyncImage(url: url) { phase in
-                    if let img = phase.image {
-                        img.resizable().aspectRatio(contentMode: .fill)
-                    } else {
-                        Color.clear
+                    switch phase {
+                    case .success(let img):
+                        img.resizable().aspectRatio(contentMode: .fill).frame(height: 120).clipped()
+                    case .failure:
+                        EmptyView()
+                    default:
+                        Color.clear.frame(height: 120)
                     }
                 }
-                .frame(height: 120)
-                .clipped()
             }
 
             VStack(alignment: .leading, spacing: Spacing.xxs) {
@@ -199,7 +204,7 @@ private struct PlaceCardRow: View {
                 // Web parity: a hotel CLASS is shown only when there is no guest rating, so a
                 // 5-star hotel can never read as a 5.0 review score.
                 if place.rating == nil, let stars = place.stars {
-                    Text(String(format: String(localized: "place.card.stars"), String(stars)))
+                    Text(String(format: String(localized: "place.card.stars"), PlaceStars.text(stars)))
                         .font(.system(size: 13))
                         .foregroundStyle(TappyColor.textSecondary)
                 }
@@ -233,12 +238,30 @@ private struct PlaceCardRow: View {
                         .foregroundStyle(TappyColor.textSecondary)
                 }
 
+                // The provider's OWN price band, shown plainly: unlike the snippet price below it is a structured field, not a number spotted in prose.
+                if let band = PriceBand.format(place.priceRangeText, lang: LocalizationManager.currentLanguageCode) {
+                    Text(band)
+                        .font(.system(size: 12))
+                        .foregroundStyle(TappyColor.textSecondary)
+                        .accessibilityIdentifier("place-price-range")
+                }
+
                 // A price seen in a search snippet. Labelled as REFERENCE, because that is what it
                 // is: presenting weak evidence as the place's price is what the label prevents.
                 if let signal = place.priceSignal, !signal.isEmpty {
                     Text(String(localized: "place.card.referencePrice") + ": " + signal)
                         .font(.system(size: 12))
                         .foregroundStyle(TappyColor.textSecondary)
+                }
+
+                // A hotel's reference price from the realtime check, with the platform and the time of the check (web `stayOfferLine`).
+                // Only the provider's own figures, hedged as the web hedges them ("chưa gồm thuế và phí", the booking page has the final price).
+                if let offer = place.stayOffer, let line = StayOfferLine.text(offer, lang: LocalizationManager.currentLanguageCode) {
+                    Text(line)
+                        .font(.system(size: 12))
+                        .foregroundStyle(TappyColor.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("place-stay-offer")
                 }
 
                 // Provider categories, verbatim. Two, like web — a card is not a tag cloud.
@@ -302,11 +325,59 @@ func openPlaceAction(_ action: PersistedPlaceAction) {
     if let c = action.commerce {
         let transport = DIContainer.shared.resolve(CommerceHandoffTransport.self)
         let sink = DIContainer.shared.resolve(CommerceEventSink.self)
-        UIApplication.shared.open(url, options: [:]) { opened in
+        openPreferringInstalledApp(url) { opened in
             CommerceHandoffReporter.tapped(c, opened: opened, transport: transport, sink: sink)
         }
     } else {
-        UIApplication.shared.open(url)
+        openPreferringInstalledApp(url) { _ in }
+    }
+}
+
+/// Opens the address in the app that owns it when that app is installed (TikTok, Facebook, Grab, Agoda… all publish universal links), and in
+/// Safari only when no app claims it. A plain `open` of a TikTok page from inside a chat went to the App Store page on the owner's phone
+/// (UAT 05/12); `universalLinksOnly` hands the exact link to the installed app and fails (instead of guessing) when none is installed.
+func openPreferringInstalledApp(_ url: URL, completion: @escaping (Bool) -> Void) {
+    // 1) the app's own address for this exact page (a TikTok clip, a YouTube video), when the app is installed;
+    // 2) the universal link; 3) Safari. TikTok's web page for a clip showed «Xem ngay» → App Store even with the app installed (owner UAT 06/12).
+    func viaUniversal() {
+        UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { openedInApp in
+            if openedInApp { completion(true); return }
+            UIApplication.shared.open(url, options: [:], completionHandler: completion)
+        }
+    }
+    if let appURL = AppDeepLink.appURL(for: url) {
+        UIApplication.shared.open(appURL, options: [:]) { opened in
+            if opened { completion(true) } else { viaUniversal() }
+        }
+    } else {
+        viaUniversal()
+    }
+}
+
+/// The address an installed app opens for the same page as a web address: one table by site, never by the place or the question.
+enum AppDeepLink {
+    static func appURL(for url: URL) -> URL? {
+        guard let host = url.host?.lowercased() else { return nil }
+        let path = url.path
+        if host == "tiktok.com" || host.hasSuffix(".tiktok.com") {
+            // https://www.tiktok.com/@user/video/<id>
+            let parts = path.split(separator: "/").map(String.init)
+            if let i = parts.firstIndex(of: "video"), i + 1 < parts.count, parts[i + 1].allSatisfy(\.isNumber), !parts[i + 1].isEmpty {
+                return URL(string: "snssdk1233://aweme/detail/\(parts[i + 1])")
+            }
+            return nil
+        }
+        if host == "youtube.com" || host.hasSuffix(".youtube.com") {
+            guard path == "/watch", let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "v" })?.value,
+                  !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+            return URL(string: "youtube://www.youtube.com/watch?v=\(id)")
+        }
+        if host == "youtu.be" {
+            let id = String(path.dropFirst())
+            guard !id.isEmpty, id.allSatisfy({ $0.isLetter || $0.isNumber || $0 == "-" || $0 == "_" }) else { return nil }
+            return URL(string: "youtube://www.youtube.com/watch?v=\(id)")
+        }
+        return nil
     }
 }
 
@@ -316,35 +387,34 @@ private struct FlowActions: View {
     let label: (PersistedPlaceAction) -> String
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            ForEach(chunks, id: \.first?.id) { row in
-                HStack(spacing: Spacing.xs) {
-                    ForEach(row) { action in
-                        Button {
-                            openPlaceAction(action)
-                        } label: {
-                            Text(label(action))
-                                .font(.system(size: 13, weight: .medium))
-                                .foregroundStyle(TappyColor.textPrimary)
-                                .padding(.horizontal, Spacing.sm)
-                                .padding(.vertical, Spacing.xs)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 10)
-                                        .stroke(TappyColor.border, lineWidth: 1)
-                                )
-                        }
-                        .buttonStyle(.plain)
+        // One flowing row of chips: each takes the width its own label needs, so short ones (Gọi, Trang web) share a line and a long one
+        // wraps alone. Before, a fixed «two per row» put four buttons on three lines. Nothing is scrolled off-screen.
+        // CI picture 02/12: at 13 pt with 12 pt side padding «Tìm review trên Google» + «Gọi» missed one line by a few points on a carousel card,
+        // so the four chips still took three lines. 12 pt text and 9 pt padding bring that pair onto one line.
+        ChatFlowLayout(spacing: 6) {
+            ForEach(actions) { action in
+                let lead = action == actions.first && PlaceActionStyle.isLead(kind: action.kind)
+                Button {
+                    openPlaceAction(action)
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: PlaceActionStyle.icon(kind: action.kind))
+                            .font(.system(size: 11, weight: .semibold))
+                        Text(label(action))
+                            .font(.system(size: 12, weight: .medium))
+                            .lineLimit(1)
                     }
-                    Spacer(minLength: 0)
+                    .foregroundStyle(lead ? Color.white : TappyColor.textPrimary)
+                    .padding(.horizontal, 9)
+                    .padding(.vertical, Spacing.xs)
+                    .background(lead ? TappyColor.accent : Color.clear, in: RoundedRectangle(cornerRadius: 10))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 10)
+                            .stroke(lead ? Color.clear : TappyColor.border, lineWidth: 1)
+                    )
                 }
+                .buttonStyle(.plain)
             }
-        }
-    }
-
-    /// Two per row: a phone is narrow, and a label like "Search on ShopeeFood" needs the width.
-    private var chunks: [[PersistedPlaceAction]] {
-        stride(from: 0, to: actions.count, by: 2).map {
-            Array(actions[$0..<min($0 + 2, actions.count)])
         }
     }
 }

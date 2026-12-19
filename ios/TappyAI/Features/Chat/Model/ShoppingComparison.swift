@@ -118,7 +118,7 @@ func shoppingComparison(from view: ShoppingDecisionView?, labels: ComparisonLabe
         guard let rec, let recommended, rec.entityKey == recommended.key else { return [] }
         return rec.reasons
     }()
-    let joined = reasons.map(\.evidence).filter { !$0.isEmpty }.joined(separator: " · ")
+    let joined = reasons.texts(lang: LocalizationManager.currentLanguageCode, hasRatingLine: false).joined(separator: " · ")
     let reason = joined.isEmpty ? nil : joined
 
     return ShoppingComparison(

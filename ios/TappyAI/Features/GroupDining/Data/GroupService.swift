@@ -31,14 +31,15 @@ struct GroupService: Sendable {
 
     /// `GET /api/group?id=` — the room and its members.
     ///
-    /// Public by design: a room is shared as a link, and everyone who opens that link has to be
-    /// able to see who is already in before deciding to join. Nothing private is returned — the
-    /// fields are the answers people gave in order to be pooled.
+    /// Needs a Tappy account: the newer server answers 401 without one and returns only the group
+    /// name to people who are not yet accepted (`state` = `none` / `pending`). Older servers are
+    /// unaffected by the extra token.
     func fetchGroup(id: String) async throws -> GroupRoom {
         let endpoint = Endpoint(
             path: "/api/group",
             method: .get,
-            query: [URLQueryItem(name: "id", value: id)]
+            query: [URLQueryItem(name: "id", value: id)],
+            requiresAuth: true
         )
         return try await api.send(endpoint, as: GroupRoom.self)
     }
@@ -66,6 +67,119 @@ struct GroupService: Sendable {
             requiresAuth: true
         )
         return try await api.send(endpoint, as: JoinGroupResponse.self)
+    }
+
+    /// What the leader can do with a person in the group (`POST /api/group/{id}/members`).
+    enum MemberAction: String, Sendable { case approve, decline, remove }
+
+    /// `memberId` is the id of the MEMBER ROW (what the group read returns as each member's `id`),
+    /// never the person's account id.
+    func manageMember(groupId: String, memberId: String, action: MemberAction) async throws {
+        guard DeepLinkHandler.isSafeId(groupId) else { throw AppError.validation(message: "invalid group id") }
+        let payload = try JSONSerialization.data(withJSONObject: ["memberId": memberId, "action": action.rawValue])
+        let endpoint = Endpoint(path: "/api/group/\(groupId)/members", method: .post, body: payload, requiresAuth: true)
+        _ = try await api.send(endpoint, as: GroupOkResponse.self)
+    }
+
+    /// `POST /api/group/{id}/leave` — a member leaves, or a person withdraws a request still waiting.
+    func leaveGroup(id: String) async throws {
+        guard DeepLinkHandler.isSafeId(id) else { throw AppError.validation(message: "invalid group id") }
+        let endpoint = Endpoint(path: "/api/group/\(id)/leave", method: .post, requiresAuth: true)
+        _ = try await api.send(endpoint, as: GroupOkResponse.self)
+    }
+
+    /// `DELETE /api/group/{id}` — leader only; members, requests, votes and bills go with it.
+    func deleteGroup(id: String) async throws {
+        guard DeepLinkHandler.isSafeId(id) else { throw AppError.validation(message: "invalid group id") }
+        let endpoint = Endpoint(path: "/api/group/\(id)", method: .delete, requiresAuth: true)
+        _ = try await api.send(endpoint, as: GroupOkResponse.self)
+    }
+
+    /// The group's picture is capped like a profile picture (the server refuses more than 3 MB).
+    static let maxAvatarBytes = 3 * 1024 * 1024
+
+    /// The multipart body of `POST /api/group/{id}/avatar`: one JPEG part named `avatar`.
+    static func avatarBody(jpeg: Data, boundary: String) -> Data {
+        var body = Data()
+        body.append(Data("--\(boundary)\r\n".utf8))
+        body.append(Data("Content-Disposition: form-data; name=\"avatar\"; filename=\"group.jpg\"\r\n".utf8))
+        body.append(Data("Content-Type: image/jpeg\r\n\r\n".utf8))
+        body.append(jpeg)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        return body
+    }
+
+    /// `POST /api/group/{id}/avatar` — leader only (403 otherwise); the server strips the photo's
+    /// location data and checks it before storing. The caller reloads the room to see the new picture.
+    func uploadAvatar(groupId: String, jpeg: Data) async throws {
+        guard DeepLinkHandler.isSafeId(groupId) else { throw AppError.validation(message: "invalid group id") }
+        guard jpeg.count <= Self.maxAvatarBytes else { throw AppError.validation(message: "image too large") }
+        let boundary = UUID().uuidString
+        let endpoint = Endpoint(
+            path: "/api/group/\(groupId)/avatar",
+            method: .post,
+            body: Self.avatarBody(jpeg: jpeg, boundary: boundary),
+            requiresAuth: true,
+            contentType: "multipart/form-data; boundary=\(boundary)"
+        )
+        _ = try await api.send(endpoint, as: GroupOkResponse.self)
+    }
+
+    /// What the payer enters. Whole dong; `forId` and `excluded` are person KEYS from the group read.
+    struct BillDraft: Sendable, Equatable {
+        var totalVnd: Int
+        var tipVnd: Int = 0
+        var items: [GroupBill.Item] = []
+        var excluded: [String] = []
+    }
+
+    /// `PUT /api/group/{id}/bill` — enter or replace the bill; the caller becomes its payer, and only
+    /// the payer can change it afterwards (403 `payer_only`). Editing clears the "paid" marks.
+    func saveBill(groupId: String, draft: BillDraft) async throws -> GroupBillResponse {
+        guard DeepLinkHandler.isSafeId(groupId) else { throw AppError.validation(message: "invalid group id") }
+        let items: [[String: Any]] = draft.items.map { ["name": $0.name, "amountVnd": $0.amountVnd, "forId": $0.forId] }
+        let payload = try JSONSerialization.data(withJSONObject: [
+            "totalVnd": draft.totalVnd, "tipVnd": draft.tipVnd, "items": items, "excluded": draft.excluded,
+        ] as [String: Any])
+        let endpoint = Endpoint(path: "/api/group/\(groupId)/bill", method: .put, body: payload, requiresAuth: true)
+        return try await api.send(endpoint, as: GroupBillResponse.self)
+    }
+
+    /// `PATCH /api/group/{id}/bill` — the payer marks a person as paid back, or unmarks.
+    func markPaid(groupId: String, memberKey: String, paid: Bool) async throws -> GroupBillResponse {
+        guard DeepLinkHandler.isSafeId(groupId), DeepLinkHandler.isSafeId(memberKey) else {
+            throw AppError.validation(message: "invalid id")
+        }
+        let payload = try JSONSerialization.data(withJSONObject: ["memberKey": memberKey, "paid": paid] as [String: Any])
+        let endpoint = Endpoint(path: "/api/group/\(groupId)/bill", method: .patch, body: payload, requiresAuth: true)
+        return try await api.send(endpoint, as: GroupBillResponse.self)
+    }
+
+    /// `DELETE /api/group/{id}/bill` — the payer or the leader removes the bill.
+    func deleteBill(groupId: String) async throws {
+        guard DeepLinkHandler.isSafeId(groupId) else { throw AppError.validation(message: "invalid group id") }
+        let endpoint = Endpoint(path: "/api/group/\(groupId)/bill", method: .delete, requiresAuth: true)
+        _ = try await api.send(endpoint, as: GroupOkResponse.self)
+    }
+
+    /// `POST /api/group/{id}/vote` — one vote per person, changeable until the decision.
+    /// 409 `already_decided`: the caller reloads. The server decides the majority, never the app.
+    func vote(groupId: String, optionId: String) async throws -> GroupVoteResponse {
+        try await decide(path: "vote", groupId: groupId, optionId: optionId)
+    }
+
+    /// `POST /api/group/{id}/choose` — the leader settles a tie (everyone voted, no majority).
+    func choose(groupId: String, optionId: String) async throws -> GroupVoteResponse {
+        try await decide(path: "choose", groupId: groupId, optionId: optionId)
+    }
+
+    private func decide(path: String, groupId: String, optionId: String) async throws -> GroupVoteResponse {
+        guard DeepLinkHandler.isSafeId(groupId), DeepLinkHandler.isSafeId(optionId) else {
+            throw AppError.validation(message: "invalid id")
+        }
+        let payload = try JSONSerialization.data(withJSONObject: ["optionId": optionId])
+        let endpoint = Endpoint(path: "/api/group/\(groupId)/\(path)", method: .post, body: payload, requiresAuth: true)
+        return try await api.send(endpoint, as: GroupVoteResponse.self)
     }
 
     /// `POST /api/group/{id}/suggest` — the creator asks the AI for places that suit everyone.

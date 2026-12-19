@@ -122,7 +122,7 @@ struct PriceWatchesView: View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HStack(spacing: 4) {
                 Image(systemName: "bell").font(.system(size: 10))
-                Text("ĐANG THEO DÕI (\(active.count)/10)")
+                Text(String(format: NSLocalizedString("pricewatch.active", comment: ""), active.count))
                     .font(.system(size: 10, weight: .semibold))
             }
             .foregroundStyle(TappyColor.textSecondary)
@@ -140,7 +140,7 @@ struct PriceWatchesView: View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
             HStack(spacing: 4) {
                 Image(systemName: "bell.slash").font(.system(size: 10))
-                Text("ĐÃ THÔNG BÁO (\(triggered.count))")
+                Text(String(format: NSLocalizedString("pricewatch.triggered", comment: ""), triggered.count))
                     .font(.system(size: 10, weight: .semibold))
             }
             .foregroundStyle(TappyColor.textSecondary)
@@ -170,11 +170,11 @@ struct PriceWatchesView: View {
                     .foregroundStyle(TappyColor.textPrimary)
                     .lineLimit(1)
                 if triggered {
-                    Text("Đã xuống mức \(fmtVND(w.currentPrice ?? w.targetPrice))")
+                    Text(String(format: NSLocalizedString("pricewatch.dropped", comment: ""), fmtVND(w.currentPrice ?? w.targetPrice)))
                         .font(.system(size: 11))
                         .foregroundStyle(.green)
                     if let notif = w.notifiedAt {
-                        Text("Đã báo: \(fmtDateTime(notif))")
+                        Text(String(format: NSLocalizedString("pricewatch.notified", comment: ""), fmtDateTime(notif)))
                             .font(.system(size: 10))
                             .foregroundStyle(TappyColor.textSecondary)
                     }
@@ -187,13 +187,13 @@ struct PriceWatchesView: View {
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(TappyColor.primary)
                         if let cur = w.currentPrice {
-                            Text("· Hiện tại: \(fmtVND(cur))")
+                            Text(String(format: NSLocalizedString("pricewatch.current", comment: ""), fmtVND(cur)))
                                 .font(.system(size: 11))
                                 .foregroundStyle(TappyColor.textSecondary)
                         }
                     }
                     if let checked = w.lastChecked {
-                        Text("Kiểm tra lần cuối: \(fmtDateTime(checked))")
+                        Text(String(format: NSLocalizedString("pricewatch.checked", comment: ""), fmtDateTime(checked)))
                             .font(.system(size: 10))
                             .foregroundStyle(TappyColor.textSecondary)
                     } else {

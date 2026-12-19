@@ -74,7 +74,7 @@ final class AuthViewModel: AppObservableObject {
     func signInWithPassword() async {
         guard termsAllowSignIn() else { return }
         guard passwordSignInValid else { errorMessage = NSLocalizedString("auth.error.invalidCredentials", comment: ""); return }
-        await run { try await self.repo.signIn(email: self.email, password: self.password); self.onAuthenticated() }
+        await run { try await self.repo.signIn(email: self.email, password: self.password); AppAnalytics.log(.login(method: "password")); self.onAuthenticated() }
     }
 
     func sendOTP() async {
@@ -86,12 +86,12 @@ final class AuthViewModel: AppObservableObject {
     func verifyOTP() async {
         guard termsAllowSignIn() else { return }
         guard codeValid else { errorMessage = NSLocalizedString("auth.error.otpLength", comment: ""); return }
-        await run { try await self.repo.verifyEmailOTP(email: self.email, code: self.code); self.onAuthenticated() }
+        await run { try await self.repo.verifyEmailOTP(email: self.email, code: self.code); AppAnalytics.log(.login(method: "email_otp")); self.onAuthenticated() }
     }
 
     func continueWithGoogle() async {
         guard termsAllowSignIn() else { return }
-        await run { try await self.repo.signInWithGoogle(); self.onAuthenticated() }
+        await run { try await self.repo.signInWithGoogle(); AppAnalytics.log(.login(method: "google")); self.onAuthenticated() }
     }
 
     /// Zalo needs the server to hand the app a state-bound callback (MOB-1). Until the server that answers
@@ -103,6 +103,7 @@ final class AuthViewModel: AppObservableObject {
         defer { isWorking = false }
         do {
             try await repo.signInWithZalo()
+            AppAnalytics.log(.login(method: "zalo"))
             onAuthenticated()
         } catch let e as AppError where e == .cancellation {
             return
@@ -140,6 +141,7 @@ final class AuthViewModel: AppObservableObject {
         let name = AppleSignIn.displayName(fullName)
         await run {
             try await self.repo.signInWithApple(idToken: token, nonce: nonce, appleUserId: userId, fullName: name)
+            AppAnalytics.log(.login(method: "apple"))
             self.onAuthenticated()
         }
     }

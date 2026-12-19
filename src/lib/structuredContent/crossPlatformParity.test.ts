@@ -258,7 +258,11 @@ describe('MUST MATCH — the assistant comes first on every platform (DD-002 / P
     const body = src.slice(src.indexOf('HomeGreetingSection('))
     // UAT round 2 deleted HomeSuggestedPromptsSection (the old quick-suggestion section; 16b587b, d043af3).
     // Like Android's `V3AskBar(`, the assistant is now the ask bar under the greeting (`HomeAskBar`); Continue is
-    // `HomeRecentConversationsSection(`; the tools are `HomeQuickActionsSection`, last.
+    // `HomeRecentConversationsSection(`; the tools are `HomeQuickActionsSection`.
+    // Owner UAT 28/11 (54647d6) put Smart Tools ABOVE Continue on iOS ("Home shows Smart Tools above the
+    // suggestion cards"). What must hold on every platform is that the assistant comes first, so that is
+    // what is pinned: the ask bar precedes both Continue and the tools. Their order between themselves is
+    // the owner's choice on iOS (tools, then Continue).
     const [suggestions, cont, tools] = order(body, [
       'HomeAskBar',
       'HomeRecentConversationsSection(',
@@ -268,7 +272,8 @@ describe('MUST MATCH — the assistant comes first on every platform (DD-002 / P
     expect(cont).toBeGreaterThan(-1)
     expect(tools).toBeGreaterThan(-1)
     expect(suggestions).toBeLessThan(tools)
-    expect(cont).toBeLessThan(tools)
+    expect(suggestions).toBeLessThan(cont)
+    expect(tools).toBeLessThan(cont)
   })
 
   it('no platform renders a conversation thread on Home', () => {

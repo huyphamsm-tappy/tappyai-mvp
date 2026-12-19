@@ -88,26 +88,25 @@ struct HomeGreetingSection: View {
     var body: some View {
         // The copy sets the height; the mascot, its glow and the sparkles are an overlay, so they
         // never push the ask bar down (Android draws the mascot in a 0-high unbounded slot).
+        // Web order: eyebrow → name line → the two-line contextual greeting → askSub.
         VStack(alignment: .leading, spacing: 8) {
-                Text(hero.welcome).font(.system(size: 32, weight: .heavy)).foregroundStyle(HomeV3.onSurface)
+                HStack(spacing: 8) {
+                    RoundedRectangle(cornerRadius: 6).fill(HomeV3.purple).frame(width: 19, height: 19)
+                        .overlay(Image(systemName: "sparkles").font(.system(size: 11)).foregroundStyle(.white))
+                    Text("home.v3.eyebrow").font(.system(size: 10.5, weight: .semibold)).kerning(1.6)
+                        .textCase(.uppercase).foregroundStyle(HomeV3.blue).lineLimit(2)
+                        .accessibilityIdentifier("home-eyebrow")
+                }
+                Text(hero.welcome).font(.system(size: 15, weight: .medium)).foregroundStyle(HomeV3.onSurfaceVariant)
                     .lineLimit(1).minimumScaleFactor(0.7)
                     .accessibilityIdentifier("home-welcome")
-                Text(hero.title).font(.system(size: 22, weight: .bold)).foregroundStyle(HomeV3.onSurface).lineLimit(2)
-                Text(hero.supporting ?? NSLocalizedString("home.v3.heroTagline", comment: ""))
-                    .font(.system(size: 15)).foregroundStyle(HomeV3.onSurfaceVariant).lineLimit(2)
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack(spacing: 6) {
-                        Circle().fill(HomeV3.statusGreen).frame(width: 7, height: 7)
-                        Text("home.v3.statusReady").font(.system(size: 13, weight: .medium)).foregroundStyle(HomeV3.statusGreen)
-                    }
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(HomeV3.statusGreen.opacity(0.16), in: Capsule())
-                    Text("home.v3.statusTraits").font(.system(size: 13, weight: .medium)).foregroundStyle(HomeV3.onSurfaceVariant)
-                        .lineLimit(1)
-                        .padding(.horizontal, 12).padding(.vertical, 7)
-                        .background(HomeV3.surfaceVariant, in: Capsule())
+                Text(hero.title).font(.system(size: 26, weight: .semibold)).foregroundStyle(HomeV3.onSurface).lineLimit(3)
+                if let supporting = hero.supporting {
+                    Text(supporting).font(.system(size: 26, weight: .semibold)).foregroundStyle(HomeV3.blue).lineLimit(3)
                 }
-                .padding(.top, 6)
+                Text("home.v3.askSub").font(.system(size: 15, weight: .light)).foregroundStyle(HomeV3.onSurfaceVariant)
+                    .lineLimit(4).padding(.top, 4)
+                    .accessibilityIdentifier("home-ask-sub")
         }
         .padding(.top, 8)
         .padding(.trailing, 110)
@@ -135,31 +134,62 @@ struct HomeGreetingSection: View {
 
 // MARK: - Ask bar
 
-/// A tall pill that opens Chat (the composer lives there, not on Home). The mic is part of the same
-/// target, so it never implies that recording starts here.
+/// A real text field (web `ask(text)`): typing and sending hands the question to Chat through
+/// `onSend` — Home never answers in place. Attach and mic stay in Chat.
 struct HomeAskBar: View {
-    let onTap: () -> Void
+    let onSend: (String) -> Void
+    /// The "+" menu (web composer): Deep Research for the next question, or attaching a picture or file in the chat.
+    var onDeepResearch: () -> Void = {}
+    var onAttach: () -> Void = {}
+    @State private var text = ""
+
+    private var trimmed: String { text.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    private func submit() {
+        let q = trimmed
+        guard !q.isEmpty else { return }
+        text = ""
+        onSend(q)
+    }
 
     var body: some View {
-        Button(action: onTap) {
-            HStack(spacing: 12) {
-                Text("home.v3.askPlaceholder").font(.system(size: 17)).foregroundStyle(HomeV3.onSurfaceVariant)
-                    .lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                Image(systemName: "mic.fill").font(.system(size: 20)).foregroundStyle(HomeV3.onSurfaceVariant)
-                RoundedRectangle(cornerRadius: 18).fill(HomeV3.actionGradient).frame(width: 56, height: 56)
-                    .overlay(Image(systemName: "sparkles").font(.system(size: 22, weight: .semibold)).foregroundStyle(.white))
+        HStack(spacing: 12) {
+            Menu {
+                Button { onAttach() } label: { Label("home.ask.attach", systemImage: "paperclip") }
+                    .accessibilityIdentifier("home-ask-attach")
+                Button { onDeepResearch() } label: { Label("home.ask.deep", systemImage: "magnifyingglass.circle") }
+                    .accessibilityIdentifier("home-ask-deep")
+            } label: {
+                Image(systemName: "plus").font(.system(size: 18, weight: .semibold)).foregroundStyle(HomeV3.onSurfaceVariant)
+                    .frame(width: 32, height: 32)
             }
-            .padding(.leading, 24).padding(.trailing, 8)
-            .frame(height: 72)
-            .background(HomeV3.surface, in: RoundedRectangle(cornerRadius: 34))
-            .overlay(RoundedRectangle(cornerRadius: 34).stroke(
-                LinearGradient(colors: [HomeV3.purple.opacity(0.55), HomeV3.blue.opacity(0.45)], startPoint: .leading, endPoint: .trailing),
-                lineWidth: 1))
-            .shadow(color: HomeV3.purple.opacity(0.45), radius: 14, y: 4)
+            .accessibilityLabel(Text("home.ask.more"))
+            .accessibilityIdentifier("home-ask-plus")
+            Image(systemName: "magnifyingglass").font(.system(size: 18)).foregroundStyle(HomeV3.onSurfaceVariant)
+                .accessibilityHidden(true)
+            TextField(LocalizedStringKey("home.v3.askPlaceholder"), text: $text)
+                .font(.system(size: 17)).foregroundStyle(HomeV3.onSurface)
+                .submitLabel(.send)
+                .onSubmit(submit)
+                .accessibilityLabel(Text("home.v3.askAction"))
+                .accessibilityIdentifier("home-ask")
+            Button(action: submit) {
+                RoundedRectangle(cornerRadius: 18).fill(HomeV3.actionGradient).frame(width: 48, height: 48)
+                    .overlay(Image(systemName: "arrow.up").font(.system(size: 20, weight: .semibold)).foregroundStyle(.white))
+                    .opacity(trimmed.isEmpty ? 0.45 : 1)
+            }
+            .buttonStyle(.plain)
+            .disabled(trimmed.isEmpty)
+            .accessibilityLabel(Text("home.v3.askAction"))
+            .accessibilityIdentifier("home-ask-send")
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel(Text("home.v3.askAction"))
-        .accessibilityIdentifier("home-ask")
+        .padding(.leading, 20).padding(.trailing, 8)
+        .frame(height: 64)
+        .background(HomeV3.surface, in: RoundedRectangle(cornerRadius: 32))
+        .overlay(RoundedRectangle(cornerRadius: 32).stroke(
+            LinearGradient(colors: [HomeV3.purple.opacity(0.55), HomeV3.blue.opacity(0.45)], startPoint: .leading, endPoint: .trailing),
+            lineWidth: 1))
+        .shadow(color: HomeV3.purple.opacity(0.25), radius: 10, y: 3)
     }
 }
 
@@ -421,24 +451,43 @@ struct HomeFlowLayout: Layout {
 // MARK: - Suggestions
 
 struct HomeSuggestionsSection: View {
-    struct Suggestion: Identifiable { let id: Int; let category: String; let emoji: String; var art = "" }
-    static let suggestions: [Suggestion] = {
-        let base = [
-            Suggestion(id: 1, category: "food", emoji: "🍜"), Suggestion(id: 2, category: "entertainment", emoji: "🎁"),
-            Suggestion(id: 3, category: "food", emoji: "🍜"), Suggestion(id: 4, category: "travel", emoji: "✈️"),
-            Suggestion(id: 5, category: "shopping", emoji: "🛍️"), Suggestion(id: 6, category: "entertainment", emoji: "🎮"),
-        ]
-        let art = HomeInspireArt.assign(base.map { $0.category })
-        return zip(base, art).map { s, a in var s = s; s.art = a; return s }
-    }()
+    /// One card: the prompt it sends (in the app language), its category and the art for that slot.
+    struct Suggestion: Identifiable { let id: Int; let text: String; let category: String; let emoji: String; var art = ""; var tone = "" }
+
+    /// Web `getDynamicPrompts(hour, day, …, 5)` → `suggestions.slice(0, 5)` + `assignCardArt`,
+    /// with hour and weekday in Vietnam time (web `page.tsx:83`).
+    static let cardCount = 5
+
+    static func make(now: Date = Date(), english: Bool) -> [Suggestion] {
+        let (hour, dayOfWeek) = HomeSuggestedPrompts.vietnamHourAndDay(now)
+        let prompts = Array(HomeSuggestedPrompts.get(hour: hour, dayOfWeek: dayOfWeek, count: cardCount).prefix(cardCount))
+        return suggestions(from: prompts, english: english)
+    }
+
+    static func suggestions(from prompts: [HomeSuggestedPrompt], english: Bool) -> [Suggestion] {
+        let art = HomeCardArt.assign(prompts.map { HomeCardArt.Card(category: $0.category, topic: $0.topic) })
+        return prompts.enumerated().map { i, p in
+            Suggestion(id: i + 1, text: english ? p.textEn : p.text, category: p.category, emoji: p.emoji, art: art[i], tone: p.tone)
+        }
+    }
+
+    /// Web `CATEGORY_LABEL` (HomeV3.tsx:258): only the five verticals carry a label badge; any-topic cards have none.
+    static func labelKey(_ category: String) -> String? {
+        switch category {
+        case "food", "travel", "shopping", "entertainment", "spa": return "home.suggest.cat." + category
+        default: return nil
+        }
+    }
+
+    let suggestions: [Suggestion]
     let onPrompt: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HomeSmallHeading(titleKey: "home.section.suggested")
+            HomeSmallHeading(titleKey: "home.v3.forYouTitle", sparkle: true)
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                ForEach(Self.suggestions) { s in
-                    Button { onPrompt(Self.text(s)) } label: { card(text: Self.text(s), category: s.category, emoji: s.emoji, art: s.art) }
+                ForEach(suggestions) { s in
+                    Button { onPrompt(s.text) } label: { card(s) }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("home-suggestion-\(s.id)")
                 }
@@ -446,35 +495,37 @@ struct HomeSuggestionsSection: View {
         }
     }
 
-    static func text(_ s: Suggestion) -> String {
-        let key = "home.suggestion." + String(s.id)   // composed key: the catalogue holds one entry per suggestion id
-        return NSLocalizedString(key, comment: "")
-    }
-
-    static func categoryTitle(_ category: String) -> String {
-        let key = "home.category." + category
-        return NSLocalizedString(key, comment: "").uppercased()
-    }
-
-    private func card(text: String, category: String, emoji: String, art: String) -> some View {
+    private func card(_ s: Suggestion) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Color.clear.frame(height: 94)
-                .overlay { HomeInspireImage(name: art) }
+                .background {
+                    // Web: a mascot card sits on a deep-blue gradient (HomeV3.tsx:727).
+                    if HomeCardArt.isMascot(s.art) {
+                        LinearGradient(stops: [.init(color: Color(hex: 0x1B2A5E), location: 0),
+                                               .init(color: Color(hex: 0x2B2260), location: 0.55),
+                                               .init(color: Color(hex: 0x162447), location: 1)],
+                                       startPoint: .topLeading, endPoint: .bottomTrailing)
+                    }
+                }
+                .overlay { HomeCardArtImage(art: s.art) }
                 .overlay(alignment: .bottomLeading) {
-                    Text(Self.categoryTitle(category))
-                        .font(.system(size: 9.5, weight: .bold)).kerning(0.6).foregroundStyle(.white)
-                        .padding(.horizontal, 8).padding(.vertical, 3)
-                        .background(Color(hex: 0x080B12, alpha: 0.66), in: RoundedRectangle(cornerRadius: 6))
-                        .padding(.leading, 10).padding(.bottom, 8)
+                    if let key = Self.labelKey(s.category) {
+                        Text(LocalizedStringKey(key)).textCase(.uppercase)
+                            .font(.system(size: 9.5, weight: .bold)).kerning(0.6).foregroundStyle(.white)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Color(hex: 0x080B12, alpha: 0.66), in: RoundedRectangle(cornerRadius: 6))
+                            .padding(.leading, 10).padding(.bottom, 8)
+                    }
                 }
                 .overlay(alignment: .topTrailing) {
-                    Text(emoji).font(.system(size: 15)).frame(width: 32, height: 32)
-                        .background(Self.tint(category), in: RoundedRectangle(cornerRadius: 12))
+                    Text(s.emoji).font(.system(size: 15)).frame(width: 32, height: 32)
+                        .background(Self.tint(s.tone.isEmpty ? s.category : s.tone), in: RoundedRectangle(cornerRadius: 12))
                         .padding(10)
                 }
                 .clipped()
-            Text(text).font(.system(size: 13, weight: .medium)).foregroundStyle(HomeV3.onSurface)
-                .lineLimit(2).multilineTextAlignment(.leading)
+            Text(s.text).font(.system(size: 13, weight: .medium)).foregroundStyle(HomeV3.onSurface)
+                .multilineTextAlignment(.leading) // web does not clamp (HomeV3.tsx:761)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(12)
                 .frame(maxWidth: .infinity, minHeight: 60, alignment: .topLeading)
         }
@@ -483,26 +534,54 @@ struct HomeSuggestionsSection: View {
         .overlay(RoundedRectangle(cornerRadius: 16).stroke(HomeV3.outline, lineWidth: 1))
     }
 
-    /// Light badge tint per category (web DEFAULT_GRADIENT top stop).
-    static func tint(_ category: String) -> Color {
-        switch category {
-        case "food": return Color(hex: 0xFFEDD5)
-        case "shopping": return Color(hex: 0xFCE7F3)
-        case "entertainment": return Color(hex: 0xF3E8FF)
-        case "travel": return Color(hex: 0xDBEAFE)
-        case "spa": return Color(hex: 0xDCFCE7)
-        default: return Color(hex: 0xF3F4F6)
+    /// Badge gradient per tone (web `DEFAULT_GRADIENT` / `CAFE_GRADIENT`: `from-*-100 to-*-50`, bottom-right).
+    static func tint(_ tone: String) -> LinearGradient {
+        let stops: (from: UInt, to: UInt)
+        switch tone {
+        case "food": stops = (0xFFEDD5, 0xFFF7ED)
+        case "shopping": stops = (0xFCE7F3, 0xFDF2F8)
+        case "entertainment": stops = (0xF3E8FF, 0xFAF5FF)
+        case "travel": stops = (0xDBEAFE, 0xEFF6FF)
+        case "spa": stops = (0xDCFCE7, 0xF0FDF4)
+        case "cafe": stops = (0xFEF3C7, 0xFFFBEB)
+        default: stops = (0xEDE9FE, 0xF5F3FF) // general: violet
         }
+        return LinearGradient(colors: [Color(hex: stops.from), Color(hex: stops.to)], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
 
-/// One of the five web photographs (`Resources/HomeInspire/home_inspire_<name>.webp`).
-struct HomeInspireImage: View {
-    let name: String
+/// The picture for one card: a web art id (`/home/inspire/food-2.webp`, `/home/topics/work.webp`,
+/// `/tappy/thinking.png`) resolved to its bundled file. Photos are `Resources/HomeInspire/*.webp`
+/// (filled); mascot poses are the `Tappy*` image sets (fitted with 8pt padding, as on the web).
+struct HomeCardArtImage: View {
+    let art: String
+
+    /// Bundle file name (without extension) for a photo id, nil for anything else.
+    static func photoFile(_ art: String) -> String? {
+        guard art.hasSuffix(".webp") else { return nil }
+        let base = (art as NSString).lastPathComponent.replacingOccurrences(of: ".webp", with: "")
+        if art.hasPrefix("/home/inspire/") { return "home_inspire_" + base }
+        if art.hasPrefix("/home/topics/") { return "home_topic_" + base }
+        return nil
+    }
+
+    /// Image-set name for a mascot id.
+    static func mascotAsset(_ art: String) -> String? {
+        switch art {
+        case "/tappy/thinking.png": return "TappyThinking"
+        case "/tappy/speaking.png": return "TappySpeaking"
+        case "/tappy/recommendation.png": return "TappyRecommendation"
+        case "/tappy/aitools.png": return "TappyAITools"
+        case "/tappy/welcome.png": return "TappyWelcome"
+        default: return nil
+        }
+    }
 
     var body: some View {
-        if let image = UIImage(named: "home_inspire_\(name).webp")
-            ?? Bundle.main.path(forResource: "home_inspire_\(name)", ofType: "webp").flatMap(UIImage.init(contentsOfFile:)) {
+        if let asset = Self.mascotAsset(art) {
+            Image(asset).resizable().scaledToFit().padding(8).accessibilityHidden(true)
+        } else if let file = Self.photoFile(art),
+                  let image = Bundle.main.path(forResource: file, ofType: "webp").flatMap(UIImage.init(contentsOfFile:)) {
             Image(uiImage: image).resizable().scaledToFill().accessibilityHidden(true)
         } else {
             HomeV3.surfaceVariant
@@ -519,7 +598,7 @@ struct HomeRecentConversationsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HomeSmallHeading(titleKey: "home.section.recentActivity")
+            HomeSmallHeading(titleKey: "home.v3.continue")
             switch rail {
             case .loading:
                 ProgressView().frame(maxWidth: .infinity)

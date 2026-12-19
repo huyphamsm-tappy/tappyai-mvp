@@ -21,6 +21,7 @@ struct TappyKnowsView: View {
         guard let m = memory else { return 0 }
         var n = 0
         if m.locationBase != nil { n += 1 }
+        if m.discoveryCity != nil { n += 1 }
         if m.companions != nil { n += 1 }
         if m.timing != nil { n += 1 }
         if m.personality != nil { n += 1 }
@@ -30,6 +31,9 @@ struct TappyKnowsView: View {
         if let e = prefs.entertainment { n += min(e.count, 3) }
         if let sh = prefs.shopping { n += min(sh.count, 3) }
         if let a = prefs.avoid { n += min(a.count, 3) }
+        if let w = prefs.work { n += min(w.count, 3) }
+        if let p = prefs.projects { n += min(p.count, 3) }
+        if let g = prefs.goals { n += min(g.count, 3) }
         n += m.budget.count
         n += min(m.history.count, 5)
         return n
@@ -231,6 +235,13 @@ struct TappyKnowsView: View {
                 }
             }
 
+            // Destination (web `memory.card.destination`): the city the person is going to, kept apart from where they live.
+            if let city = m.discoveryCity {
+                memoryCard(icon: "mappin.and.ellipse", label: NSLocalizedString("memory.card.destination", comment: ""), iconColor: .purple) {
+                    editableRow(city) { removeField("discovery_city") }
+                }
+            }
+
             // Companions + Timing
             if m.companions != nil || m.timing != nil {
                 HStack(spacing: Spacing.sm) {
@@ -288,6 +299,23 @@ struct TappyKnowsView: View {
             if let avoid = m.preferences.avoid, !avoid.isEmpty {
                 memoryCard(icon: "xmark.circle", label: NSLocalizedString("memory.card.dislikes", comment: ""), iconColor: .red) {
                     tagList(avoid, color: .red) { idx in removeTag("avoid", idx) }
+                }
+            }
+
+            // About the person (web CONSULT_PERSON_MODEL): what they do, what they are building, what they want. Shown only when the person said it.
+            if let work = m.preferences.work, !work.isEmpty {
+                memoryCard(icon: "briefcase", label: NSLocalizedString("memory.card.work", comment: ""), iconColor: .indigo) {
+                    tagList(work, color: .indigo) { idx in removeTag("work", idx) }
+                }
+            }
+            if let projects = m.preferences.projects, !projects.isEmpty {
+                memoryCard(icon: "hammer", label: NSLocalizedString("memory.card.projects", comment: ""), iconColor: .teal) {
+                    tagList(projects, color: .teal) { idx in removeTag("projects", idx) }
+                }
+            }
+            if let goals = m.preferences.goals, !goals.isEmpty {
+                memoryCard(icon: "target", label: NSLocalizedString("memory.card.goals", comment: ""), iconColor: .orange) {
+                    tagList(goals, color: .orange) { idx in removeTag("goals", idx) }
                 }
             }
 
@@ -545,6 +573,7 @@ struct TappyKnowsView: View {
         guard var m = memory else { return }
         switch field {
         case "location_base": m.locationBase = nil
+        case "discovery_city": m.discoveryCity = nil
         case "companions": m.companions = nil
         case "timing": m.timing = nil
         case "personality": m.personality = nil
@@ -562,19 +591,15 @@ struct TappyKnowsView: View {
         case "entertainment": m.preferences.entertainment?.remove(at: idx)
         case "shopping": m.preferences.shopping?.remove(at: idx)
         case "avoid": m.preferences.avoid?.remove(at: idx)
+        case "work": m.preferences.work?.remove(at: idx)
+        case "projects": m.preferences.projects?.remove(at: idx)
+        case "goals": m.preferences.goals?.remove(at: idx)
         default: break
         }
         memory = m
-        let list: [String]
-        switch category {
-        case "food": list = m.preferences.food ?? []
-        case "spa": list = m.preferences.spa ?? []
-        case "entertainment": list = m.preferences.entertainment ?? []
-        case "shopping": list = m.preferences.shopping ?? []
-        case "avoid": list = m.preferences.avoid ?? []
-        default: list = []
-        }
-        Task { try? await service.patchMemory(["preferences": [category: list]]) }
+        // All five categories, not the one that changed: the server replaces the whole column, so one category alone erased the rest.
+        let preferences = m.preferences.wirePayload
+        Task { try? await service.patchMemory(["preferences": preferences]) }
     }
 
     private func removeHistory(_ topic: String) {

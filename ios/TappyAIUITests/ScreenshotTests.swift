@@ -165,14 +165,13 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: - A2 In-app account deletion (App Store 5.1.1(v)) — both states of the server flag
 
-    /// Flag OFF (production today): the row is the email request, and the app says so.
-    func testAccountDeletionWhenTheServerFlagIsOff() {
+    /// Flag OFF (03/11, build 179 rejected for 5.1.1(v)): a signed-in person still STARTS the deletion inside the app - the row no longer waits for
+    /// /api/config - and the form is there; the email request is only the way out if the server then answers `not_available`.
+    func testAccountDeletionStartsInTheAppEvenWhenTheServerFlagIsOff() {
         let app = launch(route: "settings", signedIn: true, extra: ["-uitest-theme", "dark"])
         XCTAssertTrue(scrollTo(app, "settings-delete"), "delete row")
         any(app, "settings-delete").tap()
-        let title = app.alerts.firstMatch
-        XCTAssertTrue(title.waitForExistence(timeout: 10), "explanation alert")
-        XCTAssertTrue(title.label.contains("Yêu cầu xoá tài khoản"), "says it is a REQUEST, got: \(title.label)")
+        XCTAssertTrue(any(app, "delete-word").waitForExistence(timeout: 20), "the in-app confirmation form, not an email alert")
         shot("44-delete-flag-off")
     }
 
@@ -337,10 +336,18 @@ final class ScreenshotTests: XCTestCase {
         shot("71-account-list")
     }
 
-    /// A session that cannot be renewed: guest + the plain «đăng nhập đã hết» notice.
+    /// A session that cannot be renewed: guest + the plain «đăng nhập đã hết» notice (on failure the app's DEBUG trace line is printed as EXPIRED-TRACE).
     func testExpiredSessionShowsNotice() {
         let app = launch(route: "hub", extra: ["-uitest-expired", "-uitest-theme", "dark"])
-        XCTAssertTrue(app.alerts["Đăng nhập lại nhé"].waitForExistence(timeout: 60), "the session-ended notice")
+        let notice = app.alerts["Đăng nhập lại nhé"]
+        let found = notice.waitForExistence(timeout: 60)
+        if !found {
+            // What was on screen instead (the failed run left no picture): the log lines start with EXPIRED-DIAG.
+            shot("72-session-expired-MISSING")
+            print("EXPIRED-TRACE \(app.staticTexts["uitest-notice-trace"].exists ? app.staticTexts["uitest-notice-trace"].label : "no trace element")")
+            for line in app.debugDescription.split(separator: "\n").prefix(160) { print("EXPIRED-DIAG \(line)") }
+        }
+        XCTAssertTrue(found, "the session-ended notice")
         shot("72-session-expired")
     }
 
@@ -356,14 +363,18 @@ final class ScreenshotTests: XCTestCase {
         setStub(["deals": "on"])
         let app = launch(route: "deals", extra: ["-uitest-theme", "dark"])
         XCTAssertTrue(any(app, "deals-ask-tappy").waitForExistence(timeout: 40))
-        XCTAssertTrue(app.staticTexts["Sàn mua sắm online — mọi thứ bạn cần"].waitForExistence(timeout: 20), "the subtitle, not the name twice")
+        // The page draws every platform the server sends (web Deals screen, 02/12/2026): no list of allowed partners any more.
+        XCTAssertTrue(app.staticTexts["Đặt khách sạn & vé máy bay giá tốt"].waitForExistence(timeout: 20), "the subtitle, not the name twice")
+        XCTAssertTrue(app.staticTexts["Mua sắm online, giao hàng tận nơi"].exists, "Lazada is drawn")
+        XCTAssertTrue(app.staticTexts["Sàn mua sắm online — mọi thứ bạn cần"].exists, "Shopee is drawn too: nothing the server sends is filtered")
         shot("74-deals-prod-shaped")
         setStub(["deals": "off"])
     }
 
     /// Scam Shield: emergency block, the 25-scenario library with its source block, one scenario.
     func testScamShieldLibrary() {
-        let app = launch(route: "scam", extra: ["-uitest-theme", "dark"])
+        // Signed in: since 28/11 a visitor sees Scam Shield inert under a sign-in banner (web AccountGate).
+        let app = launch(route: "scam", signedIn: true, extra: ["-uitest-theme", "dark"])
         XCTAssertTrue(any(app, "scam-call-113").waitForExistence(timeout: 40), "the fixed 113 block")
         shot("75-scam-check")
         app.buttons["Tình huống"].tap()
@@ -379,7 +390,7 @@ final class ScreenshotTests: XCTestCase {
     // MARK: - Scam Shield: message check + QR (same on web, Android, iOS)
 
     private func scamLaunch(_ extra: [String]) -> XCUIApplication {
-        launch(route: "scam", extra: ["-uitest-theme", "dark"] + extra)
+        launch(route: "scam", signedIn: true, extra: ["-uitest-theme", "dark"] + extra)
     }
 
     func testScamMessageMatchedAndNormal() {
@@ -563,16 +574,15 @@ final class ScreenshotTests: XCTestCase {
     /// (fixture gradients, standing in for the photo library) — and a key it cannot serve stays a placeholder.
     func testPlanCardTravelResolvesStoredImageKeys() {
         let app = launch(route: "plan-travel", extra: ["-uitest-theme", "dark"])
-        XCTAssertTrue(any(app, "plan-share").waitForExistence(timeout: 40), "plan card")
-        XCTAssertTrue(any(app, "plan-title").exists)
-        XCTAssertEqual(any(app, "plan-title").label, "Quy Nhơn")
-        XCTAssertTrue(any(app, "plan-price").exists, "a stop with the server's amount")
-        // 02/11 review: a stop without an amount used to read «chưa có giá — hỏi quán» (plan-no-price); the web and Android print no such line
-        XCTAssertFalse(any(app, "plan-no-price").exists, "no «chưa có giá» line for a stop without an amount")
+        // 05/12: the plan card is now the shared itinerary block (mockup v206): hero with the title, day tabs, numbered stops, budget, PDF.
+        XCTAssertTrue(any(app, "itinerary-block").waitForExistence(timeout: 40), "itinerary block")
+        let title = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Quy Nhơn'")).firstMatch
+        XCTAssertTrue(title.exists, "the trip title")
+        // 02/11 review: a stop without an amount prints no «chưa có giá» line (the web and Android print none)
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'chưa có giá'")).firstMatch.exists,
+                       "no «chưa có giá» line for a stop without an amount")
         shot("48-plan-travel")
-        XCTAssertTrue(scrollTo(app, "plan-overview"), "«Tổng quan chuyến đi»")
-        XCTAssertTrue(scrollTo(app, "plan-highlights"), "«Điểm nổi bật»")
-        XCTAssertTrue(scrollTo(app, "plan-full-cta"), "«Xem kế hoạch đầy đủ trên Tappy»")
+        XCTAssertTrue(scrollTo(app, "plan-pdf"), "«Tải PDF» (the full-plan web link is no longer drawn in the app)")
         shot("49-plan-travel-bottom")
     }
 
@@ -581,17 +591,16 @@ final class ScreenshotTests: XCTestCase {
     func testPlanCardShopping() { planShot("shopping", "52-plan-shopping") }
     func testPlanCardSpa() { planShot("spa", "53-plan-spa") }
 
-    /// No image keys in the plan: every slot is the area's placeholder (gradient + emoji), never another picture.
+    /// No image keys in the plan: the block still draws (a stop without a picture takes no picture area), never another picture.
     private func planShot(_ area: String, _ name: String) {
         let app = launch(route: "plan-" + area, extra: ["-uitest-theme", "dark"])
-        XCTAssertTrue(any(app, "plan-share").waitForExistence(timeout: 40), "plan card")
-        XCTAssertTrue(any(app, "plan-image-placeholder").exists, "placeholder where there is no stored key")
+        XCTAssertTrue(any(app, "itinerary-block").waitForExistence(timeout: 40), "itinerary block")
         shot(name)
     }
 
     // MARK: - B4 main-flow screens that had no CI picture
 
-    /// Khám phá: the clip feed. Fixture rows come from the stub's trending feed.
+    /// Khám phá: the clip feed (the creator's follow «+» sits on the avatar). Fixture rows come from the stub's trending feed.
     func testExploreFeed() {
         let app = launch(route: "explore", signedIn: true, extra: ["-uitest-theme", "dark"])
         let row = app.descendants(matching: .any)
@@ -650,7 +659,7 @@ final class ScreenshotTests: XCTestCase {
         let place = app.staticTexts["Bún Bò Huế Đông Ba"]
         XCTAssertTrue(place.waitForExistence(timeout: 60), "the durable place card")
         XCTAssertTrue(app.staticTexts["Quán Vỉa Hè"].exists, "the sparse place: a name and nothing invented")
-        XCTAssertTrue(app.buttons["Xem bản đồ"].exists, "the map button the block carries")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Bản đồ'")).firstMatch.exists, "the map button the block carries")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS 'TAPPY_PLACES'")).firstMatch.exists, "no raw marker text")
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(format: "label CONTAINS '![' ")).firstMatch.exists, "the markdown image is drawn, not printed")
         shot("62-chat-history-reopened")
@@ -660,27 +669,34 @@ final class ScreenshotTests: XCTestCase {
 
     func testPlaceDecision() {
         let app = launch(route: "places", extra: ["-uitest-theme", "dark"])
-        XCTAssertTrue(any(app, "place-filter-all").waitForExistence(timeout: 40), "chip row")
-        XCTAssertEqual(any(app, "place-filter-all").label, "Tất cả (5)")
-        XCTAssertTrue(any(app, "place-filter-open").exists, "open splits 3/5")
-        XCTAssertTrue(any(app, "place-filter-rated").exists, "top-rated splits 2/5")
-        XCTAssertTrue(any(app, "place-filter-wifi").exists, "wifi splits 2/5")
-        XCTAssertFalse(any(app, "place-filter-outdoor").exists, "no row has outdoor seating: no chip")
-        XCTAssertTrue(any(app, "place-show-more").exists, "five places, three above the fold")
-        XCTAssertTrue(app.staticTexts["Bún chả Hương Liên"].exists)
-        XCTAssertTrue(app.buttons["Xem bản đồ"].exists, "action: map")
-        XCTAssertTrue(app.buttons["Trang web"].exists, "action: website")
-        XCTAssertTrue(app.buttons["Tìm review trên Google"].exists, "action: find reviews")
-        XCTAssertTrue(app.buttons["Gọi"].exists, "action: call")
+        // 05/12: the shared place block (mockup v206): a vertical list of cards, no filter chips; three above the fold, «Xem thêm», Maps footer.
+        XCTAssertTrue(any(app, "place-card-block").waitForExistence(timeout: 40), "a place card")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Bún chả Hương Liên'")).firstMatch
+            .waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Bản đồ'")).firstMatch.exists, "action: map")
         shot("56-places")
+        XCTAssertTrue(any(app, "place-show-more").waitForExistence(timeout: 10), "five places, three above the fold")
+        shot("118-places-more")
+        XCTAssertTrue(app.descendants(matching: .any).matching(NSPredicate(format: "label == 'Gọi'")).firstMatch.exists, "other actions on the cards")
+        // A review action that is only a keyword search is not drawn (owner UAT 05/12): the fixture's review links are searches.
+        XCTAssertFalse(app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'review'")).firstMatch.exists,
+                       "no keyword-search review button")
 
-        any(app, "place-filter-open").tap()
-        XCTAssertFalse(any(app, "place-show-more").exists, "a chip shows every admitted row, no fold")
-        shot("57-places-open-chip")
+        any(app, "place-show-more").tap()
+        XCTAssertTrue(any(app, "place-show-more").exists, "the same button now folds the list back («Thu gọn»)")
+        shot("57-places-expanded")
 
-        any(app, "place-filter-all").tap()
         XCTAssertTrue(scrollTo(app, "place-explore-map"), "«Xem tất cả trên bản đồ»")
         shot("58-places-footer")
+    }
+
+    /// Mockup 01: the subject card (header, chips, intro box, timeline panel, rows, sources).
+    func testSubjectCardLayout() {
+        let app = launch(route: "profile-card", extra: ["-uitest-theme", "dark"])
+        sleep(4)
+        shot("119-subject-card")
+        let named = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS 'Elon Musk'")).firstMatch
+        XCTAssertTrue(named.waitForExistence(timeout: 40), "the subject card")
     }
 
     // MARK: - Home V3 (Android L12), dark like the Android reference
@@ -703,16 +719,22 @@ final class ScreenshotTests: XCTestCase {
         shot("25-home-3")
         XCTAssertTrue(scrollTo(app, "home-suggestion-1"), "suggestion cards")
         shot("26-home-4")
-        XCTAssertTrue(scrollTo(app, "tool-scan"), "smart tools")
+        XCTAssertTrue(scrollTo(app, "tool-split"), "smart tools")
         shot("27-home-5")
     }
 
-    /// Swipes up (at most 10 times) until `id` is on screen — the page is long and its grids are lazy.
+    /// Swipes up (at most 10 times) until `id` is on screen — the page is long and its grids are lazy. When it is not below, it may have been
+    /// scrolled past (Home shows Smart Tools ABOVE the suggestion cards since 28/11): swipe back down for it.
     private func scrollTo(_ app: XCUIApplication, _ id: String) -> Bool {
         let el = any(app, id)
         for _ in 0..<10 {
             if el.exists && el.isHittable { return true }
             app.swipeUp()
+        }
+        if el.waitForExistence(timeout: 2), el.isHittable { return true }
+        for _ in 0..<10 {
+            if el.exists && el.isHittable { return true }
+            app.swipeDown()
         }
         return el.waitForExistence(timeout: 5) && el.isHittable
     }
@@ -1016,8 +1038,9 @@ final class ScreenshotTests: XCTestCase {
     func testProScreenOfAFreeAccountShowsRestoreAndTerms() {
         setStub(["pro": "off"])
         let app = launch(route: "subscription", signedIn: true, extra: ["-uitest-theme", "dark"])
-        XCTAssertTrue(app.staticTexts["TappyAI Pro"].firstMatch.waitForExistence(timeout: 60), "the Pro screen")
-        XCTAssertTrue(app.staticTexts["30 câu hỏi AI mỗi ngày"].firstMatch.exists, "Pro states the real allowance")
+        // 28/11: the screen follows the web (hero «Khám phá nhiều hơn cùng Tappy», «Chọn gói Tappy»); it states NO daily allowance.
+        XCTAssertTrue(app.staticTexts["Chọn gói Tappy"].firstMatch.waitForExistence(timeout: 60), "the plans screen")
+        XCTAssertFalse(labelled(app, containing: "câu hỏi AI mỗi ngày").exists, "no daily allowance is promised")
         XCTAssertFalse(labelled(app, containing: "ưu tiên").exists, "no promise the backend does not keep")
         XCTAssertFalse(labelled(app, containing: "không giới hạn").exists, "no «unlimited» promise")
         XCTAssertTrue(any(app, "sub-free-card").exists, "on Free, the Free card is shown")

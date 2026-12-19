@@ -10,6 +10,8 @@ struct EditProfileView: View {
     @State private var email = ""
     @State private var avatarUrl = ""
     @State private var loading = true
+    /// True once the profile was really read. 03/11: a failed read left the form empty and Save enabled, so one tap wrote an empty name and bio over the account's.
+    @State private var profileLoaded = false
     @State private var saving = false
     @State private var saved = false
     @State private var error: String?
@@ -58,7 +60,7 @@ struct EditProfileView: View {
     private var avatarSection: some View {
         VStack(spacing: Spacing.sm) {
             ZStack(alignment: .bottomTrailing) {
-                if let url = URL(string: avatarUrl), !avatarUrl.isEmpty {
+                if let url = safeImageURL(avatarUrl), !avatarUrl.isEmpty {
                     AsyncImage(url: url) { img in
                         img.resizable().aspectRatio(contentMode: .fill)
                     } placeholder: {
@@ -276,7 +278,7 @@ struct EditProfileView: View {
             .clipShape(RoundedRectangle(cornerRadius: Radius.xl))
         }
         .buttonStyle(.plain)
-        .disabled(saving || saved || uploadingAvatar)
+        .disabled(saving || saved || uploadingAvatar || !profileLoaded)
         .opacity((saving || uploadingAvatar) ? 0.6 : 1)
     }
 
@@ -291,7 +293,10 @@ struct EditProfileView: View {
             avatarUrl = p.avatarUrl
             coverUrl = p.coverUrl ?? ""
             coverSupported = p.supportsCover
-        } catch {}
+            profileLoaded = true
+        } catch {
+            self.error = NSLocalizedString("common.loadFailed", comment: "")
+        }
         loading = false
     }
 
@@ -308,7 +313,7 @@ struct EditProfileView: View {
                 try? await Task.sleep(nanoseconds: 1_200_000_000)
                 router.pop(on: .profile)
             } catch {
-                self.error = NSLocalizedString("editprofile.error.save", comment: "")
+                self.error = ServerSentence.of(error, else: NSLocalizedString("editprofile.error.save", comment: ""))
             }
             saving = false
         }
@@ -341,9 +346,9 @@ struct EditProfileView: View {
                 coverUrl = url
             }
         } catch {
-            self.error = UploadUnavailable.matches(error)
+            self.error = ServerSentence.of(error) ?? (UploadUnavailable.matches(error)
                 ? NSLocalizedString("editprofile.error.uploadUnavailable", comment: "")
-                : NSLocalizedString("editprofile.error.upload", comment: "")
+                : NSLocalizedString("editprofile.error.upload", comment: ""))
         }
     }
 
@@ -387,9 +392,9 @@ struct EditProfileView: View {
                 avatarUrl = url
             }
         } catch {
-            self.error = UploadUnavailable.matches(error)
+            self.error = ServerSentence.of(error) ?? (UploadUnavailable.matches(error)
                 ? NSLocalizedString("editprofile.error.uploadUnavailable", comment: "")
-                : NSLocalizedString("editprofile.error.upload", comment: "")
+                : NSLocalizedString("editprofile.error.upload", comment: ""))
         }
     }
 }

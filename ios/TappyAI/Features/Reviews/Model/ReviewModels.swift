@@ -125,6 +125,12 @@ struct ReviewComment: Codable, Sendable, Identifiable, Hashable {
     var reactions: [String: Int] = [:]
     /// The caller's own reaction key, if any.
     var myReaction: String? = nil
+    /// Web `GET /api/reviews/{id}/comments` (migration 20261208): set when the comment is hidden. `hiddenBy` is `owner` (the post's owner),
+    /// `auto` (reports reached the threshold) or `moderator`. The server sends a hidden comment only to its author, the post's owner and moderators.
+    var hiddenAt: String? = nil
+    var hiddenBy: String? = nil
+
+    var isHidden: Bool { hiddenAt != nil }
 
     var displayName: String {
         profiles?.fullName ?? NSLocalizedString("search.user.unnamed", comment: "")
@@ -151,7 +157,7 @@ struct UserSearchResult: Decodable, Sendable, Identifiable, Hashable {
 }
 
 extension ReviewComment {
-    enum CodingKeys: String, CodingKey { case id, body, createdAt, userId, profiles, parentCommentId, reactions, myReaction }
+    enum CodingKeys: String, CodingKey { case id, body, createdAt, userId, profiles, parentCommentId, reactions, myReaction, hiddenAt, hiddenBy }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -163,6 +169,9 @@ extension ReviewComment {
         parentCommentId = c.lenient(String.self, forKey: .parentCommentId)
         reactions = c.lenient([String: Int].self, forKey: .reactions, default: [:])
         myReaction = c.lenient(String.self, forKey: .myReaction)
+        // Migration 20261208: `hidden_at` / `hidden_by` (owner | auto | moderator). An older server sends neither: the comment is visible.
+        hiddenAt = c.lenient(String.self, forKey: .hiddenAt)
+        hiddenBy = c.lenient(String.self, forKey: .hiddenBy)
     }
 }
 
@@ -288,8 +297,19 @@ enum FeedSort: String, CaseIterable, Sendable {
     case latest
 }
 
-enum FeedTab: Hashable, Sendable {
+enum FeedTab: Hashable, Sendable, CaseIterable {
     case following
     case forYou
     case latest
+
+    /// The tab a horizontal swipe leads to: a swipe LEFT goes to the next tab (Theo dõi → Dành cho bạn → Mới nhất), a swipe
+    /// RIGHT to the previous one; nil at either end, or when the stroke is not clearly horizontal (a vertical page swipe
+    /// that drifts sideways must not change the tab) or too short.
+    static func neighbour(of tab: FeedTab, dx: CGFloat, dy: CGFloat, minimum: CGFloat = 60) -> FeedTab? {
+        guard abs(dx) >= minimum, abs(dx) > abs(dy) * 2 else { return nil }
+        let all = FeedTab.allCases
+        guard let index = all.firstIndex(of: tab) else { return nil }
+        let next = dx < 0 ? index + 1 : index - 1
+        return all.indices.contains(next) ? all[next] : nil
+    }
 }

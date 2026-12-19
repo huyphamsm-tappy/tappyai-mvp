@@ -62,7 +62,7 @@ enum CardImageLoader {
     }
 
     private static func allowed(_ url: URL) -> Bool {
-        if url.scheme == "https" { return true }
+        if url.scheme == "https" { return safeImageURL(url.absoluteString) != nil }
         #if DEBUG
         return url.scheme == "http" && (url.host == "127.0.0.1" || url.host == "localhost")
         #else
@@ -122,8 +122,10 @@ final class ShareCardFiles {
                 features: (1...4).map { CardCopy.string("share.card.feat\($0)", lang: lang) },
                 website: CardCopy.website(),
                 apps: .init(title: CardCopy.string("share.card.appsTitle", lang: lang),
-                            android: CardCopy.string("share.card.androidSoon", lang: lang),
-                            ios: CardCopy.string("share.card.iosSoon", lang: lang),
+                            androidLabel: CardCopy.string("share.card.googlePlay", lang: lang),
+                            iosLabel: CardCopy.string("share.card.appStore", lang: lang),
+                            androidURL: TappyStoreLinks.googlePlay,
+                            iosURL: TappyStoreLinks.appStore,
                             orWebsite: CardCopy.string("share.card.orWebsite", lang: lang)))
             image = Self.rasterise(view, width: 1200, height: nil)
         case .review, .clip:
@@ -141,8 +143,8 @@ final class ShareCardFiles {
         case .plan:
             guard let plan = input.plan else { return nil }
             var photos = plan.highlights.map(\.photo)
-            for d in plan.days.prefix(PlanCardData.cardDays) {
-                photos += d.items.prefix(PlanCardData.cardStops).compactMap(\.photoUrl)
+            for d in plan.days.prefix(PlanCardData.photoDays) {
+                photos += d.items.prefix(PlanCardData.photoStops).compactMap(\.photoUrl)
             }
             let images = await CardImageLoader.loadAll(photos)
             image = Self.rasterise(PlanCardView(data: plan, url: input.url, strings: PlanCardStrings.of(lang), images: images),

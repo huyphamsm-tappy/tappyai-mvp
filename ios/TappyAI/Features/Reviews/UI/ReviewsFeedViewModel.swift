@@ -127,14 +127,18 @@ final class ReviewsFeedViewModel: AppObservableObject {
 
     // MARK: - Like (optimistic, matches Web double-tap + rail behavior)
 
+    /// 03/11: a second tap while the first request is out sent a second toggle (like then unlike), and a failed one rolled back to a stale value.
+    private var reactionBusy: Set<String> = []
+
     func toggleLike(reviewId: String) {
-        guard let idx = reviews.firstIndex(where: { $0.id == reviewId }) else { return }
+        guard let idx = reviews.firstIndex(where: { $0.id == reviewId }), reactionBusy.insert("like:" + reviewId).inserted else { return }
         let wasLiked = reviews[idx].likedByMe
         let oldCount = reviews[idx].likeCount
         reviews[idx].likedByMe = !wasLiked
         reviews[idx].likeCount = max(0, oldCount + (wasLiked ? -1 : 1))
 
         Task {
+            defer { reactionBusy.remove("like:" + reviewId) }
             do {
                 let result = try await service.toggleLike(reviewId: reviewId)
                 if let i = reviews.firstIndex(where: { $0.id == reviewId }) {
@@ -153,11 +157,13 @@ final class ReviewsFeedViewModel: AppObservableObject {
     func doubleTapLike(reviewId: String) {
         guard let idx = reviews.firstIndex(where: { $0.id == reviewId }) else { return }
         if reviews[idx].likedByMe { return }
+        guard reactionBusy.insert("like:" + reviewId).inserted else { return }
         let oldCount = reviews[idx].likeCount
         reviews[idx].likedByMe = true
         reviews[idx].likeCount = oldCount + 1
 
         Task {
+            defer { reactionBusy.remove("like:" + reviewId) }
             do {
                 let result = try await service.toggleLike(reviewId: reviewId)
                 if let i = reviews.firstIndex(where: { $0.id == reviewId }) {
@@ -175,13 +181,14 @@ final class ReviewsFeedViewModel: AppObservableObject {
     // MARK: - Save (optimistic)
 
     func toggleSave(reviewId: String) {
-        guard let idx = reviews.firstIndex(where: { $0.id == reviewId }) else { return }
+        guard let idx = reviews.firstIndex(where: { $0.id == reviewId }), reactionBusy.insert("save:" + reviewId).inserted else { return }
         let wasSaved = reviews[idx].savedByMe
         let oldCount = reviews[idx].saveCount
         reviews[idx].savedByMe = !wasSaved
         reviews[idx].saveCount = max(0, oldCount + (wasSaved ? -1 : 1))
 
         Task {
+            defer { reactionBusy.remove("save:" + reviewId) }
             do {
                 let result = try await service.toggleSave(reviewId: reviewId)
                 if let i = reviews.firstIndex(where: { $0.id == reviewId }) {
@@ -248,7 +255,7 @@ final class ReviewsFeedViewModel: AppObservableObject {
                 }
             } catch {
                 commentText = savedText
-                commentError = NSLocalizedString("review.comments.error.post", comment: "")
+                commentError = ServerSentence.of(error, else: NSLocalizedString("review.comments.error.post", comment: ""))
                 log.error("post comment failed: \(error)")
             }
             isPostingComment = false
@@ -265,6 +272,26 @@ final class ReviewsFeedViewModel: AppObservableObject {
             do { try await service.setCommentReaction(commentId: comment.id, reaction: result) } catch {
                 if let i = comments.firstIndex(where: { $0.id == comment.id }) { comments[i] = before }
                 log.error("comment reaction failed: \(error)")
+            }
+        }
+    }
+
+    /// True when the signed-in person owns the post whose comments are open, so they may hide a comment under it.
+    var isPostOwner: Bool {
+        guard let me = currentUserId, let reviewId = commentReviewId,
+              let owner = reviews.first(where: { $0.id == reviewId })?.userId else { return false }
+        return me == owner
+    }
+
+    /// The post's owner hides (or shows again) a comment: shown at once, undone if the server refuses (404 not the owner, 409 held by moderation).
+    func setCommentHidden(_ comment: ReviewComment, hidden: Bool) {
+        guard let idx = comments.firstIndex(where: { $0.id == comment.id }) else { return }
+        let before = comments[idx]
+        comments[idx] = CommentActions.settingHidden(hidden, on: before)
+        Task {
+            do { try await service.setCommentHidden(commentId: comment.id, hidden: hidden) } catch {
+                if let i = comments.firstIndex(where: { $0.id == comment.id }) { comments[i] = before }
+                log.error("hide comment failed: \(error)")
             }
         }
     }
@@ -287,10 +314,14 @@ final class ReviewsFeedViewModel: AppObservableObject {
 
     // MARK: - Follow
 
+    /// Creators the viewer followed in this session, from the server's answer to each tap.
+    @AppPublished var followedAuthors: Set<String> = []
+
     func toggleFollow(userId: String) {
         Task {
             do {
-                _ = try await service.toggleFollow(userId: userId)
+                let answer = try await service.toggleFollow(userId: userId)
+                if answer.following { followedAuthors.insert(userId) } else { followedAuthors.remove(userId) }
             } catch {
                 log.error("follow failed: \(error)")
             }

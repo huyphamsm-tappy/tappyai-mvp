@@ -22,7 +22,9 @@ struct UserProfileView: View {
         ComposerSentinel.isSharePlaceholder(review.placeName)
     }
     private var posts: [Review] { vm.reviews.filter { !Self.isShareOnly($0) } }
-    private var shares: [Review] { vm.reviews.filter { Self.isShareOnly($0) } }
+    private var shares: [Review] {
+        RepostMerge.sharesTab(ownLinkOnly: vm.reviews.filter { Self.isShareOnly($0) }, reposted: vm.reposted)
+    }
     /// The web opens on "Chia sẻ" when the creator has shares and no real-place posts.
     private var tab: Tab { pickedTab ?? (posts.isEmpty && !shares.isEmpty ? .shares : .posts) }
     private var shown: [Review] { tab == .shares ? shares : posts }
@@ -68,8 +70,18 @@ struct UserProfileView: View {
             case .loaded:
                 // App Review 1.2: blocking this person (from the ⋯ on this very screen, or elsewhere) hides their profile at once.
                 if safety.isBlocked(vm.userId) {
-                    TappyEmptyState(systemImage: "hand.raised.fill", title: "safety.blockedContent.title", message: "safety.blockedContent.message")
-                    .accessibilityIdentifier("blocked-unavailable")
+                    VStack(spacing: Spacing.md) {
+                        TappyEmptyState(systemImage: "hand.raised.fill", title: "safety.blockedContent.title", message: "safety.blockedContent.message")
+                            .accessibilityIdentifier("blocked-unavailable")
+                        // The web shows "Bỏ chặn" on the blocked person's profile (PublicProfileView, v3.publicProfile.youBlocked): unblock here, then reload.
+                        Button {
+                            Task {
+                                if await safety.unblock(vm.userId) { await vm.load() }
+                            }
+                        } label: { Text("safety.block.unblock") }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("blocked-unblock")
+                    }
                 } else {
                     loaded
                 }
@@ -228,6 +240,7 @@ struct UserProfileView: View {
                         Rectangle().fill(tab == t ? TappyColor.primary : Color.clear).frame(height: 2)
                     }
                     .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(tab == t ? .isSelected : [])
@@ -256,7 +269,8 @@ struct UserProfileView: View {
                     }
                     .buttonStyle(.plain)
                     .onAppear {
-                        if review.id == vm.reviews.last?.id {
+                        // 03/11: the grid shows `shown` (posts or shares); testing against the unfiltered list's last item meant the next page never loaded on one tab.
+                        if review.id == shown.last?.id {
                             Task { await vm.loadMore() }
                         }
                     }

@@ -11,7 +11,7 @@ struct ChatImageStrip: View {
             HStack(spacing: Spacing.xs) {
                 ForEach(images) { img in
                     Button { onZoom(img.url) } label: {
-                        AsyncImage(url: URL(string: img.url)) { phase in
+                        AsyncImage(url: safeImageURL(img.url)) { phase in
                             switch phase {
                             case .success(let image):
                                 image
@@ -49,7 +49,7 @@ struct ImageZoomView: View {
             Color.black.opacity(0.85).ignoresSafeArea()
                 .onTapGesture { onDismiss() }
 
-            AsyncImage(url: URL(string: url)) { phase in
+            AsyncImage(url: safeImageURL(url)) { phase in
                 switch phase {
                 case .success(let image):
                     image

@@ -18,9 +18,11 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     /// for the session; never persisted — Places data is live-only, and `persistConversation`
     /// sends `content` alone.
     var placesView: SharePlacesView? = nil
-    /// The photo or PDF the person sent with this question (a user message). In memory for the session, like the web's
-    /// `experimental_attachments`: never part of `content`, never saved with the conversation (`persistConversation` sends `content` alone).
-    var attachment: ChatAttachment? = nil
+    /// The pictures and documents the person sent with this question (a user message), up to 5 pictures and 3 documents. In memory for the session,
+    /// like the web's `experimental_attachments`: never part of `content`, never saved with the conversation (`persistConversation` sends `content` alone).
+    var attachments: [ChatAttachment] = []
+    /// The first of them (a question used to carry one).
+    var attachment: ChatAttachment? { attachments.first }
     /// The Deep Research card of this reply (`tappy.research.v1`): plan, steps, source count and the cited sources. In memory for the
     /// session, like the web's annotations: never part of `content`, never saved (the server keeps the text alone). Nil on every other reply.
     var research: ResearchStatus? = nil
@@ -28,17 +30,36 @@ struct ChatMessage: Identifiable, Equatable, Sendable {
     var charts: [ResearchChart] = []
     /// The pictures that go under the answer's headings (`tappy.doc_media.v1`). Live only: in memory, never saved; empty on every other reply.
     var docMedia: [DocMediaItem] = []
+    /// The emergency hotlines of this reply (`tappy.safety.v1`), drawn as a card with call buttons. In memory only; empty on every other reply.
+    var safetyCards: [EmergencyCardItem] = []
+    /// The blocks the model declared for this reply (`tappy.presentation.v1`): table, subject cards, gallery, questions, booking. In memory only.
+    var presentation: PresentationFrame? = nil
+    /// The pictures the server found for this reply's subject cards and gallery (`tappy.subject_images.v1`). In memory only.
+    var subjectImages: SubjectImagesFrame? = nil
+    /// A reply the server says is a REPORT (a reopened conversation: `document: {kind: "report", title, sourceCount}`), drawn as the report's
+    /// summary card with the full page, like the one the same report had while it was written. Nil on every other reply.
+    var reportDocument: ReportDocumentInfo? = nil
+    /// The pictures and place cards of this reply as the server sent them (`tappy.doc_media.v1`, `tappy.subject_images.v1`, `tappy.places.v1`), kept
+    /// so they are saved with the conversation and come back when it is reopened (web 6c060e3). The latest element of each kind; assistant replies only.
+    var storedMedia: [JSONValue] = []
+
+    /// Remembers one media element: it replaces the earlier one of its kind; an EMPTY place decision (`cleared: true`) only removes it.
+    mutating func recordMedia(kind: String, value: JSONValue) {
+        storedMedia.removeAll { $0.kind == kind }
+        if case .object(let o) = value, case .bool(true)? = o["cleared"] { return }
+        storedMedia.append(value)
+    }
 
     init(id: String = UUID().uuidString, role: MessageRole, content: String,
          status: MessageStatus = .complete, toolInvocations: [ToolInvocation] = [],
-         livePlaces: PlacesLiveView? = nil, attachment: ChatAttachment? = nil) {
+         livePlaces: PlacesLiveView? = nil, attachment: ChatAttachment? = nil, attachments: [ChatAttachment] = []) {
         self.id = id
         self.role = role
         self.content = content
         self.status = status
         self.toolInvocations = toolInvocations
         self.livePlaces = livePlaces
-        self.attachment = attachment
+        self.attachments = attachments.isEmpty ? [attachment].compactMap { $0 } : attachments
     }
 
     var isUser: Bool { role == .user }
@@ -160,6 +181,21 @@ struct TappyPlan: Equatable, Sendable, Decodable {
     let budgetPerPerson: String?
     /// Up to 4 "Điểm nổi bật" tiles, each with its STORED image key.
     let highlights: [Highlight]?
+    /// "Where to stay" (web `v206.trip.stays`): up to 3 hotels the turn's own lookups returned; the server fixed the price and the booking page.
+    let stays: [Stay]?
+    /// "What to try" (web `v206.trip.dishes`): up to 6 dishes; a venue, address and price appear only for a place the turn searched.
+    let dishes: [Dish]?
+    /// Plan v2 (web `planV2.ts`, `CONSULT_PLAN_V2`): who the plan is for, folded onto the plan by the server. Absent on a plan without it.
+    let traveler: Traveler?
+    /// Plan v2: what the plan took for granted because the person did not say, at most 4 (web `assumptions`).
+    let assumptions: [String]?
+
+    /// Plan v2 `traveler`: the party, the pace the plan is built for and what the person enjoys.
+    struct Traveler: Equatable, Sendable {
+        let party: String?
+        let pace: String?
+        let interests: [String]
+    }
 
     /// One line of the cost block: the server's label and its amount (a number the server wrote is kept as text).
     struct CostLine: Equatable, Sendable {
@@ -277,6 +313,71 @@ struct TappyPlan: Equatable, Sendable, Decodable {
         }
     }
 
+    /// Words the plan card may show: one line, no link, no protocol marker (the server's `planStaysDishes.ts` drops the same).
+    static func cleanLine(_ raw: String?, max: Int) -> String? {
+        guard let raw else { return nil }
+        let folded = raw.unicodeScalars.map { $0.value < 0x20 || $0.value == 0x7f ? " " : String($0) }.joined()
+        let t = folded.split(whereSeparator: { $0 == " " }).joined(separator: " ")
+        let lower = t.lowercased()
+        guard !t.isEmpty, !lower.contains("http://"), !lower.contains("https://"), !lower.contains("www."),
+              !lower.contains("[tappy_"), !lower.contains("[/tappy_"), !lower.contains("[cta_"), !lower.contains("[followups")
+        else { return nil }
+        return String(t.prefix(max))
+    }
+
+    struct Stay: Equatable, Sendable, Decodable {
+        let name: String
+        let why: String?
+        /// The nightly price the server took from the Agoda offer, as text ("1.200.000đ/đêm").
+        let price: String?
+        let address: String?
+        /// `https` only; the server attaches the Agoda page of that hotel.
+        let bookingLink: String?
+
+        private enum CodingKeys: String, CodingKey { case name, why, price, address, bookingLink = "booking_link" }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            func line(_ key: CodingKeys, _ max: Int) -> String? {
+                TappyPlan.cleanLine((try? c.decodeIfPresent(String.self, forKey: key)) ?? nil, max: max)
+            }
+            guard let name = line(.name, 80) else {
+                throw DecodingError.keyNotFound(CodingKeys.name, .init(codingPath: c.codingPath, debugDescription: "stay without a name"))
+            }
+            self.name = name
+            why = line(.why, 160)
+            price = line(.price, 40)
+            address = line(.address, 120)
+            let link = ((try? c.decodeIfPresent(String.self, forKey: .bookingLink)) ?? nil)?.trimmingCharacters(in: .whitespacesAndNewlines)
+            bookingLink = link.flatMap { $0.lowercased().hasPrefix("https://") && $0.count <= 1500 ? $0 : nil }
+        }
+    }
+
+    struct Dish: Equatable, Sendable, Decodable {
+        let dish: String
+        let venue: String?
+        let address: String?
+        let price: String?
+        let note: String?
+
+        private enum CodingKeys: String, CodingKey { case dish, venue, address, price, note }
+
+        init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            func line(_ key: CodingKeys, _ max: Int) -> String? {
+                TappyPlan.cleanLine((try? c.decodeIfPresent(String.self, forKey: key)) ?? nil, max: max)
+            }
+            guard let dish = line(.dish, 60) else {
+                throw DecodingError.keyNotFound(CodingKeys.dish, .init(codingPath: c.codingPath, debugDescription: "dish without a name"))
+            }
+            self.dish = dish
+            venue = line(.venue, 80)
+            address = line(.address, 120)
+            price = line(.price, 40)
+            note = line(.note, 120)
+        }
+    }
+
     struct LocalTip: Equatable, Sendable, Decodable {
         let text: String
         /// "tool" | "general"
@@ -288,7 +389,8 @@ struct TappyPlan: Equatable, Sendable, Decodable {
         case type, title, people, days
         case budgetTotal = "budget_total", costBreakdown = "cost_breakdown"
         case shareText = "share_text", localTips = "local_tips"
-        case domain, destination, duration, tagline, highlights
+        case domain, destination, duration, tagline, highlights, stays, dishes
+        case traveler, assumptions
         case heroImage = "hero_image", budgetPerPerson = "budget_per_person"
     }
 
@@ -335,6 +437,31 @@ struct TappyPlan: Equatable, Sendable, Decodable {
         budgetPerPerson = PlanPrice.amount(text(.budgetPerPerson))
         let marked: [Lossy<Highlight>]? = (try? c.decodeIfPresent([Lossy<Highlight>].self, forKey: .highlights)) ?? nil
         highlights = marked?.compactMap(\.value)
+        // Web: "where to stay" up to 3, "what to try" up to 6; one odd entry costs only itself.
+        let stayRows: [Lossy<Stay>]? = (try? c.decodeIfPresent([Lossy<Stay>].self, forKey: .stays)) ?? nil
+        let keptStays = Array((stayRows?.compactMap(\.value) ?? []).prefix(3))
+        stays = keptStays.isEmpty ? nil : keptStays
+        let dishRows: [Lossy<Dish>]? = (try? c.decodeIfPresent([Lossy<Dish>].self, forKey: .dishes)) ?? nil
+        let keptDishes = Array((dishRows?.compactMap(\.value) ?? []).prefix(6))
+        dishes = keptDishes.isEmpty ? nil : keptDishes
+        // Plan v2: same rules as the web fold (`planV2.ts`): one line each, no link, no marker; a wrong-typed value is absent.
+        let travelerRaw = (try? c.decodeIfPresent(RawTraveler.self, forKey: .traveler)) ?? nil
+        let partyLine = TappyPlan.cleanLine(travelerRaw?.party, max: 80)
+        let paceLine = TappyPlan.cleanLine(travelerRaw?.pace, max: 80)
+        let interestLines = (travelerRaw?.interests ?? []).compactMap { TappyPlan.cleanLine($0, max: 40) }.prefix(5)
+        traveler = (partyLine == nil && paceLine == nil && interestLines.isEmpty)
+            ? nil
+            : Traveler(party: partyLine, pace: paceLine, interests: Array(interestLines))
+        let asmRaw = ((try? c.decodeIfPresent([String].self, forKey: .assumptions)) ?? nil) ?? []
+        let asm = asmRaw.compactMap { TappyPlan.cleanLine($0, max: 100) }.prefix(4)
+        assumptions = asm.isEmpty ? nil : Array(asm)
+    }
+
+    /// The raw `traveler` object as the server writes it; every field optional so a wrong type costs only that field.
+    private struct RawTraveler: Decodable {
+        let party: String?
+        let pace: String?
+        let interests: [String]?
     }
 
     /// Decodes an element or yields nil, so one malformed element does not sink the whole array.
@@ -405,6 +532,51 @@ struct Conversation: Decodable, Sendable, Identifiable {
     struct ConversationMessage: Decodable, Sendable {
         let role: String
         let content: String
+        /// The pictures of a question, with their signed links. Empty for every older message and for every reply.
+        var attachments: [StoredAttachment] = []
+        /// Set by the server on a reply that is a report (kind "report"); nil on every other message.
+        var document: ReportDocumentInfo? = nil
+        /// The stored pictures and place cards of a reply (`media`), as received.
+        var media: [JSONValue] = []
+    }
+}
+
+extension Conversation.ConversationMessage {
+    enum CodingKeys: String, CodingKey { case role, content, attachments, document, media }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        role = try c.decode(String.self, forKey: .role)
+        content = try c.decode(String.self, forKey: .content)
+        attachments = c.lossyArray(StoredAttachment.self, forKey: .attachments)
+        document = c.lenient(ReportDocumentInfo.self, forKey: .document)
+        media = c.lossyArray(JSONValue.self, forKey: .media)
+    }
+
+    /// The message as the chat draws it: text, and its pictures (bytes absent, drawn from the signed link; a picture without a link is gone).
+    func chatMessage(id: String) -> ChatMessage {
+        let pictures = attachments.map { stored in
+            ChatAttachment(kind: .image, name: stored.name ?? "photo.jpg", mime: stored.contentType ?? "image/jpeg", data: Data(),
+                           remotePath: stored.path, remoteURL: stored.url.flatMap { URL(string: $0) }, isGone: stored.url == nil)
+        }
+        let shown = !pictures.isEmpty && MessagePayload.isAttachmentNote(content) ? "" : content
+        var message = ChatMessage(id: id, role: MessageRole(rawValue: role) ?? .user, content: shown, attachments: pictures)
+        if let document, document.isReport, message.role == .assistant { message.reportDocument = document }
+        if message.role == .assistant {
+            // The reply's saved pictures and place cards go through the readers the live stream uses, so a reopened answer draws the same cards.
+            for element in media {
+                guard let object = element.objectValue, let kind = element.kind else { continue }
+                message.recordMedia(kind: kind, value: element)
+                switch DataStreamLineParser.frame(forAnnotation: object) {
+                case .docMedia(let items)?: message.docMedia = items
+                case .subjectImages(let frame)?: message.subjectImages = frame
+                case .places(let view)?: message.livePlaces = view
+                case .presentation(let frame)?: message.presentation = frame
+                default: break
+                }
+            }
+        }
+        return message
     }
 }
 
@@ -428,10 +600,48 @@ struct SaveConversationRequest: Encodable, Sendable {
     let messages: [MessagePayload]
 }
 
+/// `PUT /api/conversations`. The server writes only the fields it is sent, so a save sends `messages` alone and a rename made elsewhere (the
+/// web's history sidebar) survives; the web's own save does the same. `title` is for a caller that really renames.
 struct UpdateConversationRequest: Encodable, Sendable {
     let id: String
-    let title: String
+    var title: String? = nil
     let messages: [MessagePayload]
+}
+
+/// One page of `GET /api/conversations`: the server answers the 40 most recent rows (`?before=<updated_at of the last row you have>` gives the
+/// next, older page). A row that does not decode is dropped, but still counts as a row and still moves the cursor.
+struct ConversationPage: Decodable, Sendable {
+    /// The rows that decoded.
+    let conversations: [Conversation]
+    /// How many rows the server sent (decoded or not).
+    let rowCount: Int
+    /// The last row's `updated_at`, as the server wrote it: the cursor for the next page. Nil when the page is empty or the row has none.
+    let lastUpdatedAt: String?
+
+    private struct Row: Decodable {
+        let conversation: Conversation?
+        let updatedAt: String?
+        private enum CodingKeys: String, CodingKey { case updatedAt = "updated_at" }
+        init(from decoder: Decoder) throws {
+            conversation = try? Conversation(from: decoder)
+            updatedAt = (try? decoder.container(keyedBy: CodingKeys.self))?.lenient(String.self, forKey: .updatedAt)
+        }
+    }
+
+    init(from decoder: Decoder) throws {
+        let rows = ((try? [LossyElement<Row>](from: decoder)) ?? []).compactMap(\.value)
+        conversations = rows.compactMap(\.conversation)
+        rowCount = rows.count
+        lastUpdatedAt = rows.last?.updatedAt
+    }
+
+    /// The cursor as the next request sends it. A `+00:00` offset becomes `Z`: a plus sign in a query reads as a space on the server and the
+    /// request would be refused. Any other offset gives nil (paging stops rather than guess).
+    static func cursor(from updatedAt: String?) -> String? {
+        guard let raw = updatedAt?.trimmingCharacters(in: .whitespacesAndNewlines), !raw.isEmpty else { return nil }
+        if raw.hasSuffix("+00:00") { return String(raw.dropLast(6)) + "Z" }
+        return raw.contains("+") ? nil : raw
+    }
 }
 
 struct MessagePayload: Encodable, Sendable {
@@ -440,8 +650,60 @@ struct MessagePayload: Encodable, Sendable {
     /// What the question carries beside its text. Only the chat request sends it (`ChatService.wireMessages`, as
     /// `experimental_attachments`); it is not a coding key, so a saved conversation holds the text alone.
     var attachments: [ChatAttachment] = []
+    /// The pictures of this question the server holds (`attachments: [{path, contentType, name}]` in `PUT /api/conversations`): REFERENCES from
+    /// `POST /api/chat-media`, never bytes or links. Omitted when there are none.
+    var refs: [StoredAttachmentRef] = []
+    /// The reply's pictures and place cards, as the server sent them: sent back on EVERY save (a save replaces the whole row, so a message
+    /// without its `media` loses it). Omitted when there are none.
+    var media: [JSONValue] = []
 
-    private enum CodingKeys: String, CodingKey { case role, content }
+    private enum CodingKeys: String, CodingKey { case role, content, attachments, media }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(role, forKey: .role)
+        try c.encode(content, forKey: .content)
+        if !refs.isEmpty { try c.encode(Array(refs.prefix(4)), forKey: .attachments) }
+        if !media.isEmpty { try c.encode(media, forKey: .media) }
+    }
+}
+
+/// A picture the server keeps for a saved question (the web release fd146e1): its place in the person's own folder, not its bytes.
+struct StoredAttachmentRef: Encodable, Sendable, Equatable {
+    let path: String
+    let contentType: String
+    let name: String
+}
+
+/// What the server tells about a stored reply that is a report (`GET /api/conversations`, web 76d6024): the text itself is unchanged.
+struct ReportDocumentInfo: Decodable, Sendable, Equatable {
+    let kind: String
+    let title: String
+    let sourceCount: Int
+
+    private enum CodingKeys: String, CodingKey { case kind, title, sourceCount }
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(String.self, forKey: .kind)
+        title = c.lenient(String.self, forKey: .title) ?? ""
+        sourceCount = c.lenientInt(forKey: .sourceCount) ?? 0
+    }
+    var isReport: Bool { kind == "report" }
+}
+
+/// `POST /api/chat-media` answer: `{media: {path, type, contentType, width, height}}`. Only the path is used.
+struct ChatMediaResponse: Decodable, Sendable {
+    struct Media: Decodable, Sendable { let path: String }
+    let media: Media
+}
+
+/// A picture of a saved question as `GET /api/conversations` returns it: the path, and a signed link (6 hours, new at every read) when the
+/// picture still exists.
+struct StoredAttachment: Decodable, Sendable {
+    let path: String
+    let contentType: String?
+    let name: String?
+    let url: String?
 }
 
 // MARK: - Tool hint mapping (matches Web TOOL_HINTS)

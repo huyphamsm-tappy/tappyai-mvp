@@ -45,9 +45,13 @@ enum ProductFlags {
     /// `SHOW_VIET_CONTENT`. Flip both together.
     static let showVietContent = false
 
-    /// Coi bói (Fortune: Tử vi, Tarot, Cung hoàng đạo) — HIDDEN, NOT DELETED (owner decision 2026-11-18).
-    /// The hub, the three screens, their data and view models stay in place; the entry points are gated off.
-    /// Mirrors web `SHOW_FORTUNE` (served as `flags.showFortune`) and Android
-    /// `com.tappyai.app.ProductFlags.SHOW_FORTUNE`. Flip all three together.
+    /// Quét hóa đơn, Tỷ giá, Coi bói and "Gợi ý cho bạn" — HIDDEN, NOT DELETED. Web decisions of
+    /// 18/11 (`SHOW_FORTUNE`) and 20/11 (`SHOW_SCAN`, `SHOW_CURRENCY`, `SHOW_RECOMMENDATIONS`) in
+    /// `src/lib/config/product.ts`; the web is the specification, so every entry point here is gated
+    /// off as it is there (Smart Tools, Home's recommendations rail, the how-to guide). The screens
+    /// and services stay in place. Flip with the web.
+    static let showScan = false
+    static let showCurrency = false
     static let showFortune = false
+    static let showRecommendations = false
 }

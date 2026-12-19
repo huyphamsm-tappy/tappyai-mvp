@@ -123,12 +123,23 @@ struct ScamKnowledge: Decodable, Equatable {
         official = (try? c.decode(KnowledgeAdvice.self, forKey: .official)) ?? KnowledgeAdvice()
     }
 
+    /// True when this is TappyAI's English translation of the dataset (the screen then says so; the Vietnamese record stays the official one).
+    var isTranslation = false
+
+    private static func decode(_ resource: String, bundle: Bundle) -> ScamKnowledge? {
+        guard let url = bundle.url(forResource: resource, withExtension: "json"),
+              let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(ScamKnowledge.self, from: data)
+    }
+
     /// Bundled, read once. An unreadable file is an EMPTY library (the screen then hides the tab), never a crash.
-    static func load(bundle: Bundle = .main) -> ScamKnowledge {
-        guard let url = bundle.url(forResource: "bocongan2026", withExtension: "json"),
-              let data = try? Data(contentsOf: url),
-              let parsed = try? JSONDecoder().decode(ScamKnowledge.self, from: data) else { return ScamKnowledge() }
-        return parsed
+    /// In English the bundled English translation (`bocongan2026.en.json`, generated from the web module) is read; if it is missing the Vietnamese record is shown.
+    static func load(bundle: Bundle = .main, language: String = LocalizationManager.currentLanguageCode) -> ScamKnowledge {
+        if language.hasPrefix("en"), var english = decode("bocongan2026.en", bundle: bundle), !english.scenarios.isEmpty {
+            english.isTranslation = true
+            return english
+        }
+        return decode("bocongan2026", bundle: bundle) ?? ScamKnowledge()
     }
 
     func scenarios(in category: String) -> [ScamScenario] { scenarios.filter { $0.category == category } }

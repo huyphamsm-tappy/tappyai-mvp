@@ -175,7 +175,10 @@ describe('iOS pins the same number', () => {
 
   it('accepts a file exactly at the ceiling', () => {
     const vm = read('ios/TappyAI/Features/Reviews/UI/CreateReviewViewModel.swift')
-    expect(vm).toMatch(/fileSize\s*<=\s*UploadLimits\.maxVideoSizeBytes/)
+    // The ceiling is the server's `upload.maxVideoSizeMb` (`limits.maxBytes`, which falls back to
+    // `UploadLimits.maxVideoSizeBytes` when the server says nothing). Either way the comparison is inclusive.
+    expect(vm).toMatch(/fileSize\s*<=\s*(limits\.maxBytes|UploadLimits\.maxVideoSizeBytes)/)
+    expect(vm).not.toMatch(/fileSize\s*<\s*(limits\.maxBytes|UploadLimits\.maxVideoSizeBytes)/)
   })
 
   it('localizes the size error instead of hardcoding it', () => {

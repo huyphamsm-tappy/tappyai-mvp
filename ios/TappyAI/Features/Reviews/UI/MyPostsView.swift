@@ -172,7 +172,7 @@ struct MyPostsView: View {
                 LazyVGrid(columns: columns, spacing: Spacing.xs) {
                     ForEach(rows) { row in
                         Button {
-                            router.push(ReviewsDestination.reviewDetail(id: row.id), on: .profile)
+                            openCollection(rows, tapped: row)
                         } label: {
                             collectionTile(row)
                         }
@@ -184,10 +184,17 @@ struct MyPostsView: View {
         }
     }
 
+    /// A tile of Liked / Saved / Shared opens its post WITH the neighbours as one swipeable sequence (owner UAT 27/11: the profile showed one clip at a
+    /// time and the person had to go back to the grid for the next). The full posts are fetched by id, in parallel, a window around the tapped one;
+    /// a post that cannot be fetched (hidden since) is simply not in the sequence. When nothing can be fetched the single detail screen opens as before.
+    private func openCollection(_ rows: [CollectionReview], tapped: CollectionReview) {
+        ClipSeedStore.openCollection(rows, tapped: tapped, api: deps.api, router: router)
+    }
+
     private func collectionTile(_ row: CollectionReview) -> some View {
         ZStack(alignment: .bottomLeading) {
             Rectangle().fill(TappyColor.surfaceElevated)
-            if let url = ReviewPoster.url(photos: row.photos, thumbnail: row.thumbnail, order: .ownProfile), let parsed = URL(string: url) {
+            if let url = ReviewPoster.url(photos: row.photos, thumbnail: row.thumbnail, order: .ownProfile), let parsed = safeImageURL(url) {
                 AsyncImage(url: parsed) { phase in
                     if case .success(let image) = phase {
                         image.resizable().aspectRatio(contentMode: .fill)
@@ -286,7 +293,7 @@ struct MyPostsView: View {
     private func tile(_ post: Review) -> some View {
         ZStack(alignment: .topLeading) {
             Rectangle().fill(TappyColor.surfaceElevated)
-            if let url = ReviewPoster.url(photos: post.photos, thumbnail: post.thumbnail, order: .ownProfile), let parsed = URL(string: url) {
+            if let url = ReviewPoster.url(photos: post.photos, thumbnail: post.thumbnail, order: .ownProfile), let parsed = safeImageURL(url) {
                 AsyncImage(url: parsed) { phase in
                     if case .success(let image) = phase {
                         image.resizable().aspectRatio(contentMode: .fill)

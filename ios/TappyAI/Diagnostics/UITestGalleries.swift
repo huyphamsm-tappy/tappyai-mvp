@@ -10,7 +10,8 @@ import SwiftUI
 struct PlaceCardsGalleryView: View {
     var body: some View {
         ScrollView {
-            PlaceCardsView(places: Self.places, mapsSearchURL: "https://www.google.com/maps/search/?api=1&query=bun+cha", shown: 3)
+            PlaceBlockList(entries: AnswerBlockAssembly.entries(places: Self.places, profiles: []),
+                           mapsSearchURL: "https://www.google.com/maps/search/?api=1&query=bun+cha", shown: 3)
                 .padding(16)
         }
         .background(TappyColor.background.ignoresSafeArea())
@@ -42,6 +43,32 @@ struct PlaceCardsGalleryView: View {
     ]
 }
 
+/// The subject card as the server builds it for a person (one «Giới thiệu», dated facts first, short facts, a long fact), for mockup 01.
+struct ProfileCardGalleryView: View {
+    private static let items = [
+        PresentationBlock.ProfileItem(
+            name: "Elon Musk", subtitle: "Doanh nhân, nhà đầu tư",
+            points: [
+                .init(lead: "Giới thiệu", text: "Doanh nhân gốc Nam Phi, đồng sáng lập và điều hành nhiều công ty công nghệ về xe điện và vũ trụ."),
+                .init(lead: "1995", text: "Đồng sáng lập Zip2."),
+                .init(lead: "2002", text: "Sáng lập SpaceX."),
+                .init(lead: "2004", text: "Tham gia Tesla."),
+                .init(lead: "Nơi sinh", text: "Pretoria"),
+                .init(lead: "Quốc tịch", text: "Mỹ, Canada"),
+                .init(lead: "Giải thưởng", text: "Nhiều giải thưởng về công nghệ và kinh doanh trong hai thập kỷ qua."),
+            ],
+            sources: ["Wikipedia", "Wikidata"]),
+    ]
+
+    var body: some View {
+        ScrollView {
+            EntityKnowledgeBlock(entries: AnswerBlockAssembly.entities(profiles: Self.items, media: [], hasPlaces: false)).padding(16)
+        }
+        .background(TappyColor.background.ignoresSafeArea())
+        .statusBarHidden(true)
+    }
+}
+
 /// The plan card v2 over the chat background, fed a fixture `[TAPPY_PLAN]` block of one of the five areas
 /// (the shape `docs/ios/IOS-REQUESTS` I-2 / Android R22 describe). Travel carries stored image KEYS that the
 /// fixture server's manifest resolves; the others carry none, so they show the area placeholders.
@@ -51,7 +78,7 @@ struct PlanCardGalleryView: View {
     var body: some View {
         ScrollView {
             if let plan = Self.plan(area) {
-                ChatPlanCardView(plan: plan, planJSON: nil, planShare: nil)
+                ItineraryBlock(plan: plan)
                     .padding(12)
             } else {
                 Text("plan fixture did not decode").foregroundStyle(.red).accessibilityIdentifier("plan-fixture-failed")

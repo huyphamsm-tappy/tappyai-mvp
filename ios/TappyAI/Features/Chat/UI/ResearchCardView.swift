@@ -3,6 +3,11 @@ import SwiftUI
 /// The Deep Research card (web `ResearchCard.tsx`, Android `ResearchCard.kt`): the plan, each step's progress and the cited sources, drawn
 /// from the server's `tappy.research.v1` frame (re-checked in `OneBrainFrames`). The report is the reply under it. The card never opens an
 /// address itself: a tap on a source goes to `onOpenLink`, and only an address `safeWebURL` accepts is a tap target.
+extension Notification.Name {
+    /// Asks the question box to take the keyboard (posted by «Hỏi cụ thể hơn» on a research that did not finish).
+    static let chatFocusComposer = Notification.Name("tappy.chat.focusComposer")
+}
+
 struct ResearchCardView: View {
     let status: ResearchStatus
     /// The reply's finished text: the report the card offers to keep once the research is done (nil while it is still being written).
@@ -12,12 +17,16 @@ struct ResearchCardView: View {
     /// "vi" or "en": the language the saved file's figures and captions are written in.
     var lang: String = "en"
     var onOpenLink: (URL) -> Void = { _ in }
+    /// «Thử lại» on a research that failed: asks the answer again (the reply's own retry).
+    var onRetry: (() -> Void)? = nil
 
     @State private var exporting = false
     @State private var document = ReportFileDocument()
     @State private var exportFormat: ResearchExportFormat = .markdown
     @State private var preparing = false
     @State private var notice: ReportSaveNotice? = nil
+    /// The list of sources is closed until the person taps «Nguồn · N».
+    @State private var sourcesOpen = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
@@ -35,17 +44,56 @@ struct ResearchCardView: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
 
-            ForEach(Array(status.steps.enumerated()), id: \.offset) { _, step in
+            // While the report is written, only the finished steps and the one being written are drawn (spec §1): no waiting list, no percentage.
+            ForEach(Array(ResearchReportModel.visibleSteps(status.steps, phase: status.phase, status: { $0.status }).enumerated()), id: \.offset) { _, step in
                 stepRow(step)
             }
 
-            if !status.links.isEmpty {
-                Divider()
-                Text("chat.research.sources")
+            if status.phase == .failed {
+                // The server has written the sentence that says the research did not finish; the turn's question is given back (spec §4).
+                Text("chat.research.refunded")
                     .font(TappyFont.caption)
                     .foregroundStyle(TappyColor.textSecondary)
-                ForEach(status.links) { link in
-                    sourceRow(link)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: Spacing.xs) {
+                    if let onRetry {
+                        Button(action: onRetry) {
+                            AnswerChip(text: NSLocalizedString("chat.research.retry", comment: ""), symbol: "arrow.counterclockwise")
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("research-retry")
+                    }
+                    // «Hỏi cụ thể hơn»: puts the cursor in the question box so the person can narrow the question (nothing is sent for them).
+                    Button { NotificationCenter.default.post(name: .chatFocusComposer, object: nil) } label: {
+                        AnswerChip(text: NSLocalizedString("chat.research.refine", comment: ""), symbol: "text.cursor")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("research-refine")
+                }
+            }
+
+            if !status.links.isEmpty {
+                // Only «Nguồn · N» (owner 27/11: a long list of sources fills the page and costs tokens to read): the list opens on a tap.
+                Divider()
+                Button { withAnimation(.easeOut(duration: 0.2)) { sourcesOpen.toggle() } } label: {
+                    HStack(spacing: 6) {
+                        Text(String(format: NSLocalizedString("chat.sources.title", comment: ""), status.links.count))
+                            .font(.system(size: 13)).foregroundStyle(TappyColor.textSecondary)
+                        Image(systemName: sourcesOpen ? "chevron.up" : "chevron.down")
+                            .font(.system(size: 10, weight: .semibold)).foregroundStyle(TappyColor.textSecondary)
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 5)
+                    .overlay(Capsule().stroke(TappyColor.border, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("research-sources-toggle")
+                if sourcesOpen {
+                    Text("chat.research.sources")
+                        .font(TappyFont.caption)
+                        .foregroundStyle(TappyColor.textSecondary)
+                    ForEach(status.links) { link in
+                        sourceRow(link)
+                    }
                 }
             }
 
