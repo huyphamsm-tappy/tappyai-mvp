@@ -118,7 +118,9 @@ describe('Android Deals renders the card the web renders', () => {
     // The DEALS list never keys straight off a field. (The partner rail keys a `distinctBy`
     // list on the same slug/name expression, which is unique by construction — allowed.)
     expect(screen).not.toMatch(/items(?:Indexed)?\((?:deals|featured)[^)]*key = \{ it\./)
-    expect(screen).toMatch(/val partners = remember\(deals\) \{ deals\.distinctBy \{ it\.partnerSlug\.ifBlank \{ it\.partnerName \} \} \}/)
+    // The "by platform" rail is one tile per partner NAME (`distinctPartners`, in Deal.kt): offers of
+    // one partner carry a slug each, so keying on the slug drew the same partner once per offer.
+    expect(read(ANDROID.model)).toMatch(/fun distinctPartners\(deals: List<Deal>\): List<Deal> =\s*deals\.distinctBy \{ it\.partnerName\.trim\(\)\.lowercase\(\)\.ifBlank \{ it\.partnerSlug \} \}/)
   })
 
   it('renders the parts that were missing from the photographed screen', () => {
