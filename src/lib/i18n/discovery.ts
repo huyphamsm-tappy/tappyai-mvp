@@ -113,7 +113,7 @@ export const vi: Record<string, string> = {
   'hub.spa.faq2.a': 'Không. Bạn có thể hỏi thử ngay; đăng nhập miễn phí để hỏi nhiều hơn và lưu kết quả.',
 
   // G1 completion — Scam Shield SEO + /about entity layer
-  'seo.scamShield.description': 'Dán link, quét mã QR hoặc tin nhắn đáng ngờ — Scam Shield của TappyAI kiểm tra dấu hiệu lừa đảo, đối chiếu danh sách cảnh báo và giải thích rõ vì sao. Miễn phí, không cần đăng nhập.',
+  'seo.scamShield.description': 'Dán link, quét mã QR hoặc tin nhắn đáng ngờ — Scam Shield của TappyAI kiểm tra dấu hiệu lừa đảo, đối chiếu danh sách cảnh báo và giải thích rõ vì sao. Cần tài khoản để dùng.',
   'about.title': 'Giới thiệu TappyAI | Personal AI Agent đa năng cho người Việt',
   'about.description': 'TappyAI là Personal AI Agent ưu tiên Việt Nam: hỏi bất cứ điều gì, nghiên cứu chuyên sâu, lập kế hoạch, khám phá địa điểm và dùng công cụ hữu ích hằng ngày. Có lý do, có nguồn, có link khi cần.',
   'about.h1': 'TappyAI là gì?',
@@ -337,7 +337,7 @@ export const en: Record<string, string> = {
   'hub.spa.faq2.a': 'No. Try a question right away; sign in for free to ask more and keep your results.',
 
   // G1 completion — Scam Shield SEO + /about entity layer
-  'seo.scamShield.description': 'Paste a link, scan a QR code or drop in a suspicious message — TappyAI’s Scam Shield checks for fraud signals, matches public warning lists and explains why. Free, no sign-in.',
+  'seo.scamShield.description': 'Paste a link, scan a QR code or drop in a suspicious message — TappyAI’s Scam Shield checks for fraud signals, matches public warning lists and explains why. An account is required.',
   'about.title': 'About TappyAI | Vietnam-first Personal AI Agent',
   'about.description': 'Meet TappyAI, your Vietnam-first Personal AI Agent: ask anything, run deep research, plan trips, discover places and use smart tools. Answers come with reasons, sources and links where useful.',
   'about.h1': 'What is TappyAI?',
