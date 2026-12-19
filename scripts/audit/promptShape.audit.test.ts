@@ -45,9 +45,12 @@ describe('PHASE 1 AUDIT — prompt shape (records only)', () => {
         'hoi (ask) mentions': count(shared, /\bhoi\b/gi),
       },
     }
-    const dir = join(process.cwd(), 'docs', 'audit')
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'prompt-shape.json'), JSON.stringify(out, null, 2) + '\n')
+    // Only rewrite the tracked report on request (AUDIT_WRITE=1): a plain `vitest run` must leave the git tree clean.
+    if (process.env.AUDIT_WRITE === '1') {
+      const dir = join(process.cwd(), 'docs', 'audit')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'prompt-shape.json'), JSON.stringify(out, null, 2) + '\n')
+    }
     console.log(JSON.stringify(out.sizes_chars), out.shared_block_headers_in_order.length, 'shared blocks;', out.dynamic_places_block_headers_in_order.length, 'dynamic blocks')
   })
 })
