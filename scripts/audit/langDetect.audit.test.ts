@@ -55,9 +55,12 @@ describe('PHASE 1 AUDIT — detectLang direct probe (records only, never fails)'
       note: 'Direct function tests; no LLM/search; excluded from the 36-run cap. detectLang has no AMBIGUOUS return value.',
       rows,
     }
-    const dir = join(process.cwd(), 'docs', 'audit')
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'lang-detect-results.json'), JSON.stringify(out, null, 2) + '\n')
+    // Only rewrite the tracked report on request (AUDIT_WRITE=1): a plain `vitest run` must leave the git tree clean.
+    if (process.env.AUDIT_WRITE === '1') {
+      const dir = join(process.cwd(), 'docs', 'audit')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'lang-detect-results.json'), JSON.stringify(out, null, 2) + '\n')
+    }
     for (const r of rows) console.log(`#${r.id} ${r.verdict.padEnd(8)} detected=${r.detected} expected=${r.expected} :: ${r.input}`)
   })
 })

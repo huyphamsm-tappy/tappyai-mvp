@@ -58,6 +58,9 @@ describe('PHASE 1B — #15-r1 truncation reproduction (records only)', () => {
       }
       console.log(id, '| pick:', pick, '| distinctive:', JSON.stringify(pickTok?.distinctive ?? null), '| synthetic', sentence.length, '→ claimGuard', guarded.text.length, '→ gate', gated.text.length, '| recorded final', run.final_response.length)
     }
-    writeFileSync(join(process.cwd(), 'docs', 'audit', 'p15-truncation-repro.json'), JSON.stringify(out, null, 2) + '\n')
+    // Only rewrite the tracked report on request (AUDIT_WRITE=1): a plain `vitest run` must leave the git tree clean.
+    if (process.env.AUDIT_WRITE === '1') {
+      writeFileSync(join(process.cwd(), 'docs', 'audit', 'p15-truncation-repro.json'), JSON.stringify(out, null, 2) + '\n')
+    }
   })
 })

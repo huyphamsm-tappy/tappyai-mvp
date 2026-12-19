@@ -124,9 +124,12 @@ describe('PHASE 1 AUDIT — deterministic route signals for the 15 primary queri
       note: 'Pure-function reproduction of route.ts pre-model classification. No LLM/search. Setup queries use a placeholder assistant turn ONLY to set hasPriorAssistantTurn; nothing else is fabricated.',
       rows,
     }
-    const dir = join(process.cwd(), 'docs', 'audit')
-    mkdirSync(dir, { recursive: true })
-    writeFileSync(join(dir, 'route-signals.json'), JSON.stringify(out, null, 2) + '\n')
+    // Only rewrite the tracked report on request (AUDIT_WRITE=1): a plain `vitest run` must leave the git tree clean.
+    if (process.env.AUDIT_WRITE === '1') {
+      const dir = join(process.cwd(), 'docs', 'audit')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'route-signals.json'), JSON.stringify(out, null, 2) + '\n')
+    }
     for (const r of rows) {
       console.log(`#${r.id} lang=${r.lang} intent=${r.intent} forced=${r.forcedTool} loc=${r.locationIntent} plan=${r.planningIntent} stage=${r.decisionStage} turn=${r.turnIntent} domain=${r.needProfile.domain} role=${r.role} steps=${r.maxSteps} budget=${r.budget ? r.budget.min + '-' + r.budget.max : 'null'} prio=${JSON.stringify(r.needProfile.priorities)} loc=${JSON.stringify(r.needProfile.location.text)}`)
     }
