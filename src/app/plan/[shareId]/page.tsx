@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { headers, type UnsafeUnwrappedHeaders } from 'next/headers';
+import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { BRAND, absoluteUrl } from '@/lib/share/openGraph'
 import { normalizeLocale, type RequestLocale } from '@/lib/i18n/requestLocale'
@@ -29,16 +29,15 @@ interface Props {
 }
 
 /** A recipient has no app locale; the request's language header decides, Vietnamese by default. */
-function recipientLocale(): RequestLocale {
-  const tag = (/* @next-codemod-error Await this API and update its callers; remove the temporary UnsafeUnwrappedHeaders cast after repairing the migration. */
-  headers() as unknown as UnsafeUnwrappedHeaders).get('accept-language')?.split(',')[0]?.trim()
+async function recipientLocale(): Promise<RequestLocale> {
+  const tag = (await headers()).get('accept-language')?.split(',')[0]?.trim()
   return normalizeLocale(tag)
 }
 
 export async function generateMetadata(props: Props): Promise<Metadata> {
   const params = await props.params;
   const brochure = await getPlanShare(params.shareId)
-  const locale = recipientLocale()
+  const locale = await recipientLocale()
   const s = planBrochureStrings(locale)
   if (!brochure) {
     return { title: `${s.notFoundTitle} | ${BRAND.name}`, robots: { index: false, follow: false } }
@@ -72,6 +71,6 @@ export default async function PlanSharePage(props: Props) {
   const params = await props.params;
   const brochure = await getPlanShare(params.shareId)
   if (!brochure) notFound()
-  const locale = recipientLocale()
+  const locale = await recipientLocale()
   return <PlanBrochure brochure={brochure} locale={locale} shareId={params.shareId} />
 }
