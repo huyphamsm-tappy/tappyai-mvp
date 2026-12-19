@@ -93,10 +93,13 @@ fun HomeShellScreen(
     // shell reads it once, on composition, and drives its OWN NavController. Ownership of this
     // navigation space never leaves this file.
     //
-    // Consumed rather than observed: a tap is a one-shot event, and re-reading it on a later
-    // recomposition would silently yank a user who had since navigated somewhere else.
-    LaunchedEffect(Unit) {
-        viewModel.consumePendingDestination()?.let { navController.navigate(it) }
+    // Consumed, not replayed: a tap is a one-shot event, and re-reading it on a later recomposition would silently yank a user who had since
+    // navigated somewhere else. 03/11: it is OBSERVED as well as consumed. It used to be read once, at first composition, so a text shared into
+    // Tappy while the shell was already open (Android Share sheet, "Ask Tappy" selection) arrived after that and was never seen. A destination
+    // that is present when the shell is composed (cold start) and one that arrives later are now taken the same way, once, and cleared.
+    val pendingDestination by viewModel.pendingDestination.collectAsStateWithLifecycle()
+    LaunchedEffect(pendingDestination) {
+        if (pendingDestination != null) viewModel.consumePendingDestination()?.let { navController.navigate(it) }
     }
 
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -107,6 +110,7 @@ fun HomeShellScreen(
         backStackEntry?.destination?.hasRoute(tab.route::class) == true
     }
     val currentTab = matchedTab ?: HomeTab.Home
+    androidx.compose.runtime.LaunchedEffect(currentTab) { viewModel.onTabShown(currentTab.name) }
 
     // Which tabs are currently showing a nested screen. See [ReportNestedScreen]: each tab's own
     // host writes its entry, and a tab with no entry is simply not nested.
@@ -147,6 +151,21 @@ fun HomeShellScreen(
     // Home's bell → the Inbox, which lives in the Tôi tab's nested graph this controller cannot
     // address directly: select the tab and hand it a one-shot request (consumed once opened).
     var inboxRequested by remember { mutableStateOf(false) }
+    var showHistory by remember { mutableStateOf(false) }
+    if (showHistory) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showHistory = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+        ) {
+            androidx.compose.material3.Surface(modifier = Modifier.fillMaxSize()) {
+                com.tappyai.app.history.ChatHistoryScreen(
+                    onBack = { showHistory = false },
+                    onStartChat = { showHistory = false; navController.navigateToNewChat() },
+                    onResumeConversation = { id -> showHistory = false; navController.navigateToConversation(id) },
+                )
+            }
+        }
+    }
 
     val isExpanded = currentWindowWidthClass() == TappyWindowWidthClass.Expanded
     // Read as a raw inset rather than the experimental WindowInsets.isImeVisible, so this does
@@ -188,24 +207,39 @@ fun HomeShellScreen(
             // shell steps out of the way rather than stacking a second — and wrong — title above
             // it. The listening scene draws its own top inset and runs to the status bar.
             topBar = {
-                if (chatImmersive) Unit
-                else if (isHomeTab) {
-                    V3HomeTheme {
-                        HomeV3TopBar(
-                            isDarkTheme = isDarkTheme,
-                            onToggleDarkTheme = onToggleDarkTheme,
-                            unreadCount = inboxBadge.unreadCount,
-                            // Explore owns `ReviewsRoute.Search`, Profile hosts the Inbox; both
-                            // sit in another tab's nested NavHost that this NavController cannot
-                            // address directly, so each button selects the owning tab (and the
-                            // bell asks that tab to open the Inbox — web: the Inbox tab).
-                            onOpenSearch = { navController.selectTab(HomeTab.Explore) },
-                            onOpenNotifications = { inboxRequested = true; navController.selectTab(HomeTab.Profile) },
-                        )
+                // The conversation screen draws its own header (back, avatar, title), so the shell steps out of the way on it.
+                if (chatImmersive || backStackEntry?.destination?.hasRoute(HomeRoute.MessageThread::class) == true ||
+                    backStackEntry?.destination?.hasRoute(HomeRoute.Membership::class) == true) Unit
+                else {
+                    // 30/11 (owner, iOS): ONE bar for Home, Chat, Deals and Tôi - person at the start, the bell
+                    // (signed in only) at the end. Explore draws its own three tabs and "+". The bell asks the
+                    // Tôi tab to open the Inbox (the Inbox lives in that tab's nested NavHost); a visitor's person
+                    // opens sign-in, a signed-in person's opens Tôi. Tôi reports "nested" even at its landing
+                    // (it draws its own big heading), so its landing is told by the raw past-the-landing report.
+                    val atLanding = if (currentTab == HomeTab.Profile) pastLandingByTab[HomeTab.Profile] != true else !showsOwnHeader
+                    if (shellTopBarApplies(currentTab) && atLanding) {
+                        val barTitle = when (currentTab) {
+                            // Deals reads "Deal hôm nay" in its bar, like the web page title; the tab keeps "Deals".
+                            HomeTab.Deals -> stringResource(R.string.deals_v3_title)
+                            // Tôi's landing already says "Tôi" in its own heading; a second one would stack.
+                            HomeTab.Profile -> ""
+                            else -> currentTab.title()
+                        }
+                        val bar: @Composable () -> Unit = {
+                            ShellTabTopBar(
+                                title = barTitle,
+                                tab = currentTab,
+                                signedIn = inboxBadge.signedIn,
+                                unreadCount = inboxBadge.unreadCount,
+                                onAccount = { if (inboxBadge.signedIn) navController.selectTab(HomeTab.Profile) else onSignIn() },
+                                onNotifications = { inboxRequested = true; navController.selectTab(HomeTab.Profile) },
+                                // iOS Chat toolbar: a fresh conversation and the history (a full-screen sheet over the shell).
+                                onNewChat = { navController.navigateToNewChat() },
+                                onHistory = { showHistory = true },
+                            )
+                        }
+                        if (isHomeTab) V3HomeTheme { bar() } else bar()
                     }
-                } else if (!showsOwnHeader) {
-                    // Deals reads "Deal hôm nay" in its bar, like the web page title; the tab keeps "Deals".
-                    TappyAppBar(title = if (currentTab == HomeTab.Deals) stringResource(R.string.deals_v3_title) else currentTab.title())
                 }
             },
             bottomBar = {
@@ -230,11 +264,6 @@ fun HomeShellScreen(
                         )
                     }
                     when {
-                        currentTab == HomeTab.Explore -> ExploreFloatingDock(
-                            items = navItems,
-                            selectedIndex = currentTab.ordinal,
-                            onSelect = { index -> navController.selectTab(HomeTab.entries[index]) },
-                        )
                         // Home wears the V3 palette and the mockup's hairline where the bar meets the
                         // page; the bar itself (items, indices, onSelect) is the same component.
                         isHomeTab -> V3HomeTheme {
@@ -265,14 +294,18 @@ fun HomeShellScreen(
                     startDestination = HomeRoute.Home,
                     // The immersive feed takes the whole surface and keeps its own clearance for
                     // the dock (ExploreV3.DockClearance); every other screen is padded above it.
-                    modifier = if (isExploreImmersive) Modifier else Modifier.padding(innerPadding),
+                    // 01/12 (owner, iOS parity): Explore has the same system-style bottom bar as the other tabs (iOS keeps its tab bar there),
+                    // and the feed sits ABOVE it; only the top stays edge to edge under the status bar.
+                    modifier = if (isExploreImmersive) Modifier.padding(bottom = innerPadding.calculateBottomPadding()) else Modifier.padding(innerPadding),
                 ) {
                     composable<HomeRoute.Home> {
                         HomeTabHost(
+                            onSignIn = onSignIn,
                             onNavigateToTab = { tab -> navController.selectTab(tab) },
                             onOpenChatWithPrefill = { prefill ->
                                 navController.navigateToChatWithPrefill(prefill)
                             },
+                            onOpenChatDeep = { navController.navigateToChatDeep() },
                             onOpenChatWithCategory = { category ->
                                 navController.navigateToChatWithCategory(category)
                             },
@@ -281,7 +314,18 @@ fun HomeShellScreen(
                             },
                         )
                     }
-                    composable<HomeRoute.Chat> { ChatScreen(onImmersiveChanged = { chatImmersive = it }, onSignIn = onSignIn) }
+                    // A Messenger notification's tap: the conversation itself (the screen reads `threadId` from this route, as on the Profile and Explore hosts).
+                    composable<HomeRoute.MessageThread> { com.tappyai.app.messaging.ThreadScreen(onBack = { navController.popBackStack() }) }
+                    composable<HomeRoute.Chat> {
+                        ChatScreen(
+                            onImmersiveChanged = { chatImmersive = it },
+                            onSignIn = onSignIn,
+                            onOpenMembership = { navController.navigate(HomeRoute.Membership) },
+                        )
+                    }
+                    // The Plans screen, reachable from the "See the Pro plan" button under a Free answer. The Profile menu entry stays hidden
+                    // (SHOW_PRO_UPGRADE); only the chat note, drawn when plans are on sale, leads here. It draws its own header.
+                    composable<HomeRoute.Membership> { com.tappyai.app.membership.MembershipScreen(onBack = { navController.popBackStack() }, onSignIn = onSignIn) }
                     composable<HomeRoute.Explore> {
                         ExploreTab(
                             onEditProfile = { navController.selectTab(HomeTab.Profile) },
@@ -354,7 +398,22 @@ private fun NavHostController.navigateToConversation(conversationId: String) {
  * "ask Tappy about this place" shortcut). Same fresh-instance rationale as [navigateToConversation]:
  * a restored Chat back stack would ignore the prompt, so this pushes a new entry carrying it.
  */
-/** Opens the Chat tab on a fresh, EMPTY conversation (the web's plain `/chat` link). */
+/** Opens the Chat tab on a fresh, EMPTY conversation in the default mode (the toolbar's "new chat", the history's "start a chat"). */
+private fun NavHostController.navigateToNewChat() {
+    navigate(HomeRoute.Chat(fresh = System.currentTimeMillis())) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+    }
+}
+
+/** Opens the Chat tab with the next question set to Deep Research (Home's ask box "+" menu). */
+private fun NavHostController.navigateToChatDeep() {
+    navigate(HomeRoute.Chat(deep = true)) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+    }
+}
+
 private fun NavHostController.navigateToChat() {
     navigate(HomeRoute.Chat()) {
         popUpTo(graph.findStartDestination().id) { saveState = true }

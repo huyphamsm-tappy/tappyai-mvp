@@ -15,6 +15,11 @@ export interface InboxNotif {
   url: string
   created_at: string
   read_at: string | null
+  /**
+   * Only for a collapsed `message` notification (DR-4 D4): how many unread messages the row stands for, read from `data.count`
+   * (an integer ≥ 1). Absent for every other type, and for a message row whose `data.count` is missing or malformed.
+   */
+  count?: number
 }
 
 export interface GroupedNotif {
@@ -40,6 +45,11 @@ export interface GroupedNotif {
    * has not seen, and marking it read is what clears it.
    */
   unread: boolean
+  /**
+   * The ids of the unread notifications collapsed into this row, so tapping the row can mark exactly those read
+   * (a stack of likes is several rows in the table). Empty when the row is already read.
+   */
+  unreadIds: string[]
 }
 
 export const NOTIF_COLOR: Record<string, string> = {
@@ -114,8 +124,12 @@ export function mapDtoToInbox(dto: NotificationDTO): InboxNotif {
     url: dto.entity_url ?? '',
     created_at: dto.created_at,
     read_at: dto.read_at,
+    ...(dto.type === 'message' && isCount(dto.data?.count) ? { count: dto.data.count as number } : {}),
   }
 }
+
+/** An integer ≥ 1. `data` is written by the database function but a recipient may edit their own rows, so it is never trusted blindly. */
+const isCount = (x: unknown): x is number => typeof x === 'number' && Number.isInteger(x) && x >= 1
 
 // Collapse many likes on the SAME review into one row (actor stack); everything
 // else stays its own row. Non-social rows (no actor) keep an empty actors[].
@@ -128,7 +142,7 @@ export function groupNotifs(notifs: InboxNotif[]): GroupedNotif[] {
       if (n.actor_id && !existing.actors.find(a => a.id === n.actor_id))
         existing.actors.push({ name: n.actor_name, avatar: n.actor_avatar, id: n.actor_id })
       existing.count++
-      if (!n.read_at) existing.unread = true
+      if (!n.read_at) { existing.unread = true; existing.unreadIds.push(n.id) }
       if (new Date(n.created_at) > new Date(existing.created_at)) existing.created_at = n.created_at
     } else {
       map.set(key, {
@@ -137,8 +151,10 @@ export function groupNotifs(notifs: InboxNotif[]): GroupedNotif[] {
         title: n.title,
         text: n.text,
         comment_body: n.type === 'comment' ? n.text : undefined,
-        created_at: n.created_at, count: 1,
+        // a collapsed message row stands for `count` unread messages (D4); every other row starts as one notification
+        created_at: n.created_at, count: n.type === 'message' && n.count ? n.count : 1,
         unread: !n.read_at,
+        unreadIds: n.read_at ? [] : [n.id],
       })
     }
   }
@@ -156,5 +172,6 @@ export function notifSection(created_at: string, now: number = Date.now()): stri
 // a like/follow/comment WITH at least one actor. Everything else (milestone,
 // deal, explore reminders, broadcast, system) renders the generic title/body row.
 export function isSocialGroup(g: GroupedNotif): boolean {
-  return (g.type === 'like' || g.type === 'follow' || g.type === 'comment') && g.actors.length > 0
+  // 15/12/2026 (owner): a share names who shared, like a like does, so its avatar opens that person's profile.
+  return (g.type === 'like' || g.type === 'follow' || g.type === 'comment' || g.type === 'share') && g.actors.length > 0
 }

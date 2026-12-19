@@ -84,6 +84,8 @@
     <string name="profile_v3_tab_places">Địa điểm</string>
     <string name="profile_v3_tab_liked">Đã thích</string>
     <string name="profile_v3_tab_hidden">Đã ẩn</string>
+    <string name="profile_v3_tile_hidden">Đã ẩn</string>
+    <string name="profile_v3_tile_unlisted">Chưa công khai</string>
     <string name="profile_v3_empty_liked">Chưa thích bài nào</string>
     <string name="profile_v3_empty_hidden">Bạn chưa ẩn bài viết nào.</string>
     <string name="profile_v3_tab_shared">Đã chia sẻ</string>

@@ -1,0 +1,20 @@
+<resources>
+    <!-- Dòng giá tham khảo của thẻ khách sạn (chat/StayOffer.kt; web v206.card.stayPrice*). {mã} do stayOfferLine điền. -->
+    <string name="place_stay_price_night">Giá tham khảo: {price}/đêm{guests}, chưa gồm thuế và phí; {platform} kiểm tra lúc {time} ngày {date}. Bấm nút đặt phòng để xem giá cuối cùng.</string>
+    <string name="place_stay_price_total">Giá tham khảo: {price}{guests}; {platform} kiểm tra lúc {time} ngày {date}. Bấm nút đặt phòng để xem giá cuối cùng.</string>
+    <string name="place_stay_guests"> cho {n} người</string>
+    <string name="place_stay_book">Đặt phòng trên %1$s</string>
+    <string name="place_action_maps_short">Maps</string>
+    <string name="place_action_website_short">Website</string>
+    <string name="place_action_call_short">Gọi</string>
+    <string name="place_highlights_title">ĐẶC TRƯNG NỔI BẬT</string>
+    <string name="place_sources_prefix">Nguồn</string>
+    <string name="place_action_save">Lưu</string>
+    <string name="place_action_saved">Đã lưu</string>
+    <string name="chat_plan_eyebrow">HÀNH TRÌNH</string>
+    <string name="chat_plan_tab_all">Tất cả</string>
+    <string name="chat_plan_tab_budget">Dự toán</string>
+    <string name="chat_plan_day_fallback">Ngày %1$d</string>
+    <string name="chat_plan_assumed">Mình giả định:</string>
+    <string name="chat_plan_tips_all">Xem tất cả mẹo (%1$d)</string>
+</resources>

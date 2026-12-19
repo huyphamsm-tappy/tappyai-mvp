@@ -24,6 +24,8 @@ struct UserProfile: Codable {
 
 struct UserMemory: Codable {
     var locationBase: String?
+    /// The city the person is planning to visit (web `discovery_city`): where they will be, not where they live.
+    var discoveryCity: String?
     var companions: String?
     var timing: String?
     var personality: String?
@@ -34,6 +36,7 @@ struct UserMemory: Codable {
 
     enum CodingKeys: String, CodingKey {
         case locationBase = "location_base"
+        case discoveryCity = "discovery_city"
         case companions, timing, personality, preferences, budget, history
         case updatedAt = "updated_at"
     }
@@ -45,6 +48,23 @@ struct MemoryPreferences: Codable {
     var entertainment: [String]?
     var shopping: [String]?
     var avoid: [String]?
+    /// What the person says about THEMSELVES (web `personFacts.ts`, CONSULT_PERSON_MODEL): their work, what they are building, what they want to achieve.
+    var work: [String]?
+    var projects: [String]?
+    var goals: [String]?
+
+    /// The WHOLE preferences object for `PATCH /api/memory`. The server REPLACES the stored `preferences` with what it is sent
+    /// (`src/app/api/memory/route.ts` keeps only the categories in the body, then `updateMemory` upserts the column), so a patch with one
+    /// category erases the other four. The web's "Tappy knows" page sends all of them; so does this. The three person groups are sent only
+    /// when the app holds them: the server keeps a stored person group the request does not carry.
+    var wirePayload: [String: [String]] {
+        var payload: [String: [String]] = ["food": food ?? [], "spa": spa ?? [], "entertainment": entertainment ?? [],
+                                           "shopping": shopping ?? [], "avoid": avoid ?? []]
+        if let work { payload["work"] = work }
+        if let projects { payload["projects"] = projects }
+        if let goals { payload["goals"] = goals }
+        return payload
+    }
 }
 
 struct BudgetRange: Codable {
@@ -62,11 +82,16 @@ struct ChatHistoryItem: Codable, Identifiable {
     var category: String?
     var updatedAt: String
     var messages: [AnyCodable]?
+    /// Pinned / archived (web chat workspace, migration 20261118). False from a server without it.
+    var isPinned: Bool = false
+    var isArchived: Bool = false
 
     enum CodingKeys: String, CodingKey {
         case id, title, category
         case updatedAt = "updated_at"
         case messages
+        case isPinned = "is_pinned"
+        case isArchived = "is_archived"
     }
 
     var messageCount: Int {
@@ -213,6 +238,7 @@ extension UserMemory {
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         locationBase = c.lenient(String.self, forKey: .locationBase)
+        discoveryCity = c.lenient(String.self, forKey: .discoveryCity)
         companions = c.lenient(String.self, forKey: .companions)
         timing = c.lenient(String.self, forKey: .timing)
         personality = c.lenient(String.self, forKey: .personality)
@@ -247,6 +273,8 @@ extension ChatHistoryItem {
         category = c.lenient(String.self, forKey: .category)
         updatedAt = c.lenient(String.self, forKey: .updatedAt, default: "")
         messages = c.lenient([AnyCodable].self, forKey: .messages)
+        isPinned = c.lenient(Bool.self, forKey: .isPinned, default: false)
+        isArchived = c.lenient(Bool.self, forKey: .isArchived, default: false)
     }
 }
 
@@ -355,6 +383,8 @@ enum ProfileDestination: Hashable {
     /// The notification inbox — counterpart of Android's notifications screen. Distinct from
     /// [notifications], which is the SETTINGS screen for delivery preferences.
     case notificationsInbox
+    /// The same Inbox opened by a link that names its list («Tin nhắn» or «Thông báo»).
+    case notificationsInboxOpening(InboxContainerView.Tab)
     /// People search — the counterpart of Android's ReviewSearchSection and the web user search.
     case userSearch
     /// AI Planner — the plans found in the user's conversations (web `/planner`).
@@ -370,4 +400,6 @@ enum ProfileDestination: Hashable {
     case groupDining
     /// Settings → Tài khoản đã chặn (App Store 1.2). Only reachable while the server's `p8.userBlocks` is on.
     case blockedAccounts
+    /// Settings → Thông báo vi phạm: the decisions about the person's own content, with the appeal.
+    case moderationNotices
 }

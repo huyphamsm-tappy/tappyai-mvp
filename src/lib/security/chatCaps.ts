@@ -26,3 +26,13 @@ export const CHAT_USER_BURST_PER_MINUTE = envInt('CHAT_USER_BURST_PER_MINUTE', 2
  * Owner 01/11/2026: 1000, the same hidden ceiling as every paid plan (PAID_DAILY_CEILING); was 300.
  */
 export const PRO_DAILY_CHAT_CAP = envInt('PRO_DAILY_CHAT_CAP', 1000)
+/**
+ * Model turns per VN day for a Tappy (Promax) account: no question count is ever SHOWN (owner 25/11/2026), but a ceiling nobody reaches by hand stays as the
+ * worst-day bound, because the money gate (AI_COST_GATE) is an env switch and the per-minute burst alone allows ~28,000 turns a day (2/12/2026 review).
+ */
+export const PROMAX_DAILY_CHAT_CAP = envInt('PROMAX_DAILY_CHAT_CAP', 5000)
+
+/** The hidden daily ceiling for a paid account of this tier. */
+export function dailyChatCapFor(tier: string): number {
+  return tier === 'promax' ? PROMAX_DAILY_CHAT_CAP : PRO_DAILY_CHAT_CAP
+}

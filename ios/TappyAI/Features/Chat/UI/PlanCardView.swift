@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// The plan card v2 (owner 29/09) — drawn to the approved sample `docs/design/share-layouts/plan-share.png`
 /// ("Quy Nhơn · 3 ngày 2 đêm") at chat width, for ALL FIVE areas, and mirroring Android `TripPlanCard.kt`:
@@ -17,11 +18,18 @@ struct ChatPlanCardView: View {
     var planJSON: String? = nil
     var planShare: PlanSharing? = nil
     var onShare: () -> Void = {}
+    /// Pictures the server found for itinerary stops that had no photo of their own, by `SubjectImages.key(stop name)` (`tappy.subject_images.v1`, `stops`).
+    var stopImages: [String: URL] = [:]
 
     @ObservedObject private var images = PlanImageStore.shared
     @State private var publishing = false
     @State private var linkNote: String?
     @State private var selectedDay = 0
+    // «Tải PDF»: the file is built on the phone and handed to the system's save dialog (nothing is uploaded).
+    @State private var pdfDocument = ReportFileDocument()
+    @State private var pdfExporting = false
+    @State private var pdfPreparing = false
+    @State private var pdfNotice: ReportSaveNotice? = nil
 
     private var model: PlanCardModel { PlanCardModel.of(plan) }
 
@@ -42,7 +50,14 @@ struct ChatPlanCardView: View {
                 if !m.highlights.isEmpty { highlights(m) }
                 tips
                 costLines
-                fullPlanCta
+                travelerPanel
+                assumptionsPanel
+                staysPanel
+                dishesPanel
+                // «Xem kế hoạch đầy đủ trên Tappy» is not drawn in the app (owner UAT 25/11: the person is already in Tappy and
+                // the card above IS the full plan). It opened the plan's public web page, which makes sense for a link sent to
+                // someone else — the share sheet still publishes and shares that page. `fullPlanCta` stays for that use.
+                pdfButton
                 Text("chat.planV2.madeBy").font(.system(size: 12)).foregroundStyle(PlanPal.muted)
                     .frame(maxWidth: .infinity)
             }
@@ -54,6 +69,16 @@ struct ChatPlanCardView: View {
         .padding(.top, 8)
         .environment(\.colorScheme, .dark)
         .onAppear { PlanImageStore.shared.ensureLoaded(api: DIContainer.shared.resolve(APIClient.self)) }
+        .fileExporter(isPresented: $pdfExporting, document: pdfDocument, contentType: .pdf,
+                      defaultFilename: PlanPdf.fileName(for: plan)) { result in
+            pdfNotice = ResearchReportFile.notice(for: result)
+        }
+        // the line under the button goes away by itself
+        .task(id: pdfNotice) {
+            guard pdfNotice != nil else { return }
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if !Task.isCancelled { pdfNotice = nil }
+        }
     }
 
     // MARK: Brand row + hero
@@ -169,7 +194,9 @@ struct ChatPlanCardView: View {
             .frame(width: 10)
             Text(stop.time.isEmpty ? "—" : stop.time).font(.system(size: 13, weight: .semibold)).foregroundStyle(PlanPal.text)
                 .frame(width: 42, alignment: .leading)
-            PlanImage(key: stop.imageKey, area: area, manifest: images.manifest, glyph: stop.emoji, glyphSize: 22, photoUrl: stop.photoUrl)
+            PlanImage(key: stop.imageKey, area: area, manifest: images.manifest, glyph: stop.emoji, glyphSize: 22,
+                      // the stop's own photo first, then the picture the server found for a stop that had none (web `stopImages` fallback)
+                      photoUrl: stop.photoUrl ?? stopImages[SubjectImages.key(stop.name)])
                 .frame(width: 64, height: 64).clipShape(RoundedRectangle(cornerRadius: 10))
             VStack(alignment: .leading, spacing: 2) {
                 Text(stop.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(PlanPal.text).lineLimit(2)
@@ -190,7 +217,8 @@ struct ChatPlanCardView: View {
                 if stop.mapsLink != nil || stop.bookingLink != nil {
                     HStack(spacing: 14) {
                         if let url = stop.mapsLink { planLink("mappin.and.ellipse", "chat.plan.map", url) }
-                        if let url = stop.bookingLink { planLink("arrow.up.right.square", "chat.plan.bookNow", url) }
+                        // The web's own word for a stop's booking page is "Đặt chỗ" (`v206.trip.book`), the same as a stay's.
+                        if let url = stop.bookingLink { planLink("arrow.up.right.square", "chat.plan.bookStay", url) }
                     }
                     .padding(.top, 2)
                 }
@@ -313,6 +341,103 @@ struct ChatPlanCardView: View {
         }
     }
 
+    /// Plan v2 «Dành cho» (web planV2 `traveler`): who the plan is built for, its pace and what the person enjoys. Drawn only when the server sent it.
+    @ViewBuilder private var travelerPanel: some View {
+        if let t = plan.traveler {
+            panel("chat.planV2.traveler", id: "plan-traveler") {
+                VStack(alignment: .leading, spacing: 6) {
+                    if let party = t.party { Text(party).font(.system(size: 13)).foregroundStyle(PlanPal.text) }
+                    if let pace = t.pace { Text(pace).font(.system(size: 13)).foregroundStyle(PlanPal.muted) }
+                    if !t.interests.isEmpty {
+                        Text(t.interests.joined(separator: " · ")).font(.system(size: 12)).foregroundStyle(PlanPal.muted)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Plan v2 «Giả định» (web planV2 `assumptions`): what the plan took for granted because the person did not say. Drawn only when the server sent some.
+    @ViewBuilder private var assumptionsPanel: some View {
+        if let list = plan.assumptions, !list.isEmpty {
+            panel("trip.assumptions", id: "plan-assumptions") {
+                ForEach(Array(list.enumerated()), id: \.offset) { _, a in
+                    Text(verbatim: "• " + a).font(.system(size: 13)).foregroundStyle(PlanPal.muted)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+    }
+
+    /// "Chỗ ở gợi ý" (web `v206.trip.stays`, owner 20/11): hotels the turn's own lookups returned, each with the nightly price and the Agoda page the
+    /// server fixed. Nothing here is written by the app.
+    @ViewBuilder private var staysPanel: some View {
+        if let stays = plan.stays, !stays.isEmpty {
+            panel("chat.plan.stays", id: "plan-stays") {
+                ForEach(Array(stays.enumerated()), id: \.offset) { _, stay in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(stay.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(PlanPal.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 6)
+                            if let price = stay.price {
+                                Text(price).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(hex: 0xFFD27A))
+                            }
+                        }
+                        if let why = stay.why { Text(why).font(.system(size: 12)).foregroundStyle(PlanPal.muted).fixedSize(horizontal: false, vertical: true) }
+                        if let address = stay.address {
+                            HStack(spacing: 3) {
+                                Image(systemName: "mappin.and.ellipse").font(.system(size: 11)).foregroundStyle(PlanPal.accent)
+                                Text(address).font(.system(size: 12)).foregroundStyle(PlanPal.muted)
+                            }
+                        }
+                        if let url = PlanCardContent.link(stay.bookingLink) { planLink("arrow.up.right.square", "chat.plan.bookStay", url) }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("plan-stay")
+                }
+            }
+        }
+    }
+
+    /// "Món nên thử" (web `v206.trip.dishes`): a venue, address and price show only for a place the turn searched; otherwise the dish and a short note.
+    @ViewBuilder private var dishesPanel: some View {
+        if let dishes = plan.dishes, !dishes.isEmpty {
+            panel("chat.plan.dishes", id: "plan-dishes") {
+                ForEach(Array(dishes.enumerated()), id: \.offset) { _, d in
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(alignment: .firstTextBaseline) {
+                            Text(d.dish).font(.system(size: 14, weight: .semibold)).foregroundStyle(PlanPal.text)
+                                .fixedSize(horizontal: false, vertical: true)
+                            Spacer(minLength: 6)
+                            if let price = d.price {
+                                Text(price).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(hex: 0xFFD27A))
+                            }
+                        }
+                        if let line = Self.dishLine(d) { Text(line).font(.system(size: 12)).foregroundStyle(PlanPal.muted).fixedSize(horizontal: false, vertical: true) }
+                        if let address = d.address {
+                            HStack(spacing: 3) {
+                                Image(systemName: "mappin.and.ellipse").font(.system(size: 11)).foregroundStyle(PlanPal.accent)
+                                Text(address).font(.system(size: 12)).foregroundStyle(PlanPal.muted)
+                            }
+                        }
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("plan-dish")
+                }
+            }
+        }
+    }
+
+    /// The web's second line of a dish: "venue · note", or the note alone when there is no venue.
+    static func dishLine(_ d: TappyPlan.Dish) -> String? {
+        switch (d.venue, d.note) {
+        case let (venue?, note?): return venue + " · " + note
+        case let (venue?, nil): return venue
+        case let (nil, note?): return note
+        default: return nil
+        }
+    }
+
     // MARK: «Xem kế hoạch đầy đủ trên Tappy»
 
     /// Publishes THIS block (the share sheet's own path, `POST /api/plans/share`) and opens the returned
@@ -343,6 +468,48 @@ struct ChatPlanCardView: View {
         }
     }
 
+    // MARK: «Tải PDF» (web `v206.trip.pdf`)
+
+    /// The plan as a PDF file in the same A4 layout as a research report: the plan's own days, stays, dishes, budget table and tips.
+    private var pdfButton: some View {
+        VStack(spacing: 6) {
+            Button { startPdfExport() } label: {
+                HStack(spacing: 8) {
+                    if pdfPreparing { ProgressView().tint(PlanPal.accent) } else { Image(systemName: "arrow.down.doc").font(.system(size: 14, weight: .semibold)) }
+                    Text("chat.plan.pdf").font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(PlanPal.accent)
+                .frame(maxWidth: .infinity, minHeight: 46)
+                .overlay(Capsule().stroke(PlanPal.accent, lineWidth: 1))
+                .opacity(pdfPreparing ? 0.6 : 1)
+            }
+            .buttonStyle(.plain)
+            .disabled(pdfPreparing)
+            .accessibilityIdentifier("plan-pdf")
+            if let pdfNotice {
+                Text(LocalizedStringKey(pdfNotice.key)).font(.system(size: 12))
+                    .foregroundStyle(pdfNotice == .failed ? Color.red : PlanPal.muted)
+                    .accessibilityIdentifier("plan-pdf-note")
+            }
+        }
+    }
+
+    // Built off the main thread (a long plan takes a moment), then handed to the system's save dialog.
+    private func startPdfExport() {
+        guard !pdfPreparing else { return }
+        pdfPreparing = true
+        let plan = self.plan
+        let labels = PlanPdf.labels(for: plan)
+        let pictures = stopImages
+        Task { @MainActor in
+            // The designed file: its pictures are downloaded, then the pages are drawn, both off the main thread.
+            let data = await Task.detached(priority: .userInitiated) { await PlanPdf.dataWithPictures(for: plan, labels: labels, stopImages: pictures) }.value
+            pdfDocument = ReportFileDocument(data: data)
+            pdfPreparing = false
+            pdfExporting = true
+        }
+    }
+
     private func openFullPlan() async {
         guard let planJSON, let planShare, !publishing else { return }
         publishing = true; linkNote = nil
@@ -350,7 +517,7 @@ struct ChatPlanCardView: View {
         publishing = false
         switch outcome {
         case .link(_, let url):
-            if let link = URL(string: url) { await UIApplication.shared.open(link) }
+            if let link = safeWebURL(url) { await UIApplication.shared.open(link) }
         case .signInRequired: linkNote = "chat.planV2.linkSignIn"
         default: linkNote = "chat.planV2.linkFailed"
         }

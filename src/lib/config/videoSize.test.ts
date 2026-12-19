@@ -175,7 +175,10 @@ describe('iOS pins the same number', () => {
 
   it('accepts a file exactly at the ceiling', () => {
     const vm = read('ios/TappyAI/Features/Reviews/UI/CreateReviewViewModel.swift')
-    expect(vm).toMatch(/fileSize\s*<=\s*UploadLimits\.maxVideoSizeBytes/)
+    // The ceiling is the server's `upload.maxVideoSizeMb` (`limits.maxBytes`, which falls back to
+    // `UploadLimits.maxVideoSizeBytes` when the server says nothing). Either way the comparison is inclusive.
+    expect(vm).toMatch(/fileSize\s*<=\s*(limits\.maxBytes|UploadLimits\.maxVideoSizeBytes)/)
+    expect(vm).not.toMatch(/fileSize\s*<\s*(limits\.maxBytes|UploadLimits\.maxVideoSizeBytes)/)
   })
 
   it('localizes the size error instead of hardcoding it', () => {
@@ -219,8 +222,12 @@ describe('Android posts video through the shared size limit (ANDROID-REQUESTS R8
     if (!hasVideoPath()) return
     const vm = read(VM)
     expect(vm).toMatch(/MAX_VIDEO_SIZE_MB\s*=\s*150\b/)
-    expect(vm).toMatch(/MAX_VIDEO_SIZE_MB \* 1024L? \* 1024L?/)
-    expect(vm).toMatch(/length\(\)\s*>\s*MAX_VIDEO_SIZE_MB/)
+    // 150 is the built-in default; the ceiling applied is the server's `upload.maxVideoSizeMb`
+    // (`limits.maxSizeMb`). The composer calls `ClipCompression.sizeVerdict`, and that is where the
+    // binary-MiB, inclusive (`>`, so exactly the ceiling is accepted) comparison lives.
+    expect(vm).toMatch(/ClipCompression\.sizeVerdict\(clipFile\.length\(\),\s*limits\)/)
+    expect(read('android/app/src/main/java/com/tappyai/app/reviews/video/ClipCompression.kt'))
+      .toMatch(/uploadBytes\s*>\s*limits\.maxSizeMb \* 1024L? \* 1024L?/)
   })
 
   it('carries no stale 50MB video copy in either language', () => {
@@ -230,10 +237,14 @@ describe('Android posts video through the shared size limit (ANDROID-REQUESTS R8
     expect(strings.filter((f) => STALE_50MB.test(read(f)))).toEqual([])
   })
 
-  it('when the video path exists: states 150MB in both languages', () => {
+  it('when the video path exists: states the size in both languages, from the limit in force', () => {
     if (!hasVideoPath()) return
-    expect(read('android/app/src/main/res/values/strings_reviews.xml')).toContain('Video is too large. Please choose a video up to 150MB.')
-    expect(read('android/app/src/main/res/values-vi/strings_reviews.xml')).toContain('Video quá lớn. Vui lòng chọn video tối đa 150MB.')
+    // The number is the server's limit (150 by default), passed in as `%1$d`, so the copy can never
+    // disagree with the ceiling that was applied.
+    expect(read('android/app/src/main/res/values/strings_reviews.xml')).toContain('Video is too large. Please choose a video up to %1$dMB.')
+    expect(read('android/app/src/main/res/values-vi/strings_reviews.xml')).toContain('Video quá lớn. Vui lòng chọn video tối đa %1$dMB.')
+    expect(read(VM)).toMatch(/context\.getString\(msg,\s*limits\.maxSizeMb\)/)
+    expect(read(VM)).toMatch(/MAX_VIDEO_SIZE_MB\s*=\s*150\b/)
   })
 })
 

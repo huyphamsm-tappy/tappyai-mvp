@@ -10,6 +10,9 @@ struct UserProfileView: View {
     @State private var pickedTab: Tab?
     @ObservedObject private var safety: SafetyStore
     @State private var safetyTarget: SafetyTarget?
+    private let messaging: MessagingService
+    @State private var messageBusy = false
+    @State private var messageFailed = false
 
     /// The web's visitor tabs (`v3.publicProfile.tabPosts` / `tabShares`, Android L10): "Chia sẻ" =
     /// rows with no real place (clips/links posted as "Chia sẻ"); "Bài đăng" = the rest.
@@ -19,13 +22,16 @@ struct UserProfileView: View {
         ComposerSentinel.isSharePlaceholder(review.placeName)
     }
     private var posts: [Review] { vm.reviews.filter { !Self.isShareOnly($0) } }
-    private var shares: [Review] { vm.reviews.filter { Self.isShareOnly($0) } }
+    private var shares: [Review] {
+        RepostMerge.sharesTab(ownLinkOnly: vm.reviews.filter { Self.isShareOnly($0) }, reposted: vm.reposted)
+    }
     /// The web opens on "Chia sẻ" when the creator has shares and no real-place posts.
     private var tab: Tab { pickedTab ?? (posts.isEmpty && !shares.isEmpty ? .shares : .posts) }
     private var shown: [Review] { tab == .shares ? shares : posts }
 
     init(deps: AppDependencies, userId: String) {
         _safety = ObservedObject(wrappedValue: deps.safety)
+        messaging = MessagingService(api: deps.api)
         _vm = AppStateObject(wrappedValue: UserProfileViewModel(
             userId: userId,
             service: ReviewsService(api: deps.api),
@@ -64,8 +70,18 @@ struct UserProfileView: View {
             case .loaded:
                 // App Review 1.2: blocking this person (from the ⋯ on this very screen, or elsewhere) hides their profile at once.
                 if safety.isBlocked(vm.userId) {
-                    TappyEmptyState(systemImage: "hand.raised.fill", title: "safety.blockedContent.title", message: "safety.blockedContent.message")
-                    .accessibilityIdentifier("blocked-unavailable")
+                    VStack(spacing: Spacing.md) {
+                        TappyEmptyState(systemImage: "hand.raised.fill", title: "safety.blockedContent.title", message: "safety.blockedContent.message")
+                            .accessibilityIdentifier("blocked-unavailable")
+                        // The web shows "Bỏ chặn" on the blocked person's profile (PublicProfileView, v3.publicProfile.youBlocked): unblock here, then reload.
+                        Button {
+                            Task {
+                                if await safety.unblock(vm.userId) { await vm.load() }
+                            }
+                        } label: { Text("safety.block.unblock") }
+                        .buttonStyle(.borderedProminent)
+                        .accessibilityIdentifier("blocked-unblock")
+                    }
                 } else {
                     loaded
                 }
@@ -172,12 +188,44 @@ struct UserProfileView: View {
         } else {
             let following = vm.profile?.isFollowing ?? false
             let titleKey = LocalizedStringKey(following ? "userProfile.following" : "userProfile.follow")
-            Button(titleKey) {
-                vm.toggleFollow()
+            VStack(spacing: Spacing.xs) {
+                Button(titleKey) {
+                    vm.toggleFollow()
+                }
+                .buttonStyle(.tappy(following ? .secondary : .primary))
+                .frame(width: 168)   // a pill, not a full-width bar (web / Android)
+                .disabled(!vm.isAuthenticated || vm.isTogglingFollow)
+
+                // "Nhắn tin" beside "Theo dõi" (the web's profile Message button): a signed-in person, on someone else's profile.
+                if vm.isAuthenticated {
+                    Button { openMessage() } label: { Text("msg.message") }
+                        .buttonStyle(.tappy(.secondary))
+                        .frame(width: 168)
+                        .disabled(messageBusy)
+                        .accessibilityIdentifier("profile-message")
+                    if messageFailed {
+                        // ONE sentence on purpose: "blocked", "not allowed to reach you" and "no such account" are indistinguishable.
+                        Text("msg.startFailed").font(TappyFont.caption).foregroundStyle(TappyColor.danger)
+                    }
+                }
             }
-            .buttonStyle(.tappy(following ? .secondary : .primary))
-            .frame(width: 168)   // a pill, not a full-width bar (web / Android)
-            .disabled(!vm.isAuthenticated || vm.isTogglingFollow)
+        }
+    }
+
+    /// The existing start-direct route (it deduplicates per pair, so an existing conversation is simply reopened), then the conversation itself.
+    private func openMessage() {
+        guard !messageBusy else { return }
+        messageBusy = true
+        messageFailed = false
+        let target = vm.userId
+        Task { @MainActor in
+            defer { messageBusy = false }
+            do {
+                let threadId = try await messaging.start(userIds: [target])
+                router.push(MessagingDestination.thread(id: threadId))
+            } catch {
+                messageFailed = true
+            }
         }
     }
 
@@ -192,6 +240,7 @@ struct UserProfileView: View {
                         Rectangle().fill(tab == t ? TappyColor.primary : Color.clear).frame(height: 2)
                     }
                     .frame(maxWidth: .infinity)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityAddTraits(tab == t ? .isSelected : [])
@@ -220,7 +269,8 @@ struct UserProfileView: View {
                     }
                     .buttonStyle(.plain)
                     .onAppear {
-                        if review.id == vm.reviews.last?.id {
+                        // 03/11: the grid shows `shown` (posts or shares); testing against the unfiltered list's last item meant the next page never loaded on one tab.
+                        if review.id == shown.last?.id {
                             Task { await vm.loadMore() }
                         }
                     }

@@ -28,10 +28,23 @@ sealed interface HomeRoute {
         // A message to pre-fill and auto-send on entry (the web's `/chat?q=…`), used when arriving
         // from a "ask Tappy about this" shortcut. Null for a plain new/resumed chat.
         val prefill: String? = null,
+        // The next question is a Deep Research one (Home's ask box "+" menu).
+        val deep: Boolean = false,
+        // A fresh, EMPTY conversation (the toolbar's "new chat"): a different value makes a new entry, so the chat opens empty. It carries no mode -
+        // the earlier use of `deep = true` for this opened every new chat as Deep Research (UAT 07/12).
+        val fresh: Long = 0L,
     ) : HomeRoute
     @Serializable data object Explore : HomeRoute
     @Serializable data object Deals : HomeRoute
     @Serializable data object Profile : HomeRoute
+    /**
+     * One Messenger conversation opened straight from a notification link (`/profile/notifications?tab=messages&thread=<id>`). A message notification's tap lands on the
+     * conversation itself, never on a generic tab. The argument is named `threadId` like [com.tappyai.app.profile.ProfileRoute.MessageThread] and
+     * [com.tappyai.app.reviews.ui.ReviewsRoute.MessageThread], so the one [com.tappyai.app.messaging.ThreadScreen] reads it the same way on every host.
+     */
+    @Serializable data class MessageThread(val threadId: String) : HomeRoute
+    /** The Plans screen opened from the Pro note under a Free answer in Chat; not a tab and not in any menu. */
+    @Serializable data object Membership : HomeRoute
 }
 
 /**

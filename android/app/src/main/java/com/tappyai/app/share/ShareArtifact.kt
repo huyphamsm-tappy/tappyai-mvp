@@ -88,9 +88,7 @@ object ShareArtifactBuilder {
 
     /** Same rule as the web `isSafeHttpsUrl` for what this module needs: https, parseable, has a host. */
     fun isSafeHttpsUrl(raw: String?): Boolean {
-        if (raw.isNullOrBlank()) return false
-        val u = runCatching { URI(raw) }.getOrNull() ?: return false
-        return u.scheme.equals("https", ignoreCase = true) && !u.host.isNullOrBlank()
+        return com.tappyai.core.common.SafeUrl.safeHttpsUrl(raw) != null // the one gate (security review 02/12)
     }
 
     fun pickPlace(p: LivePlace): SharedPlace {

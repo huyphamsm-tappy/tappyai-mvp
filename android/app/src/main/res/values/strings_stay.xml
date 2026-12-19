@@ -1,0 +1,20 @@
+<resources>
+    <!-- A hotel card's reference-price line (chat/StayOffer.kt; web v206.card.stayPrice*). {tokens} are filled by stayOfferLine. -->
+    <string name="place_stay_price_night">Reference price: {price}/night{guests}, excluding taxes and fees; checked on {platform} at {time} on {date}. Open the booking page for the final price.</string>
+    <string name="place_stay_price_total">Reference price: {price}{guests}; checked on {platform} at {time} on {date}. Open the booking page for the final price.</string>
+    <string name="place_stay_guests"> for {n} guests</string>
+    <string name="place_stay_book">Book on %1$s</string>
+    <string name="place_action_maps_short">Maps</string>
+    <string name="place_action_website_short">Website</string>
+    <string name="place_action_call_short">Call</string>
+    <string name="place_highlights_title">KEY FEATURES</string>
+    <string name="place_sources_prefix">Source</string>
+    <string name="place_action_save">Save</string>
+    <string name="place_action_saved">Saved</string>
+    <string name="chat_plan_eyebrow">ITINERARY</string>
+    <string name="chat_plan_tab_all">All</string>
+    <string name="chat_plan_tab_budget">Budget</string>
+    <string name="chat_plan_day_fallback">Day %1$d</string>
+    <string name="chat_plan_assumed">I assumed:</string>
+    <string name="chat_plan_tips_all">See all tips (%1$d)</string>
+</resources>

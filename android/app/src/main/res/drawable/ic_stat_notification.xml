@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Status-bar glyph: monochrome, alpha-only (Android tints it). The launcher icon is now a colour
+     PNG, which would render as a solid square in the status bar, so notifications keep this
+     simple glyph until design supplies a one-colour otter silhouette. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M29,32 L79,32 L79,44 L61,44 L61,80 L47,80 L47,44 L29,44 Z" />
+</vector>

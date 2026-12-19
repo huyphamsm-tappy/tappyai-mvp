@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Soft update suggestion: GET /api/config asks for a newer app than this one (flags.androidMinVersion); the app keeps working. -->
+    <string name="update_soft_title">A new version is ready</string>
+    <string name="update_soft_body">A newer version of Tappy is available on Google Play. You can keep using the app and update later.</string>
+    <string name="update_soft_now">Update</string>
+    <string name="update_soft_later">Later</string>
+</resources>

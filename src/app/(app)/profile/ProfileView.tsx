@@ -8,7 +8,7 @@ import V3Shell, { V3Footer } from '@/components/v3/V3Shell'
 import {
   Pencil, Play, Heart, MessageCircle, MapPin, Camera,
   Sparkles, QrCode, Loader2, ImageOff, Star, LayoutGrid, List, ArrowRight,
-  Bookmark, Video, Images, Share2, ShieldAlert, EyeOff, type LucideIcon,
+  Bookmark, Video, Images, Share2, ShieldAlert, EyeOff, Trash2, type LucideIcon,
 } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/useTranslation'
 import { AccountSettingsHub } from './ProfileRows'
@@ -368,6 +368,16 @@ function ProfileContent() {
 
   useEffect(() => { void load(current.source) }, [current.source, load])
 
+  // The owner's own posts (Published / Held / Hidden) can be deleted from here; a held post had no way out at all.
+  const deleteOwn = useCallback(async (id: string) => {
+    if (!window.confirm(t('reviews.deleteConfirm'))) return
+    try {
+      const res = await fetch(`/api/reviews/${id}`, { method: 'DELETE' })
+      if (!res.ok) return
+      setData((prev) => ({ ...prev, mine: ((prev.mine ?? []) as ReviewCard[]).filter((r) => r.id !== id) }))
+    } catch { /* the row stays; the owner can try again */ }
+  }, [t])
+
   const sourceRows = data[current.source] ?? null
   const rows = sourceRows && current.source === 'mine'
     ? postsInState(sourceRows as ReviewCard[], current.id as 'published' | 'restricted' | 'hidden')
@@ -457,8 +467,8 @@ function ProfileContent() {
           isPlaces
             ? <PlaceList places={rows as FavoritePlace[]} />
             : view === 'grid'
-              ? <ReviewGrid reviews={rows as ReviewCard[]} />
-              : <ReviewList reviews={rows as ReviewCard[]} />
+              ? <ReviewGrid reviews={rows as ReviewCard[]} onDelete={current.source === 'mine' ? deleteOwn : undefined} />
+              : <ReviewList reviews={rows as ReviewCard[]} onDelete={current.source === 'mine' ? deleteOwn : undefined} />
         )}
       </div>
     </section>
@@ -497,14 +507,31 @@ function Engagement({ r, className }: { r: ReviewCard; className: string }) {
  * it. The play badge appears only for `content_type === 'video'`, which is the product's own
  * discriminator — there is no faked video treatment on a photo post.
  */
-function ReviewGrid({ reviews }: { reviews: ReviewCard[] }) {
+function DeleteButton({ id, onDelete, className }: { id: string; onDelete: (id: string) => void; className: string }) {
+  const { t } = useTranslation()
+  return (
+    <button
+      type="button"
+      data-delete-post={id}
+      aria-label={t('reviews.deletePost')}
+      title={t('reviews.deletePost')}
+      onClick={() => onDelete(id)}
+      className={`${className} flex h-8 w-8 items-center justify-center rounded-full bg-black/55 text-white backdrop-blur-sm`}
+    >
+      <Trash2 size={15} aria-hidden="true" />
+    </button>
+  )
+}
+
+function ReviewGrid({ reviews, onDelete }: { reviews: ReviewCard[]; onDelete?: (id: string) => void }) {
   return (
     <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
       {reviews.map((r) => {
         const image = r.thumbnail || r.photos?.[0] || null
         const isVideo = r.content_type === 'video'
         return (
-          <li key={r.id}>
+          <li key={r.id} className="relative">
+            {onDelete && <DeleteButton id={r.id} onDelete={onDelete} className="absolute left-2 top-2 z-10" />}
             <Link
               href={`/reviews/${r.id}`}
               data-review={r.id}
@@ -558,7 +585,7 @@ function ReviewGrid({ reviews }: { reviews: ReviewCard[] }) {
 }
 
 /** The same rows as the grid, one per line — thumbnail, name, rating, date, the same real badges. */
-function ReviewList({ reviews }: { reviews: ReviewCard[] }) {
+function ReviewList({ reviews, onDelete }: { reviews: ReviewCard[]; onDelete?: (id: string) => void }) {
   const { locale } = useTranslation()
   return (
     <ul className="space-y-2">
@@ -566,7 +593,8 @@ function ReviewList({ reviews }: { reviews: ReviewCard[] }) {
         const image = r.thumbnail || r.photos?.[0] || null
         const isVideo = r.content_type === 'video'
         return (
-          <li key={r.id}>
+          <li key={r.id} className="relative">
+            {onDelete && <DeleteButton id={r.id} onDelete={onDelete} className="absolute right-2.5 top-1/2 z-10 -translate-y-1/2" />}
             <Link href={`/reviews/${r.id}`} data-review={r.id} className="v3-profile-row flex min-h-[64px] items-center gap-3 p-2.5">
               <span className="relative block h-14 w-[72px] flex-shrink-0 overflow-hidden rounded-xl" style={{ background: 'var(--v3-panel-elevated)' }}>
                 {image ? (

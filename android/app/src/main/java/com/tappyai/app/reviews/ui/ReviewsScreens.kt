@@ -14,6 +14,9 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -34,7 +37,9 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -80,6 +85,10 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.tappyai.app.notifications.InboxBadgeViewModel
 import com.tappyai.app.notifications.UnreadBadge
 import com.tappyai.app.R
+import com.tappyai.app.safety.SafetyViewModel
+import com.tappyai.app.safety.ui.BlockConfirmDialog
+import com.tappyai.app.safety.ui.ReportDialog
+import com.tappyai.app.safety.ui.UgcTermsDialog
 import com.tappyai.app.explore.ExploreV3
 import com.tappyai.app.reviews.data.Review
 import com.tappyai.app.reviews.data.ReviewFeedType
@@ -99,11 +108,9 @@ private val ScreenIconColor = Color(0xFFFFFFFF)
 internal fun ReviewsFeedScreen(
     onAuthorClick: (String) -> Unit,
     onCompose: () -> Unit,
-    onNotifications: () -> Unit,
-    onSearch: () -> Unit,
-    /** Opens the signed-in user's own profile (`ReviewsRoute.SelfProfile`). */
-    onProfile: () -> Unit = {},
     onBack: (() -> Unit)? = null,
+    /** The search capsule under the tabs (iOS d48c5ff). Null hides it. */
+    onSearch: (() -> Unit)? = null,
     /** Set when another screen asks the feed to switch tab — web parity: the Inbox digest banner
      *  hands off to the Following feed. Applied once, then cleared by the nav host. */
     requestedFeedType: ReviewFeedType? = null,
@@ -113,16 +120,35 @@ internal fun ReviewsFeedScreen(
      */
     onAskTappy: ((Review) -> Unit)? = null,
     viewModel: ReviewsFeedViewModel = hiltViewModel(),
-    inboxBadge: InboxBadgeViewModel = hiltViewModel(),
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val reviews = uiState.reviews
-    // The bell's unread count, re-read whenever the feed comes back to the front.
+    // The rail's follow badges are reconciled with the server's Following list whenever the feed comes back to the front,
+    // because this ViewModel outlives the screen and a follow made elsewhere would otherwise leave "+" / ✓ contradicting it.
+    // (The bell is not on this header any more - the shell's bar owns it on the other tabs.)
     LifecycleResumeEffect(Unit) {
-        inboxBadge.refresh()
+        viewModel.syncFollowState()
         onPauseOrDispose { }
     }
     val pagerState = rememberPagerState(pageCount = { reviews.size })
+
+    // The tab pager (iOS parity: a sideways swipe changes the tab, Following / For You / Latest).
+    // It is the swipe surface and stays in step with the tab bar: a swipe that settles on a page
+    // selects that tab; a tab tap, the empty state's "See For You" or the Inbox hand-off scrolls
+    // the pager to the tab. Only the selected tab's page draws the clips (one list in the ViewModel).
+    val tabPagerState = rememberPagerState(
+        initialPage = FeedTabOrder.indexOf(uiState.feedType).coerceAtLeast(0),
+        pageCount = { FeedTabOrder.size },
+    )
+    LaunchedEffect(tabPagerState) {
+        snapshotFlow { tabPagerState.settledPage }.collect { page -> viewModel.onFeedTypeChange(FeedTabOrder[page]) }
+    }
+    LaunchedEffect(uiState.feedType) {
+        val target = FeedTabOrder.indexOf(uiState.feedType)
+        if (target >= 0 && tabPagerState.currentPage != target) tabPagerState.animateScrollToPage(target)
+        // A new tab starts on its first clip (iOS: activeIndex = 0 on a tab switch).
+        if (pagerState.currentPage != 0 && reviews.isEmpty()) pagerState.scrollToPage(0)
+    }
 
     LaunchedEffect(requestedFeedType) {
         requestedFeedType?.let { viewModel.onFeedTypeChange(it) }
@@ -137,41 +163,52 @@ internal fun ReviewsFeedScreen(
             .fillMaxSize()
             .background(ExploreV3.Background),
     ) {
-        when {
-            uiState.isInitialLoading && reviews.isEmpty() -> {
-                TappyLoadingIndicator(modifier = Modifier.align(Alignment.Center))
+        HorizontalPager(
+            state = tabPagerState,
+            modifier = Modifier.fillMaxSize(),
+            beyondViewportPageCount = 0,
+        ) { tabPage ->
+          Box(modifier = Modifier.fillMaxSize()) {
+            // The neighbour pages are the black canvas while a swipe is in flight; the selected
+            // tab's page holds its list, loading, error or empty state.
+            if (FeedTabOrder[tabPage] == uiState.feedType) when {
+                uiState.isInitialLoading && reviews.isEmpty() -> {
+                    TappyLoadingIndicator(modifier = Modifier.align(Alignment.Center))
+                }
+                uiState.error != null && reviews.isEmpty() -> {
+                    TappyErrorState(
+                        title = stringResource(R.string.reviews_feed_error_title),
+                        message = uiState.error,
+                        retryText = stringResource(R.string.common_try_again),
+                        onRetry = { viewModel.refresh() },
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                reviews.isEmpty() -> {
+                    FeedEmptyState(
+                        feedType = uiState.feedType,
+                        onSeeForYou = { viewModel.onFeedTypeChange(ReviewFeedType.ForYou) },
+                        onCompose = onCompose,
+                        modifier = Modifier.align(Alignment.Center),
+                    )
+                }
+                else -> {
+                    // The pager, card, audio default, comment sheet and analytics — shared with the
+                    // profile clip pager (ReviewClipPager.kt); moved there unchanged.
+                    ReviewClipPager(
+                        reviews = reviews,
+                        pagerState = pagerState,
+                        currentUserId = uiState.currentUserId,
+                        viewModel = viewModel,
+                        onAuthorClick = onAuthorClick,
+                        onAskTappy = onAskTappy,
+                        // iOS: the page sits above the system tab bar, so nothing extra is kept free; the clip's speaker goes under the tabs and search bar.
+                        soundTopOffset = WindowInsets.statusBars.asPaddingValues().calculateTopPadding() + 100.dp,
+                        modifier = Modifier.fillMaxSize(),
+                    )
+                }
             }
-            uiState.error != null && reviews.isEmpty() -> {
-                TappyErrorState(
-                    title = stringResource(R.string.reviews_feed_error_title),
-                    message = uiState.error,
-                    retryText = stringResource(R.string.common_try_again),
-                    onRetry = { viewModel.refresh() },
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
-            reviews.isEmpty() -> {
-                FeedEmptyState(
-                    feedType = uiState.feedType,
-                    onSeeForYou = { viewModel.onFeedTypeChange(ReviewFeedType.ForYou) },
-                    onCompose = onCompose,
-                    modifier = Modifier.align(Alignment.Center),
-                )
-            }
-            else -> {
-                // The pager, card, audio default, comment sheet and analytics — shared with the
-                // profile clip pager (ReviewClipPager.kt); moved there unchanged.
-                ReviewClipPager(
-                    reviews = reviews,
-                    pagerState = pagerState,
-                    currentUserId = uiState.currentUserId,
-                    viewModel = viewModel,
-                    onAuthorClick = onAuthorClick,
-                    onAskTappy = onAskTappy,
-                    bottomClearance = ExploreV3.DockClearance,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
+          }
         }
         // The floating chrome, drawn last so it sits over the clip.
         Column(
@@ -183,15 +220,9 @@ internal fun ReviewsFeedScreen(
             FeedTopBar(
                 onBack = onBack,
                 onCompose = onCompose,
-                onSearch = onSearch,
-                onNotifications = onNotifications,
-                unreadCount = inboxBadge.unreadCount,
-                onProfile = onProfile,
-            )
-            FeedTabs(
                 selected = uiState.feedType,
                 onSelect = viewModel::onFeedTypeChange,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
+                onSearch = onSearch,
             )
         }
     }
@@ -228,7 +259,11 @@ internal fun ProfileClipsScreen(
     ) {
         ScreenHeader(
             title = stringResource(
-                if (viewModel.source == ReviewsFeedSource.Saved) R.string.reviews_self_tab_saved else R.string.reviews_profile_stat_posts,
+                when (viewModel.source) {
+                    ReviewsFeedSource.Liked -> R.string.profile_v3_tab_liked
+                    ReviewsFeedSource.Shared -> R.string.profile_v3_tab_shared
+                    else -> if (viewModel.source == ReviewsFeedSource.Saved) R.string.reviews_self_tab_saved else R.string.reviews_profile_stat_posts
+                },
             ),
             onBack = onBack,
         )
@@ -295,55 +330,60 @@ private fun FeedTabs(
     onSelect: (ReviewFeedType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // iOS parity: plain text tabs in the order Following / For You / Latest, the selected one
+    // white with a 30x2 underline, the others muted; the pager below moves with a sideways swipe.
     Row(
-        modifier = modifier
-            .padding(top = 6.dp)
-            .clip(RoundedCornerShape(50))
-            .background(ExploreV3.Glass)
-            .border(1.dp, ExploreV3.GlassBorder, RoundedCornerShape(50))
-            .padding(4.dp),
+        modifier = modifier.padding(top = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(24.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        FeedTab(
-            label = stringResource(R.string.reviews_tab_for_you),
-            selected = selected == ReviewFeedType.ForYou,
-            onClick = { onSelect(ReviewFeedType.ForYou) },
-        )
-        FeedTab(
-            label = stringResource(R.string.reviews_tab_following),
-            selected = selected == ReviewFeedType.Following,
-            onClick = { onSelect(ReviewFeedType.Following) },
-        )
-        FeedTab(
-            label = stringResource(R.string.reviews_tab_latest),
-            selected = selected == ReviewFeedType.Latest,
-            onClick = { onSelect(ReviewFeedType.Latest) },
-        )
+        FeedTabOrder.forEach { type ->
+            FeedTab(
+                label = stringResource(
+                    when (type) {
+                        ReviewFeedType.Following -> R.string.reviews_tab_following
+                        ReviewFeedType.ForYou -> R.string.reviews_tab_for_you
+                        ReviewFeedType.Latest -> R.string.reviews_tab_latest
+                    },
+                ),
+                selected = selected == type,
+                onClick = { onSelect(type) },
+            )
+        }
     }
 }
 
+/** Left-to-right order of the Explore tabs — the iOS `FeedTab.allCases`; the tab pager's pages. */
+internal val FeedTabOrder = listOf(ReviewFeedType.Following, ReviewFeedType.ForYou, ReviewFeedType.Latest)
+
 @Composable
 private fun FeedTab(label: String, selected: Boolean, onClick: () -> Unit) {
-    // The selection slides between segments as a colour change, nothing more — the reference is restrained.
-    val fill by animateColorAsState(if (selected) ExploreV3.SegmentSelected else Color.Transparent, label = "segment-fill")
-    Box(
+    val color by animateColorAsState(if (selected) ExploreV3.OnSurface else ExploreV3.OnVideoMuted, label = "tab-color")
+    Column(
         modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(fill)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
                 onClick = onClick,
             )
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        contentAlignment = Alignment.Center,
+            .padding(vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(
             text = label,
-            color = if (selected) ExploreV3.OnSurface else ExploreV3.OnVideoMuted,
-            fontSize = 15.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+            color = color,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
+            style = LocalTextStyle.current.copy(shadow = Shadow(color = Color(0x99000000), offset = Offset(0f, 1f), blurRadius = 6f)),
+        )
+        Box(
+            modifier = Modifier
+                .padding(top = 2.dp)
+                .width(30.dp)
+                .height(2.dp)
+                .clip(RoundedCornerShape(1.dp))
+                .background(if (selected) ExploreV3.OnSurface else Color.Transparent),
         )
     }
 }
@@ -398,64 +438,61 @@ private fun FeedEmptyState(
 private fun FeedTopBar(
     onBack: (() -> Unit)?,
     onCompose: () -> Unit,
-    onSearch: () -> Unit,
-    onNotifications: () -> Unit,
-    onProfile: () -> Unit,
+    selected: ReviewFeedType,
+    onSelect: (ReviewFeedType) -> Unit,
+    onSearch: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
-    /** The Inbox's unread count for the bell's badge (web `V3Shell` bell); 0 draws nothing. */
-    unreadCount: Int = 0,
 ) {
-    Row(
-        modifier = modifier
+    // iOS `ReviewsFeedView` (feedTabs, 0778a7e): the search bar sits ABOVE the three text tabs (owner 2/12); the 38dp "+" is in the
+    // top row beside it, and the search bar stops short of it. No logo, no bell, no profile button (owner 30/11).
+    Column(modifier = modifier.fillMaxWidth()) {
+    Box(
+        modifier = Modifier
             .fillMaxWidth()
-            .padding(start = TappySpacing.xl, end = TappySpacing.xl, top = 24.dp, bottom = TappySpacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
-        verticalAlignment = Alignment.CenterVertically,
+            .padding(start = 16.dp, end = 16.dp, top = 8.dp),
     ) {
-        if (onBack != null) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = ScreenIconColor)
-            }
-        }
-        Column {
-            // The approved brand lockup: "Tappy" white + "AI" brand blue, with a little depth, and
-            // the official mascot (the "searching" pose from the owner's pose library,
-            // public/tappy/searching.png → drawable tappy_searching) beside it as one element.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                BrandWordmark3D()
-                Image(
-                    painter = painterResource(R.drawable.tappy_searching),
-                    contentDescription = null,
-                    contentScale = ContentScale.Fit,
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // The search bar on the screen itself - a 36 dp capsule, black 35 % with a white 25 % hairline; its end stops before the "+" (38 dp + 8 dp).
+            if (onSearch != null) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier
-                        .padding(start = 4.dp)
-                        .size(40.dp),
-                )
+                        .fillMaxWidth()
+                        .padding(end = 46.dp)
+                        .height(36.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color.Black.copy(alpha = 0.35f))
+                        .border(1.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(50))
+                        .clickable(onClickLabel = stringResource(R.string.reviews_search_label), onClick = onSearch)
+                        .padding(horizontal = 14.dp),
+                ) {
+                    Icon(Icons.Filled.Search, contentDescription = null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(16.dp))
+                    Text(stringResource(R.string.reviews_feed_search_hint), color = Color.White.copy(alpha = 0.9f), fontSize = 14.sp, maxLines = 1)
+                }
             }
-            Text(
-                text = stringResource(R.string.reviews_feed_tagline),
-                color = ExploreV3.OnVideoMuted,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-        Spacer(modifier = Modifier.weight(1f))
-        // Create Post — the header's own "+", separate from the rail avatar's follow badge.
-        ExploreHeaderAction(onClick = onCompose, contentDescription = stringResource(R.string.reviews_tab_compose)) {
-            Icon(Icons.Filled.Add, contentDescription = null, tint = ExploreV3.OnSurface, modifier = Modifier.size(22.dp))
-        }
-        ExploreHeaderAction(onClick = onSearch, contentDescription = stringResource(R.string.reviews_search_label)) {
-            Icon(Icons.Filled.Search, contentDescription = null, tint = ExploreV3.OnSurface, modifier = Modifier.size(22.dp))
-        }
-        ExploreHeaderAction(onClick = onNotifications, contentDescription = stringResource(R.string.reviews_notifications_label)) {
-            Box {
-                Icon(Icons.Filled.NotificationsNone, contentDescription = null, tint = ExploreV3.OnSurface, modifier = Modifier.size(22.dp))
-                UnreadBadge(count = unreadCount)
+            Box(modifier = Modifier.fillMaxWidth().padding(top = if (onSearch != null) 4.dp else 0.dp)) {
+                if (onBack != null) {
+                    IconButton(onClick = onBack, modifier = Modifier.align(Alignment.CenterStart)) {
+                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.common_back), tint = ScreenIconColor)
+                    }
+                }
+                FeedTabs(selected = selected, onSelect = onSelect, modifier = Modifier.align(Alignment.Center))
             }
         }
-        ExploreHeaderAction(onClick = onProfile, contentDescription = stringResource(R.string.reviews_self_profile_open)) {
-            Icon(Icons.Filled.PersonOutline, contentDescription = null, tint = ExploreV3.OnSurface, modifier = Modifier.size(22.dp))
+        // Create Post - opens the composer, as before.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(38.dp)
+                .clip(CircleShape)
+                .background(ExploreV3.Purple)
+                .clickable(onClickLabel = stringResource(R.string.reviews_tab_compose), onClick = onCompose),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
         }
+    }
     }
 }
 
@@ -560,6 +597,42 @@ internal fun ReviewDetailScreen(
     // The like list (the count's tap), as on the pager.
     var likesFor by rememberSaveable { mutableStateOf<String?>(null) }
     likesFor?.let { id -> ReviewLikeListSheet(reviewId = id, onDismiss = { likesFor = null }) }
+    // Report the post (production route) or one of its comments (Phase 8, only while the server has it).
+    val safetyFlags by viewModel.safetyFlags.collectAsStateWithLifecycle()
+    var reportPostFor by remember { mutableStateOf<String?>(null) }
+    var reportCommentFor by remember { mutableStateOf<String?>(null) }
+    // Block the author (only while the server says it supports blocking — `/api/config` → p8.userBlocks), as on the feed pager's menu.
+    var blockFor by remember { mutableStateOf<Review?>(null) }
+    val blockScope = rememberCoroutineScope()
+    blockFor?.let { r ->
+        BlockConfirmDialog(
+            name = r.profiles?.fullName,
+            onConfirm = {
+                blockFor = null
+                blockScope.launch {
+                    val ok = viewModel.blockAuthor(r.userId)
+                    Toast.makeText(context, context.getString(if (ok) R.string.safety_block_done else R.string.safety_block_failed), Toast.LENGTH_SHORT).show()
+                }
+            },
+            onDismiss = { blockFor = null },
+        )
+    }
+    reportPostFor?.let { id ->
+        ReportDialog(
+            title = stringResource(R.string.safety_report_post_title),
+            onSubmit = { reason -> viewModel.reportReview(id, reason) },
+            onFiled = {},
+            onDismiss = { reportPostFor = null },
+        )
+    }
+    reportCommentFor?.let { id ->
+        ReportDialog(
+            title = stringResource(R.string.safety_report_comment_title),
+            onSubmit = { reason -> viewModel.reportComment(id, reason) },
+            onFiled = {},
+            onDismiss = { reportCommentFor = null },
+        )
+    }
 
     LaunchedEffect(Unit) {
         viewModel.events.collect { event ->
@@ -628,10 +701,15 @@ internal fun ReviewDetailScreen(
                             onAvatarClick = { onAvatarClick(review.userId) },
                             onDelete = {},
                             onHide = {},
+                            onReport = if (review.userId == uiState.currentUserId) null else ({ reportPostFor = review.id }),
+                            onBlockAuthor = if (review.userId != uiState.currentUserId && uiState.currentUserId != null && safetyFlags.userBlocks) ({ blockFor = review }) else null,
                         )
                     }
                 }
                 reviewCommentItems(
+                    viewerOwnsPost = uiState.currentUserId != null && uiState.review?.userId == uiState.currentUserId,
+                    onToggleCommentHidden = viewModel::setCommentHidden,
+                    onReportComment = if (safetyFlags.reports) ({ id -> reportCommentFor = id }) else null,
                     comments = uiState.comments,
                     nowMillis = nowMillis,
                     currentUserId = uiState.currentUserId,
@@ -753,9 +831,18 @@ private val ComposerHeldNoticeSaver = listSaver<ComposerEvent.Held?, Any>(
 internal fun ReviewComposerHost(
     onBack: () -> Unit,
     viewModel: ReviewComposerViewModel = hiltViewModel(),
+    safetyViewModel: SafetyViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    // The community rules are agreed once, before the first post or clip (Play's UGC policy); the
+    // choice is remembered on the device and asked again only if the rules' version changes.
+    var showTerms by rememberSaveable { mutableStateOf(false) }
+    // Text typed on the clip that never reached the server (editor closed without saving, or the save failed) blocks the post
+    // (web `video.overlay.unsavedBlocksPost`). The editor dialog shares this composition's ViewModel store, so this is its state.
+    val overlayVm: com.tappyai.app.reviews.video.overlay.OverlayEditorViewModel = hiltViewModel()
+    val overlayState by overlayVm.state.collectAsStateWithLifecycle()
+    var overlayBlocked by rememberSaveable { mutableStateOf(false) }
     // System photo picker (no runtime permission). Multi-select capped at the review photo limit;
     // the ViewModel additionally trims to the remaining slots and enforces per-file size/type.
     val pickPhotos = rememberLauncherForActivityResult(
@@ -804,6 +891,46 @@ internal fun ReviewComposerHost(
         }
     }
 
+    // Explore video: polling the picked clip's status stops whenever the screen leaves the foreground and resumes on return.
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> viewModel.startPolling()
+                Lifecycle.Event.ON_STOP -> viewModel.stopPolling()
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer); viewModel.stopPolling() }
+    }
+    var showOverlayEditor by rememberSaveable { mutableStateOf(false) }
+    val explore = uiState.explore
+    if (explore.needsConsent) {
+        // Clip-conditions gate (403 video_consent_required). Declining records nothing and posts nothing.
+        TappyDialog(
+            title = stringResource(R.string.explore_video_consent_title),
+            message = stringResource(R.string.explore_video_consent_body),
+            confirmText = stringResource(R.string.explore_video_consent_accept),
+            onConfirm = viewModel::onVideoConsentAccepted,
+            onDismiss = viewModel::onVideoConsentDeclined,
+            dismissText = stringResource(R.string.explore_video_consent_decline),
+        )
+    }
+    if (showOverlayEditor && explore.assetId != null) {
+        androidx.compose.ui.window.Dialog(
+            onDismissRequest = { showOverlayEditor = false },
+            properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
+        ) {
+            OverlayEditorHost(
+                assetId = explore.assetId,
+                posterUri = uiState.videoPreview,
+                durationMs = explore.durationMs ?: 0L,
+                onClose = { showOverlayEditor = false },
+            )
+        }
+    }
+
     heldNotice?.let { notice ->
         TappyDialog(
             // Server text, rendered verbatim and already in the app's language. Nothing here
@@ -816,6 +943,28 @@ internal fun ReviewComposerHost(
             // No "Cancel": there is nothing to cancel. The post is already stored and already
             // held, so a two-button dialog would imply a choice the author does not have.
             dismissText = null,
+        )
+    }
+
+    if (overlayBlocked) {
+        TappyDialog(
+            title = stringResource(R.string.explore_video_overlay_title),
+            message = stringResource(R.string.explore_video_overlay_unsaved_blocks_post),
+            confirmText = stringResource(R.string.reviews_moderation_acknowledge),
+            onConfirm = { overlayBlocked = false },
+            onDismiss = { overlayBlocked = false },
+            dismissText = null,
+        )
+    }
+
+    if (showTerms) {
+        UgcTermsDialog(
+            onAgree = {
+                safetyViewModel.acceptTerms()
+                showTerms = false
+                viewModel.submit(body = body, rating = rating, placeName = placeName, mode = mediaMode)
+            },
+            onDismiss = { showTerms = false },
         )
     }
 
@@ -833,7 +982,11 @@ internal fun ReviewComposerHost(
         showRating = showRating,
         onToggleRating = { showRating = !showRating },
         onBack = onBack,
-        onPost = { viewModel.submit(body = body, rating = rating, placeName = placeName, mode = mediaMode) },
+        onPost = {
+            if (com.tappyai.app.reviews.video.overlay.overlayBlocksPost(mediaMode == ComposerMediaMode.Video, explore.assetId, overlayState.dirty)) overlayBlocked = true
+            else if (safetyViewModel.termsAccepted) viewModel.submit(body = body, rating = rating, placeName = placeName, mode = mediaMode)
+            else showTerms = true
+        },
         photoUrls = uiState.photoUrls,
         isUploadingPhoto = uiState.isUploadingPhoto,
         onPickPhotos = {
@@ -849,9 +1002,21 @@ internal fun ReviewComposerHost(
         hasVideo = uiState.video != null,
         isUploadingVideo = uiState.isUploadingVideo,
         videoProgress = uiState.videoProgress,
+        isCompressingVideo = uiState.isCompressingVideo,
+        compressProgress = uiState.compressProgress,
+        onCancelCompress = viewModel::onCancelCompress,
         onPickVideo = { pickVideo.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly)) },
         onRemoveVideo = viewModel::onRemoveVideo,
+        explore = explore,
+        onRetryExplore = viewModel::onRetryExploreUpload,
+        onOpenOverlayEditor = { showOverlayEditor = true },
     )
+}
+
+/** The editor inside its full-screen dialog (the dialog has its own window, so it paints its own background). */
+@Composable
+private fun OverlayEditorHost(assetId: String, posterUri: String?, durationMs: Long, onClose: () -> Unit) {
+    com.tappyai.app.reviews.video.overlay.OverlayEditorScreen(assetId = assetId, posterUri = posterUri, durationMs = durationMs, onClose = onClose)
 }
 
 @Composable

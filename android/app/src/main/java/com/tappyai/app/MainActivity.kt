@@ -1,15 +1,27 @@
 package com.tappyai.app
 
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.tappyai.app.config.ProductFlagsRepository
+import com.tappyai.app.config.SoftUpdate
+import com.tappyai.app.config.SoftUpdateDialog
+import com.tappyai.app.config.SoftUpdateMemory
+import com.tappyai.app.config.openPlayStore
 import com.tappyai.app.growth.PublicLinkOpener
 import com.tappyai.app.navigation.AppNavHost
 import com.tappyai.app.navigation.AppNavHostViewModel
@@ -34,6 +46,10 @@ import javax.inject.Inject
  * proving the string resources themselves were correct and the gap was purely this Activity's
  * missing AppCompat delegate.
  */
+/** The default navigation-bar scrims of enableEdgeToEdge() (androidx.activity), kept explicit so the theme-following re-application matches them. */
+private val NAV_LIGHT_SCRIM = Color.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val NAV_DARK_SCRIM = Color.argb(0x80, 0x1b, 0x1b, 0x1b)
+
 @AndroidEntryPoint
 class MainActivity : AppCompatActivity() {
 
@@ -50,6 +66,9 @@ class MainActivity : AppCompatActivity() {
 
     @Inject
     lateinit var appearance: AppearanceStore
+
+    @Inject
+    lateinit var productFlags: ProductFlagsRepository
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -76,6 +95,30 @@ class MainActivity : AppCompatActivity() {
             val mode by appearance.mode.collectAsStateWithLifecycle(initialValue = initialMode)
             val isDark = resolveDarkTheme(mode = mode, systemDark = isSystemInDarkTheme())
 
+            // The system bars' icon colour follows the APP's resolved theme, not the system's: the plain
+            // enableEdgeToEdge() above decides once, at start, from the SYSTEM setting — so after the person
+            // flips the in-app toggle (or the system theme changes while the app is open) the status-bar clock
+            // stayed white on a light screen (matrix 02/10). Re-applied whenever [isDark] changes; same
+            // transparent bars and default navigation scrims as enableEdgeToEdge()'s own defaults.
+            DisposableEffect(isDark) {
+                enableEdgeToEdge(
+                    statusBarStyle = SystemBarStyle.auto(Color.TRANSPARENT, Color.TRANSPARENT) { isDark },
+                    navigationBarStyle = SystemBarStyle.auto(NAV_LIGHT_SCRIM, NAV_DARK_SCRIM) { isDark },
+                )
+                onDispose { }
+            }
+
+            // Minimum-version flag (`flags.androidMinVersion`, not served by the web yet): read at start, FAIL-OPEN.
+            // 02/12 (iOS "suggest"): a newer minimum is a SOFT suggestion - a dialog that never blocks the app, "Later" silences that minimum for 24 h.
+            // The full-screen UpdateRequiredScreen is no longer shown from here.
+            LaunchedEffect(Unit) { productFlags.refresh() }
+            val minVersion by productFlags.androidMinVersion.collectAsStateWithLifecycle()
+            val softMemory = remember { SoftUpdateMemory(this@MainActivity) }
+            var snoozeTick by remember { mutableIntStateOf(0) }
+            val suggestUpdate = remember(minVersion, snoozeTick) {
+                SoftUpdate.shouldSuggest(minVersion, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, softMemory.snoozedMin, softMemory.snoozedAt, System.currentTimeMillis())
+            }
+
             TappyAITheme(darkTheme = isDark) {
                 AppNavHost(
                     isDarkTheme = isDark,
@@ -85,6 +128,12 @@ class MainActivity : AppCompatActivity() {
                     },
                     viewModel = navHostViewModel,
                 )
+                if (suggestUpdate) {
+                    SoftUpdateDialog(
+                        onUpdate = { openPlayStore(this@MainActivity) },
+                        onLater = { minVersion?.let { softMemory.snooze(it, System.currentTimeMillis()) }; snoozeTick++ },
+                    )
+                }
             }
         }
     }

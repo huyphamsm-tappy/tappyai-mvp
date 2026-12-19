@@ -21,6 +21,17 @@ export const HOW_TO_USE_DOC: LegalDoc = {
       ],
     },
     {
+      id: 'explore',
+      headingKey: 'guide.explore.heading',
+      blocks: [
+        { kind: 'p', key: 'guide.explore.what' },
+        { kind: 'steps', keys: bullets('guide.explore.s', 3) },
+        { kind: 'p', key: 'guide.explore.result' },
+        { kind: 'bullets', keys: bullets('guide.explore.b', 3) },
+        { kind: 'note', key: 'guide.explore.nodata' },
+      ],
+    },
+    {
       id: 'food',
       headingKey: 'guide.food.heading',
       blocks: [
@@ -100,7 +111,7 @@ export const HOW_TO_USE_DOC: LegalDoc = {
       headingKey: 'guide.tools.heading',
       blocks: [
         { kind: 'p', key: 'guide.tools.what' },
-        { kind: 'bullets', keys: bullets('guide.tools.b', 4) },
+        { kind: 'bullets', keys: bullets('guide.tools.b', 3) },
         { kind: 'note', key: 'guide.tools.nodata' },
       ],
     },

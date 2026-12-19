@@ -78,44 +78,50 @@ class HomeAiFirstTest {
     fun `asking Tappy is the first thing on Home`() {
         val hero = at("V3HeroSection")
         val ask = at("V3AskBar")
-        val quick = at("V3QuickSuggestionsSection")
 
         assertTrue("the V3 hero must exist", hero >= 0)
         assertTrue("the ask bar must exist", ask >= 0)
-        assertTrue("the quick suggestions must exist", quick >= 0)
-        // The primary AI block, in the mockup's order: greeting, then the ask box, then the prompt
-        // pills that belong to the ask interaction.
+        // The primary AI block, in the mockup's order: greeting, then the ask box.
         assertTrue("the hero comes first", hero < ask)
-        assertTrue("the ask bar precedes the quick suggestions", ask < quick)
+        // 2026-10-03: "Gợi ý nhanh", "Gợi ý dành cho bạn" and "Ưu đãi hôm nay" were removed from Home.
+        for (removed in listOf("V3QuickSuggestionsSection", "V3RecommendationsSection", "V3DealsSection")) {
+            assertEquals("$removed is no longer on Home", -1, at(removed))
+            assertTrue("$removed is no longer defined", !source.contains("private fun $removed("))
+        }
         // Nothing renders above the hero.
         assertEquals("the hero is the first section rendered", "V3HeroSection", renderOrder().first())
     }
 
     @Test
-    fun `the tools are the last section, below every content section`() {
+    fun `the tools sit directly under the ask bar, above "Hoi Tappy thu" (owner's iOS order 2026-11-28)`() {
+        // Changed from "the tool drawer closes the page" on purpose: the owner chose ask box → Smart
+        // Tools → "Hỏi Tappy thử" on iOS (handoff 4.9) and asked Android to follow. The AI block is
+        // still first and the tools are still on Home; only their place moved up.
         val tools = at("SmartToolsSection")
         assertTrue("the tools must still be on Home", tools >= 0)
-        assertEquals("the tool drawer closes the page", "SmartToolsSection", renderOrder().last())
-        // The AI block and the content sections all sit above it — including Continue.
-        for (section in listOf(
-            "V3AskBar", "V3QuickSuggestionsSection", "V3RecommendationsSection",
-            "CategoryChipsSection", "SuggestionsSection", "RecentActivitySection",
-        )) {
+        val order = renderOrder()
+        assertEquals("the tool drawer follows the ask bar", order.indexOf("V3AskBar") + 1, order.indexOf("SmartToolsSection"))
+        // Every other content section — the suggestions and Continue — sits below the drawer.
+        for (section in listOf("SuggestionsSection", "RecentActivitySection")) {
             val index = at(section)
             assertTrue("$section must exist", index >= 0)
-            assertTrue("$section must not sit below the tool drawer", index < tools)
+            assertTrue("$section must sit below the tool drawer", index > tools)
         }
     }
 
     @Test
-    fun `personalization leads the content`() {
-        val quick = at("V3QuickSuggestionsSection")
-        val recommendations = at("V3RecommendationsSection")
-
-        // "Gợi ý dành cho bạn" is the first content section after the AI block: what Tappy has
-        // picked for this person outranks any catalogue of features.
-        assertTrue("recommendations must exist", recommendations >= 0)
-        assertTrue("recommendations follow the AI block", quick < recommendations)
+    fun `Home is exactly the AI block, the tools, the suggestions and Continue (iOS HomeView 29-11)`() {
+        // Changed on purpose, 29/11: the owner asked for Home to follow the latest iOS Home, whose
+        // body draws only these five blocks. The discovery banner, the Scam Shield section, the
+        // community videos and the category row are no longer drawn there (their views stay in
+        // the file on both platforms; Scam Shield stays reachable from Smart Tools).
+        assertEquals(
+            listOf("V3HeroSection", "V3AskBar", "SmartToolsSection", "SuggestionsSection", "RecentActivitySection"),
+            renderOrder(),
+        )
+        for (gone in listOf("V3DiscoverBanner", "V3ScamShieldSection", "CommunityVideosSection", "CategoryChipsSection")) {
+            assertEquals("$gone is not drawn on Home any more", -1, at(gone))
+        }
     }
 
     @Test
@@ -126,7 +132,7 @@ class HomeAiFirstTest {
         assertTrue("no Fortune section definition", !source.contains("fun FortuneSection(") && !source.contains("class FortuneEntry("))
         assertTrue("HomeScreen takes no Fortune callbacks", !Regex("""onOpen(Tarot|TuVi|Zodiac)""").containsMatchIn(source))
         val order = renderOrder()
-        assertEquals("the categories lead straight into the suggestions", order.indexOf("CategoryChipsSection") + 1, order.indexOf("SuggestionsSection"))
+        assertEquals("the tools lead straight into the suggestions", order.indexOf("SmartToolsSection") + 1, order.indexOf("SuggestionsSection"))
 
         // It is still reachable: the registry lists it, and the Home tab hosts the hub and its
         // three readings on the same routes as before.
@@ -168,20 +174,20 @@ class HomeAiFirstTest {
         val missing = required.filter { (_, key) -> !drawer.contains(key) }.keys.toList()
         assertEquals("DD-002: tools are de-emphasised, never removed", emptyList<String>(), missing)
 
-        // The discovery section P4-11 also promised to keep. (Fortune left Home on 2026-09-14 —
-        // not removed from the product: it is a Smart Tools destination, asserted below.)
-        val missingSections = listOf("CategoryChipsSection").filter { at(it) < 0 }
-        assertEquals("discovery sections are kept", emptyList<String>(), missingSections)
+        // The category row P4-11 also promised to keep left Home on 29/11 (iOS parity, owner): the
+        // composable stays defined — nothing was deleted — it is just not drawn.
+        assertTrue("the category row's view is kept", source.contains("private fun CategoryChipsSection("))
     }
 
     // ── Rule 2: Home is not Chat ────────────────────────────────────────────────────────────
 
     @Test
     fun `Home is not Chat — it navigates rather than rendering a thread`() {
-        // The ask bar's action is a tab navigation, not an inline send.
+        // Changed 29/11 (iOS `HomeAskBar`): the ask bar is a real field, but it still never answers in place —
+        // sending hands the question to Chat (sent there), "+ → attach" opens Chat, "+ → Deep Research" opens Chat in that mode.
         assertTrue(
-            "the ask bar must navigate to the Chat tab",
-            body.contains("V3AskBar(onClick = { onNavigateToTab(HomeTab.Chat) })"),
+            "the ask bar must hand the question to Chat, never answer it",
+            body.contains("onSend = onOpenChatWithPrefill,") && body.contains("onAttach = { onNavigateToTab(HomeTab.Chat) },") && body.contains("onDeepResearch = onOpenChatDeep,"),
         )
         // None of the chat rendering surfaces belong on Home.
         for (forbidden in listOf("TappyChatBubble", "ChatResponseParser", "streamingText", "TypingIndicator")) {

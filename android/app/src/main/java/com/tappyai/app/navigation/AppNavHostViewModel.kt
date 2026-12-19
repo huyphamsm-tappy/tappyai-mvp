@@ -8,6 +8,7 @@ import com.tappyai.app.R
 import com.tappyai.core.common.StringProvider
 import com.tappyai.core.deeplink.DeepLinkParser
 import com.tappyai.core.navigation.TappyRoute
+import com.tappyai.core.network.AccountRequiredSignal
 import com.tappyai.core.network.NetworkResult
 import com.tappyai.app.onboarding.data.OnboardingRepository
 import com.tappyai.app.notifications.data.PushRegistration
@@ -48,11 +49,21 @@ class AppNavHostViewModel @Inject constructor(
     private val authDeepLinkParser: DeepLinkParser,
     private val stringProvider: StringProvider,
     private val pushRegistration: PushRegistration,
+    private val accountRequiredSignal: AccountRequiredSignal,
+    sessionDataResetter: com.tappyai.app.session.SessionDataResetter,
 ) : ViewModel() {
+    /** The server said "this needs an account" (login_required / account_required); the host opens sign-in over the current screen. */
+    val accountRequired: Flow<Unit> = accountRequiredSignal.events
+
+    /** Sign-in has been opened for the last raise; a collector that starts later (rotation, a new host) must not open it again. */
+    fun onAccountRequiredHandled() = accountRequiredSignal.acknowledge()
+
     val sessionState: StateFlow<AuthSessionState> = authRepository.sessionState
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AuthSessionState.Loading)
 
     init {
+        // iOS c662e4a: another account (or a sign-out) clears what the app kept in memory about the previous person.
+        sessionDataResetter.start(viewModelScope)
         // UAT3: register this device for push each time an ACCOUNT session starts (see PushRegistration).
         viewModelScope.launch {
             authRepository.sessionState.distinctUntilChanged().collect { if (it == AuthSessionState.Authenticated) pushRegistration.onSignedIn() }

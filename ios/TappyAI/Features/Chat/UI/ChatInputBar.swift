@@ -27,15 +27,14 @@ struct ChatInputBar: View {
     var menuModes: [ChatMode] = []
     var onSelectMode: (ChatMode) -> Void = { _ in }
     var onClearMode: () -> Void = {}
-    /// Adding a photo or PDF. Nil = this build cannot attach yet: the item is not shown.
-    var onAttach: (() -> Void)? = nil
-    /// The photo or PDF chosen for the next question (shown above the box, with a button to remove it), and why the last one was refused.
-    var stagedAttachment: ChatAttachment? = nil
+    /// Adding a photo (camera or library) or a file. Nil = this build cannot attach yet: the items are not shown.
+    var onAttach: ((ChatAttachSource) -> Void)? = nil
+    /// The photos and documents chosen for the next question (shown above the box, each with a button to remove it), and why the last one was refused.
+    var stagedAttachments: [ChatAttachment] = []
     var attachError: String? = nil
-    var onRemoveAttachment: () -> Void = {}
+    var onRemoveAttachment: (String) -> Void = { _ in }
 
     @FocusState private var isFocused: Bool
-    @State private var showEmojiPanel = false
 
     /// Editing ends BEFORE the turn starts: once a reply is streaming the field is disabled, and a SwiftUI focus change made on a disabled field
     /// does not reach UIKit (CI run 37326705659: the keyboard was still up over the error card). Resigning the first responder here, while the
@@ -56,36 +55,14 @@ struct ChatInputBar: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            Divider()
-                .foregroundStyle(TappyColor.separator)
+            Rectangle()
+                .fill(ChatTheme.border)
+                .frame(height: 1)
 
             VStack(spacing: Spacing.xs) {
-                // Action chips row
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: Spacing.xs) {
-                        actionChip(
-                            label: NSLocalizedString("chat.chip.nearby", comment: ""),
-                            color: TappyColor.primary,
-                            action: onNearby
-                        )
-                        actionChip(
-                            label: NSLocalizedString("chat.chip.tonight", comment: ""),
-                            color: TappyColor.secondary,
-                            action: onTonight
-                        )
-                        actionChip(
-                            label: NSLocalizedString("chat.chip.planTrip", comment: ""),
-                            color: Color.blue,
-                            action: onTripPrefill
-                        )
-                        actionChip(
-                            label: NSLocalizedString("chat.chip.priceWatch", comment: ""),
-                            color: Color.green,
-                            action: onPriceWatchPrefill
-                        )
-                    }
-                    .padding(.horizontal, Spacing.md)
-                }
+                // The row of action chips (Gần bạn / Tối nay / Lên kế hoạch / Theo dõi giá) is gone: the web hides it
+                // (ChatInterface.tsx `ACTION_CHIPS_VISIBLE`, owner 19/11) and the owner asked for no suggested questions
+                // and a bigger chat area (UAT 25/11). The callbacks stay as parameters; the composer does not draw them.
 
                 if showNearYou {
                     HStack(spacing: Spacing.xxs) {
@@ -150,11 +127,17 @@ struct ChatInputBar: View {
                         .padding(.horizontal, Spacing.md)
                 }
 
-                // The chosen photo or PDF, and why a refused file was not taken.
-                if let stagedAttachment {
-                    StagedAttachmentCard(attachment: stagedAttachment, onRemove: onRemoveAttachment)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                // The chosen photos and documents (side by side, scrolling when they do not fit), and why a refused file was not taken.
+                if !stagedAttachments.isEmpty {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(alignment: .top, spacing: Spacing.sm) {
+                            ForEach(stagedAttachments) { attachment in
+                                StagedAttachmentCard(attachment: attachment, onRemove: { onRemoveAttachment(attachment.id) })
+                            }
+                        }
                         .padding(.horizontal, Spacing.md)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 if let attachError, !attachError.isEmpty {
                     Text(attachError)
@@ -172,12 +155,10 @@ struct ChatInputBar: View {
                     // Text input
                     TextField("chat.input.placeholder", text: $text, axis: .vertical)
                         .font(TappyFont.body)
-                        .foregroundStyle(TappyColor.textPrimary)
-                        .lineLimit(1...6)
-                        .padding(.horizontal, Spacing.md)
-                        .padding(.vertical, Spacing.sm)
-                        .background(TappyColor.surface)
-                        .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+                        .foregroundStyle(ChatTheme.text)
+                        .lineLimit(1...8)
+                        .padding(.vertical, 12)
+                        .frame(minHeight: 44)
                         .focused($isFocused)
                         .accessibilityIdentifier("chat-input")
                         .disabled(isStreaming)
@@ -195,34 +176,23 @@ struct ChatInputBar: View {
                         .onChange(of: isStreaming) { streaming in
                             if streaming { isFocused = false }
                         }
-                        .onTapGesture {
-                            showEmojiPanel = false
+                        // «Hỏi cụ thể hơn» on a research that did not finish: the person types the narrower question (research card, step 4).
+                        .onReceive(NotificationCenter.default.publisher(for: .chatFocusComposer)) { _ in
+                            if !isStreaming { isFocused = true }
                         }
 
-                    // Emoji button
-                    Button {
-                        showEmojiPanel.toggle()
-                        if showEmojiPanel { isFocused = false }
-                    } label: {
-                        Image(systemName: "face.smiling")
-                            .font(.system(size: 18))
-                            .foregroundStyle(showEmojiPanel ? TappyColor.secondary : TappyColor.textSecondary)
-                            .frame(width: 44, height: 44)
-                            .background(showEmojiPanel ? TappyColor.secondary.opacity(0.1) : TappyColor.surface)
-                            .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel(Text("chat.pickEmoji"))
-                    .accessibilityAddTraits(showEmojiPanel ? .isSelected : [])
+                    // The emoji button and its panel are gone (owner UAT 25/11: «thừa», and tapping elsewhere did not close the
+                    // panel). The phone keyboard has its own emoji key.
 
                     // Mic button (orange)
                     Button(action: onToggleVoice) {
                         Image(systemName: "mic.fill")
-                            .font(.system(size: 16))
+                            .font(.system(size: 18))
                             .foregroundStyle(isListening ? .white : Color.orange)
                             .frame(width: 44, height: 44)
-                            .background(isListening ? Color.orange : TappyColor.surface)
-                            .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+                            .background(isListening ? Color.orange : Color.clear)
+                            .clipShape(Circle())
+                            .contentShape(Circle())
                     }
                     .buttonStyle(.plain)
                     .disabled(isStreaming)
@@ -234,21 +204,21 @@ struct ChatInputBar: View {
                         Button(action: onStop) {
                             Image(systemName: "stop.fill")
                                 .font(.system(size: 14))
-                                .foregroundStyle(TappyColor.textPrimary)
+                                .foregroundStyle(ChatTheme.background)
                                 .frame(width: 44, height: 44)
-                                .background(TappyColor.surface)
-                                .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+                                .background(ChatTheme.text)
+                                .clipShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel(Text("chat.stop"))
                     } else {
                         Button(action: sendAndEndEditing) {
-                            Image(systemName: "paperplane.fill")
-                                .font(.system(size: 16))
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 18, weight: .bold))
                                 .foregroundStyle(.white)
                                 .frame(width: 44, height: 44)
-                                .background(canSend ? TappyColor.primary : TappyColor.primary.opacity(0.4))
-                                .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+                                .background(canSend ? ChatTheme.userBubble : ChatTheme.userBubble.opacity(0.4))
+                                .clipShape(Circle())
                         }
                         .buttonStyle(.plain)
                         .disabled(!canSend)
@@ -256,17 +226,19 @@ struct ChatInputBar: View {
                         .accessibilityIdentifier("chat-send")
                     }
                 }
-                .padding(.horizontal, Spacing.md)
-
-                // Emoji panel
-                if showEmojiPanel {
-                    emojiGrid
-                        .padding(.horizontal, Spacing.md)
-                        .transition(.opacity)
-                }
+                // ONE capsule like ChatGPT: «+», the text, the microphone and the round send button inside a single rounded
+                // field, taller and nearly full width (owner UAT 25/11: «khung chat nhỏ quá, làm giống ChatGPT»).
+                .padding(.horizontal, 8)
+                .padding(.vertical, 6)
+                .frame(minHeight: 60)
+                .background(ChatTheme.panel)
+                .clipShape(RoundedRectangle(cornerRadius: 30, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 30, style: .continuous).stroke(ChatTheme.border, lineWidth: 1))
+                .padding(.horizontal, Spacing.sm)
+                .padding(.bottom, 2)
             }
             .padding(.vertical, Spacing.xs)
-            .background(TappyColor.background)
+            .background(ChatTheme.background)
         }
     }
 
@@ -276,8 +248,17 @@ struct ChatInputBar: View {
     private var plusMenu: some View {
         Menu {
             if let onAttach {
-                Button(action: onAttach) {
-                    Label(NSLocalizedString("chat.composer.attach", comment: ""), systemImage: "paperclip")
+                // Three direct items, no second dialog (the old dialog + two pickers on one view lost the photo picker).
+                if CameraPicker.isAvailable {
+                    Button { onAttach(.camera) } label: {
+                        Label(NSLocalizedString("chat.attach.camera", comment: ""), systemImage: "camera")
+                    }
+                }
+                Button { onAttach(.photo) } label: {
+                    Label(NSLocalizedString("chat.attach.pickPhoto", comment: ""), systemImage: "photo")
+                }
+                Button { onAttach(.file) } label: {
+                    Label(NSLocalizedString("chat.attach.pickFile", comment: ""), systemImage: "doc")
                 }
                 .accessibilityHint(Text("chat.composer.attachHint"))
             }
@@ -297,12 +278,12 @@ struct ChatInputBar: View {
                 }
             }
         } label: {
+            // Inside the composer capsule (ChatGPT's layout): no box of its own.
             Image(systemName: "plus")
-                .font(.system(size: 18, weight: .medium))
-                .foregroundStyle(TappyColor.textSecondary)
+                .font(.system(size: 22, weight: .regular))
+                .foregroundStyle(ChatTheme.text)
                 .frame(width: 44, height: 44)
-                .background(TappyColor.surface)
-                .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+                .contentShape(Rectangle())
         }
         .disabled(isStreaming)
         .opacity(isStreaming ? 0.4 : 1)
@@ -378,9 +359,9 @@ struct ChatInputBar: View {
         .opacity(isStreaming ? 0.4 : 1)
     }
 
-    /// Text, or a chosen photo / PDF (a question by itself, as on the web), and no reply streaming.
+    /// Text, or chosen files (a question by itself, as on the web), and no reply streaming.
     private var canSend: Bool {
-        (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || stagedAttachment != nil) && !isStreaming
+        (!text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || !stagedAttachments.isEmpty) && !isStreaming
     }
 }
 

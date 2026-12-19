@@ -28,5 +28,8 @@ export async function POST(req: NextRequest) {
   const resolved = await resolveLink(url)
   if (!resolved) return NextResponse.json({ error: 'unsupported_source', message: serverMessage('links.unsupportedSource', requestLocale(req)) }, { status: 400 })
 
+  // The owner of the video forbids playing it outside YouTube: it would show "video unavailable" in every feed, so refuse it while the person is still composing.
+  if (!resolved.embeddable) return NextResponse.json({ error: 'video_not_embeddable', message: serverMessage('links.notEmbeddable', requestLocale(req)) }, { status: 400 })
+
   return NextResponse.json({ data: resolved })
 }

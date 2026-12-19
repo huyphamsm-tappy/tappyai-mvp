@@ -48,6 +48,8 @@ function recsFor(tool: CommerceToolName, result: Row) {
 function assertFlow(opts: {
   tool: CommerceToolName; result: Row; row: Row; domain: string; capability: string; provider: string | null; leadKind: string
   expectDepth: number | null; expectGuest: number | null; expectAuth: string | null; expectLogin: boolean | null; expectLeadCommerce: boolean
+  /** 06/12 owner: this provider's link is resolved but is no button on the card (Trip.com on a stay). */
+  notOnCard?: string
 }) {
   const l = links(opts.row).find(x => !opts.provider || x.providerId === opts.provider) ?? null
   const recs = recsFor(opts.tool, opts.result)
@@ -70,7 +72,9 @@ function assertFlow(opts: {
   // 8 freshness
   a['8 freshness metadata (never realtime for identity)'] = l ? (!!l.freshness.source && !!l.freshness.retrievedAt && l.freshness.freshnessType !== 'realtime' && l.freshness.confidence > 0 && l.freshness.confidence <= 1) : true
   // 9 action mapping
-  a['9 correct Action mapping'] = !!lead && lead.kind === opts.leadKind && (opts.expectLeadCommerce ? !!lead.commerce && lead.commerce.linkId === l?.linkId : !lead.commerce)
+  a['9 correct Action mapping'] = opts.notOnCard
+    ? !(recs[0]?.entity.actions ?? []).some(x => x.commerce?.providerId === opts.notOnCard)
+    : !!lead && lead.kind === opts.leadKind && (opts.expectLeadCommerce ? !!lead.commerce && lead.commerce.linkId === l?.linkId : !lead.commerce)
   // 10 handoff (label states login boundary iff required)
   a['10 correct handoff'] = lead ? (opts.expectLogin === null || (label(lead).includes('cần đăng nhập') === opts.expectLogin)) : false
   // 11 no fabricated checkout
@@ -159,7 +163,7 @@ describe('Internal UAT — six capability-level flows', () => {
     const row: Row = { title: 'Mường Thanh Luxury Đà Nẵng - Đà Nẵng - Booking.com', link: 'https://www.booking.com/hotel/vn/muong-thanh-luxury-da-nang.vi.html' }
     const result: Row = { search_results: [row], booking_link: 'https://www.booking.com/searchresults.html?ss=Da+Nang' }
     await attachCommerceLinks('get_hotel_prices', result, { enabled: true, now: NOW, location: 'Đà Nẵng', checkIn: '2026-10-10', checkOut: '2026-10-12', userText: 'Tìm khách sạn ở Đà Nẵng từ 10/10 đến 12/10 cho 2 người.', search: async () => [{ title: 'Mường Thanh', link: 'https://vn.trip.com/hotels/da-nang-hotel-detail-10569789/muong-thanh-luxury/', snippet: '' }] })
-    const { l, lead, a } = assertFlow({ tool: 'get_hotel_prices', result, row, domain: 'travel', capability: 'hotel_booking', provider: 'tripcom', leadKind: 'booking', expectDepth: 4, expectGuest: 5, expectAuth: 'none', expectLogin: false, expectLeadCommerce: true })
+    const { l, lead, a } = assertFlow({ tool: 'get_hotel_prices', result, row, domain: 'travel', capability: 'hotel_booking', provider: 'tripcom', leadKind: 'booking', expectDepth: 4, expectGuest: 5, expectAuth: 'none', expectLogin: false, expectLeadCommerce: true, notOnCard: 'tripcom' })
     expect(cfgOf(l)).toMatchObject({ hotelId: '10569789', checkIn: '2026-10-10', checkOut: '2026-10-12', adult: '2' })
     expect(l!.url).not.toMatch(/product_link|url_enc=/)
     record({ domain: 'Travel', capability: 'hotel_booking', userIntent: 'Tìm khách sạn ở Đà Nẵng từ 10/10 đến 12/10 cho 2 người.', providerSelected: 'tripcom', dataSource: l!.freshness.source + ' + discovery hit (fixture, SEO path)', freshness: l!.freshness, configuration: cfgOf(l), linkKind: l!.kind, transactionDepth: depthText(l), authRequirement: l!.authRequiredAt, handoff: label(lead), expected: 'Trip.com, hotelId + checkIn + checkOut + adult=2, Deep Link/API, no Product Link, L5 guest, freshness static', actual: `${l!.destinationUrl} · adults assumed (conversation says "2 người" but the hotel tool carries no party size → default 2, declared)`, verdict: 'PASS', assertions: a })

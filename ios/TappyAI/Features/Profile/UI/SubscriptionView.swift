@@ -4,9 +4,12 @@ import UIKit
 /// Mirrors the web /subscription page. Full purchase flow via StoreKit 2 (ADR-006).
 struct SubscriptionView: View {
     let deps: AppDependencies
+    @AppEnvironmentState private var router: AppRouter
 
     @State private var status: SubscriptionStatusResponse?
-    @State private var storeProduct: AppProduct?
+    /// The plans the App Store served, in the catalog's order.
+    @State private var plans: [AppProduct] = []
+    @State private var buyingProductId: String?
     @State private var loading = true
     @State private var errorMessage: String?
 
@@ -22,16 +25,34 @@ struct SubscriptionView: View {
     @State private var restoreLoading = false
     @State private var restoreMessage: String?
 
-    // ONLY what the server really differs on: the daily AI allowance (Free 10, Pro 30) and AI features open to both.
+    // ONLY what the server really differs on: the daily AI allowance and AI features open to paid plans.
     // No priority, voice, memory, history or search promises: the backend has no such plan difference
     // (Guideline 3.1.2: the subscription must describe what the person gets).
-    private let freeFeatures = [
-        NSLocalizedString("sub.free.messages", comment: ""),
-    ]
-    private let proFeatures = [
-        NSLocalizedString("sub.pro.messages", comment: ""),
-        NSLocalizedString("sub.pro.allAI", comment: ""),
-    ]
+    // The Free card states no daily count (owner 28/11). These are KEYS, resolved by `Text` in the app's own language: a string
+    // read with `NSLocalizedString` follows the phone's language, not the one chosen in the app (English screen, Vietnamese lines).
+    // The web says «unlimited AI questions» on its plans; the app states NO allowance until the owner confirms what the backend really gives
+    // (a promise App Review can check, Guideline 3.1.2; `ExternalPurchaseGuardTests` keeps «unlimited» out of the old Pro keys).
+    private let proFeatures = ["sub.plan.allAi"]
+
+    /// The character art of a plan (the web's `/subscription/` .webp images): the 7-day pack is MoMo, the 1- and 3-month Coco plans share Coco, Tappy has Tappy.
+    private func planMascot(_ productId: String) -> String {
+        switch productId {
+        case ProductCatalog.pipId: return "PlanMomo"
+        case "tappy_promax_1m", "tappy_promax_3m": return "PlanTappy"
+        default: return "PlanCoco"
+        }
+    }
+
+    /// The tagline and the extra line under a plan's name, in the app language (the web's `sub.plan.*.tagline` / `.extra`).
+    private func planLines(_ productId: String) -> (tagline: LocalizedStringKey, extra: LocalizedStringKey, trial: Bool) {
+        switch productId {
+        case ProductCatalog.pipId: return ("sub.plan.pip.tagline", "sub.plan.pip.extra", true)
+        case "tappy_promax_1m": return ("sub.plan.promax1m.tagline", "sub.plan.promax1m.extra", false)
+        case "tappy_coco_3m": return ("sub.plan.coco.tagline", "sub.plan.coco.extra", false)
+        case "tappy_promax_3m": return ("sub.plan.promax3m.tagline", "sub.plan.promax3m.extra", false)
+        default: return ("sub.plan.momo.tagline", "sub.plan.momo.extra", false)
+        }
+    }
 
     var body: some View {
         ScrollView {
@@ -57,11 +78,68 @@ struct SubscriptionView: View {
         .background(TappyColor.background)
         .navigationTitle("sub.title")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { AppAnalytics.log(.screen("subscription")) }
         .task {
             async let a: () = loadStatus()
             async let b: () = loadProduct()
             await a; await b
         }
+    }
+
+    /// The plans offered now: the 7-day pack only when the server said the account has not used it (absent answer = not offered).
+    private var visiblePlans: [AppProduct] {
+        let offersPip = status?.offersPipPack ?? false
+        return plans.filter { $0.id != ProductCatalog.pipId || offersPip }
+    }
+
+    @ViewBuilder
+    private func planRow(_ p: AppProduct) -> some View {
+        let plan = ProductCatalog.salePlan(for: p.id)
+        Button { Task { await doPurchase(productId: p.id) } } label: {
+            HStack(spacing: Spacing.sm) {
+                // The character of the plan, as on the web (MoMo, Coco, Tappy each have their own).
+                Image(planMascot(p.id))
+                    .resizable().scaledToFit()
+                    .frame(width: 48, height: 48)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: plan?.name ?? p.displayName)
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundStyle(.white)
+                    if plan != nil {
+                        let lines = planLines(p.id)
+                        Text(lines.tagline)
+                            .font(.system(size: 11))
+                            .foregroundStyle(.white.opacity(0.85))
+                        // The one-time pack says so on its card, as on the web: one trial per account, no auto-renewal.
+                        if lines.trial {
+                            Text("sub.trial.once")
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(.white)
+                        }
+                        Text(lines.extra)
+                            .font(.system(size: 10))
+                            .foregroundStyle(.white.opacity(0.7))
+                    }
+                }
+                Spacer()
+                if buyingProductId == p.id {
+                    ProgressView().tint(.white)
+                } else {
+                    Text(verbatim: p.displayPrice)
+                        .font(.system(size: 15, weight: .black))
+                        .foregroundStyle(.white)
+                }
+            }
+            .padding(.horizontal, Spacing.md)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: 52)
+            .background(Color.white.opacity(0.25))
+            .clipShape(RoundedRectangle(cornerRadius: Radius.lg))
+        }
+        .buttonStyle(.plain)
+        .disabled(purchaseLoading)
+        .accessibilityIdentifier("sub-plan-\(p.id)")
     }
 
     /// The buy button and the StoreKit price are shown only in a build that turns the purchase UI on.
@@ -71,30 +149,42 @@ struct SubscriptionView: View {
 
     private var heroSection: some View {
         VStack(spacing: Spacing.sm) {
-            ZStack {
-                RoundedRectangle(cornerRadius: Radius.xl)
-                    .fill(
-                        LinearGradient(
-                            colors: [Color(red: 251/255, green: 191/255, blue: 36/255),
-                                     Color(red: 249/255, green: 115/255, blue: 22/255)],
-                            startPoint: .topLeading, endPoint: .bottomTrailing
-                        )
-                    )
-                    .frame(width: 64, height: 64)
-                    .shadow(color: Color.orange.opacity(0.25), radius: 12, x: 0, y: 4)
-                Image(systemName: "crown.fill")
-                    .font(.system(size: 28))
-                    .foregroundStyle(.white)
-            }
-            Text("TappyAI Pro")
-                .font(.system(size: 22, weight: .black))
+            // The web's hero: badge «Nâng cấp Tappy», «Khám phá nhiều hơn cùng Tappy», one sentence and three benefits.
+            Text("sub.hero.badge")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundStyle(TappyColor.primary)
+                .padding(.horizontal, 12).padding(.vertical, 5)
+                .background(TappyColor.primary.opacity(0.12), in: Capsule())
+            (Text("sub.hero.title") + Text(" ") + Text("sub.hero.with") + Text(" ") + Text(verbatim: "Tappy").foregroundColor(TappyColor.primary))
+                .font(.system(size: 24, weight: .black))
                 .foregroundStyle(TappyColor.textPrimary)
-            Text("sub.hero.desc")
+                .multilineTextAlignment(.center)
+            Text("sub.hero.body")
                 .font(.system(size: 13))
                 .foregroundStyle(TappyColor.textSecondary)
+                .multilineTextAlignment(.center)
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                benefitRow("sparkles", "sub.benefit.ai", "sub.benefit.ai.desc")
+                benefitRow("heart.fill", "sub.benefit.personal", "sub.benefit.personal.desc")
+                benefitRow("star.fill", "sub.benefit.full", "sub.benefit.full.desc")
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.top, Spacing.xs)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Spacing.sm)
+    }
+
+    private func benefitRow(_ icon: String, _ title: LocalizedStringKey, _ desc: LocalizedStringKey) -> some View {
+        HStack(spacing: Spacing.sm) {
+            Image(systemName: icon).font(.system(size: 15)).foregroundStyle(TappyColor.primary)
+                .frame(width: 36, height: 36)
+                .background(TappyColor.primary.opacity(0.10), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(.system(size: 14, weight: .bold)).foregroundStyle(TappyColor.textPrimary)
+                Text(desc).font(.system(size: 12)).foregroundStyle(TappyColor.textSecondary)
+            }
+        }
     }
 
     // MARK: - Status Card
@@ -112,6 +202,12 @@ struct SubscriptionView: View {
                     Text(LocalizedStringKey(s.isAppleSubscription ? "sub.onPro" : "sub.external.title"))
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundStyle(Color(red: 146/255, green: 64/255, blue: 14/255))
+                    // The plan's own name (the server's `plan`), as the web's plan card: «Coco · 3 tháng».
+                    if let name = s.planDisplayName {
+                        Text(String(format: NSLocalizedString("sub.currentPlan", comment: ""), name))
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(Color(red: 146/255, green: 64/255, blue: 14/255))
+                    }
                     if s.isAppleSubscription, let end = s.currentPeriodEnd {
                         Text(String(format: NSLocalizedString("sub.renewalDate", comment: ""), formatDate(end)))
                             .font(.system(size: 11))
@@ -131,23 +227,8 @@ struct SubscriptionView: View {
             .clipShape(RoundedRectangle(cornerRadius: Radius.xl))
             .overlay(RoundedRectangle(cornerRadius: Radius.xl)
                 .stroke(Color(red: 253/255, green: 230/255, blue: 138/255), lineWidth: 1))
-        } else {
-            HStack(spacing: 0) {
-                Text(NSLocalizedString("sub.freeBanner.prefix", comment: ""))
-                    .font(.system(size: 13, weight: .medium))
-                Text("\(s.remaining) / \(s.freeDailyLimit)")
-                    .font(.system(size: 13, weight: .bold))
-                Text(NSLocalizedString("sub.freeBanner.suffix", comment: ""))
-                    .font(.system(size: 13, weight: .medium))
-            }
-            .foregroundStyle(Color(red: 29/255, green: 78/255, blue: 216/255))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(Spacing.md)
-            .background(Color(red: 239/255, green: 246/255, blue: 255/255))
-            .clipShape(RoundedRectangle(cornerRadius: Radius.xl))
-            .overlay(RoundedRectangle(cornerRadius: Radius.xl)
-                .stroke(Color(red: 219/255, green: 234/255, blue: 254/255), lineWidth: 1))
         }
+        // A Free account gets no banner: the Free plan states no daily message count (owner 28/11).
     }
 
     // MARK: - Pricing Cards
@@ -164,33 +245,43 @@ struct SubscriptionView: View {
 
     private func freeCard(_ s: SubscriptionStatusResponse) -> some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
-            HStack(alignment: .top) {
+            HStack(alignment: .center, spacing: Spacing.sm) {
+                Image("PlanPip").resizable().scaledToFit().frame(width: 56, height: 56).accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("sub.free")
+                    // The free tier is called Pip, as on the web (the paid 7-day pack is MoMo).
+                    Text("sub.freeTier.name")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundStyle(TappyColor.textPrimary)
-                    Text("sub.free.desc")
+                    Text("sub.freeTier.tagline")
                         .font(.system(size: 11))
                         .foregroundStyle(TappyColor.textSecondary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 0) {
-                    Text(verbatim: "0đ")
-                        .font(.system(size: 22, weight: .black))
+                    Text("sub.price.free")
+                        .font(.system(size: 18, weight: .black))
                         .foregroundStyle(TappyColor.textPrimary)
-                    Text("sub.perMonth")
-                        .font(.system(size: 11))
-                        .foregroundStyle(TappyColor.textSecondary)
                 }
             }
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(freeFeatures, id: \.self) { f in
-                    featureRow(f, tint: TappyColor.textSecondary)
-                }
+                featureRow("sub.free.most", tint: TappyColor.textSecondary)
+                featureRow("sub.free.lookup", tint: TappyColor.textSecondary)
             }
             // «Current plan» only while the account really is on Free. With ANY paid plan (App Store or bought
             // elsewhere) the Free card carries no such mark: it would contradict «You're on Pro».
-            if s.freePlanIsCurrent {
+            // A visitor is offered the free sign-in (web «Đăng nhập miễn phí»); a signed-in Free account sees its current plan.
+            if !deps.session.state.isAuthenticated {
+                Button { router.requestLogin() } label: {
+                    Text("sub.free.signIn")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(TappyColor.primary)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, Spacing.sm + 2)
+                        .overlay(RoundedRectangle(cornerRadius: Radius.lg).stroke(TappyColor.primary, lineWidth: 1))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("sub-free-signin")
+            } else if s.freePlanIsCurrent {
                 Text("sub.current")
                     .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(TappyColor.textSecondary)
@@ -225,42 +316,13 @@ struct SubscriptionView: View {
                             Image(systemName: "crown.fill")
                                 .font(.system(size: 12))
                                 .foregroundStyle(Color(red: 252/255, green: 211/255, blue: 77/255))
-                            Text("sub.pro")
+                            Text("sub.list.title")
                                 .font(.system(size: 15, weight: .bold))
                                 .foregroundStyle(.white)
                         }
-                        Text("sub.pro.desc")
-                            .font(.system(size: 11))
-                            .foregroundStyle(.white.opacity(0.7))
                     }
                     Spacer()
-                    VStack(alignment: .trailing, spacing: 0) {
-                        if !purchaseUI {
-                            EmptyView()
-                        } else if productLoading && storeProduct == nil {
-                            ProgressView()
-                                .progressViewStyle(CircularProgressViewStyle(tint: .white))
-                                .frame(height: 26)
-                            Text("sub.perMonth")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.white.opacity(0.7))
-                        } else if let p = storeProduct {
-                            Text(p.displayPrice)
-                                .font(.system(size: 22, weight: .black))
-                                .foregroundStyle(.white)
-                            Text("sub.perMonth")
-                                .font(.system(size: 11))
-                                .foregroundStyle(.white.opacity(0.7))
-                        } else {
-                            Image(systemName: "exclamationmark.triangle.fill")
-                                .font(.system(size: 16))
-                                .foregroundStyle(Color(red: 252/255, green: 211/255, blue: 77/255))
-                                .frame(height: 26)
-                            Text("common.retry.action")
-                                .font(.system(size: 11, weight: .medium))
-                                .foregroundStyle(.white.opacity(0.8))
-                        }
-                    }
+                    // No single price up here any more: each plan below carries its own, from the App Store.
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
@@ -301,6 +363,26 @@ struct SubscriptionView: View {
                                 .multilineTextAlignment(.center)
                                 .frame(maxWidth: .infinity)
                         }
+                        // Any subscriber, whoever granted the plan, can move to another plan (upgrade or downgrade) from here; the plans
+                        // are in one App Store group, so Apple switches and prorates an App Store plan. The mascots show here too.
+                        if purchaseUI {
+                            if visiblePlans.isEmpty && productLoading {
+                                ProgressView().tint(.white)
+                            } else if !visiblePlans.isEmpty {
+                                Text("sub.change.title")
+                                    .font(.system(size: 13, weight: .bold))
+                                    .foregroundStyle(.white)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(.top, Spacing.xs)
+                                ForEach(visiblePlans, id: \.id) { p in planRow(p) }
+                            }
+                            if let err = purchaseError ?? productError {
+                                Text(err)
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .multilineTextAlignment(.center)
+                            }
+                        }
                     }
                 } else if !purchaseUI {
                     EmptyView()
@@ -315,24 +397,17 @@ struct SubscriptionView: View {
                         .clipShape(RoundedRectangle(cornerRadius: Radius.lg))
                 } else {
                     VStack(spacing: Spacing.xs) {
-                        if let p = storeProduct {
-                            Button { Task { await doPurchase() } } label: {
-                                Group {
-                                    if purchaseLoading {
-                                        ProgressView().tint(.white)
-                                    } else {
-                                        Text(String(format: NSLocalizedString("sub.upgradeProPrice", comment: ""), p.displayPrice))
-                                            .font(.system(size: 14, weight: .bold))
-                                            .foregroundStyle(.white)
-                                    }
-                                }
-                                .frame(maxWidth: .infinity)
-                                .frame(height: 44)
-                                .background(Color.white.opacity(0.25))
-                                .clipShape(RoundedRectangle(cornerRadius: Radius.lg))
+                        if !visiblePlans.isEmpty {
+                            ForEach(visiblePlans, id: \.id) { p in planRow(p) }
+                            // MoMo is a one-time trial: said again under the list, as the web's payment note does.
+                            if visiblePlans.contains(where: { $0.id == ProductCatalog.pipId }) {
+                                Text("sub.trial.note")
+                                    .font(.system(size: 11))
+                                    .foregroundStyle(.white.opacity(0.85))
+                                    .multilineTextAlignment(.center)
+                                    .frame(maxWidth: .infinity)
+                                    .padding(.top, Spacing.xs)
                             }
-                            .buttonStyle(.plain)
-                            .disabled(purchaseLoading)
                         } else if productLoading {
                             HStack(spacing: Spacing.xs) {
                                 ProgressView().tint(.white)
@@ -363,7 +438,7 @@ struct SubscriptionView: View {
                                 .foregroundStyle(.white.opacity(0.85))
                                 .multilineTextAlignment(.center)
                         }
-                        if storeProduct == nil && !productLoading {
+                        if plans.isEmpty && !productLoading {
                             diagnosticsButton(tint: .white.opacity(0.85))
                         }
                     }
@@ -386,7 +461,7 @@ struct SubscriptionView: View {
     private func featureRow(_ text: String, tint: Color, textColor: Color = TappyColor.textPrimary) -> some View {
         HStack(spacing: Spacing.sm) {
             Image(systemName: "checkmark").font(.system(size: 11)).foregroundStyle(tint)
-            Text(text).font(.system(size: 13)).foregroundStyle(textColor)
+            Text(LocalizedStringKey(text)).font(.system(size: 13)).foregroundStyle(textColor)
         }
     }
 
@@ -449,6 +524,10 @@ struct SubscriptionView: View {
                 }
             }
             .padding(.top, 2)
+            // Always here (it was shown only when the store product failed to load): the owner copies the diagnostics from this footer after
+            // a stuck chat, on any state of this screen.
+            diagnosticsButton(tint: TappyColor.textSecondary)
+                .padding(.top, Spacing.xs)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, Spacing.xs)
@@ -532,16 +611,24 @@ struct SubscriptionView: View {
 
     // MARK: - Actions
 
-    private func doPurchase() async {
-        guard storeProduct != nil else {
+    private func doPurchase(productId: String) async {
+        // A visitor may look at the plans (web 28/11) but buys only with an account: Apple must never take money for a plan the server
+        // cannot attach to anyone. The sign-in screen opens over this one and the person comes back here.
+        guard deps.session.state.isAuthenticated else {
+            router.requestLogin()
+            return
+        }
+        guard plans.contains(where: { $0.id == productId }) else {
             productError = NSLocalizedString("sub.error.loadFailed", comment: "")
             return
         }
         purchaseLoading = true
+        buyingProductId = productId
+        defer { buyingProductId = nil }
         purchaseError = nil
         purchasePending = false
         do {
-            let result = try await deps.paymentProvider.purchase()
+            let result = try await deps.paymentProvider.purchase(productId: productId)
             switch result {
             case .success:
                 await loadStatus()
@@ -584,10 +671,19 @@ struct SubscriptionView: View {
             let endpoint = Endpoint(path: "/api/subscription", method: .get, requiresAuth: true)
             let data = try await deps.api.send(endpoint)
             status = try ResponseDecoder.json.decode(SubscriptionStatusResponse.self, from: data)
+            if let status { ProUpsellState.shared.apply(isPro: status.isPro, signedIn: deps.session.state.isAuthenticated) }
             DiagnosticSnapshot.shared.record("Subscription status=success")
         } catch AppError.authentication {
             DiagnosticSnapshot.shared.record("Subscription status=error AppError.authentication", isError: true)
-            errorMessage = NSLocalizedString("sub.error.signInRequired", comment: "")
+            if !deps.session.state.isAuthenticated,
+               let visitor = try? ResponseDecoder.json.decode(
+                SubscriptionStatusResponse.self,
+                from: Data(#"{"isPro":false,"freeDailyLimit":0,"todayMessageCount":0,"remaining":0,"pipUsed":false}"#.utf8)) {
+                // A visitor sees the plans like the web shows them (no plan to read, no numbers drawn); buying asks them to sign in.
+                status = visitor
+            } else {
+                errorMessage = NSLocalizedString("sub.error.signInRequired", comment: "")
+            }
         } catch AppError.offline {
             DiagnosticSnapshot.shared.record("Subscription status=error AppError.offline", isError: true)
             errorMessage = NSLocalizedString("sub.error.offline", comment: "")
@@ -607,16 +703,16 @@ struct SubscriptionView: View {
         productError = nil
         var result = "success"
         do {
-            if let p = try await deps.paymentProvider.availableProduct() {
-                storeProduct = p
-                productError = nil
-            } else {
-                storeProduct = nil
+            let served = try await deps.paymentProvider.availableProducts()
+            plans = served
+            if served.isEmpty {
                 productError = NSLocalizedString("sub.error.loadFailed", comment: "")
                 result = "empty"
+            } else {
+                productError = nil
             }
         } catch let appErr as AppError {
-            storeProduct = nil
+            plans = []
             result = Self.productResult(appErr)
             switch appErr {
             case .offline:
@@ -627,7 +723,7 @@ struct SubscriptionView: View {
                 productError = appErr.localizedDescription
             }
         } catch {
-            storeProduct = nil
+            plans = []
             result = Self.productResult(error)
             productError = error.localizedDescription
         }

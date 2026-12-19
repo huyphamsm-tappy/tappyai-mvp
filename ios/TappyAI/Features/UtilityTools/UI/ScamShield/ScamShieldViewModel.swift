@@ -34,6 +34,7 @@ final class ScamShieldViewModel: AppObservableObject {
         messageAnalysis = nil
         messageAnalysisFailure = nil
         messageOutcome = ScamMessageMatcher.analyze(text)
+        AppAnalytics.log(.scamCheck(kind: "message"))   // the kind only, never the pasted text
     }
 
     /// «Phân tích sâu hơn»: the server analysis. 🚨 The consent sheet comes first (inside the service); a «Để sau» sends nothing.
@@ -123,6 +124,7 @@ final class ScamShieldViewModel: AppObservableObject {
     func check() async {
         let target = url.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !target.isEmpty, !loading else { return }
+        AppAnalytics.log(.scamCheck(kind: "link"))   // the kind only, never the address
 
         loading = true
         result = nil

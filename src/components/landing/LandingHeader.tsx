@@ -22,6 +22,12 @@ export default function LandingHeader() {
           <span className="text-lg font-bold tracking-tight">{BRAND_NAME}</span>
         </Link>
 
+        <nav aria-label={t('landing.nav.label')} className="hidden items-center gap-6 text-sm font-medium text-gray-300 md:flex">
+          <a href="#product" className="hover:text-white">{t('landing.nav.product')}</a>
+          <Link href="/subscription" className="hover:text-white">{t('landing.nav.pricing')}</Link>
+          <a href="#availability" className="hover:text-white">{t('landing.nav.download')}</a>
+        </nav>
+
         <div className="flex items-center gap-3">
           <div
             role="group"

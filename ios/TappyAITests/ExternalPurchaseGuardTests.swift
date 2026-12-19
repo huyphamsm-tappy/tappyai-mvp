@@ -44,12 +44,46 @@ final class ExternalPurchaseGuardTests: XCTestCase {
             "TappyAI/Core/Share/TappyShareSheet.swift",
             "TappyAI/Features/Auth/UI/AuthTermsConsentView.swift",
             "TappyAI/Features/Chat/UI/ChatMessageList.swift",
+            // 22/11 review for 3.1.1: the emergency card opens a `tel:` address (the phone's dialer, a 2-4 digit hotline number the app
+            // re-checks as digits only, `EmergencyFrames`). It cannot reach a web page and has nothing to do with paying.
+            "TappyAI/Features/Chat/UI/EmergencyCardView.swift",
+            // 22/11 review for 3.1.1: the quick-read sheet shows an article's own excerpt and ends with a link to the ORIGINAL page. Booking and
+            // shopping sites never reach it (`ReaderLinks.target` leaves them to open where they belong); nothing here sells or unlocks anything.
+            "TappyAI/Features/Chat/UI/LinkReaderSheet.swift",
             "TappyAI/Features/Chat/UI/MediaBlocksView.swift",
+            // 22/11 review for 3.1.1: the booking card opens a PARTNER link for a hotel, a ride, a ticket or a product (goods and services bought
+            // outside the app, like the place and plan cards above). It is drawn only for an `https` link the server attached to that booking
+            // (`PresentationFrames.bookingLink`); the app writes no address, and there is nothing digital to unlock.
+            "TappyAI/Features/Chat/UI/PresentationBlocksView.swift",
+            // 27/11 review for 3.1.1 (layout step 4): the research report page opens only the sources the report cites, through
+            // `ResearchCardModel.openableURL` (https, never another AI product's page, as the research card already does). Nothing is sold here.
+            "TappyAI/Features/Chat/UI/ReportPage.swift",
             "TappyAI/Features/Chat/UI/PlaceCardView.swift",
+            // 05/12 review for 3.1.1 (shared answer blocks): `PlaceCardBlock` opens only the actions the server wrote on the place (through
+            // `openPlaceAction`, https via `safeWebURL`, as the old card did) and the Maps search link; `EntityKnowledgeBlock` opens the Wikipedia
+            // page `MediaBlocks` already checked. The app writes no address and nothing is sold or unlocked here.
+            "TappyAI/Features/Chat/UI/Blocks/PlaceCardBlock.swift",
+            "TappyAI/Features/Chat/UI/Blocks/EntityKnowledgeBlock.swift",
+            // 05/12 review for 3.1.1 (shared answer blocks): `ItineraryBlock` opens only the Maps / booking pages the plan's own stops and stays
+            // carry (`PlanCardModel` / `PlanCardContent.link`, http(s) through `safeWebURL`, as the trip answer did). Nothing is sold or unlocked here.
+            "TappyAI/Features/Chat/UI/Blocks/ItineraryBlock.swift",
+            // 05/12 review for 3.1.1 (shared answer blocks): `ProductListBlock` opens only the merchant handoffs the Commerce platform resolved
+            // (through `openPlaceAction`, the same label resolver and beacon as the place card) or the listing's own link through `safeWebURL`:
+            // goods bought on the merchant's page, nothing digital to unlock.
+            "TappyAI/Features/Chat/UI/Blocks/ProductListBlock.swift",
             "TappyAI/Features/Chat/UI/PlanCardView.swift",
+            // 27/11 review for 3.1.1 (owner UAT): the partner links the server wrote under an answer («🔗 Liên kết đối tác», web `systemLinkLines`) were
+            // blue words inside the text and are now tiles. Same links, same `https` addresses through `safeWebURL`: hotels (Agoda), bus and train
+            // tickets (Vexere) and goods (Lazada) bought on the partner's page. Physical goods and services, nothing digital to unlock in the app.
+            "TappyAI/Features/Chat/UI/PartnerLinkTiles.swift",
             "TappyAI/Features/Chat/UI/VoiceListeningView.swift",
             "TappyAI/Features/Deals/UI/DealsView.swift",
             "TappyAI/Features/Discovery/UI/ServiceDetailView.swift",
+            // The «Có bản mới» notice: opens the App Store page of this app (an https apps.apple.com / itunes.apple.com link
+            // that `AppUpdate.parseLookup` accepted); no purchase.
+            "TappyAI/Core/AppUpdate/AppUpdatePrompt.swift",
+            // Group dining: the "open map" link of a suggested place (a plain web address through `safeWebURL`; no purchase).
+            "TappyAI/Features/GroupDining/UI/GroupDetailView.swift",
             "TappyAI/Features/Music/UI/CopyrightPolicyView.swift",
             "TappyAI/Features/Planner/UI/PlannerView.swift",
             "TappyAI/Features/Profile/Model/ProfileModels.swift",
@@ -141,7 +175,9 @@ final class ExternalPurchaseGuardTests: XCTestCase {
                 for word in ["unlimited", "no limits", "không giới hạn", "priority", "ưu tiên"] {
                     XCTAssertFalse(lower.contains(word), "\(key) [\(language)]: \(value)")
                 }
-                XCTAssertTrue(value.contains("30"), "\(key) [\(language)] must state the real allowance: \(value)")
+                // Owner 28/11: no daily count is stated anywhere (the real cap sits behind the scenes): the line says what the plan unlocks.
+                XCTAssertFalse(value.contains("30"), "\(key) [\(language)] must not state a daily count: \(value)")
+                XCTAssertFalse(value.contains("1000"), "\(key) [\(language)]: \(value)")
             }
         }
         let view = try String(contentsOf: iosRoot.appendingPathComponent("TappyAI/Features/Profile/UI/SubscriptionView.swift"), encoding: .utf8)

@@ -25,12 +25,26 @@ import java.io.File
 class AgeGateParityTest {
 
     @Test
-    fun `the date is validated and padded exactly like AgeCheckView`() {
-        assertEquals("1994-06-05", ageCheckIso("5", "6", "1994"))
-        assertEquals("1994-12-31", ageCheckIso("31", "12", "1994"))
-        assertNull("year must be 4 digits", ageCheckIso("5", "6", "94"))
-        assertNull("not a calendar date", ageCheckIso("31", "2", "1994"))
-        assertNull(ageCheckIso("", "6", "1994"))
+    fun `the account answer is the one-button body, under18 never carries confirm18`() {
+        assertEquals("""{"confirm18":true}""", ageAnswerBody(under18 = false))
+        assertEquals("""{"under18":true}""", ageAnswerBody(under18 = true))
+    }
+
+    @Test
+    fun `only the server's eligible admits an account, anything else fails closed`() {
+        assertEquals(AgeStatus.Eligible, ageStatusOf("eligible"))
+        assertEquals(AgeStatus.Ineligible, ageStatusOf("ineligible"))
+        assertEquals(AgeStatus.Unknown, ageStatusOf("unknown"))
+        assertEquals(AgeStatus.Unknown, ageStatusOf(null as String?))
+        assertEquals(AgeStatus.Unknown, ageStatusOf("yes"))
+    }
+
+    @Test
+    fun `the screen asks no date of birth any more`() {
+        val src = File("src/main/java/com/tappyai/app/age/AgeCheck.kt").readText()
+        assertTrue(!src.contains("dateOfBirth"))
+        assertTrue(!src.contains("DateField"))
+        assertTrue(src.contains("api/age-declaration") && src.contains("api/profile"))
     }
 
     @Test
@@ -47,15 +61,20 @@ class AgeGateParityTest {
     }
 
     @Test
-    fun `the copy is the web's`() {
-        val vi = Regex("""<string name="([^"]+)"[^>]*>(.*?)</string>""").findAll(File("src/main/res/values-vi/strings_age.xml").readText())
+    fun `the copy is the web's one-button copy, in both languages`() {
+        fun read(path: String) = Regex("""<string name="([^"]+)"[^>]*>(.*?)</string>""").findAll(File(path).readText())
             .associate { it.groupValues[1] to it.groupValues[2] }
+        val vi = read("src/main/res/values-vi/strings_age.xml")
         assertEquals("Xác nhận bạn", vi["age_ask_title_lead"])
         assertEquals("đủ 18 tuổi", vi["age_ask_title_accent"])
-        assertEquals("Ngày", vi["age_field_day"]); assertEquals("Tháng", vi["age_field_month"]); assertEquals("Năm", vi["age_field_year"])
-        assertEquals("Tiếp tục", vi["age_submit"])
-        assertEquals("Ngày sinh của bạn được giữ riêng tư", vi["age_privacy_title"])
-        assertEquals("Ngày sinh không hợp lệ. Vui lòng kiểm tra lại.", vi["age_error_invalid"])
+        assertEquals("Tôi xác nhận mình đã đủ 18 tuổi", vi["age_submit"])
+        assertEquals("Tôi chưa đủ 18 tuổi", vi["age_minor"])
+        assertEquals("Xác nhận của bạn được lưu lại", vi["age_privacy_title"])
+        assertTrue(vi["age_privacy"]!!.startsWith("Chúng tôi lưu thời điểm bạn xác nhận và phiên bản Điều khoản bạn đã xem. Chúng tôi không hỏi ngày sinh"))
+        val en = read("src/main/res/values/strings_age.xml")
+        assertEquals("I confirm I am 18 or older", en["age_submit"])
+        assertEquals("I am under 18", en["age_minor"])
+        assertEquals(vi.keys, en.keys)
     }
 
     private class Capture : Interceptor {

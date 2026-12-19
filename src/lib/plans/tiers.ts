@@ -3,9 +3,9 @@
 // Display names (owner): Pip = Free · MoMo = Trial (7 days, once) · Coco = Pro · Tappy = Promax. The plan ids stored in subscriptions stay as
 // they are (free / pip / momo / coco / milo / sunny / pro); this maps them to a TIER, and the tier decides the composer modes the server
 // runs and the Deep Research allowance per VN calendar month:
-//   free   (guest, anonymous, free)                       - Chat only (Luna 6.0, the model's own quick lookup); no Web / Thinking / Deep Research
-//   pro    (pip = MoMo trial, momo / coco = Coco, and the older milo / sunny / pro while they last) - every mode, Deep Research 10 a month
-//   promax (promax1m / promax3m = Tappy)                   - every mode, Deep Research 69 a month
+//   free   (guest, anonymous, free)                       - Chat only, answered by the model's own ability (14/11/2026: NO tools — no search, no realtime, no partner links); no Web / Thinking / Deep Research
+//   pro    (pip = MoMo trial, momo / coco = Coco, and the older milo / sunny / pro while they last) - every mode, 15 Deep Research reports a month
+//   promax (promax1m / promax3m = Tappy)                   - every mode, 30 Deep Research reports a month (owner 20/11/2026; the numbers are DEEP_RESEARCH_MONTHLY below)
 // The SERVER enforces it (a mode the tier does not have runs as Chat); the client only hides what it cannot use. Pure.
 import type { ChatMode } from '@/lib/ai/security/clientInput'
 
@@ -25,10 +25,31 @@ const MODES: Record<Tier, ReadonlySet<ChatMode>> = {
   promax: new Set<ChatMode>(['chat', 'web', 'think', 'deep', 'auto']),
 }
 
+/**
+ * Owner 14/11/2026: Free answers with the model's own ability only (no web search, no realtime lookup, no partner links); Pro / Trial / Promax answer
+ * with Luna plus Serper, Parallel and the affiliate partners. With the plans on sale the route gives a Free turn no tools at all.
+ */
+export const TIER_HAS_TOOLS: Readonly<Record<Tier, boolean>> = { free: false, pro: true, promax: true }
+
 /** The mode the server runs: the one asked for when the tier has it, else Chat. */
 export function modeForTier(mode: ChatMode, tier: Tier): ChatMode {
   return MODES[tier].has(mode) ? mode : 'chat'
 }
 
-/** Deep Research runs per VN calendar month (owner: Coco/Pro 10, Tappy/Promax 69; Free none). */
-export const DEEP_RESEARCH_MONTHLY: Readonly<Record<Tier, number>> = { free: 0, pro: 10, promax: 69 }
+/**
+ * Owner 20/11/2026: ONE monthly allowance of Deep Research reports per account, however deep the report turns out (people ask by behaviour, they do not know "standard" or "advanced"):
+ * Coco (Pro and the Trial) 15, Tappy (Promax) 30, Free none. Every report spends one unit from this one counter.
+ */
+export const DEEP_RESEARCH_MONTHLY: Readonly<Record<Tier, number>> = { free: 0, pro: 15, promax: 30 }
+
+/**
+ * The Deep Research runs an account may start per VN month. Security audit 04/11 (W-01): this used to be metered only with the plans on sale
+ * (SUBSCRIPTIONS_ENABLED); with the flag off any account could start unlimited runs at ~0.06 USD each. Now the meter does not depend on the flag:
+ *   plans on sale  - the tier's own allowance (Free 0 - those turns already run as Chat);
+ *   plans off      - a signed-in account gets the Coco allowance (every mode stays open before launch), a visitor none (their turn runs as Chat).
+ * Pure.
+ */
+export function deepResearchMonthlyLimit(tier: Tier, opts: { subscriptionsOn: boolean; signedIn: boolean }): number {
+  if (opts.subscriptionsOn) return DEEP_RESEARCH_MONTHLY[tier]
+  return opts.signedIn ? DEEP_RESEARCH_MONTHLY[tier === 'free' ? 'pro' : tier] : 0
+}

@@ -21,6 +21,8 @@ import com.tappyai.app.account.data.deleteOutcomeFor
 import com.tappyai.app.account.data.isDeleteConfirmWord
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -47,6 +49,7 @@ class SettingsViewModel @Inject constructor(
     @ApplicationContext private val appContext: android.content.Context,
     private val appearance: AppearanceStore,
     private val deletionApi: AccountDeletionApi,
+    private val membership: com.tappyai.app.membership.data.MembershipRepository,
 ) : ViewModel() {
 
     // ── In-app account deletion (UAT3 P0) ────────────────────────────────────────────────────
@@ -58,11 +61,22 @@ class SettingsViewModel @Inject constructor(
     var selfDeleteEnabled by mutableStateOf(false)
         private set
 
+    /**
+     * R29: whether the account has an ACTIVE paid plan, from the data the app already reads (`GET /api/subscription`,
+     * the same source as the Premium badge). null = the app does not know (offline / not read yet) → the confirmation
+     * uses the generic plan line. No new field or endpoint.
+     */
+    var paidPlan by mutableStateOf<Boolean?>(null)
+        private set
+
     /** null = idle; otherwise the last answer (or [DeletePhase.InFlight]). */
     var deletePhase by mutableStateOf<DeletePhase?>(null)
         private set
 
     init {
+        viewModelScope.launch {
+            paidPlan = (membership.getStatus() as? NetworkResult.Success)?.data?.isPro
+        }
         viewModelScope.launch {
             selfDeleteEnabled = runCatching { deletionApi.config().flags.accountSelfDelete }
                 .onFailure { logger.e(TAG, "config read failed: ${it.javaClass.simpleName}") }
@@ -170,6 +184,21 @@ class SettingsViewModel @Inject constructor(
     val isAnonymous: Boolean
         get() = authRepository.isAnonymous()
 
+    /**
+     * "Xóa bộ nhớ đệm ảnh" (web `settings.clearCache`): removes this phone's copies of Messenger pictures
+     * ([com.tappyai.app.messaging.data.ChatPhotoFiles]) and empties the image cache. The server keeps the
+     * pictures, so they load again when opened. [onDone] runs on the main thread when it has finished.
+     */
+    fun clearPhotoCache(onDone: () -> Unit) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                com.tappyai.app.messaging.data.ChatPhotoFiles.clearAll(appContext.filesDir)
+                com.tappyai.core.designsystem.component.clearTappyImageCache(appContext)
+            }
+            onDone()
+        }
+    }
+
     fun signOut() {
         if (isSigningOut) return
         isSigningOut = true
@@ -179,7 +208,11 @@ class SettingsViewModel @Inject constructor(
                 // AppNavHost reacts to the session change and tears this screen down — reset the
                 // flag anyway rather than relying on that timing, so the row never reads "Signing
                 // out..." indefinitely if the screen happens to still be composed for a moment.
-                is NetworkResult.Success -> isSigningOut = false
+                is NetworkResult.Success -> {
+                    // The pictures this phone saved from Messenger conversations belong to the account that just left: remove them (never throws), so the next person inherits nothing.
+                    withContext(Dispatchers.IO) { com.tappyai.app.messaging.data.ChatPhotoFiles.clearAll(appContext.filesDir) }
+                    isSigningOut = false
+                }
                 is NetworkResult.Error -> {
                     logger.e(TAG, "signOut failed: ${result.error}")
                     errorMessage = settingsErrorMessages.toSignOutMessage(result.error)

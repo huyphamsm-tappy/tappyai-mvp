@@ -5,24 +5,6 @@ import { RETURN_TO_PARAM } from '@/lib/auth/returnTo'
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
-  // SharedArrayBuffer (used by SuperTux WASM) requires COOP + COEP headers.
-  // Static files in /public can't get headers from next.config.mjs, so we set them here.
-  // /games/supertux        — route handler (serves supertux2.html with COOP+COEP)
-  // /games/supertux/*      — static assets (supertux2.js, worker, images, SW)
-  // /game/supertux         — Next.js page (iframe wrapper, needs credentialless COEP)
-  if (pathname.startsWith('/games/supertux') || pathname === '/game/supertux') {
-    const response = NextResponse.next({ request })
-    response.headers.set('Cross-Origin-Opener-Policy', 'same-origin')
-    // Both parent and iframe use require-corp so the iframe's crossOriginIsolated is true
-    // on Safari. Safari added COEP credentialless support only in v17 (Sep 2023); on older
-    // iOS, credentialless on the parent meant the iframe was NOT cross-origin isolated and
-    // SharedArrayBuffer was undefined, crashing supertux2.js with a ReferenceError.
-    // Downside: PostHog/Supabase fetch calls on the game page may be blocked (acceptable —
-    // the game page has no auth-gated content and analytics failure is silent).
-    response.headers.set('Cross-Origin-Embedder-Policy', 'require-corp')
-    return response
-  }
-
   let supabaseResponse = NextResponse.next({ request })
 
   const supabase = createServerClient(
@@ -56,7 +38,10 @@ export async function middleware(request: NextRequest) {
   // without a guaranteed refresh, so once the ~1h access token expired the
   // server started rendering the user as logged-out (the reported "desktop
   // session logs out periodically" symptom).
-  const { data: { user } } = await supabase.auth.getUser()
+  // Hardening 21/11/2026: a request with NO Supabase session cookie has nothing to refresh, so it makes no network call to the auth server. Without this every anonymous request (a page, /api/health,
+  // a flood of cheap calls) was amplified into one Supabase Auth call, which could exhaust the project's auth rate limit and break real people's sign-in.
+  const hasSessionCookie = request.cookies.getAll().some(c => c.name.startsWith('sb-') && c.name.includes('-auth-token'))
+  const user = hasSessionCookie ? (await supabase.auth.getUser()).data.user : null
 
   // Back Office route protection (Architecture v1.1, owner decision Phase 0):
   // middleware enforces AUTHENTICATION only — never a DB-backed role check. The
@@ -79,5 +64,6 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+  // api/csp-report: the browser's CSP violation reports carry no session and can be numerous, so they skip the per-request Supabase auth call.
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|api/csp-report|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
 }

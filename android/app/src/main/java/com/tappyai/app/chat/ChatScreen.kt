@@ -26,6 +26,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,6 +80,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -82,18 +88,24 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.booleanResource
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tappyai.app.R
+import com.tappyai.core.designsystem.component.MarkdownPresentation
 import com.tappyai.core.designsystem.component.TappyButton
 import com.tappyai.core.designsystem.component.TappyButtonSize
 import com.tappyai.core.designsystem.component.TappyButtonVariant
@@ -101,12 +113,16 @@ import com.tappyai.core.designsystem.component.TappyChatBubble
 import com.tappyai.core.designsystem.component.TappyChatRole
 import com.tappyai.core.designsystem.component.TappyImage
 import com.tappyai.core.designsystem.component.TappyLoadingIndicator
+import com.tappyai.app.chat.reader.ReaderLinkScope
+import com.tappyai.app.chat.report.ReportSummaryCard
 import com.tappyai.core.designsystem.component.TappyMarkdown
 import com.tappyai.core.designsystem.component.TappyTextField
 import com.tappyai.core.designsystem.theme.TappyContainers
 import com.tappyai.core.designsystem.theme.TappyShapes
 import com.tappyai.core.designsystem.theme.TappySpacing
+import com.tappyai.app.chat.data.DeepResetHeader
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.isActive
 import java.util.Locale
 import kotlin.math.ceil
@@ -125,6 +141,8 @@ fun ChatScreen(
      * bubble with a TAPPABLE sign-in (owner decision 2026-09-17) instead of a dead error line.
      */
     onSignIn: () -> Unit = {},
+    /** Opens the Plans screen (the "See the Pro plan" button under a Free answer). */
+    onOpenMembership: () -> Unit = {},
 ) {
     // Location (UAT3, 2026-09-27 — see LocationPrompt): a send asks for coarse location at most ONCE
     // per install and the 📍 chip asks whenever it is missing. Granted → the repository sends the
@@ -155,9 +173,15 @@ fun ChatScreen(
     // STOPPED stops that churn; the ViewModel's own stream is unaffected either way.
     val messages by viewModel.messages.collectAsStateWithLifecycle()
     val publicShareEnabled by viewModel.publicShareEnabled.collectAsStateWithLifecycle()
+    val showProNote by viewModel.showProNote.collectAsStateWithLifecycle()
     val isResponding by viewModel.isAssistantResponding.collectAsStateWithLifecycle()
+    val chatMode by viewModel.mode.collectAsStateWithLifecycle()
+    val menuModes by viewModel.menuModes.collectAsStateWithLifecycle()
+    val streamCut by viewModel.streamCut.collectAsStateWithLifecycle()
+    val deepResetOn by viewModel.deepResetOn.collectAsStateWithLifecycle()
     val streamingText by viewModel.streamingText.collectAsStateWithLifecycle()
     val streamingHint by viewModel.streamingHint.collectAsStateWithLifecycle()
+    val streamingResearch by viewModel.streamingResearch.collectAsStateWithLifecycle()
     val streamingPlaces by viewModel.streamingPlaces.collectAsStateWithLifecycle()
     val sharePublic by viewModel.sharePublic.collectAsStateWithLifecycle()
     // G1 share-out dialog — rendered at the screen level so it survives list recomposition.
@@ -170,24 +194,21 @@ fun ChatScreen(
     val isLoadingConversation by viewModel.isLoadingConversation.collectAsStateWithLifecycle()
     val speakingMessageId = viewModel.speakingMessageId
     val feedback by viewModel.feedback.collectAsStateWithLifecycle()
-    val dynamicPrompts by viewModel.dynamicPrompts.collectAsStateWithLifecycle()
     val reportedMessageIds by viewModel.reportedMessageIds.collectAsStateWithLifecycle()
     val isListening by viewModel.isListening.collectAsStateWithLifecycle()
     val voiceLevel by viewModel.voiceLevel.collectAsStateWithLifecycle()
 
-    // Keyed on the language the RESOURCES resolved to, so switching language reloads the welcome
-    // prompts in the new one instead of leaving the old language's prompts on screen. See
-    // [ChatViewModel.loadDynamicPrompts] — this used to run once in the ViewModel's init.
     // The composer chip and the decision card must ask for a price watch in the SAME words, or
     // the model sees two different requests for one feature. Read once, used by both.
     val pricePrefill = stringResource(R.string.chat_chip_price_watch_prefill)
+    // iOS .chatFocusComposer: «Hỏi cụ thể hơn» on a failed research puts the cursor in the question box (nothing is sent for the person)
+    var focusComposerTick by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     // Commerce actions (CCP) report their render and their tap through the ViewModel's reporter;
     // onCardTap fires the GA4 recommendation_click (the vertical only).
     val commerceCallbacks = remember(viewModel) {
         CommerceActionCallbacks(onRendered = viewModel::onCommerceActionRendered, onHandoff = viewModel::onCommerceHandoff, onCardTap = viewModel::onRecommendationClick, onSearchLinkTap = viewModel::onShoppingSearchClick)
     }
     val promptsInEnglish = booleanResource(R.bool.resources_are_english)
-    LaunchedEffect(promptsInEnglish) { viewModel.loadDynamicPrompts(promptsInEnglish) }
 
     // Read-aloud problems surface through the app's existing Toast pattern (AccountEditScreen,
     // GroupDetailScreen, SoundDetailScreen all use it) rather than a second error system.
@@ -225,8 +246,10 @@ fun ChatScreen(
     }
 
     val listState = rememberLazyListState()
-    LaunchedEffect(messages.size, isResponding) {
-        val itemCount = messages.size + if (isResponding) 1 else 0
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    LaunchedEffect(messages.size, isResponding, streamCut) {
+        // the "stream cut" card is the last item when the stream ended cut (it used to be left below the screen)
+        val itemCount = messages.size + (if (isResponding) 1 else 0) + (if (streamCut && !isResponding) 1 else 0)
         if (itemCount > 0) listState.animateScrollToItem(itemCount - 1)
     }
 
@@ -246,19 +269,20 @@ fun ChatScreen(
                 TappyLoadingIndicator()
             }
         } else if (messages.isEmpty() && !isResponding) {
-            WelcomeState(
-                category = viewModel.category,
-                onMoodSelected = viewModel::onMoodSelected,
-                onQuickPromptSelected = viewModel::onQuickPromptSelected,
+            // 29/11 (iOS `ChatEmptyState`, web `HomeGreeting`): the mascot and ONE greeting line for the time the person has —
+            // no mood buttons, no suggested questions (owner UAT 25/11). The name is read after the first paint; without it the line is said plainly.
+            val greetingModel: ChatGreetingViewModel = hiltViewModel()
+            val givenName by greetingModel.givenName.collectAsStateWithLifecycle()
+            ChatEmptyState(
+                greeting = ChatGreeting.line(english = promptsInEnglish, name = givenName),
                 modifier = Modifier.weight(1f).fillMaxWidth(),
-                dynamicPrompts = dynamicPrompts,
             )
         } else {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
             LazyColumn(
                 state = listState,
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                // The rows are held to the screen's width: nothing in the list may ask for more (iOS ChatLayoutUITests; see ChatListWidthTest)
+                modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(TappySpacing.xl),
                 // Web parity: message list vertical rhythm is space-y-6 = 24px.
                 verticalArrangement = Arrangement.spacedBy(TappySpacing.xxxl),
@@ -269,34 +293,33 @@ fun ChatScreen(
                         // User bubbles slide up on entry (web: animate-slide-up). Assistant replies
                         // are NOT re-animated on commit — they take over the streaming row's exact
                         // position seamlessly (only the cursor drops + actions/CTA fade in).
-                        TappyChatRole.User -> Box(modifier = Modifier.messageAppear()) {
+                        TappyChatRole.User -> Column(modifier = Modifier.fillMaxWidth().messageAppear(), horizontalAlignment = Alignment.End) {
                             TappyChatBubble(role = TappyChatRole.User) {
                             Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xs)) {
-                                message.imageUri?.let { uri ->
-                                    TappyImage(
-                                        url = uri.toString(),
-                                        contentDescription = null,
-                                        modifier = Modifier
-                                            .size(160.dp)
-                                            .clip(TappyShapes.card),
-                                    )
-                                }
+                                // 29/11: every file of the question, in the order chosen — a picture as itself, a document as its icon and name
+                                UserAttachments(message.attachments)
+                                SavedPictures(message.savedAttachments)
                                 if (message.text.isNotBlank()) Text(message.text)
                             }
                             }
+                            // 01/11 (web UserMessageCopy): a copy button under every question the person sent, copying it exactly as typed
+                            UserMessageCopyButton(message.text)
                         }
                         TappyChatRole.Assistant -> Row(
                             modifier = Modifier.fillMaxWidth(),
-                            // Web parity: avatar↔text gap is gap-3 = 12px.
-                            horizontalArrangement = Arrangement.spacedBy(TappySpacing.lg),
+                            // iOS AssistantBubble: HStack(spacing: Spacing.xs) = 8 dp between the avatar and the answer.
+                            horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
                         ) {
-                          // Per-message mascot avatar (web parity: <TappyAvatar> beside each reply).
+                          // Per-message mascot avatar (iOS TappyAvatar: the mascot cropped to the top in a round badge, primary at 12 %).
                           Image(
-                              painter = painterResource(viewModel.category.mascot),
+                              painter = painterResource(ChatCategory.General.mascot), // A7: the general Tappy
                               contentDescription = null,
+                              contentScale = ContentScale.Crop,
+                              alignment = Alignment.TopCenter,
                               modifier = Modifier
-                                  .padding(top = 2.dp)
-                                  .size(32.dp),
+                                  .size(32.dp)
+                                  .clip(CircleShape)
+                                  .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f)),
                           )
                           Column(modifier = Modifier.weight(1f)) {
                             // ONE bubble whose content interleaves markdown and inline photo
@@ -310,95 +333,188 @@ fun ChatScreen(
                             val segments = message.segments.ifEmpty {
                                 if (message.text.isNotBlank()) listOf(ReplySegment.Text(message.text)) else emptyList()
                             }
-                            if (segments.isNotEmpty()) {
-                                TappyChatBubble(role = TappyChatRole.Assistant) {
-                                    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xs)) {
-                                        segments.forEach { segment ->
-                                            when (segment) {
-                                                is ReplySegment.Text -> TappyMarkdown(segment.markdown)
-                                                is ReplySegment.Images -> ChatImageCarousel(segment.urls)
+                            // A5: the Deep Research card above its report (web: ResearchCard before the message content)
+                            message.research?.let { research ->
+                                ResearchCard(status = research, report = message.text, charts = message.charts,
+                                    onRetry = viewModel::onRegenerate, onRefine = { focusComposerTick++ })
+                            }
+                            // iOS ReportSummaryCard: a finished report shows as a summary card (title, excerpt, sources, full page / PDF / share); the full text
+                            // opens from it in a four-tab page. The progress card above keeps the Markdown / PDF / Word / HTML downloads. While it is still being
+                            // written, or when the research failed, the text is drawn as before.
+                            val finishedReport = message.research?.takeIf { it.phase == "done" && !isResponding && !message.isError && message.text.isNotBlank() }
+                            // A4: the answer's pictures and charts under the sections they name (web article layout)
+                            // The server's "🔗 Liên kết đối tác:" / "📎 Tham khảo thêm:" lines leave the prose and draw as cells + chips below it
+                            val (parts, partnerRows) = remember(message) {
+                                val placer = ArticlePlacer(message.docMedia, message.charts)
+                                val partners = mutableListOf<PartnerLink>()
+                                val more = mutableListOf<PartnerLink>()
+                                val placed: List<Any> = segments.flatMap { s ->
+                                    if (s is ReplySegment.Text) {
+                                        val r = extractPartnerRows(s.markdown)
+                                        partners += r.partners
+                                        more += r.more
+                                        if (r.text.isBlank() && !r.isEmpty) emptyList() else placer.place(r.text)
+                                    } else listOf(s)
+                                }
+                                placed to PartnerRows("", partners.sortedBy { partnerRank(it.name) }, more.distinctBy { it.url })
+                            }
+                            // The cards go after the opening paragraph when the answer opens with one; otherwise (a heading, a list, no text) under the text.
+                            val leadPlaced = finishedReport == null && segments.isNotEmpty() && (parts.firstOrNull() as? ArticlePart.Markdown)?.let { splitLead(it.text) } != null
+                            // the pictures the server found for subjects, gallery and plan stops (tappy.subject_images.v1), live and on a reopened chat
+                            val subjectFrame = remember(message.media) { com.tappyai.app.chat.subject.SubjectImages.of(message.media) }
+                            // The place cards: 🔑 LIVE FIRST, DURABLE AS THE FALLBACK — and never both (the live annotation is the richer projection and is
+                            // never persisted; a reopened conversation has only the durable block). A turn that carries a SHOPPING decision shows that
+                            // card and not the places (web `ChatInterface.tsx`).
+                            val placeCards = if (message.shopping == null) {
+                                // Item 2: the model's picks first (renderOrder), engine order after.
+                                message.livePlaces?.renderOrder()
+                                    ?.map { it.toCardView() }
+                                    ?: message.places.mapNotNull { it.toCardView() }
+                            } else emptyList()
+                            val placesMapsUrl = message.livePlaces?.mapsSearchUrl
+                            // iOS `embeddedBlocks`: everything the reply carries as cards, in the web's order: the gallery and table, the subject cards,
+                            // the trip, the places, the news / option blocks, the products. Drawn once the reply is complete (a half-arrived card is not
+                            // a card).
+                            val embeddedBlocks: @Composable () -> Unit = {
+                                if (!isResponding && !message.isError) {
+                                    // the blocks the model declared that sit beside the cards: comparison table, gallery, subject cards
+                                    message.presentation?.let { fullFrame ->
+                                        // with place cards on the page the profiles are drawn BY the cards, never a second time (iOS frameWithoutProfiles)
+                                        // and the declared comparison steps aside for the places or for a markdown table in the text (iOS PresentationRules.framed)
+                                        val frame = (if (message.plan == null) AnswerBlockAssembly.frameBesidePlaces(fullFrame, placeCards.isNotEmpty(), AnswerBlockAssembly.textHasTable(message.text)) else fullFrame)
+                                            ?.let { f -> f.copy(blocks = f.blocks.filter { it is com.tappyai.app.chat.data.PresentationBlock.Compare || it is com.tappyai.app.chat.data.PresentationBlock.Gallery || it is com.tappyai.app.chat.data.PresentationBlock.Profiles }) }
+                                            ?.takeIf { it.blocks.isNotEmpty() }
+                                        if (frame != null) {
+                                            PresentationBlocksView(frame = frame, enabled = false, onSend = {}, modifier = Modifier.padding(top = 4.dp), subject = subjectFrame,
+                                                entities = message.mediaBlocks.filterIsInstance<MediaBlock.Entities>().flatMap { it.entities })
+                                        }
+                                    }
+                                    message.plan?.let { plan -> TripPlanCard(plan, planJson = message.planJson, stopPictures = subjectFrame?.stops.orEmpty()) }
+                                    // iOS 79b5485 (owner UAT 05/12: asked for a day out, got a list of venues after the plan): a trip plan stands alone, its
+                                    // stops are in its days. Owner 07/12: follow iOS. (Supersedes the 02/11 "places also on a plan turn".)
+                                    if (message.plan == null) {
+                                        PlaceDecisionSection(
+                                            places = placeCards,
+                                            onSavePlace = viewModel::addFavorite,
+                                            // the model's profile of each place becomes the lines of that card's «ĐẶC TRƯNG NỔI BẬT» box (iOS AnswerBlockAssembly)
+                                            profiles = AnswerBlockAssembly.profileItems(message.presentation),
+                                            // The durable block never carries `ranked`: it is written only from a ranked decision, so its order is a ranking.
+                                            ranked = message.livePlaces?.positionsRanked() != false,
+                                            mapsSearchUrl = placesMapsUrl,
+                                            commerce = commerceCallbacks,
+                                            // Item 2: three above the fold when the server says so.
+                                            shown = message.livePlaces?.shown,
+                                        )
+                                    }
+                                    // The server's media block ([TAPPY_MEDIA]): news pictures, option cards, topic banner. The subject cards the model
+                                    // declared (presentation profiles) or the place cards replace the server's own subject row: one look, never both.
+                                    if (message.mediaBlocks.isNotEmpty()) {
+                                        // iOS `AnswerBlockAssembly.entities`: with place cards on the page there are no subject cards (their points sit in the cards).
+                                        val cardsDrawn = message.shopping == null && message.plan == null && placeCards.isNotEmpty()
+                                        val hasProfiles = cardsDrawn || message.presentation?.blocks?.any { it is com.tappyai.app.chat.data.PresentationBlock.Profiles } == true
+                                        val shown = if (hasProfiles) message.mediaBlocks.filterNot { it is MediaBlock.Entities } else message.mediaBlocks
+                                        if (shown.isNotEmpty()) MediaBlocksView(shown, modifier = Modifier.padding(top = 4.dp))
+                                    }
+                                    // D1 — the shopping DECISION (a half-arrived decision is not a decision).
+                                    message.shopping?.let { view ->
+                                        ShoppingDecisionCard(
+                                            view = view,
+                                            // Same prefill the composer chip uses, so the two entry points cannot phrase the request differently.
+                                            onPriceWatch = { name -> viewModel.onInputChange(pricePrefill + name) },
+                                            commerce = commerceCallbacks,
+                                        )
+                                        // Comparison (DD-005), derived from the SAME payload the card above renders — no extra request, nothing inferred.
+                                        // Opens in a bottom sheet: a four-column grid is unreadable inline on a phone.
+                                        val labels = comparisonLabels()
+                                        val reasonCopy = rememberPlaceCardCopy()
+                                        val comparison = remember(view, reasonCopy) { shoppingComparisonFrom(view, labels, reasonCopy) }
+                                        if (comparison != null) {
+                                            var showComparison by rememberSaveable(message.id) { mutableStateOf(false) }
+                                            // iOS ProductListBlock: the comparison opens from a full-width gold button
+                                            androidx.compose.foundation.layout.Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .padding(top = TappySpacing.md)
+                                                    .clip(BUTTON_SHAPE)
+                                                    .background(BlockColors.gold)
+                                                    .clickable { showComparison = true }
+                                                    .padding(vertical = 12.dp),
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Text(
+                                                    text = stringResource(R.string.comparison_open, comparison.entities.size),
+                                                    style = MaterialTheme.typography.labelLarge,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = BlockColors.onGold,
+                                                )
+                                            }
+                                            if (showComparison) {
+                                                ShoppingComparisonSheet(comparison = comparison, onDismiss = { showComparison = false })
                                             }
                                         }
                                     }
                                 }
                             }
-                            message.plan?.let { plan -> TripPlanCard(plan, planJson = message.planJson) }
-                            // The place decision. Rendered only once generation is done, like every
-                            // other structured block: a half-arrived card is not a card, and showing
-                            // one mid-stream is how partial JSON reached users before.
-                            //
-                            // 🔑 LIVE FIRST, DURABLE AS THE FALLBACK — and never both, or the turn
-                            // would show the same places twice. The live annotation is the richer
-                            // projection and is present for the session that produced the turn; it
-                            // is never persisted, so a reopened conversation has only the durable
-                            // block, which is exactly what that block exists for.
-                            //
-                            // On a plan turn either projection can repeat venues the itinerary
-                            // above already presents; those are dropped (TravelPlaceFilter) so one
-                            // venue is one card. The projections themselves are untouched.
-                            //
-                            // Web parity (`ChatInterface.tsx`): a turn that carries a SHOPPING
-                            // decision shows that card and not the places, and any model-written
-                            // CTA button that points at a page a place card already offers is a
-                            // duplicate and is dropped — at render, the message keeps every button.
-                            val placeCards = if (message.shopping == null) {
-                                // Item 2: the model's picks first (renderOrder), engine order after.
-                                message.livePlaces?.renderOrder()
-                                    ?.let { livePlacesOutsideItinerary(message.plan, it) }
-                                    ?.map { it.toCardView() }
-                                    ?: placesOutsideItinerary(message.plan, message.places)
-                                        .mapNotNull { it.toCardView() }
-                            } else emptyList()
-                            val placesMapsUrl = message.livePlaces?.mapsSearchUrl
-                            if (!isResponding) {
-                                PlaceDecisionSection(
-                                    places = placeCards,
-                                    // The durable block never carries `ranked`: it is written only
-                                    // from a ranked decision, so its order is a ranking.
-                                    ranked = message.livePlaces?.positionsRanked() != false,
-                                    mapsSearchUrl = placesMapsUrl,
-                                    commerce = commerceCallbacks,
-                                    // Item 2: three above the fold when the server says so.
-                                    shown = message.livePlaces?.shown,
+                            if (finishedReport != null) {
+                                ReportSummaryCard(
+                                    report = message.text, title = finishedReport.title, links = finishedReport.links, charts = message.charts,
+                                    lang = if (java.util.Locale.getDefault().language == "vi") "vi" else "en",
                                 )
-                            }
-                            // D1 — the shopping DECISION. Rendered only once generation is done,
-                            // like every other structured block: a half-arrived decision is not a
-                            // decision, and showing one mid-stream is how partial JSON reached
-                            // users in the first place.
-                            message.shopping?.let { view ->
-                                if (!isResponding) {
-                                    ShoppingDecisionCard(
-                                        view = view,
-                                        // Same prefill the composer chip uses, so the two entry
-                                        // points cannot phrase the request differently.
-                                        onPriceWatch = { name ->
-                                            viewModel.onInputChange(pricePrefill + name)
-                                        },
-                                        commerce = commerceCallbacks,
-                                    )
-                                    // Comparison (DD-005), derived from the SAME payload the card
-                                    // above renders — no extra request, nothing inferred. Opens in
-                                    // a bottom sheet: a four-column grid is unreadable inline on a
-                                    // phone, so the container differs while the data does not.
-                                    val labels = comparisonLabels()
-                                    val comparison = remember(view) { shoppingComparisonFrom(view, labels) }
-                                    if (comparison != null) {
-                                        var showComparison by rememberSaveable(message.id) { mutableStateOf(false) }
-                                        TappyButton(
-                                            text = stringResource(R.string.comparison_open, comparison.entities.size),
-                                            onClick = { showComparison = true },
-                                            variant = TappyButtonVariant.Secondary,
-                                            size = TappyButtonSize.Small,
-                                        )
-                                        if (showComparison) {
-                                            ShoppingComparisonSheet(
-                                                comparison = comparison,
-                                                onDismiss = { showComparison = false },
-                                            )
+                            } else if (segments.isNotEmpty()) {
+                                TappyChatBubble(role = TappyChatRole.Assistant) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xs)) {
+                                        // iOS: the cards the reply carries stand right after its OPENING paragraph (the lead, then the cards, then the rest
+                                        // of the text), not under the whole text. One rule for every reply.
+                                        // iOS numberHeadings: decided on the WHOLE text (this reply's runs together), never per run
+                                        val headingsTotal = parts.filterIsInstance<ArticlePart.Markdown>().sumOf { MarkdownPresentation.level2Count(it.text) }
+                                        parts.forEachIndexed { index, part ->
+                                            when (part) {
+                                                is ReplySegment.Images -> ChatImageCarousel(part.urls)
+                                                is ArticlePart.Markdown -> {
+                                                    val before = parts.take(index).filterIsInstance<ArticlePart.Markdown>().sumOf { MarkdownPresentation.level2Count(it.text) }
+                                                    val split = if (index == 0) splitLead(part.text) else null
+                                                    if (split != null) {
+                                                        ReaderLinkScope { TappyMarkdown(split.first, headingsTotal = headingsTotal, headingsBefore = before) }
+                                                        embeddedBlocks()
+                                                        if (split.second.isNotEmpty()) ReaderLinkScope {
+                                                            TappyMarkdown(split.second, foldable = true, headingsTotal = headingsTotal, headingsBefore = before + MarkdownPresentation.level2Count(split.first))
+                                                        }
+                                                    } else {
+                                                        ReaderLinkScope { TappyMarkdown(part.text, foldable = true, headingsTotal = headingsTotal, headingsBefore = before) }
+                                                    }
+                                                }
+                                                is ArticlePart.Picture -> ArticlePicture(part.item)
+                                                is ArticlePart.Chart -> ResearchChartView(part.chart)
+                                            }
                                         }
+                                        PartnerRowsView(partnerRows)
                                     }
                                 }
+                            }
+                            // An answer that does not open with a paragraph (a heading, a list) or has no text: the cards stand under it.
+                            if (!leadPlaced) embeddedBlocks()
+                            // "Sources · N": the links the answer cites, once it is finished; a deep-research report keeps its own list in the card
+                            if (!isResponding && !message.isError && message.research == null) ReaderLinkScope { SourcesFooter(message.text) }
+                            message.turnStatus?.let { TurnStatusLine(it, onRetry = if (isLast) viewModel::onRegenerate else null) }
+                            // Free (visitor included) and plans on sale: one line under every finished answer (web ProUpsellNote).
+                            if (showProNote && !isResponding && !message.isError) {
+                                ProUpsellNote(onOpenPlans = onOpenMembership)
+                            }
+                            // The blocks the model declared (tappy.presentation.v1) that stand under the answer: the choices and the booking handoff.
+                            // (The table, the gallery and the subject cards stand with the cards, after the opening paragraph.) Choices only work on the last answer.
+                            message.presentation?.let { fullFrame ->
+                                val frame = fullFrame
+                                    .let { f -> f.copy(blocks = f.blocks.filter { it is com.tappyai.app.chat.data.PresentationBlock.Ask || it is com.tappyai.app.chat.data.PresentationBlock.Booking }) }
+                                    .takeIf { it.blocks.isNotEmpty() }
+                                if (frame != null && !isResponding && !message.isError) {
+                                    // iOS 79b5485: hotel cards that carry their own «Đặt phòng» make one more hotel booking button at the bottom a duplicate.
+                                    val cardsBook = message.plan == null && placeCards.any { it.stayOffer?.url != null }
+                                    PresentationBlocksView(frame = frame, enabled = isLast, onSend = viewModel::onFollowupSelected, modifier = Modifier.padding(top = 4.dp), subject = subjectFrame, hideHotelBooking = cardsBook)
+                                }
+                            }
+                            // The emergency hotlines, one tap each (web: the safety card under the reply; iOS EmergencyCardView)
+                            if (message.safetyCards.isNotEmpty() && !isResponding && !message.isError) {
+                                EmergencyCardView(message.safetyCards, modifier = Modifier.padding(top = 4.dp))
                             }
                             if (!isResponding && !message.isError) {
                                 Box(modifier = Modifier.fadeIn()) {
@@ -426,7 +542,7 @@ fun ChatScreen(
                             // aloud — play/pause, ±15s skip, elapsed + progress, speed, close.
                             if (speakingMessageId == message.id) {
                                 TtsPlayerBar(
-                                    mascot = viewModel.category.mascot,
+                                    mascot = ChatCategory.General.mascot,
                                     isPaused = viewModel.ttsIsPaused,
                                     speed = viewModel.ttsSpeed,
                                     elapsedSec = viewModel.ttsElapsedSec,
@@ -438,8 +554,8 @@ fun ChatScreen(
                                 )
                             }
                             // Save-place affordance (web SavePlaceButton) — appears when the reply
-                            // mentions a place; saves it to favorites.
-                            if (!isResponding && !message.isError) {
+                            // mentions a place (the web's replyHasSavablePlace); saves it to favorites.
+                            if (!isResponding && !message.isError && replyHasSavablePlace(message.text, message.ctaButtons, placeCards.isNotEmpty())) {
                                 SavePlaceButton(
                                     text = message.text,
                                     buttons = message.ctaButtons,
@@ -476,6 +592,23 @@ fun ChatScreen(
                                                 onEligible = { ageOpen = false; viewModel.onAgeConfirmed() },
                                                 onDismiss = { ageOpen = false },
                                             )
+                                        }
+                                    }
+                                    // 403 ai_consent_required: the consent sheet opens once on its own (like the 18+ screen) and this
+                                    // button reopens it. Agree -> the turn is sent again; "don't allow" -> nothing is sent.
+                                    ChatErrorAction.AllowAi -> {
+                                        var consentOpen by rememberSaveable(message.id) { mutableStateOf(true) }
+                                        TappyButton(
+                                            text = stringResource(R.string.ai_consent_open_cta),
+                                            onClick = { consentOpen = true },
+                                            size = TappyButtonSize.Small,
+                                            modifier = Modifier.testTag("chat-ai-consent-open"),
+                                        )
+                                        if (consentOpen) {
+                                            com.tappyai.app.consent.AiConsentDialog(onDecided = { granted ->
+                                                consentOpen = false
+                                                if (granted) viewModel.onAiConsentGranted() else viewModel.onAiConsentDeclined()
+                                            })
                                         }
                                     }
                                     null -> TappyButton(
@@ -518,15 +651,68 @@ fun ChatScreen(
                 }
                 if (isResponding) {
                     item(key = "assistant-responding") {
+                        Column {
+                        // A5: the research card while the run streams (its steps tick as they finish)
+                        streamingResearch?.let { live -> ResearchCard(status = live, report = null, charts = emptyList(), modifier = Modifier.padding(start = 44.dp)) }
                         AssistantStreamingRow(
-                            mascot = viewModel.category.mascot,
+                            mascot = ChatCategory.General.mascot,
                             streamingText = streamingText,
                             hint = streamingHint,
-                            places = streamingPlaces,
+                            // iOS 79b5485: the place cards are drawn only when the reply is complete (a streaming preview moves under the text).
+                            places = null,
                             commerce = commerceCallbacks,
+                        )
+                        }
+                    }
+                }
+                // A reply whose stream closed without its finish frame is half an answer: say so and offer to answer
+                // again (web ChatInterface `data-testid="stream-cut"`, same words as `chat.streamCut`/`chat.streamCutRetry`).
+                // Web `chat.deepExhausted` (iOS `deep-exhausted-note`): a report asked for with none left ran as Thinking - one fixed sentence with the
+                // day the server named, under the reply; never the model's words, no count.
+                deepResetOn?.takeIf { !isResponding }?.let { day ->
+                    item(key = "deep-exhausted-note") {
+                        Text(
+                            text = stringResource(R.string.chat_deep_exhausted, DeepResetHeader.displayDate(day)),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(start = 44.dp).testTag("deep-exhausted-note"),
                         )
                     }
                 }
+                if (streamCut && !isResponding) {
+                    item(key = "stream-cut") {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                                .padding(TappySpacing.lg),
+                            verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.chat_stream_cut),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            TappyButton(
+                                text = stringResource(R.string.chat_stream_cut_retry),
+                                onClick = viewModel::onRegenerate,
+                                variant = TappyButtonVariant.Ghost,
+                                size = TappyButtonSize.Small,
+                                leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                            )
+                        }
+                    }
+                }
+            }
+            // iOS ChatScrollMarks / jumpButtons: the up arrow while the first row is off screen, the down arrow while the last one is
+            ChatJumpButtons(
+                canScrollUp = listState.canScrollBackward,
+                canScrollDown = listState.canScrollForward,
+                onTop = { scope.launch { listState.animateScrollToItem(0) } },
+                onBottom = { scope.launch { listState.animateScrollToItem((listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)) } },
+                modifier = Modifier.align(Alignment.BottomEnd),
+            )
             }
         }
 
@@ -537,32 +723,60 @@ fun ChatScreen(
             contract = ActivityResultContracts.RequestPermission(),
         ) { granted -> if (granted) viewModel.startVoiceInput(deferAutoSend = true) }
 
-        viewModel.pendingImageUri?.let { uri ->
-            PendingImagePreview(uri = uri, onClear = viewModel::onClearPendingImage)
+        // 29/11: the "+" menu's «Thêm ảnh & tệp» (web parity, several files at once); each file's type, name and size come from the system, checked before staging
+        val attachPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
+            if (uris.isNotEmpty()) {
+                val resolver = context.contentResolver
+                viewModel.onFilesPicked(
+                    uris.map { uri ->
+                        var name: String? = null
+                        var size: Long? = null
+                        runCatching {
+                            resolver.query(uri, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME, android.provider.OpenableColumns.SIZE), null, null, null)?.use { c ->
+                                if (c.moveToFirst()) { name = c.getString(0); size = if (c.isNull(1)) null else c.getLong(1) }
+                            }
+                        }
+                        ChatViewModel.PickedFile(uri, resolver.getType(uri), name, size)
+                    },
+                )
+            }
+        }
+        // The chosen photos and documents, side by side and scrolling when they do not fit, each with a button to take it off again.
+        if (viewModel.stagedAttachments.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
+                horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
+                verticalAlignment = Alignment.Top,
+            ) {
+                viewModel.stagedAttachments.forEach { file ->
+                    StagedAttachmentCard(file = file, onRemove = { viewModel.onRemoveAttachment(file.id) })
+                }
+            }
+        }
+        viewModel.attachError?.let { why ->
+            Text(why, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(horizontal = TappySpacing.md))
         }
 
-        // Quick prompt chips (web parity: the 4 static action chips above the composer —
-        // ChatInterface "Action chips" row). Always visible, disabled while responding.
-        // The 📍 chip IS the person asking for location, so it may ask again (explicit = true);
-        // the other chips send as they always did.
-        val nearbyPrompt = stringResource(R.string.chat_chip_nearby_prompt)
-        ChatActionChips(
-            isResponding = isResponding,
-            onSend = { prompt ->
-                if (prompt == nearbyPrompt) withLocationPrompt(true) { viewModel.onQuickPromptSelected(prompt) }
-                else viewModel.onQuickPromptSelected(prompt)
-            },
-            onPrefill = viewModel::onInputChange,
-        )
+        // No preset questions anywhere in the chat bar (owner 02/12; web removed them, iOS dropped them 25/11):
+        // the person types and sends. The row of action chips, the mood chips and the starter prompts are gone from the code.
 
         ChatComposer(
+            focusTick = focusComposerTick,
             input = viewModel.input,
             isResponding = isResponding,
-            hasPendingImage = viewModel.pendingImageUri != null,
+            hasPendingImage = viewModel.stagedAttachments.isNotEmpty(),
             onInputChange = viewModel::onInputChange,
             onEmojiPicked = viewModel::onEmojiPicked,
             onSend = { withLocationPrompt(false) { viewModel.onSend() } },
             onStop = viewModel::onStop,
+            mode = chatMode,
+            menuModes = menuModes,
+            onModePicked = viewModel::onModeSelected,
+            onModeCleared = viewModel::onModeCleared,
+            onAttach = { attachPicker.launch(ATTACHABLE_TYPES) },
             isListening = isListening,
             onVoice = {
                 if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
@@ -574,141 +788,53 @@ fun ChatScreen(
                 }
             },
         )
-    }
-    }
-
-}
-
-@Composable
-private fun WelcomeState(
-    category: ChatCategory,
-    onMoodSelected: (MoodChip) -> Unit,
-    onQuickPromptSelected: (String) -> Unit,
-    modifier: Modifier = Modifier,
-    dynamicPrompts: List<String> = emptyList(),
-) {
-    // General category shows the backend's dynamic, time/memory-aware prompts when available;
-    // specific categories (and the general fallback) use the static starter prompts.
-    val prompts = if (category == ChatCategory.General && dynamicPrompts.isNotEmpty()) {
-        dynamicPrompts
-    } else {
-        quickPrompts(category)
-    }
-
-    LazyColumn(
-        modifier = modifier,
-        contentPadding = PaddingValues(TappySpacing.xl),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TappySpacing.lg),
-    ) {
-        item {
-            Spacer(Modifier.height(48.dp))
-        }
-        // Hero mascot — the owner's Otter pose for this category (mirrors the web welcome hero's
-        // <TappyMascot pose={getTappyPose({category})} size={80} />). Art lives in res/drawable-nodpi.
-        item {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-            ) {
-                Image(
-                    painter = painterResource(category.mascot),
-                    contentDescription = category.label(),
-                    modifier = Modifier.size(96.dp),
-                )
-                Text(
-                    text = category.label(),
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                    text = stringResource(R.string.chat_welcome_subtitle),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-
-        // Mood chips
-        item {
-            MoodChipsRow(onMoodSelected = onMoodSelected)
-        }
-
-        // Quick prompts
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
-                prompts.forEach { prompt ->
-                    QuickPromptCard(
-                        text = prompt,
-                        onClick = { onQuickPromptSelected(prompt) },
-                    )
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun MoodChipsRow(onMoodSelected: (MoodChip) -> Unit) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-    ) {
+        // Web final 2a276ad (Phase 7 CP7): the global AI disclaimer is a UI contract rendered by the product itself, under the
+        // chat composer (`<AiDisclaimer className="mt-1.5" />` after the form) — never left to the model to say.
         Text(
-            text = stringResource(R.string.chat_mood_prompt_header),
-            style = MaterialTheme.typography.bodySmall,
+            text = stringResource(R.string.chat_ai_disclaimer),
+            style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = TappySpacing.xl)
+                .padding(top = 6.dp, bottom = TappySpacing.sm),
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm, Alignment.CenterHorizontally),
-            verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            moodChips().forEach { mood ->
-                Column(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable { onMoodSelected(mood) }
-                        .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
-                        .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    Text(text = mood.emoji, fontSize = 24.sp)
-                    Text(
-                        text = mood.label,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
     }
+    }
+
 }
 
+/**
+ * The empty chat — iOS `ChatEmptyState`: Tappy's round avatar (112dp, the mascot on a light-blue badge) and ONE greeting
+ * line in the web's gold (a deeper amber on light so it can be read). Nothing else: no moods, no suggested questions.
+ */
 @Composable
-private fun QuickPromptCard(text: String, onClick: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.4f))
-            .clickable(onClick = onClick)
-            .padding(horizontal = TappySpacing.md, vertical = TappySpacing.md),
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
+private fun ChatEmptyState(greeting: String, modifier: Modifier = Modifier) {
+    val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    Column(
+        modifier = modifier.verticalScroll(rememberScrollState()).padding(bottom = TappySpacing.lg),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(TappySpacing.xl, Alignment.CenterVertically),
     ) {
-        Icon(
-            imageVector = Icons.Filled.AutoAwesome,
+        Image(
+            painter = painterResource(R.drawable.tappy_wave),
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(16.dp),
+            contentScale = ContentScale.Crop,
+            alignment = Alignment.TopCenter,
+            modifier = Modifier
+                .size(112.dp)
+                .clip(CircleShape)
+                .background(Color(0xFF007AFF).copy(alpha = 0.12f)),
         )
         Text(
-            text = text,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            text = greeting,
+            fontSize = 24.sp,
+            lineHeight = 30.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = if (dark) Color(0xFFFFC83D) else Color(0xFFB45309),
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(horizontal = TappySpacing.md).testTag("home-greeting-line"),
         )
     }
 }
@@ -771,37 +897,118 @@ private fun FollowupChip(text: String, index: Int, onClick: () -> Unit) {
     )
 }
 
+/** The files of a question inside its bubble: the pictures side by side (one alone is larger), then each document as its icon and name. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PendingImagePreview(uri: Uri, onClear: () -> Unit) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-    ) {
+private fun UserAttachments(files: List<ChatAttachment>) {
+    if (files.isEmpty()) return
+    val images = files.filter { it.kind == AttachKind.Image }
+    if (images.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(TappySpacing.md), verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
+            images.forEach { file ->
+                TappyImage(
+                    url = file.uri?.toString().orEmpty(),
+                    contentDescription = stringResource(R.string.chat_attach_image_a11y),
+                    modifier = Modifier
+                        .size(if (images.size == 1) 200.dp else 110.dp)
+                        .clip(TappyShapes.card),
+                )
+            }
+        }
+    }
+    files.filter { it.kind.isDocument }.forEach { file ->
+        Text("${file.kind.docIcon} ${file.name}", style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+/**
+ * The pictures a reopened question kept (30/11, web saved attachments): each drawn from its fresh signed link (made on every read, never cached
+ * beyond the open chat); a picture the server no longer has (no link) is a small "Picture no longer available" tile, as on the web.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SavedPictures(refs: List<com.tappyai.app.history.SavedAttachment>) {
+    if (refs.isEmpty()) return
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(TappySpacing.md), verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
+        refs.forEach { ref ->
+            val size = if (refs.size == 1) 200.dp else 110.dp
+            val gone = ref.url.isNullOrBlank()
+            if (gone) {
+                Box(
+                    modifier = Modifier.size(size).clip(TappyShapes.card).background(MaterialTheme.colorScheme.surfaceVariant).padding(TappySpacing.md),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        stringResource(R.string.chat_saved_picture_gone),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            } else {
+                TappyImage(
+                    url = ref.url,
+                    contentDescription = stringResource(R.string.chat_attach_image_a11y),
+                    modifier = Modifier.size(size).clip(TappyShapes.card),
+                )
+            }
+        }
+    }
+}
+
+/** The icon of a document chip (the web's `docIcon`: 📄 PDF, 📝 Word, 📊 Excel). */
+private val AttachKind.docIcon: String
+    get() = when (this) {
+        AttachKind.Word -> "📝"
+        AttachKind.Excel -> "📊"
+        AttachKind.Pdf, AttachKind.Image -> "📄"
+    }
+
+/** The chosen file above the box: a small picture, or a document's icon and name, with a button to take it off again (iOS `StagedAttachmentCard`). */
+@Composable
+private fun StagedAttachmentCard(file: ChatAttachment, onRemove: () -> Unit) {
+    val remove = stringResource(R.string.chat_clear_pending_image)
+    if (file.kind == AttachKind.Image) {
         Box {
             TappyImage(
-                url = uri.toString(),
-                contentDescription = null,
+                url = file.uri?.toString().orEmpty(),
+                contentDescription = stringResource(R.string.chat_attach_image_a11y),
                 modifier = Modifier
                     .size(64.dp)
                     .clip(TappyShapes.card),
             )
-            IconButton(
-                onClick = onClear,
+            // Not an IconButton: its 48dp touch box draws far outside a 64dp thumbnail.
+            Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .size(20.dp)
+                    .padding(3.dp)
+                    .size(22.dp)
                     .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f)),
+                    .background(MaterialTheme.colorScheme.scrim.copy(alpha = 0.6f))
+                    .clickable(onClickLabel = remove, onClick = onRemove),
+                contentAlignment = Alignment.Center,
             ) {
-                Icon(
-                    Icons.Filled.Close,
-                    contentDescription = stringResource(R.string.chat_clear_pending_image),
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(14.dp),
-                )
+                Icon(Icons.Filled.Close, contentDescription = remove, tint = Color.White, modifier = Modifier.size(14.dp))
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .clip(TappyShapes.card)
+                .background(MaterialTheme.colorScheme.surfaceVariant)
+                .padding(start = TappySpacing.md),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
+        ) {
+            Text(file.kind.docIcon, fontSize = 14.sp)
+            Text(
+                text = file.name,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 220.dp),
+            )
+            IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
+                Icon(Icons.Filled.Close, contentDescription = remove, modifier = Modifier.size(16.dp))
             }
         }
     }
@@ -809,6 +1016,7 @@ private fun PendingImagePreview(uri: Uri, onClear: () -> Unit) {
 
 @Composable
 private fun ChatComposer(
+    focusTick: Int = 0,
     input: String,
     isResponding: Boolean,
     hasPendingImage: Boolean,
@@ -818,30 +1026,39 @@ private fun ChatComposer(
     onSend: () -> Unit,
     onStop: () -> Unit,
     onVoice: () -> Unit,
+    mode: ChatMode = ChatMode.Default,
+    menuModes: List<ChatMode> = ChatMode.menu,
+    onModePicked: (ChatMode) -> Unit = {},
+    onModeCleared: () -> Unit = {},
+    onAttach: (() -> Unit)? = null,
 ) {
     val canSend = input.isNotBlank() || hasPendingImage
-    // Web parity: the composer's Smile button toggles an emoji panel; picking one inserts it
-    // into the draft and closes the panel (ChatInterface `showEmojiPanel` + `insertEmoji`).
-    var showEmojiPanel by remember { mutableStateOf(false) }
+    // 29/11 (iOS `ChatInputBar`, owner UAT 25/11 «làm giống ChatGPT»): ONE capsule — "+", the text, the microphone and the
+    // round send button inside a single rounded field, taller and nearly full width. The emoji button and its panel are gone
+    // (the phone keyboard has its own emoji key).
+    val capsule = RoundedCornerShape(30.dp)
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     Column {
         HorizontalDivider()
-        if (showEmojiPanel) {
-            EmojiPanel(onPick = { emoji ->
-                showEmojiPanel = false
-                onEmojiPicked(emoji)
-            })
-        }
+        ChatModeChip(
+            mode = mode,
+            onClear = onModeCleared,
+            modifier = Modifier.padding(start = TappySpacing.md, top = TappySpacing.sm),
+        )
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
+                .padding(horizontal = 6.dp)
+                .padding(top = 4.dp, bottom = 2.dp)
+                .heightIn(min = 60.dp)
+                .clip(capsule)
+                .background(MaterialTheme.colorScheme.surface)
+                .border(1.dp, MaterialTheme.colorScheme.outlineVariant, capsule)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.Bottom,
-            horizontalArrangement = Arrangement.spacedBy(TappySpacing.xs),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            // Attach button hidden for MVP — AI Chat is text-only, matching the web
-            // (ChatInterface: "Camera button hidden for MVP"). The staged-image plumbing
-            // (pendingImageUri → preview → vision send) stays dormant like the web's hidden
-            // file input, so re-enabling is a one-button change on both platforms.
+            // 02/11: attaching is the "+" menu's first item, as on the web (a photo or a PDF; pendingImageUri → preview → send).
             // ── Vietnamese IME composition ───────────────────────────────────────────
             // The value lives HERE as a TextFieldValue, not as the ViewModel's String.
             //
@@ -854,7 +1071,20 @@ private fun ChatComposer(
             //
             // Committed text is still pushed straight to the ViewModel, so send, voice, prefill and
             // persistence all keep reading exactly what they read before.
+            // A2: "+" opens the mode menu (web: the composer's "+" left of the textarea; attaching stays hidden, as above)
+            ChatModeMenuButton(
+                mode = mode,
+                modes = menuModes,
+                enabled = !isResponding,
+                container = Color.Transparent, // inside the capsule: no box of its own (iOS)
+                onPick = onModePicked,
+                onAttach = onAttach,
+            )
             var field by remember { mutableStateOf(TextFieldValue(input)) }
+            val focusRequester = remember { androidx.compose.ui.focus.FocusRequester() }
+            LaunchedEffect(focusTick) {
+                if (focusTick > 0 && !isResponding) runCatching { focusRequester.requestFocus() }
+            }
             // Only an EXTERNAL change resets the field — a voice transcript, a prefill, or the clear
             // after send. Comparing text (not the whole value) is what keeps this from stamping on
             // the user's own cursor and composing region while they type.
@@ -870,22 +1100,13 @@ private fun ChatComposer(
                 placeholder = stringResource(R.string.chat_composer_placeholder),
                 singleLine = false,
                 maxLines = 6,
-                modifier = Modifier.weight(1f),
+                modifier = Modifier.weight(1f).focusRequester(focusRequester),
+                bare = true, // the capsule paints the surface; the field is just text inside it
                 // Enter sends, exactly as the send arrow does and under the same gate — web
                 // parity (Enter sends, Shift+Enter breaks the line). While a reply is still
                 // arriving Enter does nothing, like the arrow that is a Stop button then.
                 onSubmit = { if (canSend && !isResponding) onSend() },
             )
-            // Emoji toggle — sits between the input and the mic, mirroring the web control order
-            // (textarea → emoji → mic → send). Tinted while the panel is open (web accent state).
-            IconButton(onClick = { showEmojiPanel = !showEmojiPanel }) {
-                Icon(
-                    imageVector = Icons.Filled.Mood,
-                    contentDescription = stringResource(R.string.chat_action_emoji),
-                    tint = if (showEmojiPanel) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
             // Mic: while listening, it pulses red so the user can clearly tell recording is active
             // (mirrors the web's `isListening` state); tapping again stops.
             val micPulse by rememberInfiniteTransition(label = "mic").animateFloat(
@@ -894,31 +1115,35 @@ private fun ChatComposer(
                 animationSpec = infiniteRepeatable(tween(600), RepeatMode.Reverse),
                 label = "mic-scale",
             )
-            IconButton(onClick = onVoice) {
+            // iOS: a 44dp round button, the orange mic; listening = a white mic on an orange fill.
+            ComposerRoundButton(onClick = onVoice, container = if (isListening) WebAccent500 else Color.Transparent) {
                 Icon(
                     imageVector = Icons.Filled.Mic,
                     contentDescription = stringResource(
                         if (isListening) R.string.chat_action_voice_stop else R.string.chat_action_voice_input,
                     ),
-                    tint = if (isListening) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = if (isListening) Modifier.scale(micPulse) else Modifier,
+                    tint = if (isListening) Color.White else WebAccent500,
+                    modifier = Modifier.size(18.dp).then(if (isListening) Modifier.scale(micPulse) else Modifier),
                 )
             }
             if (isResponding) {
-                IconButton(onClick = onStop) {
+                // iOS: the stop square in the text colour on a round fill of the opposite tone.
+                ComposerRoundButton(onClick = onStop, container = MaterialTheme.colorScheme.onSurface) {
                     Icon(
                         imageVector = Icons.Filled.Stop,
                         contentDescription = stringResource(R.string.chat_action_stop),
-                        tint = MaterialTheme.colorScheme.error,
+                        tint = MaterialTheme.colorScheme.background,
+                        modifier = Modifier.size(16.dp),
                     )
                 }
             } else {
-                IconButton(onClick = onSend, enabled = canSend) {
+                // iOS: a round `--v3-interactive` (#0062CC) button, an up arrow, 40% until there is something to send.
+                ComposerRoundButton(onClick = onSend, enabled = canSend, container = WebInteractiveBlue) {
                     Icon(
-                        imageVector = Icons.AutoMirrored.Filled.Send,
+                        imageVector = Icons.Filled.ArrowUpward,
                         contentDescription = stringResource(R.string.chat_action_send),
-                        tint = if (canSend) MaterialTheme.colorScheme.primary
-                        else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                        tint = Color.White,
+                        modifier = Modifier.size(20.dp),
                     )
                 }
             }
@@ -926,71 +1151,52 @@ private fun ChatComposer(
     }
 }
 
-/**
- * The web action-chip palettes — tailwind LIGHT-mode values, verbatim: chip 1 primary-50/600/200
- * (tailwind.config.ts custom palette), chip 2 accent-50/600/200, chips 3–4 tailwind default
- * blue/green 50/600/200. The chat shell renders light on Android (only Reviews is dark), so the
- * dark variants are deliberately not ported.
- */
-private data class ChipColors(val bg: Color, val fg: Color, val border: Color)
+// Web composer tokens (tailwind.config.ts / globals.css @ a43948d): gray-100/200/700/800, accent-100/500/900, --interactive.
+private val WebGray100 = Color(0xFFF3F4F6)
+private val WebGray200 = Color(0xFFE5E7EB)
+private val WebGray700 = Color(0xFF374151)
+private val WebGray800 = Color(0xFF1F2937)
+private val WebAccent100 = Color(0xFFFFE9CC)
+private val WebAccent500 = Color(0xFFFF9500)
+private val WebAccent900 = Color(0xFF331E00)
+private val WebInteractiveBlue = Color(0xFF0062CC)
 
-private val ChipNearbyColors = ChipColors(Color(0xFFE5F1FF), Color(0xFF0062CC), Color(0xFF99C8FF))
-private val ChipTonightColors = ChipColors(Color(0xFFFFF4E5), Color(0xFFCC7700), Color(0xFFFFD399))
-private val ChipTripColors = ChipColors(Color(0xFFEFF6FF), Color(0xFF2563EB), Color(0xFFBFDBFE))
-private val ChipPriceColors = ChipColors(Color(0xFFF0FDF4), Color(0xFF16A34A), Color(0xFFBBF7D0))
-
-/**
- * The 4 static quick-prompt chips above the composer — a 1:1 port of the web's "Action chips" row
- * (ChatInterface.tsx; the web hardcodes these 4 buttons, there is no shared dynamic source):
- *  1. 📍 Nearby   → SENDS the nearby prompt. Web first best-effort resolves GPS and stores it for
- *     the request's location context; the Android chat request carries no location field yet, so
- *     here the chip sends the same prompt without a GPS lookup (gap noted for the location epic).
- *  2. 🌙 Tonight  → SENDS the full "plan my evening" prompt.
- *  3. ✈️ Trip     → PREFILLS the input with "Lịch trình ".
- *  4. 🎯 Price    → PREFILLS the input with "Tappy theo dõi ".
- * Row scrolls horizontally (web overflow-x-auto), chips are pills with per-chip tinted palettes,
- * and everything disables at 40% opacity while a reply streams (web disabled:opacity-40).
- */
+/** iOS composer button: a 44dp circle on a filled (or clear) container; disabled = 40%. */
 @Composable
-private fun ChatActionChips(
-    isResponding: Boolean,
-    onSend: (String) -> Unit,
-    onPrefill: (String) -> Unit,
+private fun ComposerRoundButton(
+    onClick: () -> Unit,
+    container: Color,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
 ) {
-    val chips = listOf(
-        Triple(R.string.chat_chip_nearby, ChipNearbyColors, stringResource(R.string.chat_chip_nearby_prompt) to true),
-        Triple(R.string.chat_chip_tonight, ChipTonightColors, stringResource(R.string.chat_chip_tonight_prompt) to true),
-        Triple(R.string.chat_chip_trip, ChipTripColors, stringResource(R.string.chat_chip_trip_prefill) to false),
-        Triple(R.string.chat_chip_price_watch, ChipPriceColors, stringResource(R.string.chat_chip_price_watch_prefill) to false),
-    )
-    Row(
+    Box(
         modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.md), // web gap-2 = 8px
-    ) {
-        chips.forEach { (labelRes, colors, action) ->
-            val (text, sends) = action
-            Box(
-                modifier = Modifier
-                    .alpha(if (isResponding) 0.4f else 1f) // web disabled:opacity-40
-                    .clip(CircleShape) // web rounded-full
-                    .background(colors.bg)
-                    .border(1.dp, colors.border, CircleShape)
-                    .clickable(enabled = !isResponding) { if (sends) onSend(text) else onPrefill(text) }
-                    .padding(horizontal = 12.dp, vertical = 6.dp), // web px-3 py-1.5
-            ) {
-                Text(
-                    text = stringResource(labelRes),
-                    fontSize = 12.sp, // web text-xs
-                    fontWeight = FontWeight.Medium,
-                    color = colors.fg,
-                    maxLines = 1,
-                )
-            }
-        }
-    }
+            .size(44.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .clip(CircleShape)
+            .background(container)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
+}
+
+/** Web composer button: `w-11 h-11 rounded-2xl` (44dp, 16dp corners) on a filled container; disabled = `opacity-40`. */
+@Composable
+private fun ComposerSquareButton(
+    onClick: () -> Unit,
+    container: Color,
+    enabled: Boolean = true,
+    content: @Composable () -> Unit,
+) {
+    Box(
+        modifier = Modifier
+            .size(44.dp)
+            .alpha(if (enabled) 1f else 0.4f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(container)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) { content() }
 }
 
 /**
@@ -1080,11 +1286,14 @@ private fun TtsPlayerBar(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm), // gap-1.5 = 6px
     ) {
+        val ttsBack = stringResource(R.string.chat_tts_back)
+        val ttsForward = stringResource(R.string.chat_tts_forward)
+        val ttsSpeed = stringResource(R.string.chat_tts_speed)
         Image(painter = painterResource(mascot), contentDescription = null, modifier = Modifier.size(24.dp))
         IconButton(onClick = onPauseResume, modifier = Modifier.size(28.dp)) {
             Icon(
                 imageVector = if (isPaused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-                contentDescription = null,
+                contentDescription = stringResource(if (isPaused) R.string.chat_tts_play else R.string.chat_tts_pause),
                 modifier = Modifier.size(16.dp),
                 tint = MaterialTheme.colorScheme.onSurface,
             )
@@ -1094,14 +1303,18 @@ private fun TtsPlayerBar(
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = onSurfaceVariant,
-            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { onSkip(-15) }.padding(2.dp),
+            modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                .semantics { contentDescription = ttsBack }
+                .clickable(role = Role.Button) { onSkip(-15) }.padding(2.dp),
         )
         Text(
             text = "15»",
             style = MaterialTheme.typography.labelSmall,
             fontWeight = FontWeight.SemiBold,
             color = onSurfaceVariant,
-            modifier = Modifier.clip(RoundedCornerShape(6.dp)).clickable { onSkip(15) }.padding(2.dp),
+            modifier = Modifier.clip(RoundedCornerShape(6.dp))
+                .semantics { contentDescription = ttsForward }
+                .clickable(role = Role.Button) { onSkip(15) }.padding(2.dp),
         )
         Text(
             text = formatMinSec(elapsedSec),
@@ -1132,7 +1345,8 @@ private fun TtsPlayerBar(
             modifier = Modifier
                 .clip(RoundedCornerShape(6.dp))
                 .background(MaterialTheme.colorScheme.surfaceVariant)
-                .clickable { onCycleSpeed() }
+                .semantics { contentDescription = ttsSpeed }
+                .clickable(role = Role.Button) { onCycleSpeed() }
                 .padding(horizontal = TappySpacing.sm, vertical = 2.dp)
                 .widthIn(min = 28.dp),
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
@@ -1250,11 +1464,17 @@ private fun StreamingMarkdown(text: String) {
             if (segments.isEmpty()) {
                 TappyMarkdown(if (cursorOn) "▋" else "")
             } else {
+                val headingsTotal = segments.filterIsInstance<ReplySegment.Text>().sumOf { MarkdownPresentation.level2Count(it.markdown) }
                 segments.forEachIndexed { index, segment ->
                     val isLast = index == segments.lastIndex
                     when (segment) {
-                        is ReplySegment.Text ->
-                            TappyMarkdown(if (isLast && cursorOn) "${segment.markdown}▋" else segment.markdown)
+                        is ReplySegment.Text -> {
+                            val before = segments.take(index).filterIsInstance<ReplySegment.Text>().sumOf { MarkdownPresentation.level2Count(it.markdown) }
+                            TappyMarkdown(
+                                if (isLast && cursorOn) "${segment.markdown}▋" else segment.markdown,
+                                foldable = true, headingsTotal = headingsTotal, headingsBefore = before,
+                            )
+                        }
                         is ReplySegment.Images -> {
                             ChatImageCarousel(segment.urls)
                             if (isLast) TappyMarkdown(if (cursorOn) "▋" else "")

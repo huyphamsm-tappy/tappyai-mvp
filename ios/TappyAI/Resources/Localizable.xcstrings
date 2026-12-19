@@ -2,6 +2,113 @@
   "sourceLanguage": "en",
   "version": "1.0",
   "strings": {
+    "profile.plan.active": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Active" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đang hoạt động" } }
+      }
+    },
+    "profile.plan.until": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Until %@" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Hạn %@" } }
+      }
+    },
+    "ai.settings.server.webOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Server: no answer recorded from the app yet" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Máy chủ: chưa ghi nhận câu trả lời từ ứng dụng" } }
+      }
+    },
+    "ai.settings.server.unasked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Server: you have not answered yet" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Máy chủ: bạn chưa trả lời" } }
+      }
+    },
+    "ai.settings.server.agreed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Server: agreed" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Máy chủ: đã đồng ý" } }
+      }
+    },
+    "ai.settings.server.refused": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Server: declined" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Máy chủ: đã từ chối" } }
+      }
+    },
+    "ai.settings.server.withdrawn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Server: consent withdrawn" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Máy chủ: đã rút đồng ý" } }
+      }
+    },
+    "ai.settings.server.stale": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Server: please agree again (the terms changed)" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Máy chủ: cần đồng ý lại (điều khoản đã đổi)" } }
+      }
+    },
+    "sub.currentPlan": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your plan: %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gói của bạn: %@"
+          }
+        }
+      }
+    },
+    "feed.search.placeholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search posts and people"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tìm bài đăng, bạn bè"
+          }
+        }
+      }
+    },
+    "chat.attach.gone": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo no longer available"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ảnh không còn"
+          }
+        }
+      }
+    },
     "account.delete.back": {
       "extractionState": "manual",
       "localizations": {
@@ -991,6 +1098,212 @@
         }
       }
     },
+    "review.repost.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Repost to my profile" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đăng lại lên trang của tôi" } }
+      }
+    },
+    "review.repost.subtitle": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Shows in the Shares tab of your profile" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bài hiện ở tab Chia sẻ trên hồ sơ của bạn" } }
+      }
+    },
+    "review.repost.done": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Added to your profile" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã thêm vào trang của bạn" } }
+      }
+    },
+    "review.repost.undoHint": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tap to remove the repost" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bấm để bỏ đăng lại" } }
+      }
+    },
+    "review.repost.failed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Couldn't repost. Please sign in and try again." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa đăng lại được. Bạn đăng nhập rồi thử lại nhé." } }
+      }
+    },
+    "review.repost.ownPost": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This is your own post, so there is nothing to repost." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đây là bài của chính bạn nên không cần đăng lại." } }
+      }
+    },
+    "notif.share.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%@ shared your post" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "%@ đã chia sẻ bài của bạn" } }
+      }
+    },
+    "clip.bar.play": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Play" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Phát" } }
+      }
+    },
+    "clip.bar.pause": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pause" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tạm dừng" } }
+      }
+    },
+    "clip.bar.mute": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Mute" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tắt tiếng" } }
+      }
+    },
+    "clip.bar.unmute": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Turn sound on" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bật tiếng" } }
+      }
+    },
+    "clip.bar.volume": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Volume" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Âm lượng" } }
+      }
+    },
+    "clip.bar.fullscreen": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Full screen" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Toàn màn hình" } }
+      }
+    },
+    "safety.emergency.cardsTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Emergency numbers"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Số điện thoại khẩn cấp"
+          }
+        }
+      }
+    },
+    "safety.emergency.hours": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trực %@"
+          }
+        }
+      }
+    },
+    "safety.emergency.free": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miễn phí"
+          }
+        }
+      }
+    },
+    "review.comments.hide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hide comment"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ẩn bình luận"
+          }
+        }
+      }
+    },
+    "review.comments.unhide": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Show comment again"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiện lại bình luận"
+          }
+        }
+      }
+    },
+    "review.comments.hiddenOwner": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You hid this comment (only you and its author can see it)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn đã ẩn bình luận này (chỉ bạn và người viết nhìn thấy)"
+          }
+        }
+      }
+    },
+    "review.comments.hiddenForYou": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The post owner hid this comment from others"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chủ bài viết đã ẩn bình luận này khỏi người khác"
+          }
+        }
+      }
+    },
+    "review.comments.hiddenReview": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This comment is under review after reports"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bình luận đang được xem xét vì bị báo cáo"
+          }
+        }
+      }
+    },
     "review.comments.reply": {
       "localizations": {
         "en": {
@@ -1039,6 +1352,38 @@
         }
       }
     },
+    "share.card.googlePlay": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Play"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Google Play"
+          }
+        }
+      }
+    },
+    "share.card.appStore": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "App Store"
+          }
+        }
+      }
+    },
     "share.card.appsTitle": {
       "localizations": {
         "en": {
@@ -1051,38 +1396,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Tải ứng dụng TappyAI"
-          }
-        }
-      }
-    },
-    "share.card.androidSoon": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Android · Coming soon to Google Play"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Android · Sắp có trên Google Play"
-          }
-        }
-      }
-    },
-    "share.card.iosSoon": {
-      "localizations": {
-        "en": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iOS · Coming soon to the App Store"
-          }
-        },
-        "vi": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "iOS · Sắp có trên App Store"
           }
         }
       }
@@ -2651,6 +2964,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Đọc cảnh báo gốc"
+          }
+        }
+      }
+    },
+    "scam.lib.translationNote": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "English translation by TappyAI. The Vietnamese text published by the source is the official version; open the original source to read it."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bản dịch tiếng Anh của TappyAI. Bản chính thức là nguyên văn tiếng Việt của nguồn; mở nguồn gốc để đọc."
           }
         }
       }
@@ -6550,6 +6879,289 @@
         }
       }
     },
+    "place.stayPriceNight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reference price: {price}/night{guests}, excluding taxes and fees; checked on {platform} at {time} on {date}. Open the booking page for the final price."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giá tham khảo: {price}/đêm{guests}, chưa gồm thuế và phí; {platform} kiểm tra lúc {time} ngày {date}. Bấm nút đặt phòng để xem giá cuối cùng."
+          }
+        }
+      }
+    },
+    "place.stayPriceTotal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reference price: {price}{guests}; checked on {platform} at {time} on {date}. Open the booking page for the final price."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giá tham khảo: {price}{guests}; {platform} kiểm tra lúc {time} ngày {date}. Bấm nút đặt phòng để xem giá cuối cùng."
+          }
+        }
+      }
+    },
+    "place.stayGuests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " for {n} guests"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " cho {n} người"
+          }
+        }
+      }
+    },
+    "chat.deepExhausted": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You have used all your Deep Research reports this month, so Tappy answered in Thinking mode. New reports arrive on %@."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn đã dùng hết lượt Nghiên cứu sâu của tháng này nên Tappy trả lời ở chế độ Suy nghĩ. Lượt mới có từ %@."
+          }
+        }
+      }
+    },
+    "chat.link.kind": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Quick read" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đọc nhanh" } }
+      }
+    },
+    "chat.link.loading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Opening the page…" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đang mở trang…" } }
+      }
+    },
+    "chat.link.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Open the original page" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Mở trang gốc" } }
+      }
+    },
+    "chat.link.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This site does not let Tappy read it automatically (many news sites block this), so there is no preview. Open the original page to read it in full." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Trang này không cho Tappy đọc tự động (nhiều trang báo chặn việc này), nên Tappy không xem trước được nội dung. Bạn mở trang gốc để đọc đầy đủ." } }
+      }
+    },
+    "chat.link.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "An excerpt taken as written from the original page; Tappy adds or verifies nothing else." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đoạn trích lấy nguyên từ trang gốc; Tappy không thêm hay kiểm chứng gì khác." } }
+      }
+    },
+    "chat.link.published": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Published %@" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đăng %@" } }
+      }
+    },
+    "chat.present.pick": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tappy's pick" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tappy chọn" } }
+      }
+    },
+    "chat.present.timeline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Key moments" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Dòng thời gian nổi bật" } }
+      }
+    },
+    "chat.present.sources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Sources: %@" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Nguồn: %@" } }
+      }
+    },
+    "chat.present.login": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Needs a login on the partner site" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Cần đăng nhập trên trang đối tác" } }
+      }
+    },
+    "chat.present.app": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Opens in the partner's app" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Mở trong ứng dụng của đối tác" } }
+      }
+    },
+    "chat.present.book": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Book with %@" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đặt qua %@" } }
+      }
+    },
+    "chat.sources.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sources · %d"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nguồn · %d"
+          }
+        }
+      }
+    },
+    "chat.plan.pdf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Download PDF" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tải PDF" } }
+      }
+    },
+    "chat.plan.pdfBudget": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Budget" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Dự toán" } }
+      }
+    },
+    "chat.plan.pdfItem": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Item" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Hạng mục" } }
+      }
+    },
+    "chat.plan.pdfCost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Cost" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chi phí" } }
+      }
+    },
+    "chat.plan.pdfTotal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Total" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tổng" } }
+      }
+    },
+    "chat.plan.pdfTips": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tips for following the plan" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Mẹo khi đi theo kế hoạch" } }
+      }
+    },
+    "chat.plan.pdfDays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "{n} days" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "{n} ngày" } }
+      }
+    },
+    "chat.plan.pdfStops": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "{n} stops" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "{n} điểm dừng" } }
+      }
+    },
+    "chat.plan.pdfPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "{n} people" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "{n} người" } }
+      }
+    },
+    "chat.plan.stays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Where to stay"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỗ ở gợi ý"
+          }
+        }
+      }
+    },
+    "chat.plan.dishes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "What to try"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Món nên thử"
+          }
+        }
+      }
+    },
+    "chat.plan.bookStay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đặt chỗ"
+          }
+        }
+      }
+    },
     "chat.plan.localTips": {
       "extractionState": "manual",
       "localizations": {
@@ -8439,6 +9051,206 @@
         }
       }
     },
+    "settings.clearCache": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear photo cache"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa bộ nhớ đệm ảnh"
+          }
+        }
+      }
+    },
+    "settings.clearCache.desc": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free up space on this device. Photos in your messages stay safe and load again from the server when you open them."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giải phóng dung lượng trên thiết bị này. Ảnh trong tin nhắn vẫn còn, sẽ tải lại từ máy chủ khi bạn mở."
+          }
+        }
+      }
+    },
+    "settings.clearCache.button": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clear"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa"
+          }
+        }
+      }
+    },
+    "settings.clearCache.done": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo cache on this device cleared."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã xóa bộ nhớ đệm ảnh trên thiết bị này."
+          }
+        }
+      }
+    },
+    "deals.partnersTitle": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book through Tappy partners"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đặt chỗ qua đối tác của Tappy"
+          }
+        }
+      }
+    },
+    "deals.partnersHint": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No new deals today. You can still book through the partners below; Tappy hasn't verified live prices or offers."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa có ưu đãi mới hôm nay. Bạn vẫn có thể đặt qua các đối tác dưới đây; Tappy chưa xác minh giá hay ưu đãi trực tiếp."
+          }
+        }
+      }
+    },
+    "deals.partnerCta": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mở %@"
+          }
+        }
+      }
+    },
+    "deals.partner.traveloka": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book hotels and flights on Traveloka."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đặt khách sạn và vé máy bay trên Traveloka."
+          }
+        }
+      }
+    },
+    "deals.partner.vexere": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book coach tickets on Vexere."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đặt vé xe khách trên Vexere."
+          }
+        }
+      }
+    },
+    "deals.partner.agoda": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Book hotels on Agoda."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đặt khách sạn trên Agoda."
+          }
+        }
+      }
+    },
+    "deals.partner.lazada": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shop on Lazada."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mua sắm trên Lazada."
+          }
+        }
+      }
+    },
+    "deals.via": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "via %@" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "qua %@" } }
+      }
+    },
+    "deals.askAbout": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Ask Tappy about this" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Hỏi Tappy về chỗ này" } }
+      }
+    },
+    "deals.getDeal": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Get deal" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Lấy deal" } }
+      }
+    },
+    "deals.askPrompt": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tell me about this %1$@ offer: %2$@. Is it worth it?" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Ưu đãi %1$@ này: %2$@. Có đáng dùng không?" } }
+      }
+    },
     "deals.title": {
       "localizations": {
         "en": {
@@ -8746,6 +9558,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vui lòng đăng nhập để tiếp tục."
+          }
+        }
+      }
+    },
+    "error.auth.accountRequired": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to use this feature. You can still browse, and chatting with Tappy needs no account."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy đăng nhập để sử dụng tính năng này. Bạn vẫn có thể xem, và chat với Tappy không cần tài khoản."
           }
         }
       }
@@ -10490,6 +11318,335 @@
         }
       }
     },
+    "group.pending.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Waiting for the group leader" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đang chờ trưởng nhóm duyệt" } }
+      }
+    },
+    "group.pending.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The leader has to accept you before you can see the group." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Trưởng nhóm duyệt thì bạn mới xem được nhóm nhé." } }
+      }
+    },
+    "group.pending.withdraw": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Withdraw request" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Rút yêu cầu" } }
+      }
+    },
+    "group.requests.label": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Waiting to join" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đang chờ vào nhóm" } }
+      }
+    },
+    "group.requests.approve": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Accept" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Duyệt" } }
+      }
+    },
+    "group.requests.decline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Decline" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Từ chối" } }
+      }
+    },
+    "group.member.remove": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Remove from group" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xóa khỏi nhóm" } }
+      }
+    },
+    "group.leave.button": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Leave group" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Rời nhóm" } }
+      }
+    },
+    "group.leave.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Leave this group?" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Rời khỏi nhóm này?" } }
+      }
+    },
+    "group.delete.button": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Delete group" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xóa nhóm" } }
+      }
+    },
+    "group.delete.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Delete this group for everyone? This cannot be undone." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xóa nhóm này với tất cả mọi người? Không hoàn tác được." } }
+      }
+    },
+    "group.error.leaderCannotLeave": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The leader cannot leave — delete the group instead." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Trưởng nhóm không rời nhóm được — hãy xóa nhóm." } }
+      }
+    },
+    "group.resuggest.button": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Suggest again" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Gợi ý lại" } }
+      }
+    },
+    "group.resuggest.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Suggesting again clears the votes and the chosen place. Continue?" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Gợi ý lại sẽ xóa các phiếu và quán đã chốt. Tiếp tục?" } }
+      }
+    },
+    "group.vote.button": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Vote for this place" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bình chọn quán này" } }
+      }
+    },
+    "group.vote.mine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Your vote" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bạn đã chọn quán này" } }
+      }
+    },
+    "group.vote.count": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%d votes" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "%d phiếu" } }
+      }
+    },
+    "group.vote.progress": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%d/%d people have voted. A place with more than half of the votes is chosen." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "%d/%d người đã bình chọn. Quán nào được hơn nửa số người chọn sẽ được chốt." } }
+      }
+    },
+    "group.vote.chosen": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The group chose" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Cả nhóm đã chọn" } }
+      }
+    },
+    "group.vote.tieLeader": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No place has more than half of the votes. The leader chooses for the group." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa quán nào được hơn nửa số phiếu. Trưởng nhóm chọn quán cho cả nhóm." } }
+      }
+    },
+    "group.vote.tieWait": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No place has more than half of the votes. Waiting for the leader to choose." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa quán nào được hơn nửa số phiếu. Chờ trưởng nhóm chọn quán." } }
+      }
+    },
+    "group.vote.choose": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Choose this place" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chốt quán này" } }
+      }
+    },
+    "group.vote.map": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Open map" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xem bản đồ" } }
+      }
+    },
+    "group.bill.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Split the bill" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chia tiền" } }
+      }
+    },
+    "group.bill.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Split this meal" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chia tiền bữa này" } }
+      }
+    },
+    "group.bill.intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Whoever paid enters the bill. It is split equally among the people who ate; a personal item is charged to that person only." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Ai trả tiền thì nhập hóa đơn. Mặc định chia đều cho những người cùng ăn; món riêng của ai thì tính riêng người đó." } }
+      }
+    },
+    "group.bill.total": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Bill total (dong)" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tổng hóa đơn (đồng)" } }
+      }
+    },
+    "group.bill.tip": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Tip (dong, if any)" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tiền tip (đồng, nếu có)" } }
+      }
+    },
+    "group.bill.who": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Who shares equally?" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Ai cùng chia đều?" } }
+      }
+    },
+    "group.bill.itemsTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Personal items (if any)" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Món riêng (nếu có)" } }
+      }
+    },
+    "group.bill.itemName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Item" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tên món" } }
+      }
+    },
+    "group.bill.itemAmount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Amount (dong)" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Số tiền (đồng)" } }
+      }
+    },
+    "group.bill.itemFor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "For" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Của ai" } }
+      }
+    },
+    "group.bill.addItem": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Add a personal item" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Thêm món riêng" } }
+      }
+    },
+    "group.bill.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Save the bill" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Lưu hóa đơn" } }
+      }
+    },
+    "group.bill.invalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Those amounts are not valid. Check the total, the tip and the personal items." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Số tiền chưa hợp lệ. Kiểm tra lại tổng, tiền tip và món riêng." } }
+      }
+    },
+    "group.bill.paidBy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%@ paid %@ for the table" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "%@ đã trả %@ cho cả bàn" } }
+      }
+    },
+    "group.bill.shared": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Shared equally among those who share: %@" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Phần chia đều giữa những người cùng chia: %@" } }
+      }
+    },
+    "group.bill.owes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%@ pays %@" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "%@ trả %@" } }
+      }
+    },
+    "group.bill.nothing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%@: owes nothing" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "%@: không phải trả" } }
+      }
+    },
+    "group.bill.markPaid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Paid" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã trả" } }
+      }
+    },
+    "group.bill.paid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Paid ✓" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã trả ✓" } }
+      }
+    },
+    "group.bill.unmark": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Undo" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bỏ dấu" } }
+      }
+    },
+    "group.bill.edit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Edit the bill" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Sửa hóa đơn" } }
+      }
+    },
+    "group.bill.delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Delete the bill" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xóa hóa đơn" } }
+      }
+    },
+    "group.bill.confirmDelete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Delete this bill?" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xóa hóa đơn này?" } }
+      }
+    },
+    "group.bill.needsUpdate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The bill needs to be entered again because the payer is no longer in the group." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Hóa đơn cần nhập lại vì người trả tiền không còn trong nhóm." } }
+      }
+    },
     "group.title": {
       "extractionState": "manual",
       "localizations": {
@@ -10512,13 +11669,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Without an account — chat and browse."
+            "value": "No account — you can only try chatting with Tappy; everything else needs an account."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chưa có tài khoản — vẫn trò chuyện và xem được."
+            "value": "Chưa có tài khoản — chỉ trò chuyện thử với Tappy; các phần khác cần đăng nhập."
           }
         }
       }
@@ -10528,13 +11685,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "You can start using TappyAI without an account. Signing in is what lets your things follow you."
+            "value": "You can chat with TappyAI right away without an account. The other features need you to sign in."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Bạn dùng TappyAI được ngay mà không cần tài khoản. Đăng nhập là để mọi thứ của bạn đi theo bạn."
+            "value": "Bạn trò chuyện với TappyAI được ngay mà không cần tài khoản. Các tính năng khác cần bạn đăng nhập."
           }
         }
       }
@@ -10544,13 +11701,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "When something needs an account, TappyAI asks you to sign in at that point rather than blocking you earlier."
+            "value": "When you tap something that needs an account, TappyAI asks you to sign in right then."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Khi có việc cần tài khoản, TappyAI mới mời bạn đăng nhập ngay lúc đó, chứ không chặn bạn từ trước."
+            "value": "Khi bạn chạm vào việc cần tài khoản, TappyAI mời bạn đăng nhập ngay lúc đó."
           }
         }
       }
@@ -10560,13 +11717,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "With an account — saved items, your reviews, notifications, and preferences."
+            "value": "With an account — tools, saved places, your posts, notifications and your own settings."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Có tài khoản — mục đã lưu, bài đánh giá của bạn, thông báo và tuỳ chọn riêng."
+            "value": "Có tài khoản — công cụ, mục đã lưu, bài đăng của bạn, thông báo và tuỳ chọn riêng."
           }
         }
       }
@@ -11264,13 +12421,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "A feed of short reviews people have posted about places."
+            "value": "A feed of short videos and posts from the community."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Một dòng các bài đánh giá ngắn mọi người viết về địa điểm."
+            "value": "Một dòng video ngắn và bài đăng từ cộng đồng."
           }
         }
       }
@@ -11280,13 +12437,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Newer or quieter places may have no reviews yet."
+            "value": "A newly opened or little-known place may have no posts yet."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Những nơi mới mở hoặc ít người biết có thể chưa có bài đánh giá nào."
+            "value": "Những nơi mới mở hoặc ít người biết có thể chưa có bài nào."
           }
         }
       }
@@ -11296,13 +12453,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open Reviews to browse the feed."
+            "value": "Open the Explore tab and swipe up to see the next one. Switch between Following, For you and Latest at the top."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mở mục Đánh giá để xem."
+            "value": "Mở tab Khám phá và vuốt lên để xem tiếp. Đổi giữa Theo dõi, Dành cho bạn và Mới nhất ở phía trên."
           }
         }
       }
@@ -11312,13 +12469,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Open a review to read it in full and see the place."
+            "value": "Like, comment, save or share a post, or ask Tappy about it."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mở một bài để đọc đầy đủ và xem địa điểm."
+            "value": "Thích, bình luận, lưu hoặc chia sẻ một bài, hoặc hỏi Tappy về bài đó."
           }
         }
       }
@@ -11328,13 +12485,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Post your own review from the same screen."
+            "value": "Post your own clip, photo or link from the same screen (switch on AI processing in Settings first: clips are checked automatically)."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đăng bài đánh giá của chính bạn ngay ở màn hình đó."
+            "value": "Đăng clip, ảnh hoặc link của riêng bạn ngay ở màn hình đó (hãy bật xử lý AI trong Cài đặt trước: clip được kiểm duyệt tự động)."
           }
         }
       }
@@ -11344,13 +12501,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Reviews from other people"
+            "value": "Explore"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Đánh giá của người khác"
+            "value": "Khám phá"
           }
         }
       }
@@ -11552,13 +12709,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Each tool tells you when it cannot finish — for example when a photo is too blurry to read."
+            "value": "These tools need an account; without one you can look at them but not use them."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Mỗi công cụ đều báo khi không làm được — ví dụ ảnh quá mờ nên không đọc nổi chữ."
+            "value": "Các công cụ này cần tài khoản; chưa đăng nhập thì bạn chỉ xem được, chưa dùng được."
           }
         }
       }
@@ -11769,6 +12926,532 @@
             "value": "Chưa có cuộc trò chuyện nào"
           }
         }
+      }
+    },
+    "notices.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Violation notices" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Thông báo vi phạm" } }
+      }
+    },
+    "notices.intro": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "These are decisions about your own content. Each decision can be appealed once within %d days. You can also write to support@tappyai.com." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đây là các quyết định về nội dung của bạn. Mỗi quyết định được kháng nghị một lần trong %d ngày. Bạn cũng có thể viết cho support@tappyai.com." } }
+      }
+    },
+    "notices.empty": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "You have no violation notices." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bạn không có thông báo vi phạm nào." } }
+      }
+    },
+    "notices.error": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Could not load. Please try again later." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Không tải được. Bạn thử lại sau nhé." } }
+      }
+    },
+    "notices.rule": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Rule" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Quy tắc" } }
+      }
+    },
+    "notices.strikeUntil": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Strike expires: %@" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Strike hết hạn: %@" } }
+      }
+    },
+    "notices.outcome.warning": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Warning (no effect on your account)" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Cảnh cáo (không ảnh hưởng tài khoản)" } }
+      }
+    },
+    "notices.outcome.content_removed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Content removed and 1 strike" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Nội dung bị gỡ và 1 strike" } }
+      }
+    },
+    "notices.outcome.restricted": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Posting and commenting restricted for %d days" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Hạn chế đăng bài và bình luận %d ngày" } }
+      }
+    },
+    "notices.outcome.banned": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Account locked" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Khoá tài khoản" } }
+      }
+    },
+    "notices.outcome.other": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "A decision was made about your content" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Có một quyết định về nội dung của bạn" } }
+      }
+    },
+    "chat.planV2.traveler": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Who it's for" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Dành cho" } }
+      }
+    },
+    "deals.code.copy": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Copy" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Sao chép" } }
+      }
+    },
+    "deals.code.copied": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Copied" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã sao chép" } }
+      }
+    },
+    "memory.card.work": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Work / field" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Công việc / lĩnh vực" } }
+      }
+    },
+    "memory.card.projects": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Working on" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đang làm" } }
+      }
+    },
+    "memory.card.goals": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Goals" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Mục tiêu" } }
+      }
+    },
+    "sub.period.7d": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "7 days" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "7 ngày" } }
+      }
+    },
+    "sub.period.1m": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "1 month" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "1 tháng" } }
+      }
+    },
+    "sub.period.3m": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "3 months" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "3 tháng" } }
+      }
+    },
+    "notices.appeal.pending": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Your appeal is being reviewed." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Kháng nghị đang được xem xét." } }
+      }
+    },
+    "notices.appeal.upheld": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reviewed: the decision stands." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã xem lại: quyết định được giữ nguyên." } }
+      }
+    },
+    "notices.appeal.reversed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Reviewed: the decision was reversed." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã xem lại: quyết định được đảo ngược." } }
+      }
+    },
+    "notices.appeal.cta": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Appeal" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Kháng nghị" } }
+      }
+    },
+    "notices.appeal.label": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Why do you think this is a mistake? (at least 10 characters)" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Vì sao bạn cho rằng đây là nhầm lẫn? (ít nhất 10 ký tự)" } }
+      }
+    },
+    "notices.appeal.send": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Send appeal" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Gửi kháng nghị" } }
+      }
+    },
+    "notices.appeal.sent": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Sent. We will tell you the result in Notifications." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã gửi. Mình sẽ báo kết quả trong Thông báo." } }
+      }
+    },
+    "notices.appeal.failed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Could not send. Please try again." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa gửi được. Bạn thử lại nhé." } }
+      }
+    },
+    "notices.appeal.closed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The appeal window has closed." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã quá thời hạn kháng nghị." } }
+      }
+    },
+    "notices.ruleGroup.spam": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Spam" } }, "vi": { "stringUnit": { "state": "translated", "value": "Spam" } } } },
+    "notices.ruleGroup.harassment": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Harassment and bullying" } }, "vi": { "stringUnit": { "state": "translated", "value": "Quấy rối và bắt nạt" } } } },
+    "notices.ruleGroup.hate": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Hate" } }, "vi": { "stringUnit": { "state": "translated", "value": "Thù ghét" } } } },
+    "notices.ruleGroup.sexual": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Sensitive / sexual content" } }, "vi": { "stringUnit": { "state": "translated", "value": "Nội dung nhạy cảm / tình dục" } } } },
+    "notices.ruleGroup.violence_selfharm": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Violence and self-harm" } }, "vi": { "stringUnit": { "state": "translated", "value": "Bạo lực và tự hại" } } } },
+    "notices.ruleGroup.scam_misinfo": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Scams and harmful misinformation" } }, "vi": { "stringUnit": { "state": "translated", "value": "Lừa đảo và thông tin sai gây hại" } } } },
+    "notices.ruleGroup.impersonation": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Impersonation" } }, "vi": { "stringUnit": { "state": "translated", "value": "Mạo danh" } } } },
+    "notices.ruleGroup.ip_privacy": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Copyright and privacy" } }, "vi": { "stringUnit": { "state": "translated", "value": "Bản quyền và quyền riêng tư" } } } },
+    "notices.ruleGroup.illegal_goods": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Illegal goods and services" } }, "vi": { "stringUnit": { "state": "translated", "value": "Hàng và dịch vụ trái pháp luật" } } } },
+    "notices.ruleGroup.child_safety": { "localizations": { "en": { "stringUnit": { "state": "translated", "value": "Child safety" } }, "vi": { "stringUnit": { "state": "translated", "value": "An toàn trẻ em" } } } },
+    "search.mode.people": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "People" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Người" } }
+      }
+    },
+    "search.mode.posts": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Posts" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bài viết" } }
+      }
+    },
+    "search.posts.noResults": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No posts found." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Không tìm thấy bài viết nào." } }
+      }
+    },
+    "memory.card.destination": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Destination of interest" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Điểm đến quan tâm" } }
+      }
+    },
+    "group.avatar.change": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Change group picture" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đổi ảnh nhóm" } }
+      }
+    },
+    "group.avatar.error": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Could not set the picture. Use a photo under 3 MB and try again." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa đặt được ảnh. Hãy chọn ảnh dưới 3 MB và thử lại." } }
+      }
+    },
+    "scam.shareLink.create": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Create a link to this result" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tạo link kết quả để chia sẻ" } }
+      }
+    },
+    "scam.shareLink.send": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Send the result link" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Gửi link kết quả" } }
+      }
+    },
+    "scam.shareLink.failed": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Could not create the link. Please try again." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa tạo được link. Bạn thử lại nhé." } }
+      }
+    },
+    "chat.attach.camera": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Take a photo" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chụp ảnh" } }
+      }
+    },
+    "chat.attach.pickFile": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Choose files (PDF, Word, Excel, text or pictures)" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chọn tệp (PDF, Word, Excel, văn bản hoặc ảnh)" } }
+      }
+    },
+    "update.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "A new version is available" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Có bản mới" } }
+      }
+    },
+    "update.message": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "TappyAI %@ is ready on the App Store with improvements and fixes. Update now?" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "TappyAI %@ đã có trên App Store với nhiều cải tiến và sửa lỗi. Cập nhật ngay nhé?" } }
+      }
+    },
+    "update.now": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Update" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Cập nhật" } }
+      }
+    },
+    "update.later": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Later" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Để sau" } }
+      }
+    },
+    "update.required.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Please update TappyAI" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Vui lòng cập nhật TappyAI" } }
+      }
+    },
+    "update.required.message": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This version is no longer supported. Update to %@ to keep using the app." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Phiên bản này không còn được hỗ trợ. Hãy cập nhật lên %@ để tiếp tục dùng app." } }
+      }
+    },
+    "likers.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Likes" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Lượt thích" } }
+      }
+    },
+    "likers.empty": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No likes yet." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa có lượt thích nào." } }
+      }
+    },
+    "likers.error": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Could not load the list. Please try again." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Không tải được danh sách. Bạn thử lại nhé." } }
+      }
+    },
+    "history.segment.all": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "All" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tất cả" } }
+      }
+    },
+    "history.segment.pinned": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pinned" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã ghim" } }
+      }
+    },
+    "history.segment.archived": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Archived" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã lưu trữ" } }
+      }
+    },
+    "history.search": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Search your conversations..." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tìm trong các cuộc trò chuyện..." } }
+      }
+    },
+    "history.noMatch": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Nothing here." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa có cuộc trò chuyện nào ở đây." } }
+      }
+    },
+    "history.pin": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pin to the top" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Ghim lên đầu danh sách" } }
+      }
+    },
+    "history.unpin": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Unpin" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bỏ ghim" } }
+      }
+    },
+    "history.archive": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Archive (hide from the list)" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Lưu trữ (ẩn khỏi danh sách)" } }
+      }
+    },
+    "history.restore": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Restore to the main list" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Khôi phục về danh sách chính" } }
+      }
+    },
+    "history.group.pinned": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pinned" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã ghim" } }
+      }
+    },
+    "history.group.today": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Today" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Hôm nay" } }
+      }
+    },
+    "history.group.sevenDays": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Last 7 days" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "7 ngày qua" } }
+      }
+    },
+    "history.group.older": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Older" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Cũ hơn" } }
+      }
+    },
+    "history.group.collapse": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Collapse group" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Thu gọn nhóm" } }
+      }
+    },
+    "history.group.expand": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Expand group" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Mở rộng nhóm" } }
+      }
+    },
+    "history.empty.none.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No conversations yet" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa có cuộc trò chuyện nào" } }
+      }
+    },
+    "history.empty.none.desc": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Start a new chat and Tappy will help you plan, find places or research in depth." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bắt đầu một cuộc trò chuyện mới để Tappy giúp bạn lên kế hoạch, tìm địa điểm hoặc nghiên cứu chuyên sâu." } }
+      }
+    },
+    "history.empty.none.action": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Start a chat" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bắt đầu cuộc trò chuyện" } }
+      }
+    },
+    "history.empty.pinned.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No pinned conversations" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa có cuộc trò chuyện nào được ghim" } }
+      }
+    },
+    "history.empty.pinned.desc": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Open the menu (…) on a conversation and choose \"Pin to the top\" to keep an important one up front." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Nhấn vào menu (…) trên một cuộc trò chuyện rồi chọn \"Ghim lên đầu danh sách\" để giữ cuộc trò chuyện quan trọng ở trên cùng." } }
+      }
+    },
+    "history.empty.archived.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Nothing archived" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Kho lưu trữ đang trống" } }
+      }
+    },
+    "history.empty.archived.desc": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Conversations you archive are kept here and can be restored at any time. Use the menu (…) and choose \"Archive\" to tidy the main list." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Cuộc trò chuyện bạn lưu trữ sẽ được cất ở đây và có thể khôi phục bất cứ lúc nào. Dùng menu (…) rồi chọn \"Lưu trữ\" để ẩn bớt cuộc trò chuyện cũ khỏi danh sách chính." } }
+      }
+    },
+    "history.empty.toAll": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "See all conversations" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xem tất cả cuộc trò chuyện" } }
+      }
+    },
+    "history.empty.search.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No results" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Không tìm thấy kết quả" } }
+      }
+    },
+    "history.empty.search.desc": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No conversation matches \"%@\". Try another keyword." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Không có cuộc trò chuyện nào khớp với \"%@\". Thử từ khóa khác hoặc gõ không dấu (ví dụ: \"da lat\")." } }
+      }
+    },
+    "history.empty.search.action": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Clear search" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xóa tìm kiếm" } }
+      }
+    },
+    "history.more.load": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Load more history" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xem thêm lịch sử" } }
+      }
+    },
+    "history.more.loading": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Loading…" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đang tải…" } }
+      }
+    },
+    "history.messageCount": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%d messages" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "%d tin nhắn" } }
+      }
+    },
+    "history.untitled": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "New conversation" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Cuộc trò chuyện mới" } }
+      }
+    },
+    "history.row.updated": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Updated %@" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Cập nhật %@" } }
+      }
+    },
+    "history.search.clear": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Clear search" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xóa tìm kiếm" } }
+      }
+    },
+    "history.pinned.badge": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pinned" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã ghim" } }
+      }
+    },
+    "history.menu.delete": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Delete permanently…" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xóa vĩnh viễn…" } }
+      }
+    },
+    "history.delete.title": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Delete this conversation permanently?" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xóa vĩnh viễn cuộc trò chuyện?" } }
+      }
+    },
+    "history.delete.body": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The conversation %@ and all its messages will be deleted. This cannot be undone." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Cuộc trò chuyện %@ và toàn bộ tin nhắn sẽ bị xóa. Không thể khôi phục." } }
+      }
+    },
+    "history.delete.confirmButton": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Delete permanently" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xác nhận xóa vĩnh viễn" } }
       }
     },
     "history.title": {
@@ -13817,6 +15500,74 @@
         }
       }
     },
+    "notif.ask.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on notifications?"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bật thông báo nhé?"
+          }
+        }
+      }
+    },
+    "notif.ask.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tappy can tell you when a deal you follow drops in price and when you get a new message. You can turn it off any time in Settings."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tappy sẽ báo khi ưu đãi bạn theo dõi giảm giá và khi bạn có tin nhắn mới. Bạn có thể tắt bất cứ lúc nào trong Cài đặt."
+          }
+        }
+      }
+    },
+    "notif.ask.yes": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Turn on"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bật"
+          }
+        }
+      }
+    },
+    "notif.ask.later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để sau"
+          }
+        }
+      }
+    },
     "notif.error.denied": {
       "extractionState": "manual",
       "localizations": {
@@ -13849,6 +15600,18 @@
             "value": "Không thể bật thông báo"
           }
         }
+      }
+    },
+    "chat.new": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "New chat" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Cuộc trò chuyện mới" } }
+      }
+    },
+    "notif.bell": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Notifications" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Thông báo" } }
       }
     },
     "notif.inbox.empty": {
@@ -15137,6 +16900,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "đang đóng"
+          }
+        }
+      }
+    },
+    "place.card.noPhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No photo"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa có ảnh"
           }
         }
       }
@@ -16792,13 +18572,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "30 AI questions a day, every AI feature"
+            "value": "Use every AI feature of Tappy"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "30 câu hỏi AI mỗi ngày, dùng mọi tính năng AI"
+            "value": "Dùng mọi tính năng AI của Tappy"
           }
         }
       }
@@ -18168,6 +19948,38 @@
           "stringUnit": {
             "state": "translated",
             "value": "Video quá lớn. Vui lòng chọn video tối đa 150MB."
+          }
+        }
+      }
+    },
+    "review.video.codecUnsupported": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This phone cannot convert this clip (AV1 format). Please export it again as H.264, or upload it from a computer."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Điện thoại này chưa chuyển được clip (định dạng AV1). Vui lòng xuất lại clip ở dạng H.264, hoặc tải lên từ máy tính."
+          }
+        }
+      }
+    },
+    "review.video.tooLargeCompressed": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The clip was compressed but is still over 150MB. Please choose a shorter clip."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clip đã được nén nhưng vẫn lớn hơn 150MB. Vui lòng chọn clip ngắn hơn."
           }
         }
       }
@@ -21611,13 +23423,29 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "30 AI questions a day, every AI feature"
+            "value": "Use every AI feature of Tappy"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "30 câu hỏi AI mỗi ngày, dùng mọi tính năng AI"
+            "value": "Dùng mọi tính năng AI của Tappy"
+          }
+        }
+      }
+    },
+    "sub.change.title": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Change or upgrade your plan"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đổi hoặc nâng hạng gói"
           }
         }
       }
@@ -21707,13 +23535,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "30 AI questions a day, every AI feature"
+            "value": "Use every AI feature of Tappy"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "30 câu hỏi AI mỗi ngày, dùng mọi tính năng AI"
+            "value": "Dùng mọi tính năng AI của Tappy"
           }
         }
       }
@@ -21758,13 +23586,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "30 AI questions a day"
+            "value": "Ask Tappy anything"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "30 câu hỏi AI mỗi ngày"
+            "value": "Hỏi Tappy mọi điều"
           }
         }
       }
@@ -21816,6 +23644,584 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nhận giọng nói (Voice Input)"
+          }
+        }
+      }
+    },
+    "sub.hero.badge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Upgrade Tappy"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nâng cấp Tappy"
+          }
+        }
+      }
+    },
+    "sub.hero.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Discover more"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Khám phá nhiều hơn"
+          }
+        }
+      }
+    },
+    "sub.hero.with": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "with"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "cùng"
+          }
+        }
+      }
+    },
+    "sub.hero.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlock the power of AI to explore food, shopping, travel, entertainment and many more great experiences every day."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mở khóa sức mạnh của AI để khám phá ẩm thực, mua sắm, du lịch, giải trí và nhiều trải nghiệm tuyệt vời hơn mỗi ngày."
+          }
+        }
+      }
+    },
+    "sub.benefit.ai": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Smart AI assistant"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trợ lý AI thông minh"
+          }
+        }
+      }
+    },
+    "sub.benefit.ai.desc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask anything"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hỏi bất cứ điều gì"
+          }
+        }
+      }
+    },
+    "sub.benefit.personal": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personal suggestions"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gợi ý cá nhân hóa"
+          }
+        }
+      }
+    },
+    "sub.benefit.personal.desc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Matched to what you like"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phù hợp với sở thích"
+          }
+        }
+      }
+    },
+    "sub.benefit.full": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The full experience"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trải nghiệm trọn vẹn"
+          }
+        }
+      }
+    },
+    "sub.benefit.full.desc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Make every moment count"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sống trọn từng khoảnh khắc"
+          }
+        }
+      }
+    },
+    "sub.price.free": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Free"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Miễn phí"
+          }
+        }
+      }
+    },
+    "sub.freeTier.name": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pip"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pip"
+          }
+        }
+      }
+    },
+    "sub.freeTier.tagline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ask Tappy every day, free"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hỏi Tappy mỗi ngày, miễn phí"
+          }
+        }
+      }
+    },
+    "sub.free.quota": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlimited AI questions"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không giới hạn câu hỏi AI"
+          }
+        }
+      }
+    },
+    "sub.free.lookup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Light lookup of places and information"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tra cứu nhẹ địa điểm và thông tin"
+          }
+        }
+      }
+    },
+    "sub.free.signIn": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in for free"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đăng nhập miễn phí"
+          }
+        }
+      }
+    },
+    "sub.free.most": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat with Tappy"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chat với Tappy"
+          }
+        }
+      }
+    },
+    "sub.list.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Choose your Tappy"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn gói Tappy"
+          }
+        }
+      }
+    },
+    "sub.plan.pip.tagline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "7-day trial, like Coco"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng thử 7 ngày, như gói Coco"
+          }
+        }
+      }
+    },
+    "sub.plan.momo.tagline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coco for 1 month"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coco 1 tháng"
+          }
+        }
+      }
+    },
+    "sub.plan.coco.tagline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coco for 3 months, 10% off"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Coco 3 tháng, giảm 10%"
+          }
+        }
+      }
+    },
+    "sub.plan.promax1m.tagline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tappy for 1 month, everything included"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tappy 1 tháng, đầy đủ nhất"
+          }
+        }
+      }
+    },
+    "sub.plan.promax3m.tagline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tappy for 3 months, 10% off"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tappy 3 tháng, giảm 10%"
+          }
+        }
+      }
+    },
+    "sub.plan.pip.extra": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thinking, online search, place lookup and 15 Deep Research a month"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suy nghĩ, tìm kiếm trực tuyến, tra cứu địa điểm và 15 lượt Nghiên cứu sâu mỗi tháng"
+          }
+        }
+      }
+    },
+    "sub.plan.momo.extra": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thinking, online search, place lookup and 15 Deep Research a month"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suy nghĩ, tìm kiếm trực tuyến, tra cứu địa điểm và 15 lượt Nghiên cứu sâu mỗi tháng"
+          }
+        }
+      }
+    },
+    "sub.plan.coco.extra": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thinking, online search, place lookup and 15 Deep Research a month"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suy nghĩ, tìm kiếm trực tuyến, tra cứu địa điểm và 15 lượt Nghiên cứu sâu mỗi tháng"
+          }
+        }
+      }
+    },
+    "sub.plan.promax1m.extra": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thinking, online search, place lookup and 30 Deep Research a month"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suy nghĩ, tìm kiếm trực tuyến, tra cứu địa điểm và 30 lượt Nghiên cứu sâu mỗi tháng"
+          }
+        }
+      }
+    },
+    "sub.plan.promax3m.extra": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thinking, online search, place lookup and 30 Deep Research a month"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suy nghĩ, tìm kiếm trực tuyến, tra cứu địa điểm và 30 lượt Nghiên cứu sâu mỗi tháng"
+          }
+        }
+      }
+    },
+    "sub.plan.quota": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unlimited AI questions"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không giới hạn câu hỏi AI"
+          }
+        }
+      }
+    },
+    "sub.plan.allAi": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use with every AI feature of Tappy"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng cho mọi tính năng AI của Tappy"
+          }
+        }
+      }
+    },
+    "sub.trial.once": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "One-time trial · no auto-renewal"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng thử 1 lần · không tự gia hạn"
+          }
+        }
+      }
+    },
+    "sub.trial.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This trial plan can only be bought once per account and does not renew itself."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gói dùng thử này chỉ có thể mua một lần cho mỗi tài khoản và không tự gia hạn."
+          }
+        }
+      }
+    },
+    "chat.proNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Use the Pro plan for smarter answers and more accurate data."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dùng gói Pro để có câu trả lời thông minh hơn và dữ liệu chính xác hơn."
+          }
+        }
+      }
+    },
+    "chat.proNote.cta": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "See the Pro plan"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xem gói Pro"
           }
         }
       }
@@ -24177,13 +26583,455 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "TappyAI provides services and content for people aged 18 and over. Please tell us your date of birth so we can confirm you are old enough to use it."
+            "value": "TappyAI provides services and content for people aged 18 and over. Please confirm you are old enough to continue."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "TappyAI cung cấp dịch vụ và nội dung dành cho người từ 18 tuổi trở lên. Vui lòng cho chúng tôi biết ngày sinh để xác nhận bạn đủ tuổi sử dụng."
+            "value": "TappyAI cung cấp dịch vụ và nội dung dành cho người từ 18 tuổi trở lên. Vui lòng xác nhận bạn đủ tuổi để tiếp tục."
+          }
+        }
+      }
+    },
+    "deals.footer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "These are not paid ads; prices and offers are as published by each platform and may change."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đây không phải quảng cáo trả tiền; giá và ưu đãi theo công bố của nền tảng, có thể thay đổi."
+          }
+        }
+      }
+    },
+    "home.ask.attach": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add photos & files"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thêm ảnh & tệp"
+          }
+        }
+      }
+    },
+    "home.ask.deep": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deep Research"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nghiên cứu sâu"
+          }
+        }
+      }
+    },
+    "home.ask.more": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "More"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thêm"
+          }
+        }
+      }
+    },
+    "notif.push.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Push notifications"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thông báo đẩy"
+          }
+        }
+      }
+    },
+    "pricewatch.active": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "WATCHING (%lld/10)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ĐANG THEO DÕI (%lld/10)"
+          }
+        }
+      }
+    },
+    "pricewatch.triggered": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "NOTIFIED (%lld)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ĐÃ THÔNG BÁO (%lld)"
+          }
+        }
+      }
+    },
+    "pricewatch.dropped": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dropped to %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã xuống mức %@"
+          }
+        }
+      }
+    },
+    "pricewatch.notified": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notified: %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã báo: %@"
+          }
+        }
+      }
+    },
+    "pricewatch.current": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· Now: %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "· Hiện tại: %@"
+          }
+        }
+      }
+    },
+    "pricewatch.checked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Last checked: %@"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kiểm tra lần cuối: %@"
+          }
+        }
+      }
+    },
+    "guide.deals.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deals"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ưu đãi"
+          }
+        }
+      }
+    },
+    "guide.deals.intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Current offers from partner merchants."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Các ưu đãi hiện có từ những đối tác."
+          }
+        }
+      }
+    },
+    "guide.deals.step1": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Open the Deals tab."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mở tab Ưu đãi."
+          }
+        }
+      }
+    },
+    "guide.deals.step2": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pick an offer to see its terms on the partner's own page."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chọn một ưu đãi để xem điều kiện ngay trên trang của đối tác."
+          }
+        }
+      }
+    },
+    "guide.deals.note": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prices and offers are as published by each platform and may change."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giá và ưu đãi theo công bố của từng nền tảng, có thể thay đổi."
+          }
+        }
+      }
+    },
+    "guide.tools.scamshield": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Scam Shield — check a suspicious link, message or QR code."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cảnh báo lừa đảo — kiểm tra link, tin nhắn hoặc mã QR đáng ngờ."
+          }
+        }
+      }
+    },
+    "guide.tools.together": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group dining — pick a place together with friends."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhóm ăn — cùng bạn bè chọn quán."
+          }
+        }
+      }
+    },
+    "chat.attach.tooManyImages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can attach up to 5 pictures to one message."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mỗi tin nhắn đính kèm được tối đa 5 ảnh."
+          }
+        }
+      }
+    },
+    "chat.attach.tooManyDocuments": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can attach up to 3 documents to one message."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mỗi tin nhắn đính kèm được tối đa 3 tài liệu."
+          }
+        }
+      }
+    },
+    "chat.attach.tooBig": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The files together are too large (3 MB at most). Remove one or choose smaller ones."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Các tệp cộng lại quá lớn (tối đa 3 MB). Bạn bỏ bớt một tệp hoặc chọn tệp nhỏ hơn."
+          }
+        }
+      }
+    },
+    "chat.attach.textUnreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This text file could not be read."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không đọc được tệp văn bản này."
+          }
+        }
+      }
+    },
+    "chat.attach.textNoRoom": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The message has no room left for this file."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn không còn chỗ cho tệp này."
+          }
+        }
+      }
+    },
+    "chat.attach.textTruncated": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The file is long: only its beginning was added."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tệp dài nên chỉ thêm phần đầu."
+          }
+        }
+      }
+    },
+    "agecheck.confirm": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I confirm I am 18 or older"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tôi xác nhận mình đã đủ 18 tuổi"
+          }
+        }
+      }
+    },
+    "agecheck.minor": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "I am under 18"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tôi chưa đủ 18 tuổi"
           }
         }
       }
@@ -24279,13 +27127,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Your date of birth is kept private"
+            "value": "Your confirmation is stored"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ngày sinh của bạn được giữ riêng tư"
+            "value": "Xác nhận của bạn được lưu lại"
           }
         }
       }
@@ -24296,13 +27144,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "We use this only to confirm you are 18 or over, and we never show your date of birth on your profile."
+            "value": "We store when you confirmed and which version of the Terms you saw. We do not ask for your date of birth and we never show this on your profile."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Chúng tôi chỉ sử dụng thông tin này để xác nhận bạn đủ 18 tuổi và không hiển thị ngày sinh trên hồ sơ của bạn."
+            "value": "Chúng tôi lưu thời điểm bạn xác nhận và phiên bản Điều khoản bạn đã xem. Chúng tôi không hỏi ngày sinh và không hiển thị thông tin này trên hồ sơ của bạn."
           }
         }
       }
@@ -26466,6 +29314,74 @@
         }
       }
     },
+    "home.v3.eyebrow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your personal AI agent"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trợ lý AI cá nhân của bạn"
+          }
+        }
+      }
+    },
+    "home.v3.askSub": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tell Tappy what you need. Tappy will find it, plan it and help you do it."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nói cho Tappy biết bạn cần gì. Tappy sẽ giúp bạn tìm, lên kế hoạch và thực hiện."
+          }
+        }
+      }
+    },
+    "home.v3.forYouTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try asking Tappy"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hỏi Tappy thử"
+          }
+        }
+      }
+    },
+    "home.v3.continue": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Continue"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tiếp tục"
+          }
+        }
+      }
+    },
     "home.v3.statusReady": {
       "extractionState": "manual",
       "localizations": {
@@ -27163,6 +30079,41 @@
         }
       }
     },
+    "home.suggest.cat.food": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Food" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Ẩm thực" } }
+      }
+    },
+    "home.suggest.cat.travel": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Travel" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Du lịch" } }
+      }
+    },
+    "home.suggest.cat.shopping": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Shopping" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Mua sắm" } }
+      }
+    },
+    "home.suggest.cat.entertainment": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Entertainment" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Giải trí" } }
+      }
+    },
+    "home.suggest.cat.spa": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Wellness" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Thư giãn" } }
+      }
+    },
     "home.category.food": {
       "extractionState": "manual",
       "localizations": {
@@ -27448,6 +30399,23 @@
           "stringUnit": {
             "state": "translated",
             "value": "Những công cụ hữu ích, được thiết kế để hỗ trợ bạn mỗi ngày"
+          }
+        }
+      }
+    },
+    "smartTools.gate.banner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sign in to use this. You can look around; only chatting with Tappy needs no account."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cần đăng nhập để sử dụng. Bạn có thể xem; chỉ chat với Tappy là không cần tài khoản."
           }
         }
       }
@@ -29651,13 +32619,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Find reviews on %@"
+            "value": "Review link"
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tìm review trên %@"
+            "value": "Link review"
           }
         }
       }
@@ -29940,13 +32908,13 @@
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Subscription automatically renews each month unless cancelled at least 24 hours before the end of the current period in Apple ID Account Settings."
+            "value": "Coco and Tappy subscriptions renew automatically at the end of each period (1 or 3 months) unless cancelled at least 24 hours before it ends in Apple ID Account Settings. The 7-day pack is a one-time purchase and does not renew."
           }
         },
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Gói đăng ký tự động gia hạn mỗi tháng trừ khi hủy ít nhất 24 giờ trước khi kết thúc chu kỳ hiện tại trong Cài đặt tài khoản Apple ID."
+            "value": "Gói Coco và Tappy tự động gia hạn khi hết mỗi chu kỳ (1 hoặc 3 tháng) trừ khi hủy ít nhất 24 giờ trước khi kết thúc trong Cài đặt tài khoản Apple ID. Gói 7 ngày là mua một lần, không tự gia hạn."
           }
         }
       }
@@ -30501,13 +33469,13 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Thêm ảnh & tệp PDF"
+            "value": "Thêm ảnh & tệp"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Add photos & PDF files"
+            "value": "Add photos & files"
           }
         }
       }
@@ -30518,13 +33486,13 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Ảnh chụp, ảnh màn hình, PDF tới 3 MB"
+            "value": "Tối đa 5 ảnh và 3 tài liệu, tổng cộng 3 MB"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Photos, screenshots, PDFs up to 3 MB"
+            "value": "Up to 5 photos and 3 documents, 3 MB together"
           }
         }
       }
@@ -30586,13 +33554,13 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tappy đọc được ảnh (PNG, JPG, WEBP, GIF) và tệp PDF."
+            "value": "Tappy đọc được ảnh (PNG, JPG, WEBP, GIF), tệp PDF, Word (.docx), Excel (.xlsx) và tệp văn bản thuần."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tappy can read images (PNG, JPG, WEBP, GIF) and PDF files."
+            "value": "Tappy can read pictures (PNG, JPG, WEBP, GIF), PDF, Word (.docx), Excel (.xlsx) and plain text files."
           }
         }
       }
@@ -30603,13 +33571,13 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tệp PDF lớn hơn 3 MB, Tappy chưa đọc được. Bạn thử gửi tệp nhỏ hơn hoặc chỉ các trang cần hỏi."
+            "value": "Tệp lớn hơn 3 MB, Tappy chưa đọc được. Bạn thử gửi tệp nhỏ hơn hoặc chỉ phần cần hỏi."
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "This PDF is larger than 3 MB, so Tappy cannot read it yet. Try a smaller file or only the pages you need."
+            "value": "This file is larger than 3 MB, so Tappy cannot read it yet. Try a smaller file or only the pages you need."
           }
         }
       }
@@ -30705,13 +33673,13 @@
         "vi": {
           "stringUnit": {
             "state": "translated",
-            "value": "Tệp PDF đính kèm: %@"
+            "value": "Tệp đính kèm: %@"
           }
         },
         "en": {
           "stringUnit": {
             "state": "translated",
-            "value": "Attached PDF: %@"
+            "value": "Attached file: %@"
           }
         }
       }
@@ -31562,6 +34530,2194 @@
           "stringUnit": {
             "state": "translated",
             "value": "Đang tổng hợp câu trả lời…"
+          }
+        }
+      }
+    },
+    "msg.inbox.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Inbox"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hộp thư"
+          }
+        }
+      }
+    },
+    "chat.streamLost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The connection was interrupted. The answer may be longer than what is shown." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Câu trả lời bị ngắt giữa chừng. Bạn thử lại nhé?" } }
+      }
+    },
+    "chat.recover": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Load the answer" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tải câu trả lời" } }
+      }
+    },
+    "msg.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This message cannot be shown yet." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tin nhắn này chưa hiển thị được." } }
+      }
+    },
+    "msg.unreadable.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Try again" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Thử lại" } }
+      }
+    },
+    "msg.unreadable.copy": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Copy" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Sao chép" } }
+      }
+    },
+    "chat.research.retry": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Try again" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Thử lại" } }
+      }
+    },
+    "chat.research.refine": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Ask more specifically" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Hỏi cụ thể hơn" } }
+      }
+    },
+    "chat.report.intro": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Introduction" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Mở đầu" } }
+      }
+    },
+    "chat.report.toc": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Contents" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Mục lục" } }
+      }
+    },
+    "chat.report.fallbackTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Research report" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Báo cáo nghiên cứu" } }
+      }
+    },
+    "chat.report.sourceCount": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Sources: %d" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Nguồn: %d" } }
+      }
+    },
+    "chat.report.openFull": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Read the full report" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xem báo cáo đầy đủ" } }
+      }
+    },
+    "chat.report.pdf": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Download PDF" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tải PDF" } }
+      }
+    },
+    "chat.report.share": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Share" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chia sẻ" } }
+      }
+    },
+    "chat.report.tab.summary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Summary" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tóm tắt" } }
+      }
+    },
+    "chat.report.tab.content": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Content" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Nội dung" } }
+      }
+    },
+    "chat.report.tab.data": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Data" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Dữ liệu" } }
+      }
+    },
+    "chat.report.tab.sources": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Sources" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Nguồn" } }
+      }
+    },
+    "chat.report.noData": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This report has no tables or charts." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Báo cáo này không có bảng hay biểu đồ." } }
+      }
+    },
+    "chat.research.refunded": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This question was given back to you. You can ask it again, or ask something more specific." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Lượt hỏi này đã được hoàn lại. Bạn hỏi lại hoặc hỏi cụ thể hơn nhé." } }
+      }
+    },
+    "trip.seeMore": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "See more" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Xem thêm" } }
+      }
+    },
+    "trip.itinerary": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Detailed itinerary" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Lịch trình chi tiết" } }
+      }
+    },
+    "trip.assumptions": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Assumptions" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Giả định" } }
+      }
+    },
+    "trip.duration.oneDay": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%d day" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "%d ngày" } }
+      }
+    },
+    "trip.duration.daysNights": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "%d days %d nights" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "%d ngày %d đêm" } }
+      }
+    },
+    "trip.budgetPerPerson": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Budget per person" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Ngân sách mỗi người" } }
+      }
+    },
+    "trip.travelerParty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Travelling" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đi cùng" } }
+      }
+    },
+    "trip.travelerPace": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Pace" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Nhịp độ" } }
+      }
+    },
+    "trip.travelerInterests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Interests" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Sở thích" } }
+      }
+    },
+    "trip.places.stays": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Places to stay" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Gợi ý chỗ ở" } }
+      }
+    },
+    "trip.places.food": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Places to eat" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Gợi ý quán ăn" } }
+      }
+    },
+    "trip.places.generic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Suggested places" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Gợi ý địa điểm" } }
+      }
+    },
+    "chat.recoverFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "The full answer is not available yet. Try again in a few seconds." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa có bản đầy đủ. Thử lại sau ít giây." } }
+      }
+    },
+    "msg.tab.requests": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Requests" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tin nhắn chờ" } }
+      }
+    },
+    "msg.request.banner": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "This person doesn't follow you, and you don't follow them. Reply to start chatting, or decline." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Người này chưa theo dõi lẫn nhau với bạn. Trả lời để bắt đầu trò chuyện, hoặc bỏ qua." } }
+      }
+    },
+    "msg.request.decline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Decline" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bỏ qua" } }
+      }
+    },
+    "msg.request.waiting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "You've sent the 3 messages allowed. Wait for this person to reply." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bạn đã gửi đủ 3 tin. Hãy chờ người này trả lời nhé." } }
+      }
+    },
+    "msg.request.limit": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "You've sent the 3 messages allowed. Wait for this person to reply." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Bạn đã gửi đủ 3 tin. Hãy chờ người này trả lời nhé." } }
+      }
+    },
+    "msg.request.textOnly": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Until this person replies, you can only send text." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Khi người này chưa trả lời, bạn chỉ gửi được tin nhắn chữ." } }
+      }
+    },
+    "msg.request.daily": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "You've sent 10 new messages to people you don't follow today. Try again tomorrow." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Hôm nay bạn đã gửi đủ 10 lời nhắn tới người chưa theo dõi nhau. Thử lại vào ngày mai nhé." } }
+      }
+    },
+    "msg.request.tabHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "People you don't follow yet. They can send only 3 messages until you reply." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Những người bạn chưa theo dõi lẫn nhau. Họ chỉ nhắn được tối đa 3 tin cho đến khi bạn trả lời." } }
+      }
+    },
+    "msg.request.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "No message requests" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Chưa có tin nhắn chờ" } }
+      }
+    },
+    "msg.request.empty.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Messages from people you don't follow appear here." } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Tin nhắn từ người bạn chưa theo dõi sẽ hiện ở đây." } }
+      }
+    },
+    "msg.tab.messages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Messages"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn"
+          }
+        }
+      }
+    },
+    "msg.tab.notifications": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notifications"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thông báo"
+          }
+        }
+      }
+    },
+    "msg.new": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "New message"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn mới"
+          }
+        }
+      }
+    },
+    "msg.search": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search messages, names or groups..."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tìm kiếm tin nhắn, tên hoặc nhóm..."
+          }
+        }
+      }
+    },
+    "msg.empty": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No conversations yet"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa có cuộc trò chuyện nào"
+          }
+        }
+      }
+    },
+    "msg.empty.hint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Connect with friends and start chatting today."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kết nối với bạn bè và bắt đầu trò chuyện ngay hôm nay."
+          }
+        }
+      }
+    },
+    "msg.noMessages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No messages yet. Say hello!"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chưa có tin nhắn nào. Hãy gửi lời chào!"
+          }
+        }
+      }
+    },
+    "msg.composer": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type a message..."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập tin nhắn..."
+          }
+        }
+      }
+    },
+    "msg.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Send"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gửi"
+          }
+        }
+      }
+    },
+    "msg.unknownUser": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "User"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Người dùng"
+          }
+        }
+      }
+    },
+    "msg.unnamedGroup": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhóm"
+          }
+        }
+      }
+    },
+    "msg.findPeople": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Search a friend's name..."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tìm tên bạn bè..."
+          }
+        }
+      }
+    },
+    "msg.searchHint": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Type at least 2 characters to search."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhập ít nhất 2 ký tự để tìm."
+          }
+        }
+      }
+    },
+    "msg.noResults": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No users found."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không tìm thấy người dùng nào."
+          }
+        }
+      }
+    },
+    "msg.startChat": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start chat"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu trò chuyện"
+          }
+        }
+      }
+    },
+    "msg.startChatN": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Start chat (%d)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bắt đầu trò chuyện (%d)"
+          }
+        }
+      }
+    },
+    "msg.groupName": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Group name (optional)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tên nhóm (không bắt buộc)"
+          }
+        }
+      }
+    },
+    "msg.startFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not open the conversation. Please try again."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không mở được cuộc trò chuyện. Vui lòng thử lại."
+          }
+        }
+      }
+    },
+    "msg.loadOlder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Older messages"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tin nhắn cũ hơn"
+          }
+        }
+      }
+    },
+    "msg.attach": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Attach a photo"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đính kèm ảnh"
+          }
+        }
+      }
+    },
+    "msg.removePhoto": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Remove photo"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bỏ ảnh"
+          }
+        }
+      }
+    },
+    "msg.uploading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Uploading photo..."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang tải ảnh lên..."
+          }
+        }
+      }
+    },
+    "msg.photo.alt": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photo in the message"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ảnh trong tin nhắn"
+          }
+        }
+      }
+    },
+    "msg.photo.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo could not be loaded"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không tải được ảnh"
+          }
+        }
+      }
+    },
+    "msg.photo.expired": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo has expired"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ảnh đã hết hạn"
+          }
+        }
+      }
+    },
+    "msg.photo.preview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sent a photo"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã gửi một ảnh"
+          }
+        }
+      }
+    },
+    "msg.reportMessage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report message"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Báo cáo tin nhắn"
+          }
+        }
+      }
+    },
+    "msg.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Message"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nhắn tin"
+          }
+        }
+      }
+    },
+    "msg.error.load": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not load messages. Please try again."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không tải được tin nhắn. Vui lòng thử lại."
+          }
+        }
+      }
+    },
+    "msg.error.send": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not send the message."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không gửi được tin nhắn."
+          }
+        }
+      }
+    },
+    "msg.error.cannotSend": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can't send messages in this conversation."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không thể gửi tin nhắn trong cuộc trò chuyện này."
+          }
+        }
+      }
+    },
+    "msg.error.tooFast": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You're sending too fast. Please try again in a few minutes."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn gửi quá nhanh. Hãy thử lại sau ít phút."
+          }
+        }
+      }
+    },
+    "msg.error.imageType": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Only JPEG, PNG or WebP photos can be sent."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉ gửi được ảnh JPEG, PNG hoặc WebP."
+          }
+        }
+      }
+    },
+    "msg.error.imageTooLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo is too large (5 MB at most)."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ảnh quá lớn (tối đa 5 MB)."
+          }
+        }
+      }
+    },
+    "msg.error.imageBlocked": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This photo isn't allowed, so it can't be sent."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ảnh này không phù hợp nên không thể gửi."
+          }
+        }
+      }
+    },
+    "msg.error.scanUnavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Photos can't be sent right now. Please try again later."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiện chưa gửi được ảnh. Vui lòng thử lại sau."
+          }
+        }
+      }
+    },
+    "msg.error.upload": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The photo could not be uploaded."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không tải ảnh lên được."
+          }
+        }
+      }
+    },
+    "notif.newMessages": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d new messages"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%d tin nhắn mới"
+          }
+        }
+      }
+    },
+    "safety.report.title.message": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Report message"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Báo cáo tin nhắn"
+          }
+        }
+      }
+    },
+    "video.status.processing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Processing your video…"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang xử lý video…"
+          }
+        }
+      }
+    },
+    "video.status.awaitingReview": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Waiting for review"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang chờ duyệt"
+          }
+        }
+      }
+    },
+    "video.status.ready": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ready to post"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sẵn sàng đăng"
+          }
+        }
+      }
+    },
+    "video.status.published": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Already posted"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã đăng"
+          }
+        }
+      }
+    },
+    "video.status.rejected": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video cannot be posted. You can choose another clip."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video này không thể đăng. Bạn có thể chọn clip khác."
+          }
+        }
+      }
+    },
+    "video.status.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video could not be processed. Please choose it again."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không xử lý được video. Hãy chọn lại."
+          }
+        }
+      }
+    },
+    "video.error.notFound": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video is not available."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video này hiện không có."
+          }
+        }
+      }
+    },
+    "video.error.consent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree to share data with AI in the app to use this feature."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy đồng ý chia sẻ dữ liệu với AI trong app để dùng tính năng này."
+          }
+        }
+      }
+    },
+    "video.error.videoConsent": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To post a clip you need to accept the clip conditions. You can still watch clips."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để đăng clip, bạn cần chấp nhận điều kiện đăng clip. Bạn vẫn xem clip bình thường."
+          }
+        }
+      }
+    },
+    "video.error.aiGate": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Clips cannot be posted from this account because AI processing is switched off for it."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tài khoản này đang tắt xử lý AI nên chưa đăng được clip."
+          }
+        }
+      }
+    },
+    "video.error.age": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posting clips is only for accounts confirmed as 18 or older."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chỉ tài khoản đã xác nhận từ 18 tuổi mới đăng được clip."
+          }
+        }
+      }
+    },
+    "video.error.tooLarge": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video is larger than 150 MB."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video lớn hơn 150 MB."
+          }
+        }
+      }
+    },
+    "video.error.format": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video format is not supported. Use MP4 or MOV."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Định dạng video chưa được hỗ trợ. Hãy dùng MP4 hoặc MOV."
+          }
+        }
+      }
+    },
+    "video.error.rateLimited": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Too many requests. Please try again in a moment."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn thao tác quá nhanh. Hãy thử lại sau ít phút."
+          }
+        }
+      }
+    },
+    "video.error.unavailable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video posting is temporarily unavailable. Please try again later."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tạm thời chưa đăng được video. Hãy thử lại sau."
+          }
+        }
+      }
+    },
+    "video.error.storage": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Storage is busy. Please try again."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kho lưu trữ đang bận. Hãy thử lại."
+          }
+        }
+      }
+    },
+    "video.error.promoting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your video is still being prepared. Try posting again in a moment."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video vẫn đang được chuẩn bị. Hãy thử đăng lại sau ít phút."
+          }
+        }
+      }
+    },
+    "video.error.incomplete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The upload did not finish. Please try again."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video chưa tải lên đủ. Hãy thử lại."
+          }
+        }
+      }
+    },
+    "video.error.unreadable": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video cannot be read. Please choose another file."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không đọc được video này. Hãy chọn tệp khác."
+          }
+        }
+      }
+    },
+    "video.error.tooLong": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video is longer than 5 minutes."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video dài hơn 5 phút."
+          }
+        }
+      }
+    },
+    "video.error.metadata": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video still carries location or device details. Please choose it again."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video còn mang thông tin vị trí hoặc thiết bị. Hãy chọn lại."
+          }
+        }
+      }
+    },
+    "video.error.assetFailed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video can no longer be used. Please upload it again."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video này không dùng tiếp được. Hãy tải lên lại."
+          }
+        }
+      }
+    },
+    "video.error.notReady": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video is not ready to post yet."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video chưa sẵn sàng để đăng."
+          }
+        }
+      }
+    },
+    "video.error.inUse": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "This video is already used by another post."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video này đã được dùng cho một bài khác."
+          }
+        }
+      }
+    },
+    "video.error.overlayInvalid": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text on the video is not valid. Check the text, size and times."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chữ trên video chưa hợp lệ. Hãy kiểm tra nội dung, cỡ chữ và thời gian."
+          }
+        }
+      }
+    },
+    "video.error.glyph": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Some characters cannot be drawn in the video text."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Một số ký tự không vẽ được trong chữ trên video."
+          }
+        }
+      }
+    },
+    "video.error.conflict": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text was changed elsewhere. Tap Save again to keep your version."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chữ đã được sửa ở nơi khác. Bấm Lưu lần nữa để giữ bản của bạn."
+          }
+        }
+      }
+    },
+    "video.error.offline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No internet connection."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không có kết nối mạng."
+          }
+        }
+      }
+    },
+    "video.error.cancelled": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cancelled."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã hủy."
+          }
+        }
+      }
+    },
+    "video.error.generic": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Something went wrong with the video. Please try again."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Có lỗi với video. Hãy thử lại."
+          }
+        }
+      }
+    },
+    "video.error.stillProcessing": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video is still being processed. Come back in a while."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Video vẫn đang được xử lý. Hãy quay lại sau."
+          }
+        }
+      }
+    },
+    "video.consent.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Before you post a clip"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trước khi đăng clip"
+          }
+        }
+      }
+    },
+    "video.consent.body": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "To keep Explore safe, frames, speech and text of your clip are sent to our AI provider only to check them against the community rules."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để giữ Explore an toàn, khung hình, lời nói và chữ trên clip của bạn được gửi tới nhà cung cấp AI chỉ để kiểm duyệt theo quy tắc cộng đồng."
+          }
+        }
+      }
+    },
+    "video.consent.declineNote": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "If you decline you can still watch clips, but you cannot post one."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nếu không đồng ý, bạn vẫn xem được clip nhưng không đăng được clip."
+          }
+        }
+      }
+    },
+    "video.consent.agree": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Agree and continue"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đồng ý và tiếp tục"
+          }
+        }
+      }
+    },
+    "video.consent.later": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Not now"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Để sau"
+          }
+        }
+      }
+    },
+    "video.download.action": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save video to Photos"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu video vào Ảnh"
+          }
+        }
+      }
+    },
+    "video.download.requesting": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing your video…"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang chuẩn bị video…"
+          }
+        }
+      }
+    },
+    "video.download.rendering": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adding your text and the TappyAI mark…"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang thêm chữ và dấu TappyAI…"
+          }
+        }
+      }
+    },
+    "video.download.downloading": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Downloading…"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang tải về…"
+          }
+        }
+      }
+    },
+    "video.download.saving": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saving to Photos…"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đang lưu vào Ảnh…"
+          }
+        }
+      }
+    },
+    "video.download.finished": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved to Photos"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã lưu vào Ảnh"
+          }
+        }
+      }
+    },
+    "video.download.failedTitle": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Could not save the video"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không lưu được video"
+          }
+        }
+      }
+    },
+    "video.download.failed": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The video could not be prepared. Please try again."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Không chuẩn bị được video. Hãy thử lại."
+          }
+        }
+      }
+    },
+    "video.download.slow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Preparing the video is taking too long. Please try again later."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chuẩn bị video quá lâu. Hãy thử lại sau."
+          }
+        }
+      }
+    },
+    "video.download.noPhotosAccess": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allow TappyAI to add to your Photos in Settings, then try again."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hãy cho phép TappyAI thêm vào Ảnh trong Cài đặt rồi thử lại."
+          }
+        }
+      }
+    },
+    "video.download.done": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Done"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xong"
+          }
+        }
+      }
+    },
+    "video.overlay.open": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add text"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thêm chữ"
+          }
+        }
+      }
+    },
+    "video.overlay.title": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text on video"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chữ trên video"
+          }
+        }
+      }
+    },
+    "video.overlay.close": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Close"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đóng"
+          }
+        }
+      }
+    },
+    "video.overlay.save": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Save"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lưu"
+          }
+        }
+      }
+    },
+    "video.overlay.add": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Add text"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Thêm chữ"
+          }
+        }
+      }
+    },
+    "video.overlay.textPlaceholder": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Your text"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nội dung chữ"
+          }
+        }
+      }
+    },
+    "video.overlay.size": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Size"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Cỡ chữ"
+          }
+        }
+      }
+    },
+    "video.overlay.width": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Width"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Độ rộng"
+          }
+        }
+      }
+    },
+    "video.overlay.rotation": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rotation"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xoay"
+          }
+        }
+      }
+    },
+    "video.overlay.bold": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bold"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chữ đậm"
+          }
+        }
+      }
+    },
+    "video.overlay.background": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Background"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nền chữ"
+          }
+        }
+      }
+    },
+    "video.overlay.outline": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Outline"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Viền chữ"
+          }
+        }
+      }
+    },
+    "video.overlay.shadow": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shadow"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đổ bóng"
+          }
+        }
+      }
+    },
+    "video.overlay.align": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alignment"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Căn lề"
+          }
+        }
+      }
+    },
+    "video.overlay.alignLeft": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Left"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trái"
+          }
+        }
+      }
+    },
+    "video.overlay.alignCenter": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Center"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Giữa"
+          }
+        }
+      }
+    },
+    "video.overlay.alignRight": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Right"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Phải"
+          }
+        }
+      }
+    },
+    "video.overlay.start": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Shows from (seconds)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hiện từ giây"
+          }
+        }
+      }
+    },
+    "video.overlay.end": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hides at (seconds)"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ẩn ở giây"
+          }
+        }
+      }
+    },
+    "video.overlay.delete": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Delete this text"
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Xóa chữ này"
+          }
+        }
+      }
+    },
+    "video.overlay.unsavedBlocksPost": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The text on the video was not saved, so the post is not sent. Open the text editor and tap Save, then post."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Chữ trên video chưa lưu được nên chưa đăng bài. Mở phần chữ, bấm Lưu rồi đăng lại."
+          }
+        }
+      }
+    },
+    "video.overlay.saved": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã lưu."
+          }
+        }
+      }
+    },
+    "video.overlay.glyphWarning": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Saved, but some characters cannot be drawn and the saved copy of the video would refuse them."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Đã lưu, nhưng có ký tự không vẽ được và bản tải về sẽ từ chối chúng."
+          }
+        }
+      }
+    },
+    "video.overlay.tooMany": {
+      "extractionState": "manual",
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "You can add up to 10 texts."
+          }
+        },
+        "vi": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bạn thêm được tối đa 10 chữ."
           }
         }
       }

@@ -11,6 +11,17 @@
     <string name="reviews_comment_input_hint">Thêm bình luận…</string>
     <string name="reviews_comment_send">Gửi bình luận</string>
     <string name="reviews_comment_delete">Xoá bình luận</string>
+    <string name="reviews_clip_sound">Âm thanh</string>
+    <string name="reviews_clip_toggle_play">Phát hoặc tạm dừng</string>
+    <string name="reviews_clip_fullscreen">Toàn màn hình</string>
+    <string name="reviews_watch_on_youtube">Xem trên YouTube</string>
+    <string name="reviews_clip_mute">Tắt tiếng clip này</string>
+    <string name="reviews_clip_unmute">Bật tiếng clip này</string>
+    <string name="reviews_comment_hide">Ẩn bình luận</string>
+    <string name="reviews_comment_unhide">Hiện lại bình luận</string>
+    <string name="reviews_comment_hidden_owner">Bạn đã ẩn bình luận này (chỉ bạn và người viết nhìn thấy)</string>
+    <string name="reviews_comment_hidden_review">Bình luận đang được xem xét vì bị báo cáo</string>
+    <string name="reviews_comment_hidden_for_you">Chủ bài viết đã ẩn bình luận này khỏi người khác</string>
     <string name="reviews_comment_reply">Trả lời</string>
     <string name="reviews_comment_react">Cảm xúc</string>
     <string name="reviews_comment_replying_to">Đang trả lời %1$s</string>
@@ -78,6 +89,7 @@
 
     <!-- Search -->
     <string name="reviews_search_placeholder">Tìm bài viết, địa điểm...</string>
+    <string name="reviews_feed_search_hint">Tìm bài đăng, bạn bè</string>
     <string name="reviews_search_mode_reviews">Đánh giá</string>
     <string name="reviews_search_mode_users">Người dùng</string>
     <string name="reviews_follow">Theo dõi</string>
@@ -104,11 +116,11 @@
     <string name="reviews_feed_empty_title">Chưa có bài viết nào</string>
     <string name="reviews_feed_empty_message">Hãy quay lại sau nhé.</string>
     <string name="reviews_tab_compose">Đăng bài</string>
-    <string name="reviews_tab_following">Đang theo dõi</string>
-    <string name="reviews_tab_for_you">Đề xuất</string>
+    <string name="reviews_tab_following">Theo dõi</string>
+    <string name="reviews_tab_for_you">Cho bạn</string>
     <string name="reviews_tab_latest">Mới nhất</string>
     <string name="reviews_feed_empty_following">Chưa theo dõi ai hoặc họ chưa đăng bài</string>
-    <string name="reviews_feed_see_for_you">Xem Đề xuất</string>
+    <string name="reviews_feed_see_for_you">Xem Cho bạn</string>
     <string name="reviews_feed_post_now">Đăng ngay</string>
 
     <!-- Detail -->
@@ -178,8 +190,12 @@
     <string name="reviews_composer_video_uploaded">Video đã tải lên</string>
     <string name="reviews_composer_video_remove">Xoá</string>
     <string name="reviews_composer_video_unsupported">Video này chưa đúng định dạng. Bạn quay hoặc xuất lại thành MP4 hoặc MOV rồi thử lại nhé.</string>
-    <string name="reviews_composer_video_too_large">Video quá lớn. Vui lòng chọn video tối đa 150MB.</string>
+    <string name="reviews_composer_video_too_large">Video quá lớn. Vui lòng chọn video tối đa %1$dMB.</string>
+    <string name="reviews_composer_video_too_large_compressed">Clip đã được nén nhưng vẫn lớn hơn %1$dMB. Vui lòng chọn clip ngắn hơn.</string>
+    <string name="reviews_composer_video_codec_unsupported">Điện thoại này chưa chuyển được clip (định dạng AV1). Vui lòng xuất lại clip ở dạng H.264, hoặc tải lên từ máy tính.</string>
+    <string name="reviews_composer_video_compressing">Đang nén clip… %1$d%%</string>
+    <string name="reviews_composer_video_compress_cancel">Hủy</string>
     <string name="reviews_composer_video_read_error">Không đọc được thông tin video</string>
-    <string name="reviews_composer_video_too_long">Video quá dài. Vui lòng chọn video tối đa 5 phút 5 giây.</string>
+    <string name="reviews_composer_video_too_long">Video quá dài. Vui lòng chọn video tối đa %1$d phút %2$d giây.</string>
     <string name="reviews_composer_video_upload_error">Lỗi tải video. Vui lòng thử lại.</string>
 </resources>

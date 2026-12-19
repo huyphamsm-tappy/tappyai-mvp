@@ -21,7 +21,11 @@ import retrofit2.http.Query
 interface ChatHistoryApi {
 
     @GET("api/conversations")
-    suspend fun getConversations(): List<ConversationDto>
+    suspend fun getConversations(@Query("before") before: String? = null): List<ConversationDto>
+
+    /** Pin / archive / restore: only the flag is sent (the server writes only the fields it receives). */
+    @PUT("api/conversations")
+    suspend fun setConversationFlags(@Body body: ConversationFlagsRequestDto): ConversationDto
 
     @POST("api/conversations")
     suspend fun createConversation(@Body body: CreateConversationRequestDto): ConversationDto

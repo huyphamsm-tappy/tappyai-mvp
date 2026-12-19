@@ -17,12 +17,16 @@ final class NotificationsService: Sendable {
         return try await api.send(endpoint, as: NotificationsResponse.self)
     }
 
+    /// The body of `POST /api/notifications/read`: nil marks ALL read; one id is `{"ids":["<id>"]}`. The server reads `ids`: a body without it
+    /// means "mark all", so sending `{"id": ...}` read every notification at once (owner UAT 1/12: opening one cleared them all).
+    static func readBody(id: String?) throws -> Data? {
+        guard let id else { return nil }
+        return try JSONSerialization.data(withJSONObject: ["ids": [id]])
+    }
+
     /// `id == nil` marks every notification read (no request body — matches the backend contract).
     func markRead(id: String? = nil) async throws {
-        var body: Data?
-        if let id {
-            body = try JSONSerialization.data(withJSONObject: ["id": id])
-        }
+        let body = try Self.readBody(id: id)
         let endpoint = Endpoint(path: "/api/notifications/read", method: .post, body: body, requiresAuth: true)
         _ = try await api.send(endpoint)
     }

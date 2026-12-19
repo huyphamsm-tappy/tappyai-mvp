@@ -32,6 +32,12 @@ final class CreateReviewViewModel: AppObservableObject {
     @AppPublished var thumbPreview: UIImage?
     @AppPublished var videoDuration: Double = 0
     @AppPublished var aiHashtags: [String] = []
+    /// Explore video pipeline: the server-owned clip behind this draft, and where it stands. Both nil on the legacy path.
+    @AppPublished var videoAssetId: String?
+    @AppPublished var videoPhase: ExploreVideoPhase?
+    @AppPublished var overlayEditorOpen = false
+    /// Text typed in the overlay editor that never reached the server (closed without saving, or the save failed): blocks the post.
+    @AppPublished var overlayUnsaved = false
 
     // URL
     @AppPublished var sourceURL: String = ""
@@ -66,8 +72,45 @@ final class CreateReviewViewModel: AppObservableObject {
     private let log = AppLogger.reviews
     private var uploadTask: Task<Void, Never>?
     private var searchDebounceTask: Task<Void, Never>?
+    /// nil = the Explore video pipeline is not wired (tests, previews): the legacy upload is used.
+    private let explore: ExploreVideoUploader?
+    /// The ceiling on the file that is sent, set from `/api/config` `upload.maxVideoSizeMb` when a clip is picked (the app's default until then).
+    private var maxUploadBytes = UploadLimits.maxVideoSizeBytes
+    /// True while the composer follows a server-owned clip; the view leaving the screen stops this and nothing else.
+    private var isPollingExplore = false
 
     var isAuthenticated: Bool { session.state.isAuthenticated }
+
+    var exploreAPI: ExploreVideoAPI? { explore?.api }
+
+    // MARK: Clip conditions sheet (contract §6; NOT the AI consent sheet)
+
+    @AppPublished var showVideoConsent = false
+    private var videoConsentContinuation: CheckedContinuation<Bool, Never>?
+
+    /// Shows the clip-conditions sheet and waits for «Đồng ý» / «Để sau».
+    func askVideoConsent() async -> Bool {
+        await withCheckedContinuation { continuation in
+            videoConsentContinuation = continuation
+            showVideoConsent = true
+        }
+    }
+
+    func answerVideoConsent(_ accepted: Bool) {
+        showVideoConsent = false
+        let pending = videoConsentContinuation
+        videoConsentContinuation = nil
+        pending?.resume(returning: accepted)
+    }
+
+    /// The composer went off screen: stop following the clip (the server keeps it; nothing is lost).
+    func viewDisappeared() {
+        guard isPollingExplore else { return }
+        if videoConsentContinuation != nil { answerVideoConsent(false) }
+        uploadTask?.cancel()
+        uploadTask = nil
+        resetVideoState()
+    }
 
     /// Applies the backend-owned provider list to the selector. A provider is offered only if the
     /// backend lists it AND this client has a case for it, so an id we cannot parse is dropped
@@ -85,8 +128,10 @@ final class CreateReviewViewModel: AppObservableObject {
         }
     }
 
-    init(service: CreateReviewService, session: SessionStore, config: AppConfigService, prefilledPlaceId: String? = nil, prefilledPlaceName: String? = nil) {
+    init(service: CreateReviewService, session: SessionStore, config: AppConfigService, prefilledPlaceId: String? = nil, prefilledPlaceName: String? = nil,
+         explore: ExploreVideoUploader? = nil) {
         self.service = service
+        self.explore = explore
         self.session = session
         self.config = config
         if let id = prefilledPlaceId, !id.isEmpty {
@@ -132,17 +177,32 @@ final class CreateReviewViewModel: AppObservableObject {
             for item in toProcess {
                 do {
                     guard let data = try await item.loadTransferable(type: Data.self) else { continue }
-                    let compressed = UIImage(data: data)?.jpegData(compressionQuality: 0.85) ?? data
+                    // Decoding and re-encoding a full-size photo is off the main actor (it froze the form).
+                    // I-08: a photo that cannot be decoded is NOT sent as it came - the original bytes keep their EXIF (GPS included).
+                    let reencoded = await Task.detached(priority: .userInitiated) {
+                        Self.reencodedPhoto(data)
+                    }.value
+                    guard let compressed = reencoded else {
+                        self.error = NSLocalizedString("review.error.photoUpload", comment: "")
+                        continue
+                    }
                     let url = try await service.uploadPhoto(data: compressed, filename: "photo_\(Int(Date().timeIntervalSince1970 * 1000)).jpg")
                     uploaded.append(url)
                 } catch {
-                    self.error = NSLocalizedString("review.error.photoUpload", comment: "")
+                    // Web 03/12: a picture the moderation gate refuses comes back with its own sentence.
+                    self.error = ServerSentence.of(error, else: NSLocalizedString("review.error.photoUpload", comment: ""))
                     log.error("photo upload failed: \(error)")
                 }
             }
             photoURLs.append(contentsOf: uploaded)
             photoUploading = false
         }
+    }
+
+    /// The photo as a fresh JPEG (drawn from the decoded image, so the original's metadata - location, camera - does not travel), or nil
+    /// when the bytes are not an image the system can decode.
+    nonisolated static func reencodedPhoto(_ raw: Data) -> Data? {
+        UIImage(data: raw)?.jpegData(compressionQuality: 0.85)
     }
 
     func removePhoto(at index: Int) {
@@ -159,6 +219,8 @@ final class CreateReviewViewModel: AppObservableObject {
         uploadTask = Task {
             do {
                 let videoURL = try await loadVideoURL(from: item)
+                // 03/11: the picked clip's temp copy stayed on disk when the person cancelled, the clip was too long/large, or the upload failed.
+                defer { try? FileManager.default.removeItem(at: videoURL) }
                 try await processVideo(url: videoURL)
             } catch is CancellationError {
                 // user cancelled
@@ -186,16 +248,26 @@ final class CreateReviewViewModel: AppObservableObject {
 
         // Same rule as Web `isAcceptableVideoDuration`: rejects past the 305s ceiling, and also
         // rejects 0/NaN, which mean "AVFoundation could not read this", not "this clip is short".
-        guard UploadLimits.isAcceptableVideoDuration(durationSec) else {
+        // The ceilings the server advertises (`upload.*`), with the app's defaults when it does not say.
+        let limits = await config.videoLimits()
+        let pipelineOn = await config.exploreVideoPipelineFlag()
+        let usesPipeline = ExploreVideoCapabilityGate.usesPipeline(
+            flag: pipelineOn, hasUploader: explore != nil, rememberedOff: ExploreVideoCapabilityGate.shared.isRememberedOff())
+        guard UploadLimits.isAcceptableVideoDuration(durationSec, acceptSec: limits.acceptSec) else {
             error = String(localized: "review.video.tooLong")
             return
         }
 
+        // Through the pipeline the size is checked AFTER the clip is made smaller, on the file that is really sent (`runExploreUpload`): an
+        // original of 200 MB that comes down to 90 MB is accepted. The older path sends the original as it is, so it is checked here.
         let fileSize = try FileManager.default.attributesOfItem(atPath: url.path)[.size] as? Int ?? 0
-        guard fileSize <= UploadLimits.maxVideoSizeBytes else {
-            error = String(localized: "review.video.tooLarge")
-            return
+        if !usesPipeline {
+            guard fileSize <= limits.maxBytes else {
+                error = String(localized: "review.video.tooLarge")
+                return
+            }
         }
+        maxUploadBytes = limits.maxBytes
 
         resetVideoState()
         videoDuration = durationSec
@@ -222,11 +294,20 @@ final class CreateReviewViewModel: AppObservableObject {
 
         try Task.checkCancellation()
 
+        // 2a. Explore video pipeline (server-owned upload, processing and review). A 404 from the server = the feature is off:
+        // `runExploreUpload` answers false and the legacy upload below runs exactly as before.
+        // The server's own switch decides (flags.exploreVideoPipeline): false = the older path, no call to the pipeline routes at all;
+        // true or not sent = the pipeline, which still falls back on a 404.
+        if usesPipeline, let explore, try await runExploreUpload(explore, sourceURL: url, thumbnailURL: thumbnailURL) { return }
+
         // 2. Upload video
         uploadStep = .uploading(progress: 0)
         // GPS location, device and creation times removed before the bytes leave the phone — the
         // server refuses a clip that still carries them (422 identifying_metadata).
-        let videoData = ClipMetadata.neutralize(try Data(contentsOf: url))
+        // 03/11: this ran on the main actor: reading a clip of up to hundreds of MB and walking its boxes froze the screen (and the cancel button).
+        let videoData = try await Task.detached(priority: .userInitiated) {
+            ClipMetadata.neutralize(try Data(contentsOf: url))
+        }.value
         let ext = url.pathExtension.isEmpty ? "mp4" : url.pathExtension.lowercased()
         let result = try await service.uploadVideoFile(data: videoData, ext: ext)
 
@@ -253,6 +334,117 @@ final class CreateReviewViewModel: AppObservableObject {
         try? FileManager.default.removeItem(at: url)
     }
 
+    // MARK: - Explore video pipeline
+
+    private func setUploadProgress(_ p: Double) {
+        if case .uploading = uploadStep { uploadStep = .uploading(progress: p) }
+    }
+
+    private func failExplore(_ key: String) {
+        error = NSLocalizedString(key, comment: "")
+        resetVideoState()
+    }
+
+    /// Returns true when the pipeline handled the clip (success OR a shown error), false when the server says the feature is off
+    /// (or the file type is not one the new route takes) and the legacy upload must run.
+    private func runExploreUpload(_ explore: ExploreVideoUploader, sourceURL: URL, thumbnailURL: String) async throws -> Bool {
+        // A big clip is made smaller first (best effort, 720p): the upload over the phone's network was the long wait (owner UAT 26/11).
+        // The step stays «processing the video» while it is exported.
+        let smaller = await ClipTranscoder.smallerCopy(of: sourceURL)
+        defer { if let smaller { try? FileManager.default.removeItem(at: smaller) } }
+        try Task.checkCancellation()
+        // An AV1 / VP9 clip (typical of one saved from Facebook) that this phone could not convert to H.264 is NOT uploaded as it is: the server's transcoder cannot decode it
+        // and the clip would sit in «processing» until it failed. The person is told what to do instead.
+        if smaller == nil, await ClipTranscoder.needsH264Copy(of: sourceURL) {
+            failExplore("review.video.codecUnsupported")
+            return true
+        }
+        let source = smaller ?? sourceURL
+        let ext = source.pathExtension.isEmpty ? "mp4" : source.pathExtension.lowercased()
+        guard let contentType = ExploreVideoUploadRules.contentType(forExtension: ext) else { return false }
+
+        // Location, device and creation times are removed before the bytes leave the phone (the server refuses a clip that keeps them),
+        // then the neutral copy is a temporary FILE that the PUT streams from.
+        // 🚨 On disk, not in memory: only the few metadata boxes are read and blanked, the media data (up to 150 MB) is never loaded,
+        // and the work is off the main actor (a big clip froze the screen when it ran here).
+        let prepared = FileManager.default.temporaryDirectory.appendingPathComponent("explore-\(UUID().uuidString).\(ext)")
+        defer { try? FileManager.default.removeItem(at: prepared) }
+        let neutralSize = try await Task.detached(priority: .userInitiated) {
+            try ClipMetadata.neutralizeFile(at: source, to: prepared)
+        }.value
+        try Task.checkCancellation()
+        // The file that will really go up (after the smaller copy): over the server's ceiling it is refused HERE, not by a 413 after the wait.
+        if neutralSize > maxUploadBytes {
+            failExplore(smaller != nil ? "review.video.tooLargeCompressed" : "review.video.tooLarge")
+            return true
+        }
+
+        uploadStep = .uploading(progress: 0)
+        isPollingExplore = true
+        defer { isPollingExplore = false }
+        do {
+            let outcome = try await explore.upload(
+                fileURL: prepared, contentType: contentType, size: neutralSize,
+                askConsent: { await self.askVideoConsent() },
+                onProgress: { [weak self] p in Task { @MainActor in self?.setUploadProgress(p) } }
+            )
+            guard case .uploaded(let assetId, let state) = outcome else {
+                ExploreVideoCapabilityGate.shared.markOff()   // 404 = the server has the pipeline off: remember it for ten minutes
+                return false
+            }
+
+            try Task.checkCancellation()
+            videoAssetId = assetId
+            uploadStep = .processing
+            let phase = try await explore.poll(assetId: assetId, initial: state, onPhase: { self.videoPhase = $0 })
+            try Task.checkCancellation()
+
+            switch phase {
+            case .ready:
+                await applyAISuggestions(thumbnailURL: thumbnailURL)
+                uploadStep = .done(mediaURL: "", thumbnailURL: thumbnailURL)
+                try? FileManager.default.removeItem(at: sourceURL)
+            case .rejected:
+                failExplore("video.status.rejected")
+            case .failed:
+                failExplore("video.status.failed")
+            case .published:
+                failExplore("video.error.inUse")
+            case .awaitingReview:
+                failExplore("video.status.awaitingReview")
+            case .processing:
+                failExplore("video.error.stillProcessing")
+            }
+            return true
+        } catch let cancelled as CancellationError {
+            throw cancelled
+        } catch {
+            let issue = ExploreVideoIssue.from(error)
+            if issue == .cancelled { throw CancellationError() }
+            log.error("explore upload failed: \(error)")
+            failExplore(issue.messageKey)
+            return true
+        }
+    }
+
+    /// The same non-blocking caption/hashtag suggestion the legacy path asks for (it needs the legacy thumbnail URL).
+    private func applyAISuggestions(thumbnailURL: String) async {
+        guard !thumbnailURL.isEmpty else { return }
+        do {
+            let ai = try await service.processContent(
+                thumbnailUrl: thumbnailURL,
+                caption: body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : body
+            )
+            if let tags = ai.hashtags, !tags.isEmpty { aiHashtags = tags }
+            if body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+               let caption = ai.caption, !caption.isEmpty {
+                body = caption
+            }
+        } catch {
+            log.error("AI processing failed (non-blocking): \(error)")
+        }
+    }
+
     func cancelUpload() {
         uploadTask?.cancel()
         uploadTask = nil
@@ -269,6 +461,9 @@ final class CreateReviewViewModel: AppObservableObject {
         thumbPreview = nil
         videoDuration = 0
         aiHashtags = []
+        videoAssetId = nil
+        videoPhase = nil
+        overlayUnsaved = false
     }
 
     // MARK: - URL source
@@ -472,6 +667,10 @@ final class CreateReviewViewModel: AppObservableObject {
             error = NSLocalizedString("review.error.signInRequired", comment: "")
             return
         }
+        if mediaMode == .video, videoAssetId != nil, overlayUnsaved {
+            error = NSLocalizedString("video.overlay.unsavedBlocksPost", comment: "")
+            return
+        }
         error = nil
         submitting = true
 
@@ -539,13 +738,15 @@ final class CreateReviewViewModel: AppObservableObject {
                             body: trimmedBody,
                             photos: nil,
                             contentType: "video",
-                            mediaUrl: mediaURL,
+                            // Explore pipeline: the server derives the media URL from the asset, the app sends only the asset id.
+                            mediaUrl: videoAssetId == nil ? mediaURL : nil,
                             thumbnail: thumbnailURL,
                             sourceType: "upload",
                             sourceUrl: nil,
                             hashtags: aiHashtags.isEmpty ? nil : aiHashtags,
                             music: musicPayload,
-                            duration: videoDuration
+                            duration: videoDuration,
+                            videoAssetId: videoAssetId
                         )
                     }
                 case .url:
@@ -557,10 +758,11 @@ final class CreateReviewViewModel: AppObservableObject {
                         body: trimmedBody,
                         photos: nil,
                         contentType: "video",
-                        mediaUrl: sourceURL,
-                        thumbnail: urlMeta?.thumbnailUrl ?? "",
+                        // 03/12: the server keeps only addresses of its own storage, a YouTube poster or a YouTube link (`ReviewMediaPolicy`).
+                        mediaUrl: ReviewMediaPolicy.withScheme(sourceURL),
+                        thumbnail: ReviewMediaPolicy.sendableThumbnail(urlMeta?.thumbnailUrl) ?? "",
                         sourceType: sourceType.rawValue,
-                        sourceUrl: sourceURL,
+                        sourceUrl: ReviewMediaPolicy.withScheme(sourceURL),
                         hashtags: aiHashtags.isEmpty ? nil : aiHashtags,
                         music: musicPayload,
                         duration: nil
@@ -586,11 +788,18 @@ final class CreateReviewViewModel: AppObservableObject {
                     success = true
                 }
             } catch let appError as AppError {
-                switch appError {
-                case .network(status: let s, code: _) where s == 409:
-                    self.error = NSLocalizedString("review.error.alreadyReviewed", comment: "")
-                default:
-                    self.error = NSLocalizedString("review.error.post", comment: "")
+                if videoAssetId != nil, mediaMode == .video, let key = ExploreVideoIssue.publishMessageKey(for: appError) {
+                    self.error = NSLocalizedString(key, comment: "")
+                } else {
+                    switch appError {
+                    case .network(status: let s, code: _) where s == 409:
+                        self.error = NSLocalizedString("review.error.alreadyReviewed", comment: "")
+                    case .validation where ReviewPostMessage.serverSentence(appError) != nil:
+                        // Web 02/12: a picture or video that is not from our own store is refused with 400 `invalid_media` and a sentence.
+                        self.error = ReviewPostMessage.serverSentence(appError)
+                    default:
+                        self.error = NSLocalizedString("review.error.post", comment: "")
+                    }
                 }
                 log.error("submit review failed: \(appError)")
             } catch {
@@ -600,6 +809,12 @@ final class CreateReviewViewModel: AppObservableObject {
             submitting = false
         }
     }
+}
+
+/// The server's own sentence for a refused post (400 with a `message`), shown as it is; nil when the refusal carries none (then the generic line).
+enum ReviewPostMessage {
+    /// `APIClient.mapHTTP` gives a 400 without a message the text "Invalid request": that is not a sentence for a person.
+    static func serverSentence(_ error: AppError) -> String? { ServerSentence.of(error) }
 }
 
 // MARK: - Video Transferable for PhotosPicker

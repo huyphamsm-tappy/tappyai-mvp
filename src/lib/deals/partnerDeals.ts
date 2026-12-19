@@ -4,6 +4,7 @@
 
 import { createClient } from '@/lib/supabase/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { stripZeroLimits } from './zeroLimits'
 
 // Public shape returned to clients — display + public metadata only. NEVER the
 // internal fields (is_active, timestamps, affiliate_code, click_count).
@@ -70,13 +71,14 @@ function toPublic(row: Record<string, unknown>): PartnerDeal {
     // styling key is always the vi base category and never changes with language.
     category: baseCategory,
     categoryKey: baseCategory,
-    title: (row.title as string) ?? '',
-    description: (row.description as string | null) ?? null,
+    // "tối đa 0 VNĐ" / "tối thiểu 0 VNĐ" means no cap / no minimum (Accesstrade writes it as 0); it is dropped from every text a person reads.
+    title: stripZeroLimits((row.title as string) ?? '') ?? '',
+    description: stripZeroLimits((row.description as string | null) ?? null),
     officialUrl: (row.official_url as string) ?? '',
     bannerImage: (row.banner_image as string | null) ?? null,
     logoImage: (row.logo_image as string | null) ?? null,
     isFeatured: (row.is_featured as boolean) ?? false,
-    discountLabel,
+    discountLabel: stripZeroLimits(discountLabel),
     voucherCode,
     endAt: (row.end_at as string | null) ?? null,
   }

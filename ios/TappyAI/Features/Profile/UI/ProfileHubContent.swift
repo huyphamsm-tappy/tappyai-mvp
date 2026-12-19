@@ -98,8 +98,8 @@ struct ProfileHeroView: View {
             ZStack {
                 LinearGradient(colors: [Color(hex: 0x8B5CF6, alpha: 0.5), TappyColor.primary.opacity(0.5), TappyColor.surface],
                                startPoint: .topLeading, endPoint: .bottomTrailing)
-                if let raw = profile?.coverUrl, !raw.isEmpty, let url = URL(string: raw) {
-                    AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.clear }
+                if let raw = profile?.coverUrl, !raw.isEmpty, let url = safeImageURL(raw) {
+AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.clear }
                 }
             }
             .frame(height: 96).frame(maxWidth: .infinity).clipped()
@@ -146,7 +146,7 @@ struct ProfileHeroView: View {
     private var avatar: some View {
         ZStack {
             Circle().fill(TappyColor.cardBackground).frame(width: 84, height: 84)
-            if let raw = profile?.avatarUrl, !raw.isEmpty, let url = URL(string: raw) {
+            if let raw = profile?.avatarUrl, !raw.isEmpty, let url = safeImageURL(raw) {
                 AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { TappyColor.surface }
                     .frame(width: 76, height: 76).clipShape(Circle())
             } else {
@@ -170,7 +170,9 @@ struct ProfileHeroView: View {
 
 struct ProfileHubContentPanel: View {
     @ObservedObject var vm: ProfileHubViewModel
-    let onOpenReview: (String) -> Void
+    /// The author's own clips as one swipeable sequence, opened at `start`.
+    let onOpenPosts: ([Review], Int) -> Void
+    let onOpenCollection: ([CollectionReview], CollectionReview) -> Void
     let onOpenPlace: (Favorite) -> Void
     let onCompose: () -> Void
 
@@ -223,7 +225,10 @@ struct ProfileHubContentPanel: View {
                     ForEach(rows) { r in
                         let t = tile(thumb: ReviewPoster.url(photos: r.photos, thumbnail: r.thumbnail, order: .ownProfile), body: r.body, video: r.contentType == "video", badge: badge)
                         if openable {
-                            Button { onOpenReview(r.id) } label: { t }.buttonStyle(.plain)
+                            Button {
+                                let start = rows.firstIndex { $0.id == r.id } ?? 0
+                                onOpenPosts(rows, start)
+                            } label: { t }.buttonStyle(.plain)
                         } else {
                             t
                         }
@@ -243,7 +248,7 @@ struct ProfileHubContentPanel: View {
             } else {
                 LazyVGrid(columns: columns, spacing: 4) {
                     ForEach(rows) { r in
-                        Button { onOpenReview(r.id) } label: {
+                        Button { onOpenCollection(rows, r) } label: {
                             tile(thumb: ReviewPoster.url(photos: r.photos, thumbnail: r.thumbnail, order: .ownProfile), body: r.body, video: r.isVideo, badge: nil)
                         }
                         .buttonStyle(.plain)
@@ -276,6 +281,7 @@ struct ProfileHubContentPanel: View {
                                 Spacer()
                             }
                             .padding(.vertical, 10)
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }
@@ -321,7 +327,7 @@ struct ProfileHubContentPanel: View {
         Color.clear.aspectRatio(3.0 / 4.0, contentMode: .fit).overlay {
         ZStack(alignment: .topLeading) {
             Rectangle().fill(TappyColor.surface)
-            if let thumb, let url = URL(string: thumb) {
+            if let thumb, let url = safeImageURL(thumb) {
                 AsyncImage(url: url) { img in img.resizable().scaledToFill() } placeholder: { Color.clear }
             } else {
                 Text(body ?? "").font(.system(size: 11)).foregroundStyle(TappyColor.textSecondary).lineLimit(4).padding(6)
@@ -461,6 +467,7 @@ struct ProfileFollowingCard: View {
                                 Text(u.displayName).font(.system(size: 14, weight: .medium)).foregroundStyle(TappyColor.textPrimary)
                                 Spacer()
                             }
+                            .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                     }

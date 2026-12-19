@@ -72,8 +72,13 @@ final class ReviewDetailViewModel: AppObservableObject {
 
     // MARK: - Reactions
 
+    /// 03/11: a second tap while the first request is out sent a second toggle and the rollback of a failure restored a stale value.
+    private var likeBusy = false
+    private var saveBusy = false
+
     func toggleLike() {
-        guard var current = review else { return }
+        guard !likeBusy, var current = review else { return }
+        likeBusy = true
         let wasLiked = current.likedByMe
         let oldCount = current.likeCount
         current.likedByMe = !wasLiked
@@ -81,6 +86,7 @@ final class ReviewDetailViewModel: AppObservableObject {
         review = current
 
         Task {
+            defer { likeBusy = false }
             do {
                 let result = try await service.toggleLike(reviewId: reviewId)
                 review?.likedByMe = result.liked
@@ -93,7 +99,8 @@ final class ReviewDetailViewModel: AppObservableObject {
     }
 
     func toggleSave() {
-        guard var current = review else { return }
+        guard !saveBusy, var current = review else { return }
+        saveBusy = true
         let wasSaved = current.savedByMe
         let oldCount = current.saveCount
         current.savedByMe = !wasSaved
@@ -101,6 +108,7 @@ final class ReviewDetailViewModel: AppObservableObject {
         review = current
 
         Task {
+            defer { saveBusy = false }
             do {
                 let result = try await service.toggleSave(reviewId: reviewId)
                 review?.savedByMe = result.saved
@@ -114,9 +122,14 @@ final class ReviewDetailViewModel: AppObservableObject {
 
     // MARK: - Author and own-post actions (the same service calls the Explore feed makes, `ReviewsFeedViewModel`)
 
+    @AppPublished var followedAuthors: Set<String> = []
+
     func toggleFollow(userId: String) {
         Task {
-            do { _ = try await service.toggleFollow(userId: userId) } catch { log.error("follow failed: \(error)") }
+            do {
+                let answer = try await service.toggleFollow(userId: userId)
+                if answer.following { followedAuthors.insert(userId) } else { followedAuthors.remove(userId) }
+            } catch { log.error("follow failed: \(error)") }
         }
     }
 
@@ -184,7 +197,7 @@ final class ReviewDetailViewModel: AppObservableObject {
                 review?.commentCount = response.count
             } catch {
                 commentText = savedText
-                commentError = NSLocalizedString("review.comments.error.post", comment: "")
+                commentError = ServerSentence.of(error, else: NSLocalizedString("review.comments.error.post", comment: ""))
                 log.error("post comment failed: \(error)")
             }
             isPostingComment = false
@@ -201,6 +214,25 @@ final class ReviewDetailViewModel: AppObservableObject {
             do { try await service.setCommentReaction(commentId: comment.id, reaction: result) } catch {
                 if let i = comments.firstIndex(where: { $0.id == comment.id }) { comments[i] = before }
                 log.error("comment reaction failed: \(error)")
+            }
+        }
+    }
+
+    /// True when the signed-in person owns the post, so they may hide a comment under it.
+    var isPostOwner: Bool {
+        guard let me = currentUserId, let owner = review?.userId else { return false }
+        return me == owner
+    }
+
+    /// The post's owner hides (or shows again) a comment: shown at once, undone if the server refuses (404 not the owner, 409 held by moderation).
+    func setCommentHidden(_ comment: ReviewComment, hidden: Bool) {
+        guard let idx = comments.firstIndex(where: { $0.id == comment.id }) else { return }
+        let before = comments[idx]
+        comments[idx] = CommentActions.settingHidden(hidden, on: before)
+        Task {
+            do { try await service.setCommentHidden(commentId: comment.id, hidden: hidden) } catch {
+                if let i = comments.firstIndex(where: { $0.id == comment.id }) { comments[i] = before }
+                log.error("hide comment failed: \(error)")
             }
         }
     }

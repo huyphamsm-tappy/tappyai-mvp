@@ -61,20 +61,43 @@ enum ExternalSource: String, CaseIterable, Sendable {
     /// 2026-07-26 decision, still permitted by the DB CHECK) decode and render; they have no
     /// matcher, so they can never be attached to a NEW post.
     static func detect(url: String) -> ExternalSource? {
-        let lower = url.lowercased()
-        if lower.contains("youtube.com") || lower.contains("youtu.be") { return .youtube }
-        return nil
+        // 03/12: by HOST, like the server (a substring match took `https://evil.example/?x=youtube.com`, which the server then refuses).
+        ReviewMediaPolicy.isYouTubeURL(url) ? .youtube : nil
     }
 
-    static func extractYouTubeId(_ url: String) -> String? {
-        let pattern = #"(?:youtube\.com\/watch\?v=|youtu\.be\/)([^&?/]+)"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
-        let range = NSRange(url.startIndex..., in: url)
-        guard let match = regex.firstMatch(in: url, range: range),
-              match.numberOfRanges > 1,
-              let idRange = Range(match.range(at: 1), in: url) else { return nil }
-        let id = String(url[idRange])
-        return id.isEmpty ? nil : id
+    /// Mirrors the web's `extractYouTubeId`: the address is read as an address (host, path, `v` parameter), so every way a person
+    /// copies a YouTube link gives its id — `v=` anywhere in the query, m./music. hosts, youtube-nocookie, /shorts/ /embed/ /live/
+    /// /v/ /e/, an upper-case host, a missing https://, surrounding spaces, the attribution_link wrapper.
+    static func extractYouTubeId(_ url: String, depth: Int = 0) -> String? {
+        let raw = url.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !raw.isEmpty, depth <= 2 else { return nil }
+        let hasScheme = raw.range(of: #"^[A-Za-z][A-Za-z0-9+.-]*://"#, options: .regularExpression) != nil
+        guard let comps = URLComponents(string: hasScheme ? raw : "https://" + raw), var host = comps.host?.lowercased() else { return nil }
+        for p in ["www.", "m.", "music.", "gaming."] where host.hasPrefix(p) { host = String(host.dropFirst(p.count)); break }
+        let seg = comps.path.split(separator: "/").map(String.init)
+        var id: String?
+        if host == "youtu.be" {
+            id = seg.first
+        } else if host == "youtube.com" || host == "youtube-nocookie.com" {
+            if seg.first == "watch" {
+                id = comps.queryItems?.first(where: { $0.name == "v" })?.value
+            } else if let first = seg.first, ["shorts", "embed", "live", "v", "e"].contains(first), seg.count > 1 {
+                id = seg[1]
+            } else if seg.first == "attribution_link" {
+                guard let inner = comps.queryItems?.first(where: { $0.name == "u" })?.value else { return nil }
+                return extractYouTubeId("https://www.youtube.com" + (inner.hasPrefix("/") ? "" : "/") + inner, depth: depth + 1)
+            }
+        }
+        guard let id, isValidYouTubeId(id) else { return nil }
+        return id
+    }
+
+    /// Security audit 04/11 (I-01): a YouTube id is exactly 11 of `A-Za-z0-9_-`. The id is written into an HTML page, and the
+    /// `[^&?/]+` capture above also accepts quotes and angle brackets, so a link like `youtu.be/x"onload="…` must play nothing.
+    static func isValidYouTubeId(_ id: String) -> Bool {
+        id.utf8.count == 11 && id.utf8.allSatisfy { b in
+            (b >= 0x30 && b <= 0x39) || (b >= 0x41 && b <= 0x5A) || (b >= 0x61 && b <= 0x7A) || b == 0x5F || b == 0x2D
+        }
     }
 }
 
@@ -269,8 +292,11 @@ struct CreateReviewPayload: Encodable, Sendable {
     let hashtags: [String]?
     let music: MusicPayload?
     let duration: Double?
+    /// Explore video pipeline: the server-owned clip this post publishes (the server derives the media URL). Omitted when nil.
+    var videoAssetId: String? = nil
 
     enum CodingKeys: String, CodingKey {
+        case videoAssetId
         case placeId, placeName, placeAddress, rating, body, photos
         case contentType = "content_type"
         case mediaUrl = "media_url"
@@ -309,6 +335,20 @@ enum UploadLimits {
         return seconds <= Double(maxVideoDurationAcceptSec)
     }
     static let maxVideoSizeBytes = maxVideoSizeMB * 1024 * 1024
+
+    /// The same rule with the ceiling the server advertises (`upload.maxVideoDurationAcceptSec`). Pure.
+    static func isAcceptableVideoDuration(_ seconds: Double, acceptSec: Int) -> Bool {
+        guard seconds.isFinite, seconds > 0 else { return false }
+        return seconds <= Double(acceptSec)
+    }
+
+    /// The clip ceilings in force: what `/api/config` `upload.*` says, else the defaults above (a missing, zero or negative number falls back,
+    /// as Android does). Pure.
+    static func resolved(sizeMb: Int?, acceptSec: Int?) -> (maxBytes: Int, acceptSec: Int) {
+        let mb = (sizeMb ?? 0) > 0 ? sizeMb! : maxVideoSizeMB
+        let sec = (acceptSec ?? 0) > 0 ? acceptSec! : maxVideoDurationAcceptSec
+        return (mb * 1024 * 1024, sec)
+    }
     /// Binary megabytes, matching Web `MAX_PHOTO_SIZE_MB` and now served as
     /// `upload.maxPhotoSizeMb` by /api/config — this is the fallback for an older deployment.
     static let maxPhotoSizeMB = 5

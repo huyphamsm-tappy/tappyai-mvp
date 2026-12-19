@@ -5,13 +5,15 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import Link from 'next/link'
 import Image from '@/components/media/SafeImage'
 import {
-  ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Bookmark, Sparkles,
-  Loader2, AlertCircle, PlayCircle, Play, Pause, MapPin, MoreHorizontal, Maximize2, Trash2, EyeOff, Plus,
+  ChevronLeft, ChevronRight, Heart, MessageCircle, Share2, Bookmark, Repeat2,
+  Loader2, AlertCircle, PlayCircle, Play, Pause, MapPin, MoreHorizontal, Maximize2, Trash2, EyeOff, Plus, Volume2, VolumeX,
 } from 'lucide-react'
-import VideoPlayer, { type VideoPlayerHandle } from '@/components/explore/VideoPlayer'
+import VideoPlayer, { consumeAudioUnlockTap, type VideoPlayerHandle } from '@/components/explore/VideoPlayer'
 import LinkPoster from '@/components/LinkPoster'
+import { TappyMascot } from '@/components/TappyMascot'
 import { useTranslation } from '@/lib/i18n/useTranslation'
 import { isShareOnlyName, ago, type Review } from './feedShared'
+import { useRepost } from '@/lib/share/useRepost'
 import { track } from '@/lib/tracking/tracker'
 import { askTappyPlaceEvent, type AskTappyPlaceSurface } from '@/lib/explore/clipVenueEvidence'
 import { SafetyMenu } from '@/components/safety/SafetyMenu'
@@ -324,7 +326,15 @@ export function ClipStage({
       <div className="v3-xp-state"><AlertCircle size={34} className="opacity-60" aria-hidden="true" /><p className="text-[13px]">{t('reviews.feedLoadError')}</p></div>
     )}
     {!loading && !error && count === 0 && (
-      <div className="v3-xp-state"><PlayCircle size={34} className="opacity-50" aria-hidden="true" /><p className="text-[13px]">{t('v3.explore.empty')}</p></div>
+      <>
+        <div className="v3-xp-state"><PlayCircle size={34} className="opacity-50" aria-hidden="true" /><p className="text-[13px]">{t('v3.explore.empty')}</p></div>
+        {/* The Post CTA must exist on an EMPTY Explore too (26/11/2026: with no clip yet the button vanished and nobody could post the first one).
+            Same destination as the shell's Post / Upload. */}
+        <Link href="/reviews/new" className="v3-xp-post" data-xp-post aria-label={t('v3.explore.post')}>
+          <Plus size={21} strokeWidth={2.25} aria-hidden="true" />
+          <span>{t('v3.explore.post')}</span>
+        </Link>
+      </>
     )}
 
     {!loading && !error && count > 0 && (
@@ -442,6 +452,7 @@ function StageCard({
   t: (key: string, vars?: Record<string, string>) => string
 }) {
   const active = role === 'active'
+  const repost = useRepost(r.id)
   const [avatarBroken, setAvatarBroken] = useState(false)
   const [menu, setMenu] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -457,6 +468,26 @@ function StageCard({
   // Presentation only. It subscribes to the element `VideoPlayer` mounted and never
   // drives playback itself; a link/YouTube clip has no <video> here, so it draws nothing.
   const [clock, setClock] = useState<{ t: number; d: number } | null>(null)
+  // The bar is not shown all the time: it appears when the clip comes to the front and on any touch of the card, then fades after 5 s.
+  // It stays up while the clip is paused. It is only faded (not unmounted), so it never shifts the layout.
+  const [barShown, setBarShown] = useState(false)
+  const hideTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const reveal = useCallback(() => {
+    setBarShown(true)
+    clearTimeout(hideTimer.current)
+    hideTimer.current = setTimeout(() => setBarShown(false), 5000)
+  }, [])
+  useEffect(() => () => clearTimeout(hideTimer.current), [])
+  useEffect(() => { if (active && clock) { if (!hideTimer.current) reveal() } else { clearTimeout(hideTimer.current); hideTimer.current = undefined; setBarShown(false) } }, [active, clock !== null, reveal]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Per-card volume (0–1), kept across the clip's own re-mounts of <video> while this card is mounted.
+  const [volume, setVolume] = useState(1)
+  const volumeRef = useRef(1)
+  useEffect(() => {
+    if (!active) return
+    const host0 = cardRef.current
+    const vid = host0?.querySelector('video')
+    if (vid) vid.volume = volumeRef.current
+  }, [active, clock !== null]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!active) { setClock(null); return }
     const host = cardRef.current
@@ -475,11 +506,77 @@ function StageCard({
     attach()
     const mo = new MutationObserver(attach)
     mo.observe(host, { childList: true, subtree: true })
-    return () => { mo.disconnect(); video?.removeEventListener('timeupdate', tick); video?.removeEventListener('loadedmetadata', tick) }
+
+    // A YouTube clip is an iframe, not a <video>: its time and length come over the IFrame Player API (postMessage, no SDK script).
+    // We say "listening" until the player starts reporting, then it sends `infoDelivery` with currentTime / duration.
+    let ytT = 0, ytD = 0
+    const ytFrame = () => host.querySelector<HTMLIFrameElement>('iframe[src*="youtube.com/embed"]')
+    const onMsg = (e: MessageEvent) => {
+      const f = ytFrame()
+      if (!f || e.source !== f.contentWindow || typeof e.data !== 'string') return
+      let m: { event?: string; info?: { currentTime?: number; duration?: number } }
+      try { m = JSON.parse(e.data) } catch { return }
+      if (m.event !== 'infoDelivery' || !m.info) return
+      if (typeof m.info.currentTime === 'number') ytT = m.info.currentTime
+      if (typeof m.info.duration === 'number' && m.info.duration > 0) ytD = m.info.duration
+      if (ytD > 0) setClock({ t: ytT, d: ytD })
+    }
+    window.addEventListener('message', onMsg)
+    const listen = window.setInterval(() => {
+      const f = ytFrame()
+      if (f && ytD === 0) { try { f.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*') } catch { /* retried */ } }
+    }, 600)
+    return () => {
+      mo.disconnect(); video?.removeEventListener('timeupdate', tick); video?.removeEventListener('loadedmetadata', tick)
+      window.removeEventListener('message', onMsg); window.clearInterval(listen)
+    }
   }, [active])
+
+  // The speaker in the bar drives the player's own per-clip mute button (kept in the DOM, hidden by CSS while the bar shows), so there is ONE mute state.
+  const muteBtn = () => cardRef.current?.querySelector<HTMLButtonElement>('[data-testid="video-mute-toggle"]') ?? null
+  const [soundOff, setSoundOff] = useState(true)
+  useEffect(() => {
+    if (!active || !clock) return
+    const b = muteBtn()
+    if (!b) return
+    const read = () => setSoundOff(b.getAttribute('aria-pressed') === 'true')
+    read()
+    const mo = new MutationObserver(read)
+    mo.observe(b, { attributes: true, attributeFilter: ['aria-pressed'] })
+    return () => mo.disconnect()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [active, clock !== null])
+  const toggleSound = () => { reveal(); muteBtn()?.click() }
+  // The speaker is a real volume control: the slider sets the clip's volume; 0 mutes and anything above 0 unmutes, through the one mute state.
+  const changeVolume = (x: number) => {
+    reveal()
+    if (!Number.isFinite(x)) return
+    const level = Math.max(0, Math.min(1, x))
+    volumeRef.current = level
+    setVolume(level)
+    const v = cardRef.current?.querySelector('video')
+    if (v) v.volume = level
+    if (level === 0 && !soundOff) muteBtn()?.click()
+    else if (level > 0 && soundOff) muteBtn()?.click()
+    // YouTube: the unmute path resets the player to 100, so the chosen level is sent after it.
+    if (ytFrame()) window.setTimeout(() => ytSend('setVolume', [Math.round(level * 100)]), 80)
+  }
+  const ytFrame = () => cardRef.current?.querySelector<HTMLIFrameElement>('iframe[src*="youtube.com/embed"]') ?? null
+  const ytSend = (func: string, args: unknown[] = []) => {
+    try { ytFrame()?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*') } catch { /* frame gone */ }
+  }
+  const seekTo = (sec: number) => {
+    if (!Number.isFinite(sec)) return
+    const v = cardRef.current?.querySelector('video')
+    if (v) v.currentTime = sec
+    else ytSend('seekTo', [sec, true])
+    setClock(c => (c ? { ...c, t: sec } : c))
+  }
 
   const togglePause = () => {
     playerRef.current?.onUserPauseToggle()
+    // A YouTube clip is paused through its own player (the session only drives a <video>).
+    if (ytFrame()) ytSend(userPaused ? 'playVideo' : 'pauseVideo')
     setUserPaused(v => !v)
   }
   const fullscreen = () => {
@@ -502,6 +599,9 @@ function StageCard({
       className="v3-xp-card"
       style={style}
       data-explore-card
+      data-xp-bar={clock ? 'on' : undefined}
+      onPointerMove={active && clock ? reveal : undefined}
+      onFocus={active && clock ? reveal : undefined}
       data-role={role}
       data-active={active ? 'true' : 'false'}
       aria-hidden={role === 'hidden' ? true : undefined}
@@ -527,7 +627,7 @@ function StageCard({
           playing one it toggles pause. A button, so it is keyboard-reachable. */}
       <button
         type="button"
-        onClick={() => { if (!active) { onSelect(); return } togglePause() }}
+        onClick={() => { if (!active) { onSelect(); return } reveal(); if (consumeAudioUnlockTap()) return; togglePause() }}
         aria-label={active ? t('v3.explore.togglePlay') : t('v3.explore.playThis')}
         aria-pressed={active}
         tabIndex={role === 'hidden' ? -1 : 0}
@@ -628,6 +728,21 @@ function StageCard({
                 <Share2 size={24} aria-hidden="true" />
               </Link>
             )}
+            {/* One tap reposts the clip to the viewer's own profile (tab "Chia sẻ"); a second tap takes it off. Not on your own clip. */}
+            {!isMe && (
+              <span className="relative">
+                <button type="button" className="v3-xp-rail-btn" data-kind="repost" data-on={repost.reposted} disabled={repost.busy}
+                  onClick={e => { e.stopPropagation(); void repost.toggle() }}
+                  aria-label={repost.reposted ? t('share.reposted') : t('share.repost')} aria-pressed={repost.reposted} title={repost.reposted ? t('share.repostedDesc') : t('share.repost')} data-xp-repost>
+                  <Repeat2 size={24} aria-hidden="true" />
+                </button>
+                {repost.message !== null && (
+                  <span role="status" data-xp-repost-error className="absolute right-full top-1/2 mr-2 w-44 -translate-y-1/2 rounded-lg bg-black/80 px-2.5 py-1.5 text-left text-[11.5px] font-medium leading-snug text-white">
+                    {repost.message || t('share.repostFailed')}
+                  </span>
+                )}
+              </span>
+            )}
             <button type="button" className="v3-xp-rail-btn" data-kind="save" data-on={!!r.saved_by_me} onClick={e => { e.stopPropagation(); onSave() }} aria-label={t('v3.explore.save')} aria-pressed={!!r.saved_by_me} data-xp-save>
               <Bookmark size={24} fill={r.saved_by_me ? 'currentColor' : 'none'} aria-hidden="true" />
             </button>
@@ -666,23 +781,49 @@ function StageCard({
                   className="v3-xp-ask relative z-10 mt-2.5"
                   data-stage-ask
                 >
-                  <Sparkles size={13} aria-hidden="true" />
+                  <TappyMascot pose="wave" size={20} />
                   {t('v3.explore.askAboutVideo')}
                 </Link>
               )}
             </div>
             {clock && (
-              <div className="mt-3" data-xp-playback>
-                <div className="v3-xp-track"><span style={{ width: `${Math.min(100, (clock.t / clock.d) * 100)}%` }} /></div>
-                <div className="mt-1.5 flex items-center gap-2.5">
-                  <button type="button" className="v3-xp-play-btn relative z-10" onClick={e => { e.stopPropagation(); togglePause() }} aria-label={t('v3.explore.togglePlay')} data-xp-pause>
-                    {userPaused ? <Play size={17} className="fill-white" aria-hidden="true" /> : <Pause size={17} className="fill-white" aria-hidden="true" />}
+              <div className="v3-xp-bar relative z-10 mt-3" data-xp-playback data-shown={barShown || userPaused ? 'true' : 'false'} onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>
+                <button type="button" className="v3-xp-play-btn" onClick={e => { e.stopPropagation(); togglePause() }} aria-label={t('v3.explore.togglePlay')} data-xp-pause>
+                  {userPaused ? <Play size={17} className="fill-white" aria-hidden="true" /> : <Pause size={17} className="fill-white" aria-hidden="true" />}
+                </button>
+                <input
+                  type="range"
+                  className="v3-xp-seek"
+                  min={0}
+                  max={clock.d}
+                  step={0.1}
+                  value={Math.min(clock.t, clock.d)}
+                  onChange={e => seekTo(Number(e.target.value))}
+                  aria-label={t('v3.explore.seek')}
+                  style={{ ['--xp-pct' as string]: `${Math.min(100, (clock.t / clock.d) * 100)}%` }}
+                  data-xp-seek
+                />
+                <span className="v3-xp-time" data-xp-time>{mmss(clock.t)} / {mmss(clock.d)}</span>
+                <span className="v3-xp-volgroup">
+                  <button type="button" className="v3-xp-play-btn" onClick={e => { e.stopPropagation(); toggleSound() }} aria-label={soundOff ? t('video.player.soundOn') : t('video.player.soundOff')} aria-pressed={soundOff} data-xp-sound>
+                    {soundOff ? <VolumeX size={17} aria-hidden="true" /> : <Volume2 size={17} aria-hidden="true" />}
                   </button>
-                  <span className="v3-xp-time" data-xp-time>{mmss(clock.t)} / {mmss(clock.d)}</span>
-                  <button type="button" className="v3-xp-play-btn relative z-10 ml-auto" onClick={e => { e.stopPropagation(); fullscreen() }} aria-label={t('v3.explore.fullscreen')} data-xp-fullscreen>
-                    <Maximize2 size={16} aria-hidden="true" />
-                  </button>
-                </div>
+                  <input
+                    type="range"
+                    className="v3-xp-seek v3-xp-vol"
+                    min={0}
+                    max={1}
+                    step={0.05}
+                    value={soundOff ? 0 : volume}
+                    onChange={e => changeVolume(Number(e.target.value))}
+                    aria-label={t('v3.explore.volume')}
+                    style={{ ['--xp-pct' as string]: `${(soundOff ? 0 : volume) * 100}%` }}
+                    data-xp-volume
+                  />
+                </span>
+                <button type="button" className="v3-xp-play-btn" onClick={e => { e.stopPropagation(); fullscreen() }} aria-label={t('v3.explore.fullscreen')} data-xp-fullscreen>
+                  <Maximize2 size={16} aria-hidden="true" />
+                </button>
               </div>
             )}
           </div>

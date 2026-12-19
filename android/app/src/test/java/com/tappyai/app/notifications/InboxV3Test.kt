@@ -101,6 +101,14 @@ class InboxV3Test {
     }
 
     @Test
+    fun `the Inbox opens on notifications only when ONLY notifications are unread - iOS defaultTab`() {
+        assertEquals(1, defaultInboxTab(notificationUnread = 2, messageUnread = 0))
+        assertEquals(0, defaultInboxTab(notificationUnread = 2, messageUnread = 1))
+        assertEquals(0, defaultInboxTab(notificationUnread = 0, messageUnread = 0))
+        assertEquals(0, defaultInboxTab(notificationUnread = 0, messageUnread = 3))
+    }
+
+    @Test
     fun `the filter is the four real categories plus All, and All is no filter`() {
         assertEquals(listOf(null, "social", "deal", "explore", "system"), InboxCategory.entries.map { it.apiValue })
     }
@@ -115,7 +123,8 @@ class InboxV3Test {
     @Test
     fun `the screen is the V3 page - chips, unread pill, mark-all-read, settings, sectioned panels, dashed empties, sign-in gate`() {
         val s = src("app/src/main/java/com/tappyai/app/notifications/InboxScreen.kt")
-        assertTrue(s.contains("V3PersonalPage(") && s.contains("R.string.inbox_v3_title") && s.contains("R.string.inbox_v3_subtitle"))
+        // 2026-11-30 (owner: inbox in step with iOS): the title stands alone like iOS's inline navigation title - the web's "Thông báo và hoạt động của bạn" subtitle is no longer passed.
+        assertTrue(s.contains("V3PersonalPage(") && s.contains("R.string.inbox_v3_title") && s.contains("subtitle = null"))
         assertTrue(s.contains("InboxCategory.entries.forEach") && s.contains("V3Chip("))
         assertTrue("the count, only when there is one", s.contains("if (viewModel.unreadCount > 0)") && s.contains("R.string.inbox_v3_unread"))
         assertTrue(s.contains("R.string.inbox_v3_mark_all_read") && s.contains("onClick = viewModel::markAllRead"))
@@ -125,7 +134,8 @@ class InboxV3Test {
         assertTrue("guests get the sign-in state, not a 401", s.contains("false -> SignedOutState(onSignIn)"))
         assertTrue("unread is quiet - a dot and a brighter title", s.contains("if (group.unread) HomeV3.Purple else Color.Transparent") && s.contains("if (group.unread) FontWeight.SemiBold else FontWeight.Medium"))
         assertTrue("the Tappy mark for system rows, the emoji for the rest", s.contains("if (category == \"system\")") && s.contains("R.drawable.tappy_wave"))
-        assertTrue("+N is the collapsed count, never an unread badge", s.contains("if (group.count > 1)") && s.contains("R.string.inbox_v3_count_more"))
+        // 2026-11-04: a collapsed MESSAGE row says "N tin nhắn mới" on its second line instead of the +N chip (the web's `g.type !== 'message'`).
+        assertTrue("+N is the collapsed count, never an unread badge, and never on a message row", s.contains("if (group.count > 1 && group.type != \"message\")") && s.contains("R.string.inbox_v3_count_more") && s.contains("R.string.inbox_v3_new_messages"))
         assertTrue("the Messages tab (2026-09-17 second pass) with ITS OWN count, never the notification count", s.contains("messageUnread = messagesViewModel.unreadTotal") && s.contains("notificationUnread = viewModel.unreadCount") && s.contains("if (tab == 0) MessagesPane("))
     }
 
@@ -140,7 +150,7 @@ class InboxV3Test {
         assertTrue(profileTab.contains("onOpenSettings = { navController.navigate(ProfileRoute.Notifications) }"))
         assertTrue(profileTab.contains("navController.navigate(ProfileRoute.Inbox) { launchSingleTop = true }"))
         val shell = src("app/src/main/java/com/tappyai/app/home/HomeShellScreen.kt")
-        assertTrue("Home's bell opens the Inbox, not merely the Tôi tab", shell.contains("onOpenNotifications = { inboxRequested = true; navController.selectTab(HomeTab.Profile) }"))
+        assertTrue("the shared bell opens the Inbox, not merely the Tôi tab", shell.contains("onNotifications = { inboxRequested = true; navController.selectTab(HomeTab.Profile) }"))
         assertTrue(shell.contains("openInboxRequest = inboxRequested"))
         assertFalse("the old black list and its static digest banner are gone", File(root(), "app/src/main/java/com/tappyai/app/reviews/ui/ReviewNotificationList.kt").exists())
         for (f in listOf("app/src/main/res/values/strings_reviews.xml", "app/src/main/res/values-vi/strings_reviews.xml")) {

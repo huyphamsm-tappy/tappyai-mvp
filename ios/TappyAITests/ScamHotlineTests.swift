@@ -49,7 +49,7 @@ final class ScamHotlineTests: XCTestCase {
     }
 
     func testTheDatasetReportLinesUseTheHotlineAndTheOfficialBlockKeeps113() {
-        let knowledge = ScamKnowledge.load()
+        let knowledge = ScamKnowledge.load(language: "vi")
         XCTAssertFalse(knowledge.scenarios.isEmpty, "the bundled dataset loads")
         let lines = knowledge.scenarios.flatMap(\.guidance.whatToDo)
         let reportLines = lines.filter { $0.hasPrefix("Báo ngay cho Công an nơi gần nhất") }
@@ -90,7 +90,7 @@ final class ScamHotlineTests: XCTestCase {
         XCTAssertEqual(try string("scam.msg.placeholder", "en"), "Example: Someone claiming to be a bank employee called me and asked me to transfer money to verify my account…")
         XCTAssertEqual(try string("scam.msg.check", "vi"), "Phân tích ngay")
         XCTAssertEqual(try string("scam.msg.check", "en"), "Analyze now")
-        let lines = ScamKnowledge.load().scenarios.flatMap(\.guidance.whatToDo)
+        let lines = ScamKnowledge.load(language: "vi").scenarios.flatMap(\.guidance.whatToDo)
         XCTAssertTrue(lines.contains("Dùng công cụ Kiểm tra URL của Cảnh báo lừa đảo trước khi mở"))
         XCTAssertTrue(lines.contains("Dùng Quét mã QR của Cảnh báo lừa đảo để kiểm tra đường dẫn trước khi mở"))
         XCTAssertTrue(lines.contains("Dùng Kiểm tra URL của Cảnh báo lừa đảo trước khi mở link lạ"))

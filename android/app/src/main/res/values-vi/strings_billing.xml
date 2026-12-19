@@ -1,0 +1,12 @@
+<resources>
+    <string name="billing_buy">Chọn gói này</string>
+    <string name="billing_buy_unavailable">Chưa mua được</string>
+    <string name="billing_error_unavailable">Google Play chưa phản hồi. Bạn vui lòng thử lại sau ít phút.</string>
+    <string name="billing_error_not_supported">Thiết bị này chưa dùng được thanh toán của Google Play.</string>
+    <string name="billing_error_item">Gói này hiện chưa có trên Google Play.</string>
+    <string name="billing_error_already_owned">Bạn đã có gói này rồi. Ứng dụng đang khôi phục lại.</string>
+    <string name="billing_error_generic">Chưa mua được. Bạn vui lòng thử lại.</string>
+    <string name="billing_verify_failed">Đã nhận thanh toán nhưng gói chưa được bật. Ứng dụng sẽ thử lại lần sau khi bạn mở màn Gói.</string>
+    <string name="billing_pending">Thanh toán đang chờ xử lý. Gói sẽ bật khi Google Play xác nhận.</string>
+    <string name="billing_success">Gói đã được bật.</string>
+</resources>

@@ -35,6 +35,21 @@ export const en: Record<string, string> = {
   'guide.chat.lang':
     'TappyAI replies in the language you write in. Switch the app language any time in Settings.',
 
+  // ── Explore ───────────────────────────────────────────────────────────────
+  'guide.explore.heading': 'Exploring (Khám phá)',
+  'guide.explore.what':
+    'Khám phá is a feed of short videos and posts that people in the community share about places, food and experiences.',
+  'guide.explore.s1': 'Open Khám phá from the menu.',
+  'guide.explore.s2':
+    'Move to the next video, or pick a tab: For You, Following, or a category such as Food, Travel, Lifestyle or Shopping.',
+  'guide.explore.s3': 'Use the search box to look for a video, a place, a dish or an experience.',
+  'guide.explore.result': 'Each video shows who posted it, and you can like, comment, save or share it.',
+  'guide.explore.b1': 'Like and comment — react to what people post.',
+  'guide.explore.b2': 'Save — keep a video to find again under Saved.',
+  'guide.explore.b3': 'Share — send a video to someone.',
+  'guide.explore.nodata':
+    'The feed only shows what people have posted, so a category can be empty for a while. Liking, commenting and saving need an account.',
+
   // ── Food ──────────────────────────────────────────────────────────────────
   'guide.food.heading': 'Finding food and drink',
   'guide.food.what':
@@ -103,13 +118,13 @@ export const en: Record<string, string> = {
     'If you refuse the permission, nothing is sent to your device. You can still open the in-app list at any time.',
 
   // ── Reviews ───────────────────────────────────────────────────────────────
-  'guide.reviews.heading': 'Reviews from other people',
-  'guide.reviews.what': 'A feed of short reviews people have posted about places.',
-  'guide.reviews.s1': 'Open Reviews to browse the feed.',
-  'guide.reviews.s2': 'Open a review to read it in full and see the place.',
-  'guide.reviews.s3': 'Post your own review from the same screen.',
-  'guide.reviews.result': 'Other people’s experiences, alongside what TappyAI suggests.',
-  'guide.reviews.nodata': 'Newer or quieter places may have no reviews yet.',
+  'guide.reviews.heading': 'Posting your own',
+  'guide.reviews.what': 'Share your own review or video about a place.',
+  'guide.reviews.s1': 'Open Khám phá and tap Post.',
+  'guide.reviews.s2': 'Add what you want to share, and the place it is about.',
+  'guide.reviews.s3': 'Find your posts again under your profile.',
+  'guide.reviews.result': 'Your experience appears in the feed, next to what other people have posted.',
+  'guide.reviews.nodata': 'Posting needs an account, and posts follow the community guidelines.',
 
   // ── Saved ─────────────────────────────────────────────────────────────────
   'guide.saved.heading': 'Saving things for later',
@@ -121,20 +136,19 @@ export const en: Record<string, string> = {
 
   // ── Tools ─────────────────────────────────────────────────────────────────
   'guide.tools.heading': 'The small tools',
-  'guide.tools.what': 'A few focused tools sit alongside chat for everyday jobs.',
-  'guide.tools.b1': 'Scan — photograph a document and get the text out of it.',
-  'guide.tools.b2': 'Translate — translate text between languages.',
-  'guide.tools.b3': 'Currency — convert an amount between currencies.',
-  'guide.tools.b4': 'Split bill — work out who owes what after a shared meal.',
+  'guide.tools.what': 'A few focused tools sit alongside chat for everyday jobs. They need an account.',
+  'guide.tools.b1': 'Scam Alerts — check whether a link, a website or a QR code is safe before you open it.',
+  'guide.tools.b2': 'Split the Bill — split a bill evenly, by person or by item.',
+  'guide.tools.b3': 'Tappy Together — find somewhere to eat that suits the whole group.',
   'guide.tools.nodata':
-    'Each tool tells you when it cannot finish — for example when a photo is too blurry to read.',
+    'Each tool tells you when it cannot finish, instead of guessing.',
 
   // ── Account ───────────────────────────────────────────────────────────────
   'guide.account.heading': 'Your account',
   'guide.account.what':
-    'You can start using TappyAI without an account. Signing in is what lets your things follow you.',
-  'guide.account.b1': 'Without an account — chat and browse.',
-  'guide.account.b2': 'With an account — saved items, your reviews, notifications, and preferences.',
+    'You can try chat without an account. Signing in is what unlocks the rest and lets your things follow you.',
+  'guide.account.b1': 'Without an account — you can try a few chat questions.',
+  'guide.account.b2': 'With an account — everything else: saved items, your posts, notifications, the tools and your preferences.',
   'guide.account.nodata':
     'When something needs an account, TappyAI asks you to sign in at that point rather than blocking you earlier.',
 
@@ -169,6 +183,20 @@ export const vi: Record<string, string> = {
     'Nếu không tìm được, TappyAI nói thẳng là không có chứ không đoán. TappyAI không bịa ra quán, giá hay đường link.',
   'guide.chat.lang':
     'Bạn viết tiếng nào, TappyAI trả lời tiếng đó. Đổi ngôn ngữ ứng dụng bất cứ lúc nào trong Cài đặt.',
+
+  'guide.explore.heading': 'Khám phá',
+  'guide.explore.what':
+    'Khám phá là dòng video ngắn và bài đăng mà mọi người trong cộng đồng chia sẻ về địa điểm, món ăn và trải nghiệm.',
+  'guide.explore.s1': 'Mở Khám phá từ menu.',
+  'guide.explore.s2':
+    'Chuyển sang video tiếp theo, hoặc chọn thẻ: Dành cho bạn, Đang theo dõi, hay một nhóm như Ẩm thực, Du lịch, Đời sống, Mua sắm.',
+  'guide.explore.s3': 'Dùng ô tìm kiếm để tìm video, địa điểm, món ăn hay trải nghiệm.',
+  'guide.explore.result': 'Mỗi video cho thấy ai đã đăng, và bạn có thể thích, bình luận, lưu hoặc chia sẻ.',
+  'guide.explore.b1': 'Thích và bình luận — phản hồi những gì mọi người đăng.',
+  'guide.explore.b2': 'Lưu — giữ video để tìm lại trong mục Đã lưu.',
+  'guide.explore.b3': 'Chia sẻ — gửi video cho người khác.',
+  'guide.explore.nodata':
+    'Dòng video chỉ có những gì mọi người đã đăng, nên có nhóm có thể trống một thời gian. Thích, bình luận và lưu cần có tài khoản.',
 
   'guide.food.heading': 'Tìm chỗ ăn uống',
   'guide.food.what':
@@ -230,13 +258,13 @@ export const vi: Record<string, string> = {
   'guide.notif.nodata':
     'Nếu bạn từ chối quyền, sẽ không có gì gửi tới thiết bị. Bạn vẫn mở được danh sách trong ứng dụng bất cứ lúc nào.',
 
-  'guide.reviews.heading': 'Đánh giá của người khác',
-  'guide.reviews.what': 'Một dòng các bài đánh giá ngắn mọi người viết về địa điểm.',
-  'guide.reviews.s1': 'Mở mục Đánh giá để xem.',
-  'guide.reviews.s2': 'Mở một bài để đọc đầy đủ và xem địa điểm.',
-  'guide.reviews.s3': 'Đăng bài đánh giá của chính bạn ngay ở màn hình đó.',
-  'guide.reviews.result': 'Trải nghiệm thật của người khác, đặt cạnh gợi ý của TappyAI.',
-  'guide.reviews.nodata': 'Những nơi mới mở hoặc ít người biết có thể chưa có bài đánh giá nào.',
+  'guide.reviews.heading': 'Đăng bài của bạn',
+  'guide.reviews.what': 'Chia sẻ bài đánh giá hoặc video của riêng bạn về một địa điểm.',
+  'guide.reviews.s1': 'Mở Khám phá và bấm Đăng bài.',
+  'guide.reviews.s2': 'Thêm nội dung bạn muốn chia sẻ và địa điểm nó nói về.',
+  'guide.reviews.s3': 'Tìm lại bài của bạn trong trang cá nhân.',
+  'guide.reviews.result': 'Trải nghiệm của bạn hiện trong dòng video, cạnh những gì mọi người đã đăng.',
+  'guide.reviews.nodata': 'Đăng bài cần có tài khoản, và bài đăng tuân theo quy tắc cộng đồng.',
 
   'guide.saved.heading': 'Lưu lại để xem sau',
   'guide.saved.what': 'Giữ lại địa điểm và nội dung bạn muốn quay lại.',
@@ -246,19 +274,18 @@ export const vi: Record<string, string> = {
   'guide.saved.nodata': 'Lưu cần có tài khoản, để danh sách theo bạn qua các thiết bị.',
 
   'guide.tools.heading': 'Vài công cụ nhỏ',
-  'guide.tools.what': 'Vài công cụ gọn nằm cạnh phần trò chuyện, cho những việc thường ngày.',
-  'guide.tools.b1': 'Quét tài liệu — chụp ảnh giấy tờ và lấy chữ ra khỏi ảnh.',
-  'guide.tools.b2': 'Dịch — dịch văn bản giữa các ngôn ngữ.',
-  'guide.tools.b3': 'Tiền tệ — quy đổi một số tiền sang đơn vị khác.',
-  'guide.tools.b4': 'Chia tiền — tính xem ai còn nợ bao nhiêu sau bữa ăn chung.',
+  'guide.tools.what': 'Vài công cụ gọn nằm cạnh phần trò chuyện, cho những việc thường ngày. Cần có tài khoản.',
+  'guide.tools.b1': 'Cảnh báo lừa đảo — kiểm tra link, website hoặc mã QR có an toàn không trước khi mở.',
+  'guide.tools.b2': 'Chia bill — chia đều hóa đơn theo người hoặc theo món.',
+  'guide.tools.b3': 'Nhóm ăn — chọn chỗ ăn uống hợp với cả nhóm của bạn.',
   'guide.tools.nodata':
-    'Mỗi công cụ đều báo khi không làm được — ví dụ ảnh quá mờ nên không đọc nổi chữ.',
+    'Mỗi công cụ đều báo khi không làm được, chứ không đoán.',
 
   'guide.account.heading': 'Tài khoản của bạn',
   'guide.account.what':
-    'Bạn dùng TappyAI được ngay mà không cần tài khoản. Đăng nhập là để mọi thứ của bạn đi theo bạn.',
-  'guide.account.b1': 'Chưa có tài khoản — vẫn trò chuyện và xem được.',
-  'guide.account.b2': 'Có tài khoản — mục đã lưu, bài đánh giá của bạn, thông báo và tuỳ chọn riêng.',
+    'Bạn thử trò chuyện được ngay mà không cần tài khoản. Đăng nhập là để dùng phần còn lại và để mọi thứ của bạn đi theo bạn.',
+  'guide.account.b1': 'Chưa có tài khoản — bạn thử trò chuyện vài câu hỏi.',
+  'guide.account.b2': 'Có tài khoản — mọi thứ còn lại: mục đã lưu, bài đăng của bạn, thông báo, các công cụ và tuỳ chọn riêng.',
   'guide.account.nodata':
     'Khi có việc cần tài khoản, TappyAI mới mời bạn đăng nhập ngay lúc đó, chứ không chặn bạn từ trước.',
 

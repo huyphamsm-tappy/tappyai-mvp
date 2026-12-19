@@ -1,4 +1,5 @@
 <resources>
+    <string name="network_error_server_unreachable">Không kết nối được tới máy chủ TappyAI. Vui lòng thử lại sau.</string>
     <string name="common_back">Quay lại</string>
     <string name="common_next">Tiếp theo</string>
     <string name="common_skip">Bỏ qua</string>

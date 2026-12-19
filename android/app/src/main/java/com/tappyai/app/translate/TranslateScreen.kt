@@ -84,6 +84,11 @@ fun TranslateScreen(
     val context = LocalContext.current
     var showLanguagePicker by remember { mutableStateOf(false) }
 
+    // 403 ai_consent_required: the consent sheet over the screen; agree translates the waiting text again.
+    if (viewModel.consentRequired) {
+        com.tappyai.app.consent.AiConsentDialog(onDecided = viewModel::onConsentDecided)
+    }
+
     ToolV3Page(onBack = onBack) {
         ToolHero(
             hue = ToolHue.Indigo,

@@ -6,6 +6,8 @@ final class DealsViewModel: AppObservableObject {
 
     @AppPublished var state: LoadState = .idle
     @AppPublished var deals: [PartnerDeal] = []
+    /// The booking partners shown only when no managed deal is left (web `/deals`).
+    @AppPublished var partnerCards: [DealPartnerCard] = []
 
     private let service: DealsService
     private let log = AppLogger.app
@@ -16,13 +18,24 @@ final class DealsViewModel: AppObservableObject {
 
     func load(lang: String) async {
         state = .loading
+        // Web 02/12/2026: every deal of the feed is drawn (no partner filter, no isFeatured filter).
+        // The partner cards (the booking partners with the server's tracked links) are ALWAYS loaded and shown first:
+        // owner UAT 25/11, «tập trung vào ưu đãi của partner». A failure of one list does not hide the other (web
+        // `DealsView.tsx` swallows the deals error and still loads the cards); only when both fail is it an error.
+        async let cardsTask = service.fetchPartnerCards(lang: lang)
+        var loadedDeals: [PartnerDeal] = []
+        var dealsFailed = false
         do {
-            deals = try await service.fetchDeals(lang: lang)
-            state = .loaded
+            loadedDeals = try await service.fetchDeals(lang: lang)
         } catch {
-            state = Task.isCancelled ? .idle : .failed
+            dealsFailed = true
             log.error("deals load failed: \(error)")
         }
+        let cards = await cardsTask
+        if Task.isCancelled { state = .idle; return }
+        deals = loadedDeals
+        partnerCards = cards
+        state = (dealsFailed && cards.isEmpty) ? .failed : .loaded
     }
 
     func openDeal(_ deal: PartnerDeal) {

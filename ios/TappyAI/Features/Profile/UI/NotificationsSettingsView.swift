@@ -67,7 +67,7 @@ struct NotificationsSettingsView: View {
                     .clipShape(RoundedRectangle(cornerRadius: Radius.lg))
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("Push Notification")
+                    Text("notif.push.title")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundStyle(TappyColor.textPrimary)
                     Text(subscribed ? NSLocalizedString("notif.state.on", comment: "") : NSLocalizedString("notif.state.off", comment: ""))

@@ -16,6 +16,8 @@
 // a fabricated URL. It is never attributed to a review; the label says
 // "search video review on YouTube", never "the review is here".
 
+import { isTikTokPostUrl } from '@/lib/links/tiktokReview'
+
 export type ReviewSourceKind =
   | 'tiktok_verified'
   | 'youtube_verified'
@@ -38,7 +40,21 @@ export interface ReviewAction {
   attributed: boolean
 }
 
-const YT_RESULTS = 'https://www.youtube.com/results?search_query='
+/** A YouTube VIDEO link (`watch?v=<id>`, `youtu.be/<id>`, `/shorts/<id>`) — never a results, channel or home page. */
+export function isYouTubeVideoUrl(value: string | undefined): value is string {
+  if (typeof value !== 'string') return false
+  try {
+    const u = new URL(value)
+    if (u.protocol !== 'https:') return false
+    const host = u.hostname.toLowerCase().replace(/^www\.|^m\./, '')
+    if (host === 'youtu.be') return /^\/[\w-]{6,}$/.test(u.pathname)
+    if (host !== 'youtube.com') return false
+    if (u.pathname === '/watch') return /^[\w-]{6,}$/.test(u.searchParams.get('v') ?? '')
+    return /^\/shorts\/[\w-]{6,}$/.test(u.pathname)
+  } catch { return false }
+}
+
+const YT_RESULTS ='https://www.youtube.com/results?search_query='
 
 /**
  * Compute the ordered review actions for a place-like candidate. Accepts a
@@ -60,7 +76,8 @@ export function reviewActionsForPlace(place: {
 
   // 1) Verified attributed content — highest priority. A URL only qualifies as
   // attributed when the pipeline previously validated the domain-to-place match.
-  if (place.has_tiktok_review && typeof place.tiktok_review_url === 'string' && place.tiktok_review_url.startsWith('http')) {
+  // 06/12/2026 (owner): only a real post (`/@handle/video/<id>`, a short link) counts as a TikTok review — never a search or section page.
+  if (place.has_tiktok_review && typeof place.tiktok_review_url === 'string' && isTikTokPostUrl(place.tiktok_review_url)) {
     out.push({
       kind: 'tiktok_verified',
       label: `📱 Review TikTok — ${name || 'quán'}`,
@@ -68,7 +85,7 @@ export function reviewActionsForPlace(place: {
       attributed: true,
     })
   }
-  if (typeof place.youtube_review_url === 'string' && place.youtube_review_url.startsWith('http')) {
+  if (isYouTubeVideoUrl(place.youtube_review_url)) {
     out.push({
       kind: 'youtube_verified',
       label: `▶️ Review YouTube — ${name || 'quán'}`,

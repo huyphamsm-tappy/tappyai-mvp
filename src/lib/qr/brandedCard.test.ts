@@ -68,7 +68,10 @@ describe('the card links only where the project actually points', () => {
 
   it('the tagline is the shipped dictionary string, not a second copy of the words', () => {
     expect(read(VIEW)).toContain("tagline: t('v3.page.subtitle')")
-    expect(read('src/lib/i18n/v3/web.ts')).toContain("'v3.page.subtitle': 'One Agent. One Conversation. Everyday Life.'")
+    // 12/12/2026: the positioning line shared with the deck, in both languages.
+    const dict = read('src/lib/i18n/v3/web.ts')
+    expect(dict).toContain("'v3.page.subtitle': 'Trợ lý AI hiểu cách người Việt sống, mua sắm và ra quyết định'")
+    expect(dict).toContain("'v3.page.subtitle': 'An AI assistant that understands how Vietnamese people live, shop and decide'")
   })
 })
 

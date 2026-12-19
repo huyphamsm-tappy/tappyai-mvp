@@ -32,6 +32,11 @@ fun HowToUseScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.guide_chat_title),
                 body = stringResource(R.string.guide_chat_body),
             ),
+            // 02/12 (web guide: Khám phá sits right after Chat)
+            LegalSection(
+                title = stringResource(R.string.guide_explore_title),
+                body = stringResource(R.string.guide_explore_body),
+            ),
             LegalSection(
                 title = stringResource(R.string.guide_food_title),
                 body = stringResource(R.string.guide_food_body),
@@ -60,12 +65,18 @@ fun HowToUseScreen(onBack: () -> Unit) {
                 title = stringResource(R.string.guide_reviews_title),
                 body = stringResource(R.string.guide_reviews_body),
             ),
+            // 02/12 (web + iOS guide): the Deals tab, right after the Khám phá posting section
+            LegalSection(
+                title = stringResource(R.string.guide_deals_title),
+                body = stringResource(R.string.guide_deals_body),
+            ),
             LegalSection(
                 title = stringResource(R.string.guide_saves_title),
                 body = stringResource(R.string.guide_saves_body),
             ),
             LegalSection(
                 title = stringResource(R.string.guide_tools_title),
+                // Only the tools the app shows today (web smartTools(): Scam Shield, Split the Bill, Tappy Together); Scan, Translate and Currency are switched off
                 body = stringResource(R.string.guide_tools_body),
             ),
             LegalSection(

@@ -97,6 +97,8 @@ struct PersistedPlaceAction: Codable, Equatable, Sendable, Identifiable {
 struct PersistedPlaceReason: Codable, Equatable, Sendable {
     var attribute: String = ""
     var evidence: String = ""
+    /// The numbers behind `evidence`, so the sentence is said in the reader's language (`ReasonText`). Absent in older blocks.
+    var params: ReasonParams? = nil
 }
 
 struct PersistedPlace: Codable, Equatable, Sendable, Identifiable {
@@ -149,6 +151,7 @@ struct LivePlaceAction: Codable, Equatable, Sendable {
 struct LivePlaceReason: Codable, Equatable, Sendable {
     var attribute: String = ""
     var evidence: String = ""
+    var params: ReasonParams? = nil
 }
 
 struct LivePlace: Codable, Equatable, Sendable {
@@ -161,7 +164,8 @@ struct LivePlace: Codable, Equatable, Sendable {
     var rating: Double?
     var ratingCount: Int?
     /// Hotel CLASS, 1-5 — never a guest rating. Carried separately so the card cannot confuse them.
-    var stars: Int?
+    /// A real number: some hotels are 4.5 stars (web 2/12), and an Int read dropped them.
+    var stars: Double?
     var openingHours: String?
     var openNow: Bool?
     var phone: String?
@@ -170,6 +174,8 @@ struct LivePlace: Codable, Equatable, Sendable {
     var priceSignal: String?
     /// The provider's OWN price band, verbatim ("100-200 N ₫") — structured, shown plainly.
     var priceRangeText: String?
+    /// A stay's structured provider price (realtime layer) with platform and check time; read leniently, so a bad one never costs the card.
+    var stayOffer: LenientStayOffer?
     var distanceKm: Double?
     var categories: [String] = []
     var flags: [String] = []
@@ -180,6 +186,13 @@ struct LivePlace: Codable, Equatable, Sendable {
     var reasons: [LivePlaceReason] = []
     var tradeOff: LivePlaceReason?
     var actions: [LivePlaceAction] = []
+}
+
+/// How a hotel class is written: «4» for a whole class, «4.5» for a half one.
+enum PlaceStars {
+    static func text(_ stars: Double) -> String {
+        stars.rounded() == stars ? String(Int(stars)) : String(stars)
+    }
 }
 
 struct PlacesLiveView: Codable, Equatable, Sendable {
@@ -234,7 +247,7 @@ struct PlaceCardView: Equatable, Sendable, Identifiable {
     var address: String?
     var rating: Double?
     var ratingCount: Int?
-    var stars: Int?
+    var stars: Double?
     var openingHours: String?
     var openNow: Bool?
     var priceLevel: Int?
@@ -246,11 +259,15 @@ struct PlaceCardView: Equatable, Sendable, Identifiable {
     var actions: [PersistedPlaceAction] = []
     /// Provider amenity flags (`wifi`, `outdoorSeating`, `vegetarian`) — only the filter chips read them.
     var flags: [String] = []
+    /// A stay's reference price from the realtime check (live card only; the durable block does not carry it).
+    var stayOffer: LiveStayOffer? = nil
+    /// The provider's OWN price band ("100-200 N ₫"), a structured field shown plainly (web `formatPriceBandText`); live card only.
+    var priceRangeText: String? = nil
 }
 
 extension LivePlace {
     /// The LIVE projection → the card. Nothing is dropped that the card can show.
-    func toCardView() -> PlaceCardView {
+    func toCardView(lang: String = LocalizationManager.currentLanguageCode) -> PlaceCardView {
         PlaceCardView(
             id: id,
             name: name,
@@ -266,8 +283,10 @@ extension LivePlace {
             priceSignal: priceSignal,
             distanceKm: distanceKm,
             categories: categories,
-            reasons: reasons.map(\.evidence).filter { !$0.isEmpty },
-            tradeOff: tradeOff.map(\.evidence).flatMap { $0.isEmpty ? nil : $0 },
+            reasons: ReasonText.list(reasons.map { ($0.attribute, $0.evidence, $0.params) }, lang: lang, hasRatingLine: rating != nil),
+            tradeOff: tradeOff.flatMap {
+                ReasonText.text(attribute: $0.attribute, evidence: $0.evidence, params: $0.params, lang: lang)
+            }.flatMap { $0.isEmpty ? nil : $0 },
             actions: actions.map {
                 PersistedPlaceAction(
                     kind: $0.kind, urlKind: $0.urlKind, url: $0.url,
@@ -275,7 +294,9 @@ extension LivePlace {
                     commerce: $0.commerce
                 )
             },
-            flags: flags
+            flags: flags,
+            stayOffer: stayOffer?.offer,
+            priceRangeText: priceRangeText
         )
     }
 }
@@ -287,7 +308,7 @@ extension PersistedPlace {
     /// reader could identify it by, so it yields nil and no card is drawn for it. That is a
     /// licensing outcome, not a gap to fill: the prose above still describes the place, and
     /// re-fetching to complete the card is exactly what the storage terms forbid.
-    func toCardView() -> PlaceCardView? {
+    func toCardView(lang: String = LocalizationManager.currentLanguageCode) -> PlaceCardView? {
         guard let known = name?.trimmingCharacters(in: .whitespacesAndNewlines), !known.isEmpty else {
             return nil
         }
@@ -303,7 +324,7 @@ extension PersistedPlace {
             openNow: openNow,
             priceLevel: priceLevel,
             distanceKm: distanceKm,
-            reasons: reasons.map(\.evidence).filter { !$0.isEmpty },
+            reasons: ReasonText.list(reasons.map { ($0.attribute, $0.evidence, $0.params) }, lang: lang, hasRatingLine: rating != nil),
             actions: actions
         )
     }
@@ -407,7 +428,8 @@ extension PersistedPlaceReason {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             attribute: (try? c.decode(String.self, forKey: .attribute)) ?? "",
-            evidence: (try? c.decode(String.self, forKey: .evidence)) ?? ""
+            evidence: (try? c.decode(String.self, forKey: .evidence)) ?? "",
+            params: try? c.decode(ReasonParams.self, forKey: .params)
         )
     }
 }
@@ -469,7 +491,8 @@ extension LivePlaceReason {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
             attribute: (try? c.decode(String.self, forKey: .attribute)) ?? "",
-            evidence: (try? c.decode(String.self, forKey: .evidence)) ?? ""
+            evidence: (try? c.decode(String.self, forKey: .evidence)) ?? "",
+            params: try? c.decode(ReasonParams.self, forKey: .params)
         )
     }
 }
@@ -486,12 +509,14 @@ extension LivePlace {
             address: try? c.decode(String.self, forKey: .address),
             rating: try? c.decode(Double.self, forKey: .rating),
             ratingCount: try? c.decode(Int.self, forKey: .ratingCount),
-            stars: try? c.decode(Int.self, forKey: .stars),
+            stars: try? c.decode(Double.self, forKey: .stars),
             openingHours: try? c.decode(String.self, forKey: .openingHours),
             openNow: try? c.decode(Bool.self, forKey: .openNow),
             phone: try? c.decode(String.self, forKey: .phone),
             priceLevel: try? c.decode(Int.self, forKey: .priceLevel),
             priceSignal: try? c.decode(String.self, forKey: .priceSignal),
+            priceRangeText: try? c.decode(String.self, forKey: .priceRangeText),
+            stayOffer: try? c.decode(LenientStayOffer.self, forKey: .stayOffer),
             distanceKm: try? c.decode(Double.self, forKey: .distanceKm),
             categories: c.lossyArray(String.self, forKey: .categories),
             flags: c.lossyArray(String.self, forKey: .flags),

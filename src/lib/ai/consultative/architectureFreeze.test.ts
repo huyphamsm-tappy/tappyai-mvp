@@ -11,6 +11,8 @@ import { tierOf, modeForTier, DEEP_RESEARCH_MONTHLY } from '@/lib/plans/tiers'
 import { SALE_PLAN_IDS } from '@/lib/plans/planConfig'
 import { ONE_BRAIN_MAX_STEPS, ONE_BRAIN_MAX_TOKENS, CHAT_SEARCH_BUDGET, ONE_BRAIN_MODE_LINES, PRESENT_PLAN_DESCRIPTION } from './oneBrain'
 import { DEEP_RESEARCH_LIMITS } from '@/lib/ai/research/deepResearch'
+import { deepResearchV2On } from '@/lib/ai/research/deepResearchState'
+import { writerEffort, writerModel, notesModel } from '@/lib/ai/research/deepResearchDeps'
 import { isAiProductSource } from '@/lib/security/aiSourcePolicy'
 import { deepResearchOffered } from '@/lib/subscription/modeAccess'
 import { rendersDecisionCard, DECISION_CARD_SURFACES } from '@/lib/ai/decisionSurface'
@@ -30,15 +32,16 @@ describe('architecture freeze 02/11/2026', () => {
     expect(readChatMode({ mode: 'turbo' })).toBe('chat')
     expect(Object.keys(ONE_BRAIN_MODE_LINES).sort()).toEqual(['auto', 'chat', 'think', 'web'])
   })
-  it('tiers: Pip (Free) runs Chat only; every paid plan has every mode; Deep Research 0 / 10 / 69 a month', () => {
+  it('tiers: Pip (Free) runs Chat only; every paid plan has every mode; Deep Research 0 / 15 / 30 a month', () => {
     for (const m of ['web', 'think', 'deep', 'auto'] as const) expect(modeForTier(m, 'free')).toBe('chat')
     for (const m of ['chat', 'web', 'think', 'deep', 'auto'] as const) { expect(modeForTier(m, 'pro')).toBe(m); expect(modeForTier(m, 'promax')).toBe(m) }
     expect([tierOf(null), tierOf('guest'), tierOf('pip'), tierOf('coco'), tierOf('milo'), tierOf('promax1m'), tierOf('promax3m')]).toEqual(['free', 'free', 'pro', 'pro', 'pro', 'promax', 'promax'])
-    expect(DEEP_RESEARCH_MONTHLY).toEqual({ free: 0, pro: 10, promax: 69 })
+    // owner 20/11/2026: ONE allowance of reports a month, Coco 15 and Tappy 30 (a PLAN number the owner changes on purpose; the brain itself is untouched)
+    expect(DEEP_RESEARCH_MONTHLY).toEqual({ free: 0, pro: 15, promax: 30 })
     expect([...SALE_PLAN_IDS]).toEqual(['pip', 'momo', 'coco', 'promax1m', 'promax3m'])
   })
-  it('one brain: 8 steps, 4000 output tokens; Chat lookups quick 1 / thorough 3', () => {
-    expect([ONE_BRAIN_MAX_STEPS, ONE_BRAIN_MAX_TOKENS]).toEqual([8, 4000])
+  it('one brain: 8 steps, 8000 output tokens per step (03/11, section 4: a 7-day trip card did not fit in 4000); Chat lookups quick 1 / thorough 3', () => {
+    expect([ONE_BRAIN_MAX_STEPS, ONE_BRAIN_MAX_TOKENS]).toEqual([8, 8000])
     expect(CHAT_SEARCH_BUDGET).toEqual({ quick: { searches: 1, reads: 1, followUp: false }, thorough: { searches: 3, reads: 3, followUp: true } })
   })
   it('time: 300 s only for Deep Research (research 120 s, writing stops at 270 s); every other answer ends at the 110 s turn deadline', () => {
@@ -109,5 +112,26 @@ describe('architecture freeze, second (after the review of 01/11)', () => {
   it('the freeze document has its second and third sections', () => {
     expect(FREEZE_DOC).toContain('## 5. Đóng băng lần 2')
     expect(FREEZE_DOC).toContain('## 6. Đóng băng lần 3')
+  })
+})
+
+// ── Architecture freeze, fourth (owner 03/11: "kiến trúc bộ não … đóng băng tại đây … phát triển tiếp trong phase 9, trước mắt phát hành") ──
+// Written in section 7 of the same document. The Phase 9 Deep Research experiments stay in the tree but OFF: none changes what ships.
+describe('architecture freeze, fourth (03/11, for release)', () => {
+  it('the freeze document has its fourth section', () => {
+    expect(FREEZE_DOC).toContain('## 7. Đóng băng lần 4')
+  })
+  it('Phase 9 Deep Research experiments: OFF by default, and locked in production unless the owner names them', () => {
+    expect(deepResearchV2On({})).toBe(false)
+    expect(deepResearchV2On({ DEEP_RESEARCH_V2: '1' })).toBe(true)
+    expect(deepResearchV2On({ DEEP_RESEARCH_V2: '1', VERCEL_ENV: 'production' })).toBe(false)
+    expect(deepResearchV2On({ DEEP_RESEARCH_V2: '1', VERCEL_ENV: 'production', CONSULT_PRODUCTION_ALLOW: 'DEEP_RESEARCH_V2' })).toBe(true)
+    expect(writerEffort({})).toBe('medium')
+    expect(writerEffort({ DEEP_RESEARCH_WRITER_EFFORT: 'high', VERCEL_ENV: 'production' })).toBe('medium')
+    expect(writerModel({}, true)).toBe('luna')
+    expect(writerModel({ DEEP_RESEARCH_WRITER_MODEL: 'haiku55' }, false)).toBe('luna')
+    expect(writerModel({ DEEP_RESEARCH_WRITER_MODEL: 'haiku55', NODE_ENV: 'production' }, true)).toBe('luna')
+    expect(notesModel({}, true)).toBe('luna')
+    expect(notesModel({ DEEP_RESEARCH_NOTES_MODEL: 'haiku55', VERCEL_ENV: 'production' }, true)).toBe('luna')
   })
 })

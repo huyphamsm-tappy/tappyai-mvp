@@ -7,6 +7,12 @@ import com.tappyai.app.reviews.data.ReviewComment
 import com.tappyai.app.reviews.data.ReviewErrorMessages
 import com.tappyai.app.reviews.data.ReviewsRepository
 import com.tappyai.features.auth.data.AuthRepository
+import com.tappyai.app.safety.ReportOutcome
+import com.tappyai.app.safety.ReportReason
+import com.tappyai.app.safety.ReportTarget
+import com.tappyai.app.safety.SafetyFlags
+import com.tappyai.app.safety.SafetyRepository
+import com.tappyai.app.safety.withoutBlocked
 import com.tappyai.core.logging.LoggerProvider
 import com.tappyai.core.network.NetworkResult
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -53,10 +59,33 @@ class ReviewDetailViewModel @Inject constructor(
     private val authRepository: AuthRepository,
     private val logger: LoggerProvider,
     private val reviewErrorMessages: ReviewErrorMessages,
+    private val safety: SafetyRepository,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ReviewDetailUiState(currentUserId = authRepository.currentUserId()))
     val uiState: StateFlow<ReviewDetailUiState> = _uiState.asStateFlow()
+
+    init {
+        // Comments by someone the viewer blocks are not shown — filtered on load and again whenever the block list changes.
+        viewModelScope.launch {
+            safety.blockedIds.collect { blocked ->
+                _uiState.update { s -> s.copy(comments = s.comments.withoutBlocked(blocked, s.currentUserId)) }
+            }
+        }
+    }
+
+    /** What the server supports — drives "Báo cáo bình luận" (Phase 8 `/api/reports`). */
+    val safetyFlags: StateFlow<SafetyFlags> = safety.flags
+
+    /** Reports a comment. Only meaningful while [safetyFlags] says reports are available. */
+    suspend fun reportComment(commentId: String, reason: ReportReason): ReportOutcome =
+        safety.report(ReportTarget.Comment, commentId, reason)
+
+    /** Blocks the author of the review being shown. True when the block took effect on the server; never called unless the server supports blocking. */
+    suspend fun blockAuthor(userId: String): Boolean = safety.block(userId)
+
+    /** Reports the review being shown (production route). */
+    suspend fun reportReview(reviewId: String, reason: ReportReason): ReportOutcome = safety.reportReview(reviewId, reason)
 
     private val _events = Channel<DetailEvent>(Channel.BUFFERED)
     val events: Flow<DetailEvent> = _events.receiveAsFlow()
@@ -93,7 +122,11 @@ class ReviewDetailViewModel @Inject constructor(
         viewModelScope.launch {
             when (val result = repository.getComments(reviewId)) {
                 is NetworkResult.Success -> _uiState.update {
-                    it.copy(comments = result.data, isLoadingComments = false, commentsError = null)
+                    it.copy(
+                        comments = result.data.withoutBlocked(safety.blockedIds.value, it.currentUserId),
+                        isLoadingComments = false,
+                        commentsError = null,
+                    )
                 }
                 is NetworkResult.Error -> {
                     logger.e(TAG, "Comments load failed: ${result.error}")
@@ -231,6 +264,34 @@ class ReviewDetailViewModel @Inject constructor(
                 }
                 is NetworkResult.Error -> {
                     logger.e(TAG, "Delete comment failed: ${result.error}")
+                    _uiState.update { it.copy(comments = previous) }
+                    _events.send(DetailEvent.CommentFailed(reviewErrorMessages.toUserMessage(result.error)))
+                }
+            }
+        }
+    }
+
+    /**
+     * The post's owner hides ([hidden] = true) or shows again a comment under their own post (web
+     * `setHidden`). Hiding is not deleting: the comment stays for its author and the owner. Optimistic;
+     * a failure (not the owner, or the system holds it after reports) reverts and toasts.
+     */
+    fun setCommentHidden(commentId: String, hidden: Boolean) {
+        val previous = _uiState.value.comments
+        _uiState.update { s ->
+            s.copy(comments = s.comments.map { c ->
+                if (c.id != commentId) c
+                else c.copy(
+                    hiddenAt = if (hidden) java.time.Instant.now().toString() else null,
+                    hiddenBy = if (hidden) "owner" else null,
+                )
+            })
+        }
+        viewModelScope.launch {
+            when (val result = repository.setCommentHidden(commentId, hidden)) {
+                is NetworkResult.Success -> Unit
+                is NetworkResult.Error -> {
+                    logger.e(TAG, "Hide comment failed: ${result.error}")
                     _uiState.update { it.copy(comments = previous) }
                     _events.send(DetailEvent.CommentFailed(reviewErrorMessages.toUserMessage(result.error)))
                 }

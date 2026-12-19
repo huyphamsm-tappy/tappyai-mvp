@@ -4,9 +4,13 @@
 // New admin modules/screens should add keys here (or a sibling file merged
 // into `vi`/`en` below) rather than hardcoding strings in components.
 import { deskVi, deskEn } from './moderationDesk'
+import { videoVi, videoEn } from './videoModeration'
+import { takedownVi, takedownEn } from './takedowns'
 
 export const vi: Record<string, string> = {
   ...deskVi,
+  ...videoVi,
+  ...takedownVi,
   // Shell / navigation
   'admin.shell.brand': 'TappyAI',
   // Renders beside the brand as "TappyAI Controller" (sidebar + mobile header).
@@ -134,6 +138,7 @@ export const vi: Record<string, string> = {
   'admin.users.column.name': 'Tên',
   'admin.users.column.standing': 'Tình trạng',
   'admin.users.column.joined': 'Tham gia',
+  'admin.users.column.actions': 'Thao tác',
   'admin.users.empty': 'Không có tài khoản nào khớp.',
   'admin.users.loadMore': 'Tải thêm',
   'admin.users.detail.title': 'Chi tiết tài khoản',
@@ -192,6 +197,26 @@ export const vi: Record<string, string> = {
   'admin.dob.submit': 'Lưu ngày sinh',
   'admin.dob.done': 'Đã cập nhật ngày sinh.',
   'admin.dob.error': 'Không cập nhật được. Chưa có gì thay đổi.',
+  'admin.plan.title': 'Cấp gói',
+  'admin.plan.subtitle':
+    'Cho tài khoản này dùng một gói trả phí từ 1 đến 12 tháng, hoặc không kỳ hạn, không cần thanh toán. Cộng dồn nếu người này đang có gói. Chỉ cấp quyền dùng, không cấp quyền quản trị. Mọi lần cấp và thu hồi đều được ghi lại kèm lý do.',
+  'admin.plan.planLabel': 'Gói',
+  'admin.plan.lengthLabel': 'Thời hạn',
+  'admin.plan.months': '{n} tháng',
+  'admin.plan.noExpiry': 'Không kỳ hạn',
+  'admin.plan.reasonLabel': 'Lý do',
+  'admin.plan.reasonPlaceholder': 'Vì sao cấp gói này (ít nhất 10 ký tự)…',
+  'admin.plan.submit': 'Cấp gói',
+  'admin.plan.done': 'Đã cấp gói. Có hiệu lực ngay.',
+  'admin.plan.error': 'Không cấp được. Chưa có gì thay đổi.',
+  'admin.plan.current': 'Gói hiện tại: {plan}, đến {until}.',
+  'admin.plan.currentNone': 'Hiện chưa có gói trả phí nào đang hoạt động.',
+  'admin.plan.grantsTitle': 'Các gói đã cấp từ màn này',
+  'admin.plan.until': 'đến {date}',
+  'admin.plan.revoked': 'Đã thu hồi',
+  'admin.plan.revoke': 'Thu hồi',
+  'admin.plan.revokeReasonPlaceholder': 'Lý do thu hồi (ít nhất 10 ký tự)…',
+  'admin.plan.revokeError': 'Không thu hồi được.',
   'admin.sessions.title': 'Phiên đăng nhập',
   'admin.sessions.subtitle':
     'Phiên của riêng tài khoản này. Không hiển thị địa chỉ IP, trình duyệt hay bất kỳ mã thông báo nào.',
@@ -231,6 +256,10 @@ export const vi: Record<string, string> = {
   'admin.users.action.unsuspend': 'Bỏ tạm khoá',
   'admin.users.action.ban': 'Khoá vĩnh viễn',
   'admin.users.action.unban': 'Bỏ khoá',
+  'admin.users.action.delete': 'Xóa tài khoản',
+  'admin.users.delete.warning':
+    'Xóa vĩnh viễn tài khoản này và mọi thứ gắn với nó (bài đăng, hội thoại, trí nhớ, tệp tải lên). Không thể hoàn tác. Quản trị viên và chủ nền tảng không xóa được từ đây.',
+  'admin.users.delete.confirmPlaceholder': 'Gõ XÓA để xác nhận',
   'admin.users.action.reason': 'Lý do (ít nhất 20 ký tự)',
   'admin.users.action.durationHours': 'Số giờ (bỏ trống = không thời hạn)',
   'admin.users.action.confirm': 'Xác nhận',
@@ -711,6 +740,8 @@ export const vi: Record<string, string> = {
 
 export const en: Record<string, string> = {
   ...deskEn,
+  ...videoEn,
+  ...takedownEn,
   // Shell / navigation
   'admin.shell.brand': 'TappyAI',
   // Renders beside the brand as "TappyAI Controller" (sidebar + mobile header).
@@ -831,6 +862,7 @@ export const en: Record<string, string> = {
   'admin.users.column.name': 'Name',
   'admin.users.column.standing': 'Standing',
   'admin.users.column.joined': 'Joined',
+  'admin.users.column.actions': 'Actions',
   'admin.users.empty': 'No accounts match.',
   'admin.users.loadMore': 'Load more',
   'admin.users.detail.title': 'Account detail',
@@ -886,6 +918,26 @@ export const en: Record<string, string> = {
   'admin.dob.submit': 'Save date of birth',
   'admin.dob.done': 'Date of birth updated.',
   'admin.dob.error': 'Could not update it. Nothing changed.',
+  'admin.plan.title': 'Grant a plan',
+  'admin.plan.subtitle':
+    'Give this account a paid plan for 1 to 12 months, or with no expiry, without a payment. It stacks if the person already holds a plan. It grants use, never admin authority. Every grant and every take-back is recorded with its reason.',
+  'admin.plan.planLabel': 'Plan',
+  'admin.plan.lengthLabel': 'Length',
+  'admin.plan.months': '{n} months',
+  'admin.plan.noExpiry': 'No expiry',
+  'admin.plan.reasonLabel': 'Reason',
+  'admin.plan.reasonPlaceholder': 'Why this plan is being granted (at least 10 characters)…',
+  'admin.plan.submit': 'Grant plan',
+  'admin.plan.done': 'Plan granted. It is active now.',
+  'admin.plan.error': 'Could not grant it. Nothing changed.',
+  'admin.plan.current': 'Current plan: {plan}, until {until}.',
+  'admin.plan.currentNone': 'No paid plan is active right now.',
+  'admin.plan.grantsTitle': 'Plans granted from this screen',
+  'admin.plan.until': 'until {date}',
+  'admin.plan.revoked': 'Taken back',
+  'admin.plan.revoke': 'Take back',
+  'admin.plan.revokeReasonPlaceholder': 'Why it is taken back (at least 10 characters)…',
+  'admin.plan.revokeError': 'Could not take it back.',
   'admin.sessions.title': 'Sessions',
   'admin.sessions.subtitle':
     "This account's own sessions. No IP address, browser or token of any kind is shown.",
@@ -925,6 +977,10 @@ export const en: Record<string, string> = {
   'admin.users.action.unsuspend': 'Unsuspend',
   'admin.users.action.ban': 'Ban',
   'admin.users.action.unban': 'Unban',
+  'admin.users.action.delete': 'Delete account',
+  'admin.users.delete.warning':
+    'Permanently deletes this account and everything attached to it (posts, conversations, memory, uploaded files). It cannot be undone. Administrators and the Platform Owner cannot be deleted from here.',
+  'admin.users.delete.confirmPlaceholder': 'Type DELETE to confirm',
   'admin.users.action.reason': 'Reason (at least 20 characters)',
   'admin.users.action.durationHours': 'Hours (leave empty for indefinite)',
   'admin.users.action.confirm': 'Confirm',

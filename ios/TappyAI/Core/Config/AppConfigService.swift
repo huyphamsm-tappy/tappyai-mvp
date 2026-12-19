@@ -26,6 +26,8 @@ struct AppConfig: Decodable, Sendable {
         let reports: Bool?
         let commentModeration: Bool?
         let accountDeletion: Bool?
+        /// The violation notices and appeals (`GET /api/moderation/decisions`), on with the server's MODERATION_ADMIN_ENABLED. Absent = an older server.
+        let moderationNotices: Bool?
     }
 
     struct Video: Decodable, Sendable {
@@ -76,6 +78,16 @@ struct AppConfig: Decodable, Sendable {
         /// Sign in with Apple. No server sends it yet (neither rc/web-uat nor main); absent = the
         /// button stays hidden. See `AppleSignIn.isEnabled`.
         let appleSignIn: Bool?
+        /// Public result pages (`/r/<slug>`) — mirrors Web `publicShareEnabled()`. Absent = off:
+        /// the share-a-result-link button stays hidden.
+        let publicShare: Bool?
+        /// The lowest iOS version the server still supports, e.g. `1.1.0` (`flags.iosMinVersion`). A build below it is
+        /// shown a full-screen «update» notice. Not sent yet: absent = nothing is ever required (see `AppUpdate`).
+        let iosMinVersion: String?
+        /// Explore clips through the transcoding and moderation pipeline (`flags.exploreVideoPipeline`, web EXPLORE_VIDEO_PIPELINE_ENABLED):
+        /// true = the pipeline (`/api/video/uploads`...), false = the older clip path with no call to the pipeline routes (they answer 404),
+        /// absent = a server that predates the flag (the app tries the pipeline and falls back on a 404, as before).
+        let exploreVideoPipeline: Bool?
     }
 
     struct Upload: Decodable, Sendable {
@@ -164,6 +176,19 @@ final class AppConfigService: Sendable {
     func supportedLinkProviders() async throws -> [String] {
         let providers = try await config().video?.linkProviders ?? []
         return providers.isEmpty ? ["youtube"] : providers
+    }
+
+    /// The clip ceilings the server advertises (`upload.maxVideoSizeMb`, `maxVideoDurationAcceptSec`), with the app's defaults when the config
+    /// cannot be read or a number is missing.
+    func videoLimits() async -> (maxBytes: Int, acceptSec: Int) {
+        let upload = (try? await config())?.upload
+        return UploadLimits.resolved(sizeMb: upload?.maxVideoSizeMb, acceptSec: upload?.maxVideoDurationAcceptSec)
+    }
+
+    /// `flags.exploreVideoPipeline`: true / false as the server says; nil when the server does not send it or the config cannot be read.
+    func exploreVideoPipelineFlag() async -> Bool? {
+        guard let cfg = try? await config() else { return nil }
+        return cfg.flags.exploreVideoPipeline
     }
 
     func onboardingInterests(locale: String) async throws -> [(id: String, label: String)] {

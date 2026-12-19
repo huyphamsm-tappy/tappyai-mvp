@@ -29,8 +29,6 @@ struct ProfileSettingsView: View {
     @State private var showSignOutConfirm = false
     @State private var confirmDeleteAccount = false
     @State private var noMailAppMessage: String?
-    /// Server flag `accountSelfDelete`; false until /api/config says otherwise.
-    @State private var selfDeleteEnabled = false
     @State private var showSelfDelete = false
     @State private var showLanguagePicker = false
     @State private var showAppearancePicker = false
@@ -111,16 +109,11 @@ struct ProfileSettingsView: View {
         .sheet(isPresented: $showSelfDelete) {
             NavigationStack {
                 AccountDeletionView(deps: deps, onUnavailable: {
-                    // Switched off between showing the row and submitting: email request instead.
+                    // The server answered `not_available` (deletion switched off on this deployment): the email request is the way out.
                     showSelfDelete = false
-                    selfDeleteEnabled = false
                     confirmDeleteAccount = true
                 })
             }
-        }
-        .task {
-            let flag = (try? await deps.configService.config())?.flags.accountSelfDelete
-            selfDeleteEnabled = AccountDeletion.usesInAppDeletion(flag: flag)
         }
     }
 
@@ -187,7 +180,7 @@ struct ProfileSettingsView: View {
                 }
                 // App Review 5.1.2(i): the consent given before the first AI request can be withdrawn here.
                 divider
-                AIConsentSettingsRow(consent: deps.aiConsent)
+                AIConsentSettingsRow(consent: deps.aiConsent, api: deps.api, signedIn: isSignedIn)
                 // App Store 1.2: the person can review and undo their blocks. Shown only while the server
                 // has blocking on (`p8.userBlocks`, default off) and someone is signed in.
                 if safety.flags.userBlocks && isSignedIn {
@@ -206,6 +199,9 @@ struct ProfileSettingsView: View {
                     valueKey: "settings.appearance." + theme.mode.rawValue) {
                     showAppearancePicker = true
                 }
+                // Web `ClearCacheRow`: free this phone's copy of the Messenger pictures (the server keeps them).
+                divider
+                ClearPhotoCacheRow()
             }
         }
     }
@@ -250,11 +246,12 @@ struct ProfileSettingsView: View {
                 row(id: "guidelines", icon: "checkmark.shield.fill", accent: 0x34D399, labelKey: "settings.guidelines", desc: "settings.guidelines.desc") {
                     if let url = URL(string: TappyShare.canonicalOrigin + "/community-guidelines") { UIApplication.shared.open(url) }
                 }
-                if safety.flags.anyEnabled {
+                if safety.flags.showsNotices {
                     if isSignedIn {
                         divider
                         row(id: "notices", icon: "bell.badge.fill", accent: 0xF59E0B, labelKey: "settings.notices", desc: "settings.notices.desc") {
-                            if let url = URL(string: TappyShare.canonicalOrigin + "/profile/notices") { UIApplication.shared.open(url) }
+                            // In the app (App Review 1.2: an appeal path inside the app), not the web page.
+                            router.push(ProfileDestination.moderationNotices, on: .profile)
                         }
                     }
                 }
@@ -264,11 +261,11 @@ struct ProfileSettingsView: View {
                 }
                 divider
                 // ── Account deletion ── 🚨 REQUIRED BY APP STORE REVIEW GUIDELINE 5.1.1(v).
-                // Request-based by default, identical to Android and to the public /delete-account page
-                // (step 3 fixes this label word for word). Where the server offers it
-                // (`flags.accountSelfDelete`) a signed-in user gets the in-app deletion instead; the
-                // email request stays the fallback whenever the flag is off, absent, or off at submit.
-                if selfDeleteEnabled && isSignedIn {
+                // A signed-in user always starts the deletion IN the app (03/11: build 179 was rejected because the row
+                // depended on a remote flag and fell back to an email request). The email request, identical to Android and
+                // to the public /delete-account page (step 3 fixes this label word for word), stays for a person who is not
+                // signed in, and as the way out when the server answers `not_available`.
+                if AccountDeletion.usesInAppDeletion(signedIn: isSignedIn) {
                     row(id: "delete", icon: "trash", accent: 0xF43F5E, labelKey: "settings.deleteAccountSelf", desc: "settings.deleteAccountSelf.desc") {
                         showSelfDelete = true
                     }
@@ -292,6 +289,7 @@ struct ProfileSettingsView: View {
                 }
                 .foregroundStyle(Color(hex: 0xF43F5E))
                 .frame(maxWidth: .infinity).padding(.vertical, 16)
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .accessibilityIdentifier("settings-signout")
@@ -314,6 +312,7 @@ struct ProfileSettingsView: View {
             .padding(16)
             .background(HomeV3.surface, in: RoundedRectangle(cornerRadius: 20))
             .overlay(RoundedRectangle(cornerRadius: 20).stroke(HomeV3.purple.opacity(0.5), lineWidth: 1))
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("settings-signin")
@@ -336,6 +335,10 @@ struct ProfileSettingsView: View {
 
     private struct AIConsentSettingsRow: View {
         @ObservedObject var consent: AIConsentCoordinator
+        let api: APIClient
+        let signedIn: Bool
+        /// What the SERVER holds for this account (`GET /api/ai-consent`), not only the answer kept on the phone. Nil until read, or when it cannot be.
+        @State private var serverState: AIConsentServerState?
         var body: some View {
             HStack(spacing: 14) {
                 RoundedRectangle(cornerRadius: 12).fill(Color(hex: 0x3391FF, alpha: 0.16)).frame(width: 40, height: 40)
@@ -344,6 +347,11 @@ struct ProfileSettingsView: View {
                     Text("ai.settings.title").font(.system(size: 15, weight: .semibold)).foregroundStyle(HomeV3.onSurface)
                     Text("ai.settings.desc").font(.system(size: 12.5)).foregroundStyle(HomeV3.onSurfaceVariant)
                         .multilineTextAlignment(.leading)
+                    if let serverState {
+                        Text(LocalizedStringKey(serverState.labelKey)).font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(HomeV3.onSurfaceVariant).multilineTextAlignment(.leading)
+                            .accessibilityIdentifier("settings-ai-consent-server")
+                    }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
                 Toggle("", isOn: Binding(
@@ -354,6 +362,12 @@ struct ProfileSettingsView: View {
                 .accessibilityIdentifier("settings-ai-consent")
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
+            // Read again whenever the answer on the phone changes: the decision is sent to the server, then shown as the server holds it.
+            .task(id: consent.granted) {
+                guard signedIn else { serverState = nil; return }
+                try? await Task.sleep(nanoseconds: 1_200_000_000)
+                serverState = await AIConsentSync.fetchState(api: api)
+            }
         }
     }
 
@@ -380,6 +394,7 @@ struct ProfileSettingsView: View {
                     .foregroundStyle(HomeV3.onSurfaceVariant.opacity(0.6))
             }
             .padding(.horizontal, 14).padding(.vertical, 12)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("settings-" + id)

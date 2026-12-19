@@ -68,6 +68,29 @@ class AnonymousSessionLifecycleTest {
     }
 
     /**
+     * A failed cold-start restore of a REAL account must not silently mint a guest (the person
+     * would wake up as a guest with no "session expired" message).
+     */
+    @Test
+    fun `a failed restore of a real account does not mint a guest session`() {
+        val src = code(authRepository)
+        val restore = src.substringAfter("val sessionState: Flow<AuthSessionState> = flow {")
+            .substringBefore("emitAll(")
+        assertTrue(restore.contains("shouldNotifySessionLost("))
+        assertTrue(restore.contains("_sessionNotice.value = notice"))
+        assertTrue(
+            "ensureAnonymousSession() must sit in the else branch of the notice check",
+            restore.indexOf("if (notice != null)") in 0 until restore.indexOf("ensureAnonymousSession()"),
+        )
+        // No connection at launch must keep the saved session: the clear is the ELSE of the network check.
+        assertTrue(restore.contains("isTransientNetworkFailure(e)"))
+        assertTrue(
+            "the offline branch must come before clearTokens()",
+            restore.indexOf("SessionNotice.Offline") in 0 until restore.indexOf("clearTokens()"),
+        )
+    }
+
+    /**
      * REGRESSION — logout stranded the user on Login (measured on device 2026-08-09 08:56:22:
      * `POST /api/auth/anonymous` → `java.io.IOException: Canceled`).
      *

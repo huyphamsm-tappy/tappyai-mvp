@@ -20,6 +20,12 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Reply
+import androidx.compose.material.icons.automirrored.filled.VolumeOff
+import androidx.compose.material.icons.automirrored.filled.VolumeUp
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.platform.LocalContext
+import com.tappyai.app.reviews.data.ClipMuteStore
+import com.tappyai.app.reviews.data.ReviewSourceType
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Favorite
@@ -29,7 +35,13 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Block
+import androidx.compose.material.icons.filled.Download
+import com.tappyai.app.reviews.video.ExploreVideoDownloadDialog
+import com.tappyai.app.reviews.video.VideoGallerySaver
+import com.tappyai.app.reviews.video.videoAssetIdFromManifestUrl
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
@@ -102,6 +114,10 @@ fun ReviewCard(
     onDelete: () -> Unit,
     onHide: () -> Unit,
     modifier: Modifier = Modifier,
+    /** "Báo cáo" in the rail's menu on SOMEONE ELSE's post (Play UGC policy). Null hides it. */
+    onReport: (() -> Unit)? = null,
+    /** "Chặn người dùng" in the same menu — non-null only when the server supports blocking. */
+    onBlockAuthor: (() -> Unit)? = null,
     /**
      * ✦ Hỏi Tappy (reference design): opens Chat pre-filled with a question about THIS clip —
      * the web's `/chat?q=` bridge (`bridge.promptEntity`, AskTappyButton.tsx). Null hides it.
@@ -117,8 +133,10 @@ fun ReviewCard(
      * number's control, never the heart's — the heart stays [onLike]. Null leaves the count inert.
      */
     onOpenLikes: (() -> Unit)? = null,
-    /** Space kept free under the rail and the caption — the floating dock's height on the feed. */
+    /** Space kept free under the rail and the caption (0 now: the feed sits above the standard tab bar, as on iOS). */
     bottomClearance: Dp = 0.dp,
+    /** Unused since the speaker moved into the playback pill (kept so callers and the feed layout pin stay as they are). */
+    soundTopOffset: Dp = 16.dp,
     // Feed video playback: [active] is true only for the current pager page (drives autoplay);
     // [audioUnlocked] follows the feed's first-tap audio permission; [onVideoDuration] reports the
     // clip length (seconds) for watch analytics; [onRequestAudioUnlock] fires on a tap of the clip.
@@ -132,6 +150,17 @@ fun ReviewCard(
     // recycled pager page doesn't inherit the previous clip's paused/burst state.
     var paused by remember(review.id) { mutableStateOf(false) }
     var heartBurstKey by remember(review.id) { mutableIntStateOf(0) }
+    // The viewer's own mute for THIS clip (speaker button), remembered on the device — never the whole
+    // feed (web owner decision 2026-11-26). Only clips this app plays itself have a sound to turn off.
+    val context = LocalContext.current
+    val hasOwnSound = review.contentType == ReviewContentType.Video && review.mediaUrl != null &&
+        (review.sourceType == null || review.sourceType == ReviewSourceType.Upload)
+    var clipMuted by remember(review.id) { mutableStateOf(hasOwnSound && ClipMuteStore.isMuted(context, review.mediaUrl)) }
+    // The clip's clock, shared with the scrubber pill below (it stays empty for photos and link clips, so no bar appears for them).
+    val playback = remember(review.id) { ClipPlayback() }
+    // What is actually heard: the feed's permission AND this clip not muted (the pill's speaker icon and slider follow it).
+    val soundHeard = audioUnlocked && !clipMuted
+    val (barShown, revealBar) = rememberPlaybackBarShown(trigger = paused, paused = paused, active = active)
 
     Box(
         modifier = modifier
@@ -141,8 +170,11 @@ fun ReviewCard(
         ReviewMediaBackground(
             review = review,
             active = active,
-            audioUnlocked = audioUnlocked,
+            // A tap never un-mutes a clip the viewer silenced: sound = the feed's permission AND this clip not muted.
+            audioUnlocked = audioUnlocked && !clipMuted,
             paused = paused,
+            playback = playback,
+            volume = ClipVolume.level,
             onVideoDuration = onVideoDuration,
             onRequestAudioUnlock = onRequestAudioUnlock,
         )
@@ -153,11 +185,14 @@ fun ReviewCard(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(review.id) {
+                .pointerInput(review.id, audioUnlocked, clipMuted) {
                     detectTapGestures(
                         onTap = {
+                            // iOS `unlockSoundNow`: a tap on a clip whose sound is still off (feed not yet
+                            // unlocked, viewer has not muted it) turns the sound on and never pauses.
+                            val soundWasOff = (hasOwnSound || review.sourceType == ReviewSourceType.YouTube) && !audioUnlocked && !clipMuted
                             onRequestAudioUnlock()
-                            paused = !paused
+                            if (!soundWasOff) paused = !paused
                         },
                         onDoubleTap = {
                             if (!review.likedByMe) onLike()
@@ -189,39 +224,115 @@ fun ReviewCard(
 
         HeartBurst(triggerKey = heartBurstKey, modifier = Modifier.align(Alignment.Center))
 
+        // A YouTube clip plays in the app, but some videos forbid embedding and YouTube then says nothing (a frozen picture):
+        // this link is always there, above the tap layer, so there is always a way to watch it.
+        // Only the fallback: shown once the in-app player has said it cannot play this video, not on top of a working player.
+        if (review.sourceType == ReviewSourceType.YouTube && playback.youtubeFailed) {
+            val ytUrl = review.sourceUrl ?: review.mediaUrl
+            if (ytUrl != null) {
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = bottomClearance + 210.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.55f))
+                        .clickable { com.tappyai.app.openSafeWebUrl(context, ytUrl) } // UGC address: gated
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+                    Text(stringResource(R.string.reviews_watch_on_youtube), color = Color.White)
+                }
+            }
+        }
+
+        // Playback pill in the 32 dp under the info row, above the tap layer so touching it never toggles pause.
+        ReviewPlaybackBar(
+            playback = playback,
+            shown = barShown,
+            paused = paused,
+            soundHeard = soundHeard,
+            volume = ClipVolume.level,
+            onTogglePause = { paused = !paused },
+            // The icon shows what is actually heard. While the feed's sound is still locked the clip is silent,
+            // so one tap must turn sound ON (not "mute" an already silent clip).
+            onToggleSound = {
+                if (!audioUnlocked) {
+                    clipMuted = false
+                    ClipMuteStore.setMuted(context, review.mediaUrl, false)
+                    onRequestAudioUnlock()
+                } else {
+                    clipMuted = !clipMuted
+                    ClipMuteStore.setMuted(context, review.mediaUrl, clipMuted)
+                }
+            },
+            // Dragging up from 0 turns the sound on; dragging to 0 mutes this clip (the level itself is kept).
+            onVolume = { raw ->
+                val level = snapClipVolume(raw)
+                if (level <= 0f) {
+                    clipMuted = true
+                    ClipMuteStore.setMuted(context, review.mediaUrl, true)
+                } else {
+                    ClipVolume.level = level
+                    if (clipMuted || !audioUnlocked) {
+                        clipMuted = false
+                        ClipMuteStore.setMuted(context, review.mediaUrl, false)
+                        onRequestAudioUnlock()
+                    }
+                }
+            },
+            onInteract = revealBar,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                // 14 dp of air under the pill: it floats above the dock like the web's strip instead of lying on it
+                .padding(start = 16.dp, end = 16.dp, bottom = bottomClearance + 14.dp),
+            showFullscreen = review.sourceType != ReviewSourceType.YouTube,
+        )
+
         // Reference design ("TappyAI — Immersive AI Discovery"): everything floats over the
         // full-bleed video. The rail hugs the right edge and ends above the dock; the creator
         // block sits bottom-left at the same baseline; the content block (place pill, title,
         // description) sits above the creator block, left, mid-lower screen.
-        ReviewActionRail(
-            review = review,
-            isMe = isMe,
-            onAvatarClick = onAvatarClick,
-            onFollow = onFollow,
-            onLike = onLike,
-            onOpenLikes = onOpenLikes,
-            onComment = onComment,
-            onAskTappy = onAskTappy,
-            onShare = onShare,
-            onSave = onSave,
-            onDelete = onDelete,
-            onHide = onHide,
+        // Explore video: the author can download their own processed clip (MP4 with the text and a watermark) into the gallery.
+        val exploreAssetId = remember(review.mediaUrl) { videoAssetIdFromManifestUrl(review.mediaUrl) }
+        var downloadOpen by remember(review.id) { mutableStateOf(false) }
+        if (downloadOpen && exploreAssetId != null) ExploreVideoDownloadDialog(exploreAssetId, onDismiss = { downloadOpen = false })
+        // iOS `ReviewPostView.contentOverlay`: ONE row at the bottom (16 dp sides, 32 dp up), 12 dp between its two columns -
+        // the creator / place / rating / caption / ⋯ column on the left, the plain-icon rail on the right.
+        Row(
             modifier = Modifier
-                .align(Alignment.BottomEnd)
-                .padding(end = 12.dp, bottom = bottomClearance + 56.dp),
-        )
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .padding(start = 16.dp, end = 16.dp, bottom = bottomClearance + 46.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.Bottom,
+        ) {
+            ReviewInfoColumn(
+                review = review,
+                isMe = isMe,
+                onAuthorClick = onAvatarClick,
+                onFollow = onFollow,
+                onDownload = if (isMe && exploreAssetId != null && VideoGallerySaver.isSupported()) ({ downloadOpen = true }) else null,
+                onDelete = onDelete,
+                onHide = onHide,
+                onReport = onReport,
+                onBlockAuthor = onBlockAuthor,
+                modifier = Modifier.weight(1f),
+            )
+            ReviewActionRail(
+                review = review,
+                onLike = onLike,
+                onOpenLikes = onOpenLikes,
+                onComment = onComment,
+                onAskTappy = onAskTappy,
+                onShare = onShare,
+                onSave = onSave,
+                repost = rememberRepostRail(review.id, isMe),
+            )
+        }
 
-        // Owner revision (approved mockup, 2026-09-13): the caption is NOT a headline over the
-        // middle of the clip — it sits lower-left with the creator: place pill (when the post has a
-        // real place), avatar + handle, the caption on two lines, then the sound pill. The centre
-        // of the video stays clear.
-        ReviewCreatorBlock(
-            review = review,
-            onAuthorClick = onAvatarClick,
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 16.dp, end = 96.dp, bottom = bottomClearance + 40.dp),
-        )
+        // The clip's speaker no longer floats top-right: it lives in the playback pill above (web `v3-xp-bar`), next to the volume slider.
     }
 }
 
@@ -231,6 +342,8 @@ private fun ReviewMediaBackground(
     active: Boolean,
     audioUnlocked: Boolean,
     paused: Boolean,
+    playback: ClipPlayback,
+    volume: Float,
     onVideoDuration: (Float) -> Unit,
     onRequestAudioUnlock: () -> Unit,
 ) {
@@ -246,6 +359,8 @@ private fun ReviewMediaBackground(
                     active = active,
                     audioUnlocked = audioUnlocked,
                     paused = paused,
+                    playback = playback,
+                    volume = volume,
                     onDuration = onVideoDuration,
                     onRequestAudioUnlock = onRequestAudioUnlock,
                 )
@@ -283,18 +398,7 @@ private fun ReviewMediaBackground(
             }
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.0f to ReviewGradientTop,
-                        0.28f to Color.Transparent,
-                        0.55f to Color.Transparent,
-                        1.0f to ReviewGradientBottom,
-                    ),
-                ),
-        )
+        // The dark foot (a clear-to-black gradient over the bottom 300 dp) is gone for every clip: the picture shows at its normal brightness (owner 19/12).
     }
 }
 
@@ -358,340 +462,6 @@ private fun ReviewVideoPlaceholder(thumbnail: String?) {
             tint = ReviewIconMuted,
             modifier = Modifier.size(64.dp),
         )
-    }
-}
-
-/**
- * The floating interaction rail of the reference design, top to bottom: the creator's avatar
- * (ring + "+" — opens the author's profile, where the real Follow button lives; the feed rows
- * carry no follow state), Like with its count, Comment with its count, ✦ Hỏi Tappy with the
- * accent ring, Share, and More. Each action is a translucent circle with a white glyph and a
- * restrained label; only Hỏi Tappy carries the accent.
- *
- * More holds what the reference has no slot for but the product has: Save / Unsave (the feed's
- * only save entry, `saved_by_me` is real) and, on the viewer's own post, Delete and Hide (the
- * overflow that used to sit top-right). Share draws no number — the model has no share count.
- */
-@Composable
-private fun ReviewActionRail(
-    review: Review,
-    isMe: Boolean,
-    onAvatarClick: () -> Unit,
-    onFollow: (() -> Unit)?,
-    onLike: () -> Unit,
-    onOpenLikes: (() -> Unit)?,
-    onComment: () -> Unit,
-    onAskTappy: (() -> Unit)?,
-    onShare: () -> Unit,
-    onSave: () -> Unit,
-    onDelete: () -> Unit,
-    onHide: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier,
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        RailAvatar(review = review, isMe = isMe, onClick = onAvatarClick, onFollow = onFollow)
-
-        RailAction(
-            icon = if (review.likedByMe) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-            label = compactCount(review.likeCount),
-            tint = if (review.likedByMe) LikeRed else ReviewTextPrimary,
-            onClick = onLike,
-            onLabelClick = onOpenLikes,
-        )
-
-        RailAction(
-            icon = Icons.Outlined.ChatBubbleOutline,
-            label = compactCount(review.commentCount),
-            tint = ReviewTextPrimary,
-            onClick = onComment,
-        )
-
-        if (onAskTappy != null) {
-            RailAction(
-                icon = null,
-                label = stringResource(R.string.reviews_ask_tappy),
-                tint = ReviewTextPrimary,
-                onClick = onAskTappy,
-                accent = true,
-            )
-        }
-
-        RailAction(
-            icon = Icons.AutoMirrored.Filled.Reply,
-            label = stringResource(R.string.reviews_action_share),
-            tint = ReviewTextPrimary,
-            onClick = onShare,
-            // Reply's arrow curves left; the share arrow of the reference curves right.
-            iconModifier = Modifier.graphicsLayer { scaleX = -1f },
-        )
-
-        RailMore(
-            savedByMe = review.savedByMe,
-            isMe = isMe,
-            onSave = onSave,
-            onDelete = onDelete,
-            onHide = onHide,
-        )
-    }
-}
-
-/**
- * The creator's avatar at the top of the rail: accent ring, and the small accent badge overlapping
- * its lower edge. Two actions, kept apart: the AVATAR opens the creator's profile; the BADGE is
- * the direct Follow — "+" when the viewer does not follow the author yet, a check once they do
- * (tap again to unfollow, the same toggle the profile screen's button uses). The badge is not
- * drawn on the viewer's own post: nobody follows themselves.
- */
-@Composable
-private fun RailAvatar(review: Review, isMe: Boolean, onClick: () -> Unit, onFollow: (() -> Unit)?) {
-    val name = review.profiles?.fullName ?: stringResource(R.string.reviews_anonymous_name)
-    val following = review.isFollowingAuthor
-    Box(
-        modifier = Modifier.size(width = 52.dp, height = 60.dp),
-        contentAlignment = Alignment.TopCenter,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(50.dp)
-                .clip(CircleShape)
-                .background(ExploreV3.Purple)
-                .clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClickLabel = stringResource(R.string.reviews_creator_open_profile, name),
-                    onClick = onClick,
-                )
-                .padding(2.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            TappyAvatar(
-                name = name,
-                imageUrl = review.profiles?.avatarUrl,
-                size = TappyAvatarSize.HeaderUser,
-                modifier = Modifier.fillMaxSize().clip(CircleShape),
-            )
-        }
-        if (!isMe && onFollow != null) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .size(22.dp)
-                    .clip(CircleShape)
-                    .background(if (following) ExploreV3.Surface else ExploreV3.Purple)
-                    .border(2.dp, if (following) ExploreV3.Purple else ReviewBackground, CircleShape)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClickLabel = stringResource(if (following) R.string.reviews_profile_following else R.string.reviews_profile_follow),
-                        onClick = onFollow,
-                    ),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (following) Icons.Filled.Check else Icons.Filled.Add,
-                    contentDescription = null,
-                    tint = ReviewTextPrimary,
-                    modifier = Modifier.size(13.dp),
-                )
-            }
-        }
-    }
-}
-
-/**
- * One rail action: a 48dp translucent circle (thin light border) with the glyph, the label under
- * it. [accent] is the ✦ Hỏi Tappy treatment — the accent ring and a soft halo — and nothing else
- * glows.
- */
-@Composable
-private fun RailAction(
-    /** The glyph; null draws the ✦ spark (Hỏi Tappy). */
-    icon: ImageVector?,
-    label: String,
-    tint: Color,
-    onClick: () -> Unit,
-    iconModifier: Modifier = Modifier,
-    accent: Boolean = false,
-    /** A tap on the LABEL alone, when the number has a behaviour of its own (the like list). */
-    onLabelClick: (() -> Unit)? = null,
-) {
-    Column(
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-        modifier = Modifier
-            .defaultMinSize(minWidth = TappyMinTouchTarget, minHeight = TappyMinTouchTarget)
-            .clickable(
-                interactionSource = remember { MutableInteractionSource() },
-                indication = null,
-                onClick = onClick,
-            ),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(48.dp)
-                .then(if (accent) Modifier.drawBehind { drawCircle(color = ExploreV3.Glow, radius = size.minDimension / 2 + 6.dp.toPx()) } else Modifier)
-                .clip(CircleShape)
-                .background(ExploreV3.Glass)
-                .border(if (accent) 1.5.dp else 1.dp, if (accent) ExploreV3.Purple else ExploreV3.GlassBorder, CircleShape),
-            contentAlignment = Alignment.Center,
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    tint = if (accent) ExploreV3.OnSurface else tint,
-                    modifier = iconModifier.size(24.dp),
-                )
-            } else {
-                Text(text = "✦", color = ExploreV3.OnSurface, fontSize = 22.sp, lineHeight = 22.sp)
-            }
-        }
-        Spacer(modifier = Modifier.height(3.dp))
-        Text(
-            text = label,
-            color = ReviewLabelColor,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            modifier = if (onLabelClick != null) Modifier
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null, onClickLabel = label, onClick = onLabelClick)
-                .padding(horizontal = 6.dp) else Modifier,
-        )
-    }
-}
-
-/** The rail's last action — "•••" — with the menu: Save/Unsave, and Delete/Hide on an own post. */
-@Composable
-private fun RailMore(
-    savedByMe: Boolean,
-    isMe: Boolean,
-    onSave: () -> Unit,
-    onDelete: () -> Unit,
-    onHide: () -> Unit,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box {
-        RailAction(
-            icon = Icons.Filled.MoreHoriz,
-            label = stringResource(R.string.reviews_action_more),
-            tint = ReviewTextPrimary,
-            onClick = { expanded = true },
-        )
-        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-            DropdownMenuItem(
-                text = { Text(stringResource(if (savedByMe) R.string.reviews_action_unsave else R.string.reviews_action_save)) },
-                leadingIcon = { Icon(if (savedByMe) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder, contentDescription = null, tint = if (savedByMe) SaveAmber else Color.Unspecified) },
-                onClick = { expanded = false; onSave() },
-            )
-            if (isMe) {
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.reviews_overflow_hide_post)) },
-                    leadingIcon = { Icon(Icons.Filled.VisibilityOff, contentDescription = null) },
-                    onClick = { expanded = false; onHide() },
-                )
-                DropdownMenuItem(
-                    text = { Text(stringResource(R.string.reviews_overflow_delete_post), color = LikeRed) },
-                    leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null, tint = LikeRed) },
-                    onClick = { expanded = false; onDelete() },
-                )
-            }
-        }
-    }
-}
-
-/**
- * The place pill of the lower-left block — `place_address` when the row has one, else the place
- * name; nothing for a post without a real place (`isShareOnlyName`). No field is invented.
- */
-@Composable
-private fun ReviewPlacePill(review: Review) {
-    if (isShareOnlyName(review.placeName)) return
-    val pill = if (!review.placeAddress.isNullOrBlank()) review.placeAddress else review.placeName
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
-            .clip(RoundedCornerShape(50))
-            .background(ExploreV3.Glass)
-            .border(1.dp, ExploreV3.GlassBorder, RoundedCornerShape(50))
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-    ) {
-        Icon(Icons.Filled.LocationOn, contentDescription = null, tint = ReviewTextPrimary, modifier = Modifier.size(16.dp))
-        Spacer(modifier = Modifier.width(6.dp))
-        Text(
-            text = pill,
-            color = ReviewTextPrimary,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.widthIn(max = 220.dp),
-        )
-    }
-}
-
-/**
- * The lower-left block (approved mockup): the place pill when the post has a real place, the small
- * avatar beside the handle, the caption on at most two lines, then the sound pill — "Âm thanh gốc
- * - handle" for a clip that is its own sound, "Âm thanh đính kèm" for a borrowed track — which
- * opens the existing SoundSheet, as the rail's music disc used to. No verified badge: the profile
- * row carries no verification, so none is drawn. The caption is drawn once, here.
- *
- * Web parity: the avatar and the handle both open the author's profile.
- */
-@Composable
-private fun ReviewCreatorBlock(
-    review: Review,
-    onAuthorClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val displayName = review.profiles?.fullName
-    Column(modifier = modifier) {
-        ReviewPlacePill(review = review)
-        if (!isShareOnlyName(review.placeName)) Spacer(modifier = Modifier.height(12.dp))
-        if (displayName != null) {
-            val handle = "@${displayName.lowercase().replace(" ", ".")}"
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.clickable(
-                    interactionSource = remember { MutableInteractionSource() },
-                    indication = null,
-                    onClick = onAuthorClick,
-                ),
-            ) {
-                TappyAvatar(
-                    name = displayName,
-                    imageUrl = review.profiles?.avatarUrl,
-                    size = TappyAvatarSize.HeaderUser,
-                    modifier = Modifier
-                        .size(36.dp)
-                        .border(1.5.dp, ReviewTextPrimary, CircleShape),
-                )
-                Spacer(modifier = Modifier.width(10.dp))
-                Text(
-                    text = handle,
-                    color = ReviewTextPrimary,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
-        if (review.body.isNotBlank()) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                text = review.body.trim(),
-                color = ReviewTextPrimary,
-                fontSize = 15.sp,
-                lineHeight = 21.sp,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
     }
 }
 

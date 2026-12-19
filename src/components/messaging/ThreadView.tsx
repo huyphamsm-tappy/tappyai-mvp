@@ -1,20 +1,29 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { linkifySafe } from './linkify'
 import Image from '@/components/media/SafeImage'
 import { useTranslation } from '@/lib/i18n/useTranslation'
-import { ArrowLeft, Send, Loader2, Users } from 'lucide-react'
+import { ArrowLeft, Send, Loader2, Users, ImagePlus, X } from 'lucide-react'
+import { CHAT_MEDIA_MAX_BYTES, CHAT_MEDIA_MIME_TYPES } from '@/lib/messaging/mediaLimits'
 import { threadTitle, type ChatMessage, type ChatThreadSummary } from '@/lib/messaging/types'
 import { useMessages } from './MessagesProvider'
 import { SafetyMenu } from '@/components/safety/SafetyMenu'
+import { MessagePhoto } from './MessagePhoto'
+import { newClientId } from '@/lib/messaging/clientId'
+import { bubbleMetas } from '@/lib/messaging/bubbles'
 
 export default function ThreadView({
   thread,
   onBack,
+  request = false,
+  onDecline,
 }: {
   thread: ChatThreadSummary
   onBack: () => void
+  /** True while this conversation is a waiting message request addressed to me: a reply accepts it, `onDecline` ignores it. */
+  request?: boolean
+  onDecline?: () => void
 }) {
   const { t } = useTranslation()
   // `t` is a NEW function on every render. Used as an effect dependency it re-ran the history fetch (and cleared the list) after every
@@ -36,6 +45,22 @@ export default function ThreadView({
   const keepPosition = useRef<{ top: number; height: number } | null>(null)
   const [draft, setDraft] = useState('')
   const [sending, setSending] = useState(false)
+  // The id of the send attempt in flight or just failed, tied to the exact text it was made for: a retry of the SAME text repeats it (the server
+  // then returns the stored row instead of a second copy); other text, or the next send after a success, gets a new one.
+  const attempt = useRef<{ id: string; key: string } | null>(null)
+  // The picture chosen for the next message: uploaded AT ONCE (the media route), kept as {path,size} until the message is sent or the picture is removed. `previewUrl` is
+  // a local object URL of the chosen file (what the person sees in the composer), revoked when it is no longer needed.
+  const [photo, setPhoto] = useState<{ path: string; width: number | null; height: number | null; previewUrl: string } | null>(null)
+  const [uploading, setUploading] = useState(false)
+  // Set when the server answers a send with the neutral 404 ("this conversation cannot be written to": not a participant any more, or a block — the server never says which).
+  // The writing area is then replaced by that same neutral sentence, so nobody keeps typing into a conversation that will refuse every message, and nothing here ever tells who blocked whom.
+  const [locked, setLocked] = useState(false)
+  useEffect(() => { setLocked(false) }, [thread.id])
+  const fileInput = useRef<HTMLInputElement>(null)
+  const dropPhoto = useCallback(() => {
+    setPhoto(prev => { if (prev) URL.revokeObjectURL(prev.previewUrl); return null })
+  }, [setPhoto])
+  useEffect(() => () => { setPhoto(prev => { if (prev) URL.revokeObjectURL(prev.previewUrl); return null }) }, [thread.id])
 
   const bottomRef = useRef<HTMLDivElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -47,9 +72,15 @@ export default function ThreadView({
   )
   const other = thread.participants.find(p => p.userId !== meId)
 
-  // History, then the read cursor. Opening a thread IS reading it, so the mark
-  // is unconditional rather than tied to scrolling to the bottom — Phase 1 has
-  // no per-message receipts to be precise about.
+  // Who said it and when: a name above the first bubble of someone else's run (group threads only) and a time under the last bubble of a run.
+  const metas = useMemo(() => bubbleMetas(messages, {
+    meId,
+    group: thread.kind === 'group',
+    nameOf: id => thread.participants.find(p => p.userId === id)?.fullName?.trim() || t('v3.msg.unknownUser'),
+  }), [messages, meId, thread.kind, thread.participants, t])
+
+  // History, then the read cursor. Opening a thread IS reading it, so the mark is not tied to scrolling to the bottom (there are no per-message
+  // receipts) — but it follows a SUCCESSFUL first page (D1), never the mount.
   useEffect(() => {
     let cancelled = false
     setLoading(true)
@@ -63,15 +94,20 @@ export default function ThreadView({
         if (!r.ok) throw new Error(String(r.status))
         return r.json()
       })
-      .then(d => { if (!cancelled) { setMessages(d.messages ?? []); setHasMore(d.hasMore === true) } })
+      .then(d => {
+        if (cancelled) return
+        setMessages(d.messages ?? [])
+        setHasMore(d.hasMore === true)
+        // D1 (DR-4): the thread is marked read only now that its first page has been loaded and shown. A pending or failed load marks nothing:
+        // the person has not seen the messages. A retry that succeeds comes through here too.
+        void markThreadRead(thread.id)
+      })
       .catch(() => { if (!cancelled) { setError(tRef.current('v3.msg.error')); setLoadFailed(true) } })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
+    // markThreadRead is read at call time; it must not restart the history fetch when the provider re-renders
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [thread.id, reloadKey])
-
-  useEffect(() => {
-    void markThreadRead(thread.id)
-  }, [thread.id, markThreadRead])
 
   /**
    * 🔑 REAL REALTIME. This appends rows the DATABASE published — the provider
@@ -84,7 +120,24 @@ export default function ThreadView({
   useEffect(() => {
     return subscribeToIncoming(message => {
       if (message.threadId !== thread.id) return
-      setMessages(prev => (prev.some(m => m.id === message.id) ? prev : [...prev, message]))
+      if (message.hasMedia && !message.media) {
+        // A picture arrives through realtime WITHOUT a link (a link is a short-lived signed one made by the server on read): read the newest page again and merge it by id, so the
+        // picture appears with its link. Nothing is appended from the bare row (it would be an empty bubble until the link comes).
+        void fetch(`/api/messaging/threads/${thread.id}/messages`)
+          .then(r => (r.ok ? r.json() : null))
+          .then((d: { messages?: ChatMessage[] } | null) => {
+            if (!d?.messages) return
+            const fresh = d.messages
+            setMessages(prev => {
+              const byId = new Map(prev.map(m => [m.id, m]))
+              for (const m of fresh) byId.set(m.id, m)
+              return [...byId.values()].sort((a, b) => (a.createdAt === b.createdAt ? a.id.localeCompare(b.id) : a.createdAt < b.createdAt ? -1 : 1))
+            })
+          })
+          .catch(() => { /* the next reload shows it */ })
+      } else {
+        setMessages(prev => (prev.some(m => m.id === message.id) ? prev : [...prev, message]))
+      }
       if (message.senderId !== meId) void markThreadRead(thread.id)
     })
   }, [thread.id, meId, subscribeToIncoming, markThreadRead])
@@ -107,7 +160,8 @@ export default function ThreadView({
     setLoadingOlder(true)
     setOlderFailed(false)
     try {
-      const r = await fetch(`/api/messaging/threads/${thread.id}/messages?before=${encodeURIComponent(oldest.createdAt)}`)
+      // the cursor is the exact oldest row (time AND id): rows that share its timestamp are neither skipped nor repeated
+      const r = await fetch(`/api/messaging/threads/${thread.id}/messages?before=${encodeURIComponent(oldest.createdAt)}&beforeId=${encodeURIComponent(oldest.id)}`)
       if (!r.ok) throw new Error(String(r.status))
       const d = await r.json()
       const older: ChatMessage[] = d.messages ?? []
@@ -126,30 +180,77 @@ export default function ThreadView({
     }
   }, [messages, loadingOlder, thread.id])
 
+  /** Pick a picture: pre-check the type and size (the server checks again), upload at once, keep the path for the message. */
+  const pickPhoto = useCallback(async (file: File | undefined) => {
+    if (!file || uploading) return
+    setError(null)
+    if (!(CHAT_MEDIA_MIME_TYPES as readonly string[]).includes(file.type)) { setError(t('v3.msg.imageType')); return }
+    if (file.size > CHAT_MEDIA_MAX_BYTES) { setError(t('v3.msg.imageTooLarge')); return }
+    setUploading(true)
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      const r = await fetch(`/api/messaging/threads/${thread.id}/media`, { method: 'POST', body: form })
+      if (!r.ok) {
+        const code = await r.json().then((j: { error?: string }) => j?.error).catch(() => undefined)
+        const key = code === 'bad_image_type' ? 'v3.msg.imageType'
+          : code === 'image_too_large' ? 'v3.msg.imageTooLarge'
+          : code === 'image_blocked' ? 'v3.msg.imageBlocked'
+          : code === 'scan_unavailable' ? 'v3.msg.scanUnavailable'
+          : 'v3.msg.uploadError'
+        setError(t(key))
+        return
+      }
+      const d = await r.json() as { media: { path: string; width: number | null; height: number | null } }
+      setPhoto(prev => { if (prev) URL.revokeObjectURL(prev.previewUrl); return { path: d.media.path, width: d.media.width, height: d.media.height, previewUrl: URL.createObjectURL(file) } })
+    } catch {
+      setError(t('v3.msg.uploadError'))
+    } finally {
+      setUploading(false)
+    }
+  }, [uploading, thread.id, t])
+
   const send = useCallback(async () => {
     const body = draft.trim()
-    if (!body || sending) return
+    if ((!body && !photo) || sending || uploading) return
     setSending(true)
     setError(null)
+    // the attempt is tied to the exact text AND picture it was made for (see `attempt`)
+    const key = `${body}\u0000${photo?.path ?? ''}`
+    if (!attempt.current || attempt.current.key !== key) attempt.current = { id: newClientId(), key }
     try {
       const r = await fetch(`/api/messaging/threads/${thread.id}/messages`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ body }),
+        body: JSON.stringify({ body, ...(photo ? { media: { path: photo.path, width: photo.width, height: photo.height } } : {}), clientId: attempt.current.id }),
       })
-      if (!r.ok) throw new Error(String(r.status))
+      if (!r.ok) {
+        // 403 carries a named reason (message request limits); everything else keeps its status.
+        const j = r.status === 403 ? await r.json().catch(() => null) as { error?: string } | null : null
+        throw new Error(j?.error ?? String(r.status))
+      }
       const d = await r.json()
+      attempt.current = null // delivered: the next message is a new send, even with the same text
       // The server's row, not a locally minted one: it carries the real id and
       // the real `created_at`, so the Realtime echo dedupes against it cleanly.
       setMessages(prev => (prev.some(m => m.id === d.message.id) ? prev : [...prev, d.message]))
       setDraft('')
+      dropPhoto()
       void refetch()
-    } catch {
-      setError(t('v3.msg.sendError'))
+    } catch (e) {
+      // NEUTRAL by design: the server answers "not a participant" and "blocked" with the same 404 (no oracle for who blocked whom), so the text
+      // says only that this conversation cannot be written to. 429: the sender is going too fast. Anything else keeps the generic text.
+      const status = e instanceof Error ? e.message : ''
+      if (status === '404') setLocked(true)
+      setError(t(status === '404' ? 'v3.msg.cannotSend'
+        : status === '429' ? 'v3.msg.sendTooFast'
+        : status === 'request_limit' ? 'v3.msg.requestLimit'
+        : status === 'request_text_only' ? 'v3.msg.requestTextOnly'
+        : 'v3.msg.sendError'))
     } finally {
       setSending(false)
     }
-  }, [draft, sending, thread.id, refetch, t])
+  }, [draft, photo, sending, uploading, dropPhoto, thread.id, refetch, t])
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -236,19 +337,38 @@ export default function ThreadView({
               {olderFailed && <p role="alert" className="text-[12px]" style={{ color: 'var(--v3-rose)' }}>{t('v3.msg.error')}</p>}
             </div>
           )}
-          {messages.map(message => {
+          {messages.map((message, i) => {
             const mine = message.senderId === meId
+            const meta = metas[i]
             return (
-              <div key={message.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                <div
-                  className="max-w-[78%] rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-snug"
-                  style={mine
-                    ? { background: 'var(--v3-accent-fill)', color: 'var(--v3-on-accent)' }
-                    : { background: 'var(--v3-panel-elevated)', color: 'var(--v3-fg)' }}
-                >
-                  {/* Safe https links only — see linkify.tsx. Everything else stays text. */}
-                  <span className="whitespace-pre-wrap break-words">{linkifySafe(message.body)}</span>
+              <div key={message.id} className={`flex flex-col ${mine ? 'items-end' : 'items-start'}`}>
+                {meta?.showName && (
+                  <span data-testid="bubble-name" className="mb-0.5 px-1 text-[11.5px] font-semibold" style={{ color: 'var(--v3-fg-secondary)' }}>
+                    {meta.name}
+                  </span>
+                )}
+                {/* The 78% cap sits on THIS wrapper, whose parent is the full-width column. On the bubble itself a percentage of an auto-width wrapper is circular: the
+                    bubble collapsed to its narrowest width and broke "hello" into one letter per line (owner, 26/11/2026). */}
+                <div className={`flex max-w-[78%] items-center gap-1 ${mine ? 'justify-end' : 'justify-start'}`}>
+                  <div
+                    className="min-w-0 rounded-2xl px-3.5 py-2.5 text-[13.5px] leading-snug"
+                    style={mine
+                      ? { background: 'var(--v3-accent-fill)', color: 'var(--v3-on-accent)' }
+                      : { background: 'var(--v3-panel-elevated)', color: 'var(--v3-fg)' }}
+                  >
+                    {/* The picture: the server's short-lived signed link while it has it, this browser's own copy after the retention period (see MessagePhoto). */}
+                    {message.media && <MessagePhoto messageId={message.id} media={message.media} hasText={!!message.body} />}
+                    {/* Safe https links only — see linkify.tsx. Everything else stays text. A picture with no text has no (empty) text line. */}
+                    {message.body && <span className="whitespace-pre-wrap break-words">{linkifySafe(message.body)}</span>}
+                  </div>
+                  {/* Report THIS message (only someone else's; the menu draws nothing while reports are off). No block here: blocking the person is the header's job. */}
+                  {!mine && <SafetyMenu report={{ target: 'message', id: message.id }} />}
                 </div>
+                {meta?.showTime && meta.time && (
+                  <span data-testid="bubble-time" className="mt-0.5 px-1 text-[10.5px] tabular-nums" style={{ color: 'var(--v3-fg-muted)' }}>
+                    {meta.time}
+                  </span>
+                )}
               </div>
             )
           })}
@@ -256,6 +376,17 @@ export default function ThreadView({
         )}
         <div ref={bottomRef} />
       </div>
+
+      {request && (
+        <div data-testid="request-banner" className="flex flex-shrink-0 items-center gap-3 border-t px-3 py-2.5" style={{ borderColor: 'var(--v3-border)', background: 'var(--v3-panel-elevated)' }}>
+          <p className="min-w-0 flex-1 text-[12px] leading-snug" style={{ color: 'var(--v3-fg-secondary)' }}>{t('v3.msg.requestBanner')}</p>
+          {onDecline && (
+            <button type="button" onClick={onDecline} className="min-h-[34px] flex-shrink-0 rounded-lg border px-3 text-[12.5px] font-semibold" style={{ borderColor: 'var(--v3-border)', color: 'var(--v3-fg)' }}>
+              {t('v3.msg.requestIgnore')}
+            </button>
+          )}
+        </div>
+      )}
 
       {error && (
         <p role="alert" className="px-3 pb-2 text-[12px]" style={{ color: 'var(--v3-rose)' }}>{error}</p>
@@ -266,9 +397,53 @@ export default function ThreadView({
           on-screen keyboard shrinks the visual viewport, and a statically
           positioned composer ends up underneath it. */}
       <div
-        className="sticky bottom-0 flex flex-shrink-0 items-end gap-2 border-t px-3 py-3"
+        className="sticky bottom-0 flex flex-shrink-0 flex-col gap-2 border-t px-3 py-3"
         style={{ borderColor: 'var(--v3-border)', background: 'var(--v3-panel)' }}
       >
+        {locked ? (
+          <p data-testid="composer-locked" role="status" className="py-2 text-center text-[13px]" style={{ color: 'var(--v3-fg-muted)' }}>{t('v3.msg.cannotSend')}</p>
+        ) : (<>
+        {(photo || uploading) && (
+          <div className="flex items-center gap-2">
+            {photo && (
+              <div data-testid="composer-photo" className="relative h-16 w-16 overflow-hidden rounded-xl" style={{ background: 'var(--v3-panel-elevated)' }}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- a local object URL of the chosen file */}
+                <img src={photo.previewUrl} alt="" className="h-full w-full object-cover" />
+                <button
+                  type="button"
+                  onClick={dropPhoto}
+                  aria-label={t('v3.msg.removePhoto')}
+                  className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white"
+                >
+                  <X size={12} />
+                </button>
+              </div>
+            )}
+            {uploading && (
+              <span data-testid="composer-uploading" className="flex items-center gap-1.5 text-[12px]" style={{ color: 'var(--v3-fg-muted)' }}>
+                <Loader2 size={14} className="animate-spin" />{t('v3.msg.uploading')}
+              </span>
+            )}
+          </div>
+        )}
+        <div className="flex items-end gap-2">
+        <input
+          ref={fileInput}
+          type="file"
+          accept={CHAT_MEDIA_MIME_TYPES.join(',')}
+          className="hidden"
+          onChange={e => { const f = e.target.files?.[0]; e.target.value = ''; void pickPhoto(f) }}
+        />
+        <button
+          type="button"
+          onClick={() => fileInput.current?.click()}
+          disabled={uploading || sending}
+          aria-label={t('v3.msg.attach')}
+          className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
+          style={{ background: 'var(--v3-panel-elevated)', color: 'var(--v3-fg-secondary)' }}
+        >
+          <ImagePlus size={18} />
+        </button>
         <textarea
           value={draft}
           onChange={e => setDraft(e.target.value)}
@@ -287,13 +462,15 @@ export default function ThreadView({
         <button
           type="button"
           onClick={() => void send()}
-          disabled={!draft.trim() || sending}
+          disabled={(!draft.trim() && !photo) || sending || uploading}
           aria-label={t('v3.msg.send')}
           className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-xl transition-opacity disabled:cursor-not-allowed disabled:opacity-40"
           style={{ background: 'var(--v3-accent-fill)', color: 'var(--v3-on-accent)' }}
         >
           {sending ? <Loader2 size={18} className="animate-spin" /> : <Send size={18} />}
         </button>
+        </div>
+        </>)}
       </div>
     </div>
   )

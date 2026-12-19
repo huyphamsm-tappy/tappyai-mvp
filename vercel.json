@@ -1,15 +1,10 @@
 {
   "ignoreCommand": "node scripts/vercel-ignore.mjs",
-  "headers": [
-    {
-      "source": "/games/supertux/(.*)",
-      "headers": [
-        { "key": "Cross-Origin-Opener-Policy", "value": "same-origin" },
-        { "key": "Cross-Origin-Embedder-Policy", "value": "require-corp" }
-      ]
-    }
-  ],
   "crons": [
+    {
+      "path": "/api/cron/deal-ingest",
+      "schedule": "0 0 * * *"
+    },
     {
       "path": "/api/cron/deal-notifications",
       "schedule": "30 0 * * *"
@@ -63,6 +58,26 @@
       "schedule": "0 19 * * *"
     },
     {
+      "path": "/api/cron/chat-media-retention",
+      "schedule": "30 19 * * *"
+    },
+    {
+      "path": "/api/cron/chat-media-orphans",
+      "schedule": "40 19 * * *"
+    },
+    {
+      "path": "/api/cron/video-source-cleanup",
+      "schedule": "45 19 * * *"
+    },
+    {
+      "path": "/api/cron/video-reconcile",
+      "schedule": "15 20 * * *"
+    },
+    {
+      "path": "/api/cron/video-takedown",
+      "schedule": "30 20 * * *"
+    },
+    {
       "path": "/api/cron/click-attributions-sweep",
       "schedule": "45 18 * * *"
     },
@@ -77,6 +92,34 @@
     {
       "path": "/api/cron/moderation-digest?run=evening",
       "schedule": "0 13 * * *"
+    },
+    {
+      "path": "/api/cron/scam-shield-sync",
+      "schedule": "0 3 * * 1"
+    },
+    {
+      "path": "/api/cron/moderation-snapshot-purge",
+      "schedule": "30 18 * * *"
+    },
+    {
+      "path": "/api/cron/business-order-expiry",
+      "schedule": "0 18 * * *"
+    },
+    {
+      "path": "/api/cron/takedown-clock?run=1",
+      "schedule": "0 0 * * *"
+    },
+    {
+      "path": "/api/cron/takedown-clock?run=2",
+      "schedule": "0 6 * * *"
+    },
+    {
+      "path": "/api/cron/takedown-clock?run=3",
+      "schedule": "0 12 * * *"
+    },
+    {
+      "path": "/api/cron/takedown-clock?run=4",
+      "schedule": "0 18 * * *"
     }
   ]
 }

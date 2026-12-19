@@ -101,16 +101,36 @@ export class FcmSendError extends Error {
  * Every value is a string because FCM's `data` map is string-to-string; anything else is rejected
  * by the API rather than coerced.
  */
-export function buildFcmMessage(token: string, payload: NotificationPayload) {
+export function buildFcmMessage(token: string, payload: NotificationPayload, platform?: PushPlatform) {
   // Takes the whole data object, not the kind value — it does the unknown-degrades-to-normal work.
   const kind = notificationKindFrom(payload.data)
-  const link = typeof payload.data?.link === 'string' ? payload.data.link : undefined
+  // 4/12/2026: emitNotification stores the deep link as `data.url` (the key the web push service worker opens), so a push with no explicit `link` reached the phone with no destination and a tap opened Home.
+  // `link` still wins when a caller sets it; `url` is the fallback; only a non-empty string counts.
+  const pick = (v: unknown) => (typeof v === 'string' && v.trim() !== '' ? v : undefined)
+  const link = pick(payload.data?.link) ?? pick(payload.data?.url)
 
   const data: Record<string, string> = {
     kind,
     title: payload.title,
     body: payload.body,
     ...(link ? { link } : {}),
+  }
+
+  // 3/12/2026: an iPhone shows a banner only for an APNs message with an `alert`; a data-only message
+  // is silent there (and the Android-only `android` block means nothing to it). So for a token the app
+  // said is iOS, the message carries the alert, the default sound and the high APNs priority, and keeps
+  // the same `data` (kind, link) for the app to route on tap. The Android message is unchanged.
+  if (platform === 'ios') {
+    return {
+      message: {
+        token,
+        data,
+        apns: {
+          headers: { 'apns-push-type': 'alert', 'apns-priority': '10' },
+          payload: { aps: { alert: { title: payload.title, body: payload.body }, sound: 'default' } },
+        },
+      },
+    }
   }
 
   return {
@@ -138,10 +158,14 @@ export interface FcmDeps {
  * The provider's response body is never returned to a caller and never logged: it can echo the
  * token and the message content back. Only a classification and a status code leave this function.
  */
+/** Which push service the token belongs to, as the app reported it when it registered. */
+export type PushPlatform = 'ios' | 'android'
+
 export async function sendFcmMessage(
   token: string,
   payload: NotificationPayload,
-  deps: FcmDeps
+  deps: FcmDeps,
+  platform?: PushPlatform
 ): Promise<void> {
   const doFetch = deps.fetchImpl ?? fetch
   const accessToken = await deps.getAccessToken()
@@ -154,20 +178,38 @@ export async function sendFcmMessage(
         Authorization: `Bearer ${accessToken}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify(buildFcmMessage(token, payload)),
+      body: JSON.stringify(buildFcmMessage(token, payload, platform)),
     }
   )
 
   if (res.ok) return
 
-  // 404 = the token was deleted; 403 with this API most often means the app was uninstalled or the
-  // token belongs to another project. Both are permanent for THIS token.
-  if (res.status === 404 || res.status === 403) {
-    throw new FcmTokenGoneError()
+  // The reason, so a failed send can be read in the log: ONLY Google's status word (INVALID_ARGUMENT,
+  // UNAUTHENTICATED, THIRD_PARTY_AUTH_ERROR...) is taken from the body, never the body itself.
+  let reason = ''
+  let tokenSpecific403 = false
+  try {
+    const err = ((await res.json()) as { error?: { status?: unknown; details?: unknown } })?.error
+    const word = (v: unknown) => (typeof v === 'string' && /^[A-Z_]{3,40}$/.test(v) ? v : '')
+    // FCM puts the precise cause in details[].errorCode (SENDER_ID_MISMATCH, UNREGISTERED,
+    // THIRD_PARTY_AUTH_ERROR...): a 403 PERMISSION_DENIED alone cannot tell a wrong project from a missing role.
+    const codes = Array.isArray(err?.details)
+      ? (err!.details as { errorCode?: unknown }[]).map((d) => word(d?.errorCode)).filter(Boolean)
+      : []
+    reason = [word(err?.status), ...codes].filter(Boolean).map((w) => ` ${w}`).join('')
+    tokenSpecific403 = codes.includes('SENDER_ID_MISMATCH') || codes.includes('UNREGISTERED')
+  } catch { /* no readable body: the status code alone */ }
+
+  // 404 = the token was deleted. A 403 is permanent for THIS token only when FCM says so
+  // (SENDER_ID_MISMATCH: the token belongs to another project; UNREGISTERED). A bare 403
+  // PERMISSION_DENIED is OUR side (missing role / wrong project): it must not switch the device off,
+  // or a server misconfiguration silently unsubscribes every user it touches.
+  if (res.status === 404 || (res.status === 403 && tokenSpecific403)) {
+    throw new FcmTokenGoneError(`FCM token rejected with status ${res.status}${reason}`)
   }
   // 400 is a malformed message — our bug, not a transient one. Retrying cannot fix it, so it is
   // reported without a retry-worthy status.
-  throw new FcmSendError(`FCM send rejected with status ${res.status}`, res.status)
+  throw new FcmSendError(`FCM send rejected with status ${res.status}${reason}`, res.status)
 }
 
 /**
@@ -177,7 +219,7 @@ export async function sendFcmMessage(
 export function createFcmSender(
   req?: Request,
   env: NodeJS.ProcessEnv = process.env
-): ((token: string, payload: NotificationPayload) => Promise<void>) | null {
+): ((token: string, payload: NotificationPayload, platform?: PushPlatform) => Promise<void>) | null {
   const config = readFcmConfig(env)
   if (!config) return null
 
@@ -187,5 +229,5 @@ export function createFcmSender(
     scopes: [FCM_SCOPE],
   })
 
-  return (token, payload) => sendFcmMessage(token, payload, { getAccessToken, config })
+  return (token, payload, platform) => sendFcmMessage(token, payload, { getAccessToken, config }, platform)
 }

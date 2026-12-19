@@ -20,7 +20,11 @@ import javax.inject.Inject
 @HiltViewModel
 class HomeShellViewModel @Inject constructor(
     private val pendingShellDestination: PendingShellDestination,
+    private val analytics: com.tappyai.core.analytics.AnalyticsProvider,
 ) : ViewModel() {
+
+    /** GA4 screen_view for a top-level tab: the tab's fixed name only (never an id or text). */
+    fun onTabShown(tabName: String) = analytics.screen(tabName.lowercase())
 
     private val _uiState = MutableStateFlow<UiState<Unit>>(UiState.Loading)
     val uiState: StateFlow<UiState<Unit>> = _uiState.asStateFlow()
@@ -37,4 +41,7 @@ class HomeShellViewModel @Inject constructor(
      * does not know or care who asked.
      */
     fun consumePendingDestination(): HomeRoute? = pendingShellDestination.consume()
+
+    /** 03/11: a destination that arrives while the shell is already open (a text shared into Tappy) - the screen reacts to it. */
+    val pendingDestination: StateFlow<HomeRoute?> = pendingShellDestination.pendingFlow
 }

@@ -102,6 +102,10 @@ struct ScamLibraryView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.md) {
             ScamSourceBlock(source: knowledge.source)
+            if knowledge.isTranslation {
+                Text("scam.lib.translationNote").font(TappyFont.caption).foregroundStyle(TappyColor.textSecondary)
+                    .accessibilityIdentifier("scam-translation-note")
+            }
             ForEach(knowledge.groups) { group in
                 let items = knowledge.scenarios(in: group.category)
                 if !items.isEmpty {

@@ -1,0 +1,12 @@
+<resources>
+    <string name="billing_buy">Choose this plan</string>
+    <string name="billing_buy_unavailable">Not available to buy yet</string>
+    <string name="billing_error_unavailable">Google Play is not responding. Please try again in a moment.</string>
+    <string name="billing_error_not_supported">Purchases with Google Play are not available on this device.</string>
+    <string name="billing_error_item">This plan is not available on Google Play right now.</string>
+    <string name="billing_error_already_owned">You already have this plan. Restoring it now.</string>
+    <string name="billing_error_generic">The purchase did not go through. Please try again.</string>
+    <string name="billing_verify_failed">Your payment was received but the plan is not active yet. The app will try again the next time you open Plans.</string>
+    <string name="billing_pending">Your payment is pending. The plan turns on when Google Play confirms it.</string>
+    <string name="billing_success">Your plan is active.</string>
+</resources>

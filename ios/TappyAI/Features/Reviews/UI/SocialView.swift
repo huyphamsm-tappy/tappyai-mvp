@@ -216,7 +216,7 @@ struct PersonRow: View {
 
     @ViewBuilder
     private var avatar: some View {
-        if let url = person.avatarUrl, let parsed = URL(string: url) {
+        if let url = person.avatarUrl, let parsed = safeImageURL(url) {
             AsyncImage(url: parsed) { phase in
                 if case .success(let image) = phase {
                     image.resizable().aspectRatio(contentMode: .fill)

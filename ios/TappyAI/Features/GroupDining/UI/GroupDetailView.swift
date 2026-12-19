@@ -1,3 +1,4 @@
+import PhotosUI
 import SwiftUI
 
 /// One group-dining room — the native counterpart of the web's `/group/[id]` and Android's
@@ -7,6 +8,12 @@ import SwiftUI
 /// eat, and — if you created the room — ask Tappy to pick somewhere that suits everyone.
 struct GroupDetailView: View {
     @AppStateObject private var vm: GroupDetailViewModel
+    @Environment(\.dismiss) private var dismiss
+    @State private var confirmLeave = false
+    @State private var confirmDelete = false
+    @State private var confirmResuggest = false
+    @State private var avatarItem: PhotosPickerItem?
+    @Environment(\.openURL) private var openURL
 
     init(deps: AppDependencies, groupId: String) {
         _vm = AppStateObject(wrappedValue: GroupDetailViewModel(
@@ -45,20 +52,32 @@ struct GroupDetailView: View {
         .navigationTitle(Text("group.title"))
         .navigationBarTitleDisplayMode(.inline)
         .task { await vm.load() }
+        .onChange(of: vm.didExit) { gone in if gone { dismiss() } }
     }
 
     private var loaded: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.lg) {
-                heading
-                shareSection
-                membersSection
-                if vm.hasJoined {
-                    joinedNotice
+                if vm.isPending {
+                    // Only the name came back: the leader has not accepted this person yet.
+                    Text(verbatim: vm.room?.name ?? "")
+                        .font(TappyFont.title)
+                        .foregroundStyle(TappyColor.textPrimary)
+                    pendingCard
                 } else {
-                    joinForm
+                    heading
+                    shareSection
+                    requestsSection
+                    membersSection
+                    if vm.hasJoined || vm.canLeave || vm.isCreator {
+                        if !vm.isCreator { joinedNotice }
+                    } else {
+                        joinForm
+                    }
+                    suggestionSection
+                    if vm.canShowBill { GroupBillView(vm: vm) }
+                    exitSection
                 }
-                suggestionSection
             }
             .padding(Spacing.md)
             .padding(.bottom, Spacing.xl)
@@ -70,6 +89,27 @@ struct GroupDetailView: View {
     @ViewBuilder
     private var heading: some View {
         VStack(alignment: .leading, spacing: Spacing.xxs) {
+            // The group's own picture (web group page); the leader can change it.
+            if let url = vm.room?.avatarUrl.flatMap({ safeWebURL($0) }) {
+                AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { TappyColor.surface }
+                    .frame(width: 72, height: 72)
+                    .clipShape(Circle())
+                    .accessibilityHidden(true)
+            }
+            if vm.isCreator {
+                PhotosPicker(selection: $avatarItem, matching: .images) {
+                    Text("group.avatar.change")
+                        .font(TappyFont.caption)
+                }
+                .disabled(vm.isUploadingAvatar)
+                .onChange(of: avatarItem) { item in
+                    guard let item else { return }
+                    Task {
+                        if let data = try? await item.loadTransferable(type: Data.self) { vm.setAvatar(imageData: data) }
+                        avatarItem = nil
+                    }
+                }
+            }
             Text(verbatim: vm.room?.name ?? "")
                 .font(TappyFont.title)
                 .foregroundStyle(TappyColor.textPrimary)
@@ -137,10 +177,178 @@ struct GroupDetailView: View {
                             detail(icon: "fork.knife", value: member.foodPreferences)
                             detail(icon: "nosign", value: member.dietaryRestrictions)
                             detail(icon: "mappin.and.ellipse", value: member.area)
+                            // The leader can take someone out (member rows carry no account id, so no row is singled out).
+                            if vm.isCreator {
+                                Button("group.member.remove", role: .destructive) { vm.manage(member, .remove) }
+                                    .font(TappyFont.caption)
+                                    .disabled(vm.isWorking)
+                            }
                         }
                     }
                 }
             }
+        }
+    }
+
+    // MARK: - Suggestion cards and vote (G5–G6)
+
+    /// The three real places, with the vote. The server counts and decides; this only draws.
+    @ViewBuilder
+    private var cardsSection: some View {
+        VStack(alignment: .leading, spacing: Spacing.sm) {
+            Text("group.suggestion.title")
+                .font(TappyFont.headline)
+                .foregroundStyle(TappyColor.textPrimary)
+
+            if let chosen = vm.room?.chosenCard {
+                TappyCard {
+                    VStack(alignment: .leading, spacing: Spacing.xxs) {
+                        Text("group.vote.chosen")
+                            .font(TappyFont.caption)
+                            .foregroundStyle(TappyColor.textSecondary)
+                        Text(verbatim: chosen.name)
+                            .font(TappyFont.bodyEmphasis)
+                            .foregroundStyle(TappyColor.textPrimary)
+                    }
+                }
+            } else if let votes = vm.room?.votes {
+                Text(String(format: NSLocalizedString("group.vote.progress", comment: ""), votes.voted, votes.participants))
+                    .font(TappyFont.caption)
+                    .foregroundStyle(TappyColor.textSecondary)
+                if votes.isTie {
+                    Text(LocalizedStringKey(vm.isCreator ? "group.vote.tieLeader" : "group.vote.tieWait"))
+                        .font(TappyFont.callout)
+                        .foregroundStyle(TappyColor.textSecondary)
+                }
+            }
+
+            ForEach(vm.cards) { card in
+                TappyCard {
+                    VStack(alignment: .leading, spacing: Spacing.xs) {
+                        HStack(alignment: .top) {
+                            VStack(alignment: .leading, spacing: Spacing.xxs) {
+                                Text(verbatim: card.name + (card.rating.map { " · ⭐ \(String(format: "%.1f", $0))" } ?? ""))
+                                    .font(TappyFont.bodyEmphasis)
+                                    .foregroundStyle(TappyColor.textPrimary)
+                                if let address = card.address, !address.isEmpty {
+                                    detail(icon: "mappin.and.ellipse", value: address)
+                                }
+                            }
+                            Spacer(minLength: Spacing.xs)
+                            Text(String(format: NSLocalizedString("group.vote.count", comment: ""), vm.votes(for: card)))
+                                .font(TappyFont.caption)
+                                .foregroundStyle(TappyColor.textSecondary)
+                        }
+                        if let why = card.why, !why.isEmpty {
+                            Text(verbatim: why)
+                                .font(TappyFont.callout)
+                                .foregroundStyle(TappyColor.textPrimary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        // Opened only when it is a plain web address that passes the app's link guard.
+                        if let link = card.mapsLink.flatMap({ safeWebURL($0) }) {
+                            Button("group.vote.map") { openURL(link) }
+                                .font(TappyFont.caption)
+                        }
+                        if vm.canVote {
+                            Button(LocalizedStringKey(vm.isMyVote(card) ? "group.vote.mine" : "group.vote.button")) { vm.vote(card) }
+                                .buttonStyle(.tappy(vm.isMyVote(card) ? .secondary : .primary))
+                                .disabled(vm.isWorking)
+                        }
+                        if vm.canChoose {
+                            Button("group.vote.choose") { vm.choose(card) }
+                                .buttonStyle(.tappy(.secondary))
+                                .disabled(vm.isWorking)
+                        }
+                    }
+                }
+            }
+            if let message = vm.errorMessage {
+                Text(verbatim: message)
+                    .font(TappyFont.caption)
+                    .foregroundStyle(TappyColor.danger)
+            }
+        }
+    }
+
+    // MARK: - Pending, requests, leave and delete (G2–G4)
+
+    @ViewBuilder
+    private var pendingCard: some View {
+        TappyCard {
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                Text("group.pending.title")
+                    .font(TappyFont.bodyEmphasis)
+                    .foregroundStyle(TappyColor.textPrimary)
+                Text("group.pending.message")
+                    .font(TappyFont.callout)
+                    .foregroundStyle(TappyColor.textSecondary)
+                if let message = vm.errorMessage {
+                    Text(verbatim: message)
+                        .font(TappyFont.caption)
+                        .foregroundStyle(TappyColor.danger)
+                }
+                Button("group.pending.withdraw") { vm.leave() }
+                    .buttonStyle(.tappy(.secondary))
+                    .disabled(vm.isWorking)
+            }
+        }
+    }
+
+    /// The leader's list of people asking to come in.
+    @ViewBuilder
+    private var requestsSection: some View {
+        if vm.isCreator && !vm.pendingRequests.isEmpty {
+            VStack(alignment: .leading, spacing: Spacing.sm) {
+                Text("group.requests.label")
+                    .font(TappyFont.caption)
+                    .foregroundStyle(TappyColor.textSecondary)
+                ForEach(vm.pendingRequests) { person in
+                    TappyCard {
+                        VStack(alignment: .leading, spacing: Spacing.xs) {
+                            Text(verbatim: person.displayName)
+                                .font(TappyFont.bodyEmphasis)
+                                .foregroundStyle(TappyColor.textPrimary)
+                            detail(icon: "mappin.and.ellipse", value: person.area)
+                            HStack(spacing: Spacing.sm) {
+                                Button("group.requests.approve") { vm.manage(person, .approve) }
+                                    .buttonStyle(.tappy(.primary))
+                                Button("group.requests.decline") { vm.manage(person, .decline) }
+                                    .buttonStyle(.tappy(.secondary))
+                            }
+                            .disabled(vm.isWorking)
+                        }
+                    }
+                }
+                if let message = vm.errorMessage {
+                    Text(verbatim: message)
+                        .font(TappyFont.caption)
+                        .foregroundStyle(TappyColor.danger)
+                }
+            }
+        }
+    }
+
+    /// Leave (member) or delete (leader), each behind a confirmation.
+    @ViewBuilder
+    private var exitSection: some View {
+        if vm.canLeave {
+            Button("group.leave.button") { confirmLeave = true }
+                .buttonStyle(.tappy(.secondary))
+                .disabled(vm.isWorking)
+                .confirmationDialog(Text("group.leave.confirm"), isPresented: $confirmLeave, titleVisibility: .visible) {
+                    Button("group.leave.button", role: .destructive) { vm.leave() }
+                    Button("common.cancel", role: .cancel) {}
+                }
+        }
+        if vm.isCreator {
+            Button("group.delete.button") { confirmDelete = true }
+                .buttonStyle(.tappy(.secondary))
+                .disabled(vm.isWorking)
+                .confirmationDialog(Text("group.delete.confirm"), isPresented: $confirmDelete, titleVisibility: .visible) {
+                    Button("group.delete.button", role: .destructive) { vm.deleteGroup() }
+                    Button("common.cancel", role: .cancel) {}
+                }
         }
     }
 
@@ -229,7 +437,8 @@ struct GroupDetailView: View {
     @ViewBuilder
     private var suggestionSection: some View {
         VStack(alignment: .leading, spacing: Spacing.sm) {
-            if let suggestion = vm.room?.suggestion, !suggestion.isEmpty {
+            if vm.hasCards { cardsSection }
+            if !vm.hasCards, let suggestion = vm.room?.suggestion, !suggestion.isEmpty {
                 TappyCard {
                     VStack(alignment: .leading, spacing: Spacing.xs) {
                         Text("group.suggestion.title")
@@ -246,9 +455,16 @@ struct GroupDetailView: View {
             // Creator-only, and hidden rather than disabled for everyone else: a member is not
             // "not allowed yet", they are simply not the person who asks.
             if vm.isCreator {
-                Button("group.suggest.button") { vm.requestSuggestion() }
-                    .buttonStyle(.tappy(.primary))
-                    .disabled(!vm.canSuggest)
+                // With cards on screen the same call is "suggest again", which clears the votes and the decision.
+                Button(LocalizedStringKey(vm.hasCards ? "group.resuggest.button" : "group.suggest.button")) {
+                    if vm.hasCards { confirmResuggest = true } else { vm.requestSuggestion() }
+                }
+                .buttonStyle(.tappy(vm.hasCards ? .secondary : .primary))
+                .disabled(!vm.canSuggest)
+                .confirmationDialog(Text("group.resuggest.confirm"), isPresented: $confirmResuggest, titleVisibility: .visible) {
+                    Button("group.resuggest.button", role: .destructive) { vm.requestSuggestion() }
+                    Button("common.cancel", role: .cancel) {}
+                }
                 if vm.isSuggesting {
                     HStack(spacing: Spacing.xs) {
                         TappyLoadingIndicator()

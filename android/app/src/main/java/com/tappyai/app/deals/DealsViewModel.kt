@@ -13,6 +13,7 @@ import com.tappyai.core.logging.LoggerProvider
 import com.tappyai.core.network.NetworkResult
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -32,6 +33,10 @@ class DealsViewModel @Inject constructor(
 ) : ViewModel() {
 
     var uiState by mutableStateOf<UiState<List<Deal>>>(UiState.Loading)
+        private set
+
+    /** The booking partners with the server's tracked links (web/iOS partner cards); empty until loaded or when none. */
+    var partners by mutableStateOf<List<DealPartnerCard>>(emptyList())
         private set
 
     /** The V3 category pill currently selected, or null for "all". */
@@ -108,13 +113,20 @@ class DealsViewModel @Inject constructor(
         // A fresh pool may carry different categories (or the same ones in another language).
         selectedCategory = null
         loadJob = viewModelScope.launch {
-            when (val result = repository.getDeals()) {
+            // iOS/web: the partner cards are ALWAYS loaded and shown; a failure of one list never
+            // hides the other, and only when both give nothing is it an error.
+            val cardsTask = async { repository.getPartnerCards() }
+            val result = repository.getDeals()
+            val cards = cardsTask.await()
+            partners = cards
+            when (result) {
                 is NetworkResult.Success -> {
                     uiState = if (result.data.isEmpty()) UiState.Empty else UiState.Success(result.data)
                 }
                 is NetworkResult.Error -> {
                     logger.e(TAG, "Deals load failed: ${result.error}")
-                    uiState = UiState.Error(stringProvider.get(R.string.deals_error_message))
+                    uiState = if (cards.isNotEmpty()) UiState.Empty
+                    else UiState.Error(stringProvider.get(R.string.deals_error_message))
                 }
             }
         }

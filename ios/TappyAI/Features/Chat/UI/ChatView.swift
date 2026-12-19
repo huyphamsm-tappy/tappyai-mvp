@@ -9,16 +9,24 @@ struct ChatView: View {
     @AppEnvironmentState private var localization: LocalizationManager
     @State private var ageScreen = false
     @State private var showVoice = false
-    // The "+" menu's «Thêm ảnh & tệp PDF»: a choice between the photo library and the Files picker.
-    @State private var showAttachChoice = false
+    // The "+" menu's three attach items (camera, photo library, Files). Each picker hangs on its OWN view below: three
+    // presentations on one view lost the photo picker (owner UAT: only a PDF could be added).
+    @State private var showCamera = false
     @State private var showPhotoPicker = false
     @State private var showPdfPicker = false
-    @State private var pickedPhoto: PhotosPickerItem?
+    /// Photos chosen in the library, several at once (the web takes up to 5 pictures per message).
+    @State private var pickedPhotos: [PhotosPickerItem] = []
+    /// The given name for the opening greeting («Huy ơi, chào buổi sáng!»): the last word of the profile's name, when signed in.
+    @State private var givenName: String?
+    private let profileService: ProfileService
+    private let isSignedIn: () -> Bool
 
     init(deps: AppDependencies, category: String = "general",
          conversationId: String? = nil, savedMessages: [Conversation.ConversationMessage]? = nil) {
         let service = ChatService(api: deps.api, streaming: deps.streaming)
         let session = deps.session
+        profileService = ProfileService(api: deps.api)
+        isSignedIn = { session.state.isAuthenticated }
         _vm = AppStateObject(wrappedValue: ChatViewModel(
             service: service, session: session,
             category: category, conversationId: conversationId,
@@ -29,6 +37,9 @@ struct ChatView: View {
             },
             loadAgeStatus: { [api = deps.api] in
                 try await ProfileService(api: api).fetchAgeStatus()
+            },
+            declareAge: { [api = deps.api] adult in
+                try await ProfileService(api: api).declareAge(adult: adult)
             },
             consent: deps.aiConsent
         ))
@@ -43,10 +54,16 @@ struct ChatView: View {
                     Spacer()
                 } else if vm.messages.isEmpty && vm.error == nil {
                     ChatEmptyState(
+                        greeting: ChatGreeting.line(at: Date(), english: localization.language.rawValue != "vi", name: givenName),
                         locale: localization.language.rawValue,
                         hasMemory: vm.hasMemory,
                         onQuickPrompt: { vm.sendQuickPrompt($0) }
                     )
+                    .task {
+                        // Read after the first paint, like the web: a signed-in person is greeted by name; a failure just leaves the plain line.
+                        guard isSignedIn(), givenName == nil else { return }
+                        givenName = ChatGreeting.givenName(of: (try? await profileService.fetchProfile())?.fullName)
+                    }
                 } else {
                     ChatMessageList(
                         messages: vm.messages,
@@ -82,6 +99,10 @@ struct ChatView: View {
                         onCancelAgeCorrection: { vm.cancelAgeCorrection() },
                         onReviewAIConsent: { vm.reviewAIConsent() },
                         endNotice: vm.endNotice,
+                        onRecover: { Task { await vm.recoverReply() } },
+                        recovering: vm.recovering,
+                        recoverFailed: vm.recoverFailed,
+                        deepResetOn: vm.deepResetOn,
                         progressHint: vm.progressHint,
                         planShare: vm.planShare,
                         liveResearch: vm.liveResearch,
@@ -120,10 +141,16 @@ struct ChatView: View {
                         menuModes: vm.menuModes,
                         onSelectMode: { vm.selectMode($0) },
                         onClearMode: { vm.clearMode() },
-                        onAttach: { showAttachChoice = true },
-                        stagedAttachment: vm.stagedAttachment,
+                        onAttach: { source in
+                            switch source {
+                            case .camera: showCamera = true
+                            case .photo: showPhotoPicker = true
+                            case .file: showPdfPicker = true
+                            }
+                        },
+                        stagedAttachments: vm.stagedAttachments,
                         attachError: vm.attachError,
-                        onRemoveAttachment: { vm.removeAttachment() }
+                        onRemoveAttachment: { vm.removeAttachment(id: $0) }
                     )
                     // Blocked under 18, or a turn held for the AI-sharing sheet: the input is locked (and send() refuses too).
                     .disabled(vm.isAgeBlocked || vm.isAwaitingConsent)
@@ -131,7 +158,7 @@ struct ChatView: View {
                     .accessibilityHint(vm.isAgeBlocked ? Text("chat.age.blocked.title") : Text(verbatim: ""))
                 }
             }
-            .background(TappyColor.background)
+            .background(ChatTheme.background.ignoresSafeArea())
 
             // Image zoom lightbox
             if let url = vm.zoomedImageUrl {
@@ -141,20 +168,31 @@ struct ChatView: View {
                 .transition(.opacity)
             }
         }
+        // The chat follows the app's appearance (Cài đặt → Giao diện: theo hệ thống / sáng / tối); `ChatTheme` colors are
+        // adaptive, dark = the web's chat. (It used to be forced dark; the owner asked to be able to switch.)
+        .toolbarBackground(ChatTheme.background, for: .navigationBar)
+        .toolbarBackground(.visible, for: .navigationBar)
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog(Text("chat.composer.attach"), isPresented: $showAttachChoice, titleVisibility: .hidden) {
-            Button("chat.attach.pickPhoto") { showPhotoPicker = true }
-            Button("chat.attach.pickPdf") { showPdfPicker = true }
-            Button("common.cancel", role: .cancel) {}
+        // One presentation per anchor view.
+        // Photos: up to the room left of the 5 pictures a message may carry (at least 1, so the picker still opens and the refusal says why).
+        .background(Color.clear.photosPicker(isPresented: $showPhotoPicker, selection: $pickedPhotos,
+                                             maxSelectionCount: max(1, ChatAttachmentLimits.maxImages - vm.stagedAttachments.filter { $0.kind == .image }.count),
+                                             matching: .images))
+        .onChange(of: pickedPhotos) { items in
+            guard !items.isEmpty else { return }
+            pickedPhotos = []
+            Task { await vm.attachPhotos(from: items) }
         }
-        .photosPicker(isPresented: $showPhotoPicker, selection: $pickedPhoto, matching: .images)
-        .onChange(of: pickedPhoto) { item in
-            guard let item else { return }
-            pickedPhoto = nil
-            Task { await vm.attachPhoto(from: item) }
-        }
-        .fileImporter(isPresented: $showPdfPicker, allowedContentTypes: [UTType.pdf], allowsMultipleSelection: false) { result in
-            Task { await vm.attachFile(from: result) }
+        // Files, as on the web: PDF, Word, Excel, any picture, and plain text files (their text goes into the message box). Several at once.
+        .background(Color.clear.fileImporter(isPresented: $showPdfPicker, allowedContentTypes: ChatFilePicker.contentTypes, allowsMultipleSelection: true) { result in
+            Task { await vm.attachFiles(from: result) }
+        })
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraPicker { image in
+                showCamera = false
+                Task { await vm.attachCameraPhoto(image) }
+            }
+            .ignoresSafeArea()
         }
         .sheet(item: $vm.shareArtifact) { artifact in
             TappyShareSheet(artifact: artifact, lang: localization.language.rawValue, planShare: vm.planShare) {
@@ -171,6 +209,16 @@ struct ChatView: View {
             router.chatSeed = nil
             vm.sendQuickPrompt(seed)
         }
+        // The home ask bar's "+" → Nghiên cứu sâu: the mode is set for the next question (picking it again goes back to Auto, as the menu does).
+        .onChange(of: router.chatWantsDeep) { wants in
+            guard wants else { return }
+            router.chatWantsDeep = false
+            if vm.mode != .deep { vm.selectMode(.deep) }
+        }
+        // Back from the background with a reply left unfinished: the stored answer is read back (the stream cannot have continued).
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.willEnterForegroundNotification)) { _ in
+            vm.recoverIfInterrupted()
+        }
         // Signed in from the «sign in to continue» card: the held message goes out now, in place.
         .onChange(of: router.loginCompleted) { _ in vm.resumeAfterLogin() }
         .onChange(of: vm.error) { newError in
@@ -182,18 +230,7 @@ struct ChatView: View {
                 blocked: vm.isAgeBlocked,
                 submitting: vm.ageSubmitting,
                 formError: vm.ageFormError,
-                onSubmit: { d, m, y in
-                    if vm.isGuest {
-                        if let iso = DateOfBirthInput.iso(day: d, month: m, year: y) {
-                            vm.declareGuestAge(iso)
-                        } else {
-                            vm.ageFormError = NSLocalizedString("chat.age.error.invalid", comment: "")
-                        }
-                    } else {
-                        Task { await vm.submitDateOfBirth(day: d, month: m, year: y) }
-                    }
-                },
-                onEdit: { vm.clearAgeFormError() },
+                onDeclare: { adult in Task { await vm.declareAge(adult: adult) } },
                 onClose: { ageScreen = false }
             )
         }

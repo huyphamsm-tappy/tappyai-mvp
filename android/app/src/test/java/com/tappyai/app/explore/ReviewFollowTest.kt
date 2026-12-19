@@ -63,21 +63,22 @@ class ReviewFollowTest {
         assertTrue("the existing repository toggle (POST /api/users/{id}/follow)", fn.contains("repository.toggleFollow(authorId)"))
         assertTrue("optimistic flip of every row by the author", fn.contains("s.reviews.withFollowState(authorId, target)"))
         assertTrue("the server's answer is written back", fn.contains("s.reviews.withFollowState(authorId, result.data)"))
-        assertTrue("a failure reverts", fn.contains("s.reviews.withFollowState(authorId, !target)"))
+        assertTrue("a failure reverts to what was shown", fn.contains("s.reviews.withFollowState(authorId, shown)"))
         assertTrue("never follow oneself, never double-fire", fn.contains("if (authorId == _uiState.value.currentUserId || authorId in followInFlight) return"))
         assertFalse("no new endpoint or client of its own", vm.contains("@POST") || vm.contains("followUser(") || vm.contains("HttpClient"))
     }
 
     @Test
     fun `the avatar opens the profile, the badge follows, and the badge is absent on the viewer's own post`() {
-        val avatar = card.substring(card.indexOf("private fun RailAvatar("), card.indexOf("private fun RailAction("))
-        val avatarTap = avatar.indexOf("onClick = onClick,")
+        // 02/12 (iOS 67c3200, owner UAT): the word "Theo dõi" beside the name hid the creator's name, so follow is a small «+» on the avatar's corner
+        // (a tick when you already follow); the photo and the name open the profile; same two callbacks.
+        val avatar = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewFeedOverlay.kt")
+        val avatarTap = avatar.indexOf("onClick = onAuthorClick")
         val badge = avatar.indexOf("if (!isMe && onFollow != null) {")
-        val badgeTap = avatar.indexOf("onClick = onFollow,")
-        assertTrue("avatar tap → profile callback; badge tap → follow callback, in that order", avatarTap in 1 until badge && badge < badgeTap)
-        assertTrue("+ before following, a check once followed", avatar.contains("if (following) Icons.Filled.Check else Icons.Filled.Add"))
-        assertTrue("the badge stays attached to the avatar's lower edge, small, accent", avatar.contains(".align(Alignment.BottomCenter)") && avatar.contains(".size(22.dp)") && avatar.contains("ExploreV3.Purple"))
-        assertTrue("spoken as Follow / Following", avatar.contains("R.string.reviews_profile_following") && avatar.contains("R.string.reviews_profile_follow"))
+        val badgeTap = avatar.indexOf("onClickLabel = followLabel, onClick = onFollow")
+        assertTrue("avatar tap → profile callback; follow tap → follow callback, in that order", avatarTap in 1 until badge && badge < badgeTap)
+        assertTrue("Follow / Following by the author's state", avatar.contains("if (following) R.string.reviews_profile_following else R.string.reviews_profile_follow"))
+        assertTrue("a small plus badge (18 dp inside a 32 dp target), no capsule word beside the name", avatar.contains(".size(18.dp)") && avatar.contains(".size(32.dp)") && !avatar.contains("Color.White.copy(alpha = 0.2f)"))
         val pager = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewClipPager.kt")
         assertTrue(pager.contains("onFollow = { viewModel.toggleFollow(review) },") && pager.contains("onAvatarClick = { onAuthorClick(review.userId) },"))
     }
@@ -87,8 +88,8 @@ class ReviewFollowTest {
         val screens = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsScreens.kt")
         val bar = screens.substring(screens.indexOf("private fun FeedTopBar("), screens.indexOf("private fun BrandWordmark3D("))
         assertTrue(bar.contains("onClick = onCompose") && bar.contains("Icons.Filled.Add") && bar.contains("stringResource(R.string.reviews_tab_compose)"))
-        val plus = bar.indexOf("onClick = onCompose"); val search = bar.indexOf("onClick = onSearch")
-        assertTrue("+ sits before search, bell, profile", plus in 1 until search)
+        // 2026-11-30 (owner, iOS): search, bell and profile left this header; the "+" is the only action, at the end of the tabs' row.
+        assertTrue("+ is the header's only action, at the end", bar.contains(".align(Alignment.TopEnd)") && !bar.contains("onClick = onNotifications") && !bar.contains("onClick = onProfile"))
         val nav = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsNavHost.kt")
         assertTrue("the existing composer flow", nav.contains("onCompose = { navController.navigate(ReviewsRoute.Composer) },"))
     }

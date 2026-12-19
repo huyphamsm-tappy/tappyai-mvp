@@ -30,13 +30,24 @@ final class AppDependencies: AppObservableObject {
     init(env: AppEnvironment = .current) {
         self.env = env
 
+        // I-04: the Keychain survives deleting the app; a first launch of a fresh install must not resume the previous owner's session.
+        FreshInstallGuard.run(tokens: KeychainTokenStorage())
+
         // Infrastructure + auth engine first, so SessionStore can delegate refresh to the SDK.
         let supabase = SupabaseClientProvider.make(env)
         let authService = SupabaseAuthService(supabase: supabase)
 
         // SessionStore is the single JWT authority; refresh is SDK-backed (ADR-004/005).
-        let session = SessionStore(storage: KeychainTokenStorage(),
-                                   refresher: SupabaseTokenRefreshing(auth: authService))
+        #if DEBUG
+        // CI screenshot test `-uitest-expired`: the CI runner has no real Supabase, so a renewal there is «no connection» (which keeps the
+        // session since 03/11), never «refused». This makes the renewal REFUSED, as the server does for a dead token. Debug builds only.
+        let refresher: TokenRefreshing = ProcessInfo.processInfo.arguments.contains("-uitest-expired")
+            ? UnavailableTokenRefreshing()
+            : SupabaseTokenRefreshing(auth: authService)
+        #else
+        let refresher: TokenRefreshing = SupabaseTokenRefreshing(auth: authService)
+        #endif
+        let session = SessionStore(storage: KeychainTokenStorage(), refresher: refresher)
         let interceptor = AuthInterceptor(provider: SessionAuthProvider(session: session))
         let api = URLSessionAPIClient(baseURL: env.apiBaseURL, auth: interceptor)
 
@@ -57,7 +68,8 @@ final class AppDependencies: AppObservableObject {
         self.entitlements = ServerEntitlementService(api: api)
         self.paymentProvider = StoreKitProvider(api: api, session: session)
         self.notificationManager = NotificationManager(api: api, deepLinks: deepLinks, router: router, session: session)
-        self.notificationCenter = NotificationCenterStore(service: NotificationsService(api: api), supabase: supabase, session: session)
+        self.notificationCenter = NotificationCenterStore(service: NotificationsService(api: api), supabase: supabase, session: session,
+                                                          messaging: MessagingService(api: api))
         self.safety = SafetyStore(service: SafetyService(api: api), config: configService, session: session)
 
         // Auth feature wiring (Phase 1).
@@ -78,7 +90,11 @@ final class AppDependencies: AppObservableObject {
         // registration, while the session can still authorise the call.
         // A real account's session that cannot be renewed → guest + notice; a fresh guest session keeps chat usable.
         session.onSessionEnded = { [weak self] in Task { await self?.authRepository.ensureAnonymousSession() } }
-        authRepository.beforeSignOut = { [weak self] in await self?.notificationManager.releaseThisDevice() }
+        authRepository.beforeSignOut = { [weak self] in
+            await self?.notificationManager.releaseThisDevice()
+            // The pictures this phone saved from Messenger conversations belong to the account that is leaving: remove them (never throws).
+            ChatPhotoFiles.clearAll(base: ChatPhotoFiles.defaultBase)
+        }
         AppLogger.app.info("Dependencies composed (env=\(env.kind.rawValue))")
     }
 
@@ -93,6 +109,8 @@ final class AppDependencies: AppObservableObject {
         c.register(SupabaseClient.self, instance: supabase)
         c.register(AppConfigService.self, instance: configService)
         c.register(NotificationManager.self, instance: notificationManager)
+        // Explore video pipeline handle for the feed player and the post menu (every route answers 404 while the server flag is off).
+        ExploreVideoRuntime.service = ExploreVideoService(api: api)
     }
 
     /// Fast, synchronous launch routing (F12): read Keychain, pick the root, no blocking network.

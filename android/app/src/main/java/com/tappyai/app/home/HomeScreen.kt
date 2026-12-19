@@ -1,5 +1,7 @@
 package com.tappyai.app.home
 
+import com.tappyai.app.ProductFlags
+
 import androidx.compose.ui.draw.drawBehind
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
@@ -12,7 +14,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -45,9 +48,22 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.History
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.LocalOffer
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.Map
@@ -58,11 +74,6 @@ import androidx.compose.material.icons.filled.SportsEsports
 import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material.icons.filled.Translate
 import androidx.compose.material.icons.filled.Mic
-import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.EditNote
-import androidx.compose.material.icons.outlined.LocalCafe
-import androidx.compose.material.icons.outlined.People
-import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -70,7 +81,6 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.ReadOnlyComposable
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -88,7 +98,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.booleanResource
@@ -99,11 +108,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tappyai.app.R
-import com.tappyai.app.deals.Deal
-import com.tappyai.app.deals.PartnerMark
-import com.tappyai.app.deals.dealListKeys
 import com.tappyai.app.history.Conversation
-import com.tappyai.app.recommendations.Recommendation
 import com.tappyai.app.reviews.data.Review
 import com.tappyai.app.history.emojiForCategory
 import com.tappyai.app.history.formatRelativeTime
@@ -136,7 +141,6 @@ fun HomeScreen(
     onOpenChatWithCategory: (String) -> Unit,
     onOpenChatWithPrefill: (String) -> Unit,
     onOpenConversation: (String) -> Unit,
-    onOpenRecommendations: () -> Unit,
     onOpenTranslate: () -> Unit,
     onOpenCurrency: () -> Unit,
     onOpenDeals: () -> Unit,
@@ -148,12 +152,11 @@ fun HomeScreen(
     onOpenSplitBill: () -> Unit,
     /** The Smart Tools catalogue page (web `/tools`) — the section's "Xem tất cả". */
     onOpenSmartTools: () -> Unit = {},
+    /** The ask box's "+ → Deep Research": Chat, the next question set to Deep Research. */
+    onOpenChatDeep: () -> Unit = {},
     viewModel: HomeViewModel = hiltViewModel(),
 ) {
     val recentActivity by viewModel.recentActivityState.collectAsStateWithLifecycle()
-    val communityVideos by viewModel.communityVideosState.collectAsStateWithLifecycle()
-    val deals by viewModel.dealsState.collectAsStateWithLifecycle()
-    val recommendations by viewModel.recommendationsState.collectAsStateWithLifecycle()
     val userName by viewModel.userName.collectAsStateWithLifecycle()
     // The hero heading is the EXISTING time-of-day engine ([HomeGreeting] through
     // [HomeViewModel.greeting]): 7 local-time slots × weekday/weekend × day-of-month rotation, the
@@ -184,61 +187,23 @@ fun HomeScreen(
                 modifier = Modifier
                     .widthIn(max = TappyContainers.content)
                     .fillMaxWidth()
-                    .padding(TappySpacing.xl),
+                    // iOS `HomeView`: 20 on the sides, 16 above and below, sections 28 apart.
+                    .padding(horizontal = 20.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(28.dp),
             ) {
-                // ── PRIMARY AI BLOCK (master mockup 05_07_31) ─────────────────────────────
-                // Header (drawn by the shell) -> hero -> ask box -> quick suggestions. The pills
-                // are prompts, so they belong to the ask interaction rather than to the content
-                // below it; the mockup places them the same way.
-                // The mockup reads the greeting and the ask box as one block, so they get their
-                // own tighter spacing instead of the section rhythm the rest of the page uses.
+                // ── PRIMARY AI BLOCK ──────────────────────────────────────────────────────
+                // Header (drawn by the shell) -> hero -> ask box, 20 apart (iOS).
                 Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.xxl)) {
                     V3HeroSection(hero = hero)
-                    V3AskBar(onClick = { onNavigateToTab(HomeTab.Chat) })
+                    V3AskBar(
+                        onSend = onOpenChatWithPrefill,
+                        onAttach = { onNavigateToTab(HomeTab.Chat) },
+                        onDeepResearch = onOpenChatDeep,
+                    )
                 }
-                V3QuickSuggestionsSection(
-                    onOpenChat = { onNavigateToTab(HomeTab.Chat) },
-                    onOpenChatWithPrefill = onOpenChatWithPrefill,
-                    onOpenTranslate = onOpenTranslate,
-                    onOpenSplitBill = onOpenSplitBill,
-                    onOpenVietWriter = onOpenVietWriter,
-                    onOpenRecommendations = onOpenRecommendations,
-                )
-
-                // ── FIRST CONTENT SECTION ─────────────────────────────────────────────────
-                // Personalization leads: what Tappy has picked for this person outranks any
-                // catalogue of features.
-                V3RecommendationsSection(
-                    state = recommendations,
-                    onOpenRecommendations = onOpenRecommendations,
-                )
-
-                // ── REMAINING DISCOVERY CONTENT ───────────────────────────────────────────
-                V3DiscoverBanner(onClick = onOpenDeals)
-                // "Cảnh báo lừa đảo" (owner, 2026-09-17): its own section, IMMEDIATELY ABOVE
-                // "Ưu đãi hôm nay". The tool also stays in the Smart Tools drawer below, where
-                // the whole registry is catalogued (DD-002: no tool leaves the drawer).
-                V3ScamShieldSection(onOpenScamShield = onOpenScamShield)
-                V3DealsSection(state = deals, onOpenDeals = onOpenDeals)
-                CommunityVideosSection(
-                    state = communityVideos,
-                    onOpenExplore = { onNavigateToTab(HomeTab.Explore) },
-                )
-                // The five-category pill row under "Kham pha theo linh vuc" — the single
-                // category-discovery surface on Home now, and the one that keeps "Spa & Beauty"
-                // reachable.
-                CategoryChipsSection(onOpenCategory = onOpenChatWithCategory)
-                // "Xem bói hôm nay" used to sit here (three emoji tiles). Removed 2026-09-14: the
-                // Fortune hub is a Smart Tools destination (`SmartToolId.Fortune` → the Smart
-                // Tools page → `FortuneRoute.Hub`), so the Home tiles duplicated it.
-                SuggestionsSection(onOpenChatWithPrefill = onOpenChatWithPrefill)
-                RecentActivitySection(state = recentActivity, onOpenConversation = onOpenConversation)
-
                 // ── SMART TOOLS ───────────────────────────────────────────────────────────
-                // One home for what used to be three separate sections, and the last major
-                // section on the page: the tools are a utility drawer, not something that should
-                // compete with discovery content for attention on the way down.
+                // Owner's pick on iOS 2026-11-28, followed here: ask box → Smart Tools → "Hỏi Tappy
+                // thử" → "Tiếp tục" (the web puts "Hỏi Tappy thử" first; iOS HomeView, 29/11, is unchanged).
                 SmartToolsSection(
                     onOpenScan = onOpenScan,
                     onOpenScamShield = onOpenScamShield,
@@ -249,6 +214,12 @@ fun HomeScreen(
                     onOpenTappyTogether = onOpenTappyTogether,
                     onOpenSmartTools = onOpenSmartTools,
                 )
+                // 29/11 (iOS, owner "Home = the web's Home"): the discovery banner, the Scam Shield
+                // section (reachable from Smart Tools), the community videos and the category row are
+                // no longer drawn on Home. Their composables stay below, as the iOS views do.
+                // 03/12 (owner): the five "Gợi ý cho bạn / Hỏi Tappy thử" cards are gone from Home. HIDDEN, NOT DELETED (see ProductFlags.SHOW_HOME_SUGGESTIONS).
+                if (ProductFlags.SHOW_HOME_SUGGESTIONS) SuggestionsSection(onOpenChatWithPrefill = onOpenChatWithPrefill)
+                RecentActivitySection(state = recentActivity, onOpenConversation = onOpenConversation)
             }
         }
     }
@@ -289,415 +260,193 @@ private fun V3HeroSection(hero: HeroGreeting) {
                 .height(0.dp)
                 .wrapContentHeight(unbounded = true, align = Alignment.Top),
         ) {
-            Box(modifier = Modifier.size(250.dp).offset(x = 44.dp, y = (-18).dp)) {
+            // iOS `HomeGreetingSection`: a 200dp mascot over a 300dp glow, nudged (40, -10) off the corner.
+            Box(modifier = Modifier.size(width = 200.dp, height = 212.dp).offset(x = 40.dp, y = (-10).dp)) {
                 // Radial AI glow behind the mascot. A real radial gradient rather than a blurred
                 // circle: Modifier.blur clips to its own layer bounds, which drew the glow as a
                 // visible rectangle.
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
-                        .offset(x = 20.dp, y = (-18).dp)
-                        .size(320.dp)
-                        .background(Brush.radialGradient(listOf(HomeV3.HeroGlow, Color.Transparent))),
+                        .requiredSize(300.dp)
+                        .background(Brush.radialGradient(listOf(HomeV3.HeroGlow, Color.Transparent), radius = with(LocalDensity.current) { 150.dp.toPx() })),
                 )
                 Image(
                     painter = painterResource(R.drawable.tappy_wave),
                     contentDescription = null,
                     contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier.align(Alignment.Center).requiredSize(200.dp),
                 )
+                // Sparkle accents around the mascot (iOS offsets from the centre of the slot).
+                Sparkle(size = 11.dp, alpha = 0.9f, x = (-80).dp, y = (-100).dp)
+                Sparkle(size = 8.dp, alpha = 0.7f, x = (-90).dp, y = 70.dp)
+                Sparkle(size = 7.dp, alpha = 0.55f, x = 95.dp, y = 40.dp)
             }
         }
-        // Sparkle accents, mirroring the mockup's particle cluster around the mascot.
-        Sparkle(size = 12.dp, alpha = 0.9f, x = 240.dp, y = 4.dp)
-        Sparkle(size = 8.dp, alpha = 0.7f, x = 232.dp, y = 168.dp)
-        Sparkle(size = 7.dp, alpha = 0.55f, x = 356.dp, y = 136.dp)
+        // iOS order: eyebrow → welcome → the engine's two lines → the ask sub-line. No status pills.
         Column(
             modifier = Modifier
                 .align(Alignment.TopStart)
-                .padding(top = 10.dp)
-                .fillMaxWidth(0.62f),
-            verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
+                .padding(top = 8.dp, end = 110.dp)
+                .fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Box(
+                    modifier = Modifier.size(19.dp).clip(RoundedCornerShape(6.dp)).background(HomeV3.Purple),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(imageVector = Icons.Filled.AutoAwesome, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+                }
+                Text(
+                    text = stringResource(R.string.home_v3_eyebrow).uppercase(),
+                    fontSize = 10.5.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 1.6.sp,
+                    color = HomeV3.Blue,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
             Text(
                 text = hero.welcome,
-                fontSize = 36.sp,
-                lineHeight = 42.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.5).sp,
-                color = HomeV3.OnSurface,
-                maxLines = 2,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Medium,
+                color = HomeV3.OnSurfaceVariant,
+                maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             Text(
                 text = hero.title,
-                fontSize = 24.sp,
-                lineHeight = 29.sp,
-                fontWeight = FontWeight.Bold,
+                fontSize = 26.sp,
+                lineHeight = 31.sp,
+                fontWeight = FontWeight.SemiBold,
                 color = HomeV3.OnSurface,
-                maxLines = 2,
+                maxLines = 3,
                 overflow = TextOverflow.Ellipsis,
             )
-            Text(
-                // The engine's second line; the static tagline only if a template ever lacks one.
-                text = hero.supporting ?: stringResource(R.string.home_v3_hero_tagline),
-                fontSize = 16.sp,
-                lineHeight = 21.sp,
-                color = HomeV3.OnSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // The two status pills under the copy (mockup): a live dot + "Luôn sẵn sàng", and the
-            // three-word promise. Visual reinforcement in the owner's approved wording, not a claim
-            // computed from anything. They wrap inside the copy column so they never run under the
-            // mascot.
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
-                verticalArrangement = Arrangement.spacedBy(TappySpacing.md),
-                modifier = Modifier.padding(top = TappySpacing.sm),
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(StatusGreen.copy(alpha = 0.16f))
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
-                ) {
-                    Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(StatusGreen))
-                    Text(text = stringResource(R.string.home_v3_status_ready), fontSize = 13.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium, color = StatusGreen)
-                }
+            hero.supporting?.let { supporting ->
                 Text(
-                    text = stringResource(R.string.home_v3_status_traits),
-                    fontSize = 13.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = HomeV3.OnSurfaceVariant,
-                    maxLines = 1,
+                    text = supporting,
+                    fontSize = 26.sp,
+                    lineHeight = 31.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = HomeV3.Blue,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier
-                        .clip(CircleShape)
-                        .background(HomeV3.SurfaceVariant)
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
                 )
             }
+            Text(
+                text = stringResource(R.string.home_v3_ask_sub),
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                fontWeight = FontWeight.Light,
+                color = HomeV3.OnSurfaceVariant,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
     }
 }
 
-private val StatusGreen = Color(0xFF34D399)
-
-/** One decorative sparkle dot in the hero's particle cluster. */
+/** One decorative sparkle in the hero's particle cluster, placed from the centre of the mascot slot. */
 @Composable
 private fun BoxScope.Sparkle(size: androidx.compose.ui.unit.Dp, alpha: Float, x: androidx.compose.ui.unit.Dp, y: androidx.compose.ui.unit.Dp) {
     Icon(
         imageVector = Icons.Filled.AutoAwesome,
         contentDescription = null,
         tint = HomeV3.Blue.copy(alpha = alpha),
-        modifier = Modifier.align(Alignment.TopStart).offset(x = x, y = y).size(size),
+        modifier = Modifier.align(Alignment.Center).offset(x = x, y = y).size(size),
     )
 }
 
 /**
- * The V3 ask box, per the mockup: a tall pill with the placeholder, a microphone glyph and a
- * large purple sparkle action.
- *
- * Still a tap target that opens the Chat tab rather than an inline field — the composer, its
- * history and its voice input all live in Chat, and a second one here would be a second chat
- * implementation. The microphone is part of that single target rather than a separate control,
- * so it never implies that recording starts on Home.
+ * The V3 ask box — iOS `HomeAskBar` (29/11): a real text field, as on the web's `ask(text)`. Typing and
+ * sending hands the question to Chat (which sends it there) — Home never answers in place, so it still
+ * renders no thread. The "+" menu is the web composer's: attaching a photo or file (opens Chat, where
+ * the picker lives) and Deep Research for the next question. The microphone stays in Chat.
  */
 @Composable
-private fun V3AskBar(onClick: () -> Unit) {
-    val shape = RoundedCornerShape(34.dp)
+private fun V3AskBar(onSend: (String) -> Unit, onAttach: () -> Unit, onDeepResearch: () -> Unit) {
+    var text by remember { mutableStateOf("") }
+    var menuOpen by remember { mutableStateOf(false) }
+    val trimmed = text.trim()
+    val submit = { if (trimmed.isNotEmpty()) { text = ""; onSend(trimmed) } }
+    val shape = RoundedCornerShape(32.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .height(72.dp)
-            // The soft blue/purple halo that makes this THE action on the page.
-            .shadow(elevation = 18.dp, shape = shape, ambientColor = HomeV3.Purple.copy(alpha = 0.55f), spotColor = HomeV3.Purple.copy(alpha = 0.55f))
+            .height(64.dp)
+            // iOS: a soft violet halo (radius 10, 25%) behind the pill.
+            .shadow(elevation = 10.dp, shape = shape, ambientColor = HomeV3.Purple.copy(alpha = 0.25f), spotColor = HomeV3.Purple.copy(alpha = 0.25f))
             .clip(shape)
             .background(HomeV3.Surface)
             .border(1.dp, Brush.linearGradient(listOf(HomeV3.Purple.copy(alpha = 0.55f), HomeV3.Blue.copy(alpha = 0.45f))), shape)
-            .clickable(onClickLabel = stringResource(R.string.home_v3_ask_action), onClick = onClick)
-            .padding(start = TappySpacing.xxl, end = TappySpacing.md, top = TappySpacing.md, bottom = TappySpacing.md),
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
+            .padding(start = 20.dp, end = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.home_v3_ask_placeholder),
-            fontSize = 17.sp,
-            color = HomeV3.OnSurfaceVariant,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        Icon(
-            imageVector = Icons.Filled.Mic,
-            contentDescription = null,
-            tint = HomeV3.OnSurfaceVariant,
-            modifier = Modifier.size(24.dp),
-        )
-        Box(
-            modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(HomeV3.ActionGradient),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = Icons.Filled.AutoAwesome,
-                contentDescription = null,
-                tint = Color.White,
-                modifier = Modifier.size(24.dp),
-            )
-        }
-    }
-}
-
-private data class V3QuickAction(
-    val icon: ImageVector,
-    @StringRes val labelRes: Int,
-    /** The one-line blurb under the label — the mockup's, in the owner's approved wording. */
-    @StringRes val descRes: Int,
-    /** The icon tile's gradient — presentation only, one warm/cool hue per card as in the mockup. */
-    val tile: List<Color>,
-    val onClick: () -> Unit,
-)
-
-private val QuickTileOrange = listOf(Color(0xFFFF8A4C), Color(0xFFFF5F6D))
-private val QuickTileBlue = listOf(Color(0xFF4F8CFF), Color(0xFF6A5CFF))
-private val QuickTileGreen = listOf(Color(0xFF34D399), Color(0xFF10B981))
-private val QuickTilePink = listOf(Color(0xFFFF6FB5), Color(0xFFD946EF))
-private val QuickTileViolet = listOf(Color(0xFF8B7BFF), Color(0xFF6D4AFF))
-private val QuickTileAmber = listOf(Color(0xFFFFA94D), Color(0xFFFF7A3D))
-
-/**
- * "Goi y nhanh" — six outlined pills in a 2x3 grid, as in the master mockup.
- *
- * Every pill goes somewhere real. Five map straight onto the mockup's own actions; the mockup's
- * fourth, "Kiem tra link lua dao", needs Scam Shield, which does not exist on this Android branch.
- * It is therefore NOT rendered — no dead pill, no fake screen, and no unrelated feature wearing
- * its label. To keep the 2x3 grid whole, that fourth slot carries AI caption writing, a shipped
- * capability presented under its own name and never under the scam-check one.
- *
- * The two conversational pills open Chat pre-filled, which is the app's real behaviour for a
- * question like this — not a stub.
- */
-@Composable
-private fun V3QuickSuggestionsSection(
-    onOpenChat: () -> Unit,
-    onOpenChatWithPrefill: (String) -> Unit,
-    onOpenTranslate: () -> Unit,
-    onOpenSplitBill: () -> Unit,
-    onOpenVietWriter: () -> Unit,
-    onOpenRecommendations: () -> Unit,
-) {
-    val cafePrompt = stringResource(R.string.home_v3_quick_cafe_prompt)
-    val planPrompt = stringResource(R.string.home_v3_quick_plan_prompt)
-    val actions = listOf(
-        V3QuickAction(Icons.Outlined.LocalCafe, R.string.home_v3_quick_cafe, R.string.home_v3_quick_cafe_desc, QuickTileOrange) { onOpenChatWithPrefill(cafePrompt) },
-        V3QuickAction(Icons.Outlined.Translate, R.string.home_v3_quick_translate, R.string.home_v3_quick_translate_desc, QuickTileBlue, onOpenTranslate),
-        V3QuickAction(Icons.Outlined.People, R.string.home_v3_quick_splitbill, R.string.home_v3_quick_splitbill_desc, QuickTileGreen, onOpenSplitBill),
-        V3QuickAction(Icons.Outlined.EditNote, R.string.home_v3_quick_caption, R.string.home_v3_quick_caption_desc, QuickTilePink, onOpenVietWriter),
-        V3QuickAction(Icons.Outlined.Place, R.string.home_v3_quick_travel, R.string.home_v3_quick_travel_desc, QuickTileViolet, onOpenRecommendations),
-        V3QuickAction(Icons.Outlined.CalendarMonth, R.string.home_v3_quick_plan, R.string.home_v3_quick_plan_desc, QuickTileAmber) { onOpenChatWithPrefill(planPrompt) },
-    )
-
-    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.lg)) {
-        V3SectionHeading(
-            title = stringResource(R.string.home_v3_quick_title),
-            linkText = stringResource(R.string.home_v3_deals_see_all),
-            // "See all" opens Chat empty. It used to carry the first pill's cafe prompt, which
-            // made a generic link behave like one specific suggestion.
-            onLinkClick = onOpenChat,
-        )
-        actions.chunked(2).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(TappySpacing.lg), modifier = Modifier.height(IntrinsicSize.Min)) {
-                row.forEach { action ->
-                    V3QuickPill(action = action, modifier = Modifier.weight(1f))
-                }
-            }
-        }
-    }
-}
-
-/**
- * One quick suggestion — front-page redesign: a compact gradient icon tile, the suggestion, and a
- * chevron on a dark rounded surface. The label is the existing suggestion string; the mockup's
- * one-line blurbs under each label have no authored copy, so none is drawn.
- */
-@Composable
-private fun V3QuickPill(action: V3QuickAction, modifier: Modifier = Modifier) {
-    val label = stringResource(action.labelRes)
-    val shape = RoundedCornerShape(20.dp)
-    Row(
-        modifier = modifier
-            .fillMaxHeight()
-            .heightIn(min = 96.dp)
-            .clip(shape)
-            .background(HomeV3.Surface)
-            .border(1.dp, HomeV3.Outline.copy(alpha = 0.7f), shape)
-            .clickable(onClickLabel = label, onClick = action.onClick)
-            .padding(start = 10.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(action.tile)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(imageVector = action.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(20.dp))
-        }
-        // A 412dp phone gives each card ~110dp of text: the label may take two lines and the
-        // blurb two, which is what keeps the mockup's title-over-blurb hierarchy legible here.
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = label,
-                fontSize = 14.sp,
-                lineHeight = 17.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = HomeV3.OnSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(action.descRes),
-                fontSize = 11.5.sp,
-                lineHeight = 14.sp,
-                color = HomeV3.OnSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(
-            imageVector = Icons.Filled.ChevronRight,
-            contentDescription = null,
-            tint = HomeV3.OnSurfaceVariant.copy(alpha = 0.7f),
-            modifier = Modifier.size(16.dp),
-        )
-    }
-}
-
-/**
- * "Goi y danh cho ban" — the personalized place rail.
- *
- * The mockup's cards carry photography, a star rating and a review count. The Android
- * [Recommendation] model carries placeId, placeName and matchedSignals and nothing else, so none
- * of those three exist here and none are invented: the card shows the real place name and the
- * real matched signal, over a tinted panel that is plainly decoration rather than a stand-in
- * photograph. Reproducing the mockup's card would require backend work, which is out of scope.
- */
-@Composable
-private fun V3RecommendationsSection(
-    state: UiState<List<Recommendation>>,
-    onOpenRecommendations: () -> Unit,
-) {
-    val items = (state as? UiState.Success)?.data ?: return
-    if (items.isEmpty()) return
-
-    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.lg)) {
-        V3SectionHeading(
-            title = stringResource(R.string.home_v3_recs_title),
-            linkText = stringResource(R.string.home_v3_deals_see_all),
-            onLinkClick = onOpenRecommendations,
-        )
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(TappySpacing.lg)) {
-            itemsIndexed(items = items, key = { _, item -> item.placeId }) { index, item ->
-                V3RecommendationCard(
-                    item = item,
-                    // Position-based, deliberately NOT category-based: the payload carries no
-                    // category (placeId/placeName/matchedSignals only), so the rail rotates the
-                    // approved artwork by index the way the web rail rotates its tints. Nothing
-                    // about the artwork is a claim about the place.
-                    art = V3_RECOMMENDATION_ART[index % V3_RECOMMENDATION_ART.size],
-                    onClick = onOpenRecommendations,
-                )
-            }
-        }
-    }
-}
-
-/**
- * The five owner-approved illustrations, in the approved order, rotated by card position.
- *
- * Explicitly not a category map: [Recommendation] carries `placeId`, `placeName` and
- * `matchedSignals` and nothing that identifies a category, and `matchedSignals` is free text
- * ("Korean BBQ", "Near Quan 3", "4.5★"), so deriving one would be a guess. The web rail solves the
- * same gap the same way — it rotates four tints by index, with the comment "places carry no photo
- * in the recommendation payload".
- */
-private val V3_RECOMMENDATION_ART = listOf(
-    R.drawable.category_food,
-    R.drawable.category_shopping,
-    R.drawable.category_travel,
-    R.drawable.category_entertainment,
-    R.drawable.category_spa,
-)
-
-@Composable
-private fun V3RecommendationCard(item: Recommendation, @DrawableRes art: Int, onClick: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .width(190.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(HomeV3.Surface)
-            .border(1.dp, HomeV3.Outline, RoundedCornerShape(20.dp))
-            .clickable(onClickLabel = item.placeName, onClick = onClick),
-    ) {
-        // The header keeps its branded gradient and the artwork sits INSET on top of it, framed,
-        // with the panel visible all around. A full-bleed photograph here would read as "a photo
-        // of this place", which none of these images is — they are approved illustrations rotated
-        // by position. Inset-on-a-tinted-panel is the card's existing decorative grammar (it used
-        // to hold a centred pin glyph), so this makes the distinction without new copy or a
-        // redesign. The image is decorative for TalkBack too: it announces nothing.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(96.dp)
-                .background(
-                    Brush.linearGradient(
-                        listOf(HomeV3.Purple.copy(alpha = 0.45f), HomeV3.Blue.copy(alpha = 0.16f)),
-                    ),
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            Image(
-                painter = painterResource(art),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
+        Box {
+            Box(
                 modifier = Modifier
-                    .size(width = 104.dp, height = 64.dp)
-                    .clip(RoundedCornerShape(12.dp)),
-            )
-        }
-        Column(
-            modifier = Modifier.padding(TappySpacing.lg),
-            verticalArrangement = Arrangement.spacedBy(TappySpacing.xs),
-        ) {
-            Text(
-                text = item.placeName,
-                fontSize = 14.sp,
-                lineHeight = 19.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = HomeV3.OnSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            // The real "why this place" signal the ranking API returns. No rating or review
-            // count is shown because the model carries neither.
-            item.matchedSignals.firstOrNull()?.takeIf { it.isNotBlank() }?.let { signal ->
-                Text(
-                    text = signal,
-                    fontSize = 12.sp,
-                    color = HomeV3.OnSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .clickable(onClickLabel = stringResource(R.string.home_ask_more)) { menuOpen = true },
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = stringResource(R.string.home_ask_more), tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(22.dp))
+            }
+            DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.home_ask_attach)) },
+                    leadingIcon = { Icon(Icons.Filled.AttachFile, contentDescription = null) },
+                    onClick = { menuOpen = false; onAttach() },
+                )
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.home_ask_deep)) },
+                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+                    onClick = { menuOpen = false; onDeepResearch() },
                 )
             }
+        }
+        Icon(Icons.Filled.Search, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(20.dp))
+        BasicTextField(
+            value = text,
+            onValueChange = { text = it },
+            singleLine = true,
+            textStyle = TextStyle(fontSize = 17.sp, color = HomeV3.OnSurface),
+            cursorBrush = SolidColor(HomeV3.Purple),
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
+            keyboardActions = KeyboardActions(onSend = { submit() }),
+            modifier = Modifier.weight(1f).testTag("home-ask"),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.CenterStart) {
+                    if (text.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.home_v3_ask_placeholder),
+                            fontSize = 17.sp,
+                            color = HomeV3.OnSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    inner()
+                }
+            },
+        )
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .alpha(if (trimmed.isEmpty()) 0.45f else 1f)
+                .clip(RoundedCornerShape(18.dp))
+                .background(HomeV3.ActionGradient)
+                .clickable(enabled = trimmed.isNotEmpty(), onClickLabel = stringResource(R.string.home_v3_ask_action)) { submit() },
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(imageVector = Icons.Filled.ArrowUpward, contentDescription = stringResource(R.string.home_v3_ask_action), tint = Color.White, modifier = Modifier.size(22.dp))
         }
     }
 }
@@ -785,26 +534,6 @@ private fun V3DiscoverBanner(onClick: () -> Unit) {
     }
 }
 
-/** Mockup section heading: 20sp title with a trailing accent link. */
-@Composable
-private fun V3SectionHeading(title: String, linkText: String, onLinkClick: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
-    ) {
-        Text(
-            text = title,
-            fontSize = 22.sp,
-            lineHeight = 26.sp,
-            fontWeight = FontWeight.Bold,
-            color = HomeV3.OnSurface,
-            modifier = Modifier.weight(1f),
-        )
-        V3SeeAll(text = linkText, onClick = onLinkClick)
-    }
-}
-
 /** "Xem tất cả ›" — the accent link with the mockup's trailing chevron. */
 @Composable
 private fun V3SeeAll(text: String, onClick: () -> Unit) {
@@ -856,11 +585,8 @@ private fun SmartToolsSection(
     onOpenSmartTools: () -> Unit,
 ) {
     // The section's previewed tools, as registry ids, resolved to the callbacks the shell already passes.
-    val previewed = setOf(
-        SmartToolId.Scan, SmartToolId.Translate, SmartToolId.Currency, SmartToolId.Split,
-        SmartToolId.Safety, SmartToolId.Together, SmartToolId.Captions,
-    )
-    val tools = SMART_TOOLS.filter { it.id in previewed }
+    // 30/11 (owner, as iOS): only the five DAILY tools; Together and the rest live on the Smart Tools page.
+    val tools = homeSmartTools()
 
     Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
         SectionHeader(
@@ -963,203 +689,6 @@ private fun V3ScamShieldSection(onOpenScamShield: () -> Unit) {
     }
 }
 
-/**
- * "Uu dai hom nay" — the V3 slot for partner offers, over the SAME daily pool the Deals screen
- * reads ([HomeViewModel.dealsState] -> `DealsRepository.getDeals()`).
- *
- * What a card can honestly show is bounded by the [Deal] model, which carries title, category,
- * source and an optional discount and nothing else — no image, price, rating or favourite state.
- * So the card renders exactly those fields over a category-tinted panel; the tinted panel is
- * decoration, not a stand-in for product photography, and no placeholder product, rating or price
- * is invented to fill the space. An empty pool says so with the Deals screen's own wording rather
- * than disappearing, which keeps the section's place in the V3 hierarchy visible.
- */
-@Composable
-private fun V3DealsSection(state: UiState<List<Deal>>, onOpenDeals: () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.lg)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFFFF9A5C), Color(0xFFFF6A3D)))),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.LocalOffer,
-                    contentDescription = null,
-                    tint = Color.White,
-                    modifier = Modifier.size(24.dp),
-                )
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.home_v3_deals_title),
-                    fontSize = 21.sp,
-                    lineHeight = 25.sp,
-                    fontWeight = FontWeight.Bold,
-                    color = HomeV3.OnSurface,
-                )
-                Text(
-                    text = stringResource(R.string.home_v3_deals_subtitle),
-                    fontSize = 13.sp,
-                    lineHeight = 17.sp,
-                    color = HomeV3.OnSurfaceVariant,
-                )
-            }
-            V3SeeAll(text = stringResource(R.string.home_v3_deals_see_all), onClick = onOpenDeals)
-        }
-
-        when (state) {
-            is UiState.Success -> {
-                val deals = state.data
-                // Reuses the Deals screen's own key helper: `Deal.url` is not guaranteed unique,
-                // and duplicate lazy keys crash the list at measure time.
-                val keys = remember(deals) { dealListKeys(deals) }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(TappySpacing.lg)) {
-                    items(count = deals.size, key = { keys[it] }) { index ->
-                        V3DealCard(deal = deals[index], onClick = onOpenDeals)
-                    }
-                }
-            }
-            is UiState.Empty -> V3DealsEmpty()
-            // Loading and Error render nothing: Home is a launchpad, and a partner-offer rail is
-            // not worth a spinner or an error box at this position.
-            else -> Unit
-        }
-    }
-}
-
-@Composable
-private fun V3DealsEmpty() {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
-            .background(HomeV3.Surface)
-            .border(1.dp, HomeV3.Outline, RoundedCornerShape(20.dp))
-            .padding(TappySpacing.xl),
-        verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-    ) {
-        Text(
-            text = stringResource(R.string.deals_empty_title),
-            style = MaterialTheme.typography.bodyMedium,
-            fontWeight = FontWeight.SemiBold,
-            color = HomeV3.OnSurface,
-        )
-        Text(
-            text = stringResource(R.string.deals_empty_message),
-            style = MaterialTheme.typography.bodySmall,
-            color = HomeV3.OnSurfaceVariant,
-        )
-    }
-}
-
-/**
- * One offer, front-page redesign: an image area (the feed's `bannerImage` when a row carries one,
- * else the category-tinted panel — never a stand-in photograph), the partner's mark, the
- * promotion as the largest line when the feed states one, then the title and the source line.
- * Same data, same destination as before (affiliate routing is a later task).
- */
-@Composable
-private fun V3DealCard(deal: Deal, onClick: () -> Unit) {
-    val accent = dealAccent(deal.category)
-    val shape = RoundedCornerShape(22.dp)
-    val banner = deal.bannerImage?.takeIf { it.isNotBlank() }
-    val discount = deal.discountLabel?.takeIf { it.isNotBlank() }
-    Column(
-        modifier = Modifier
-            .width(248.dp)
-            .clip(shape)
-            .background(HomeV3.Surface)
-            .border(1.dp, HomeV3.Outline.copy(alpha = 0.8f), shape)
-            .clickable(onClickLabel = deal.title, onClick = onClick),
-    ) {
-        // With a photo or a promotion the band is tall and the mark sits in its corner; with
-        // neither (today's feed) the band is shorter and the mark IS the visual, not an empty box.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(if (banner != null || discount != null) 136.dp else 104.dp)
-                .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.55f), accent.copy(alpha = 0.14f)))),
-        ) {
-            // Real artwork only when the feed sends it; a load failure leaves the tinted panel.
-            banner?.let { image ->
-                TappyImage(
-                    url = image,
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            }
-            // The bottom scrim keeps the promotion legible on any panel or photo.
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.verticalGradient(0.35f to Color.Transparent, 1f to Color.Black.copy(alpha = 0.55f))),
-            )
-            // The partner's mark — the web Deals card's BrandLogo (registry mark → the deal's own
-            // logo image → monogram), the SAME component the Deals screen draws.
-            Box(modifier = Modifier.align(if (banner != null || discount != null) Alignment.TopStart else Alignment.CenterStart).padding(horizontal = 16.dp, vertical = 14.dp)) {
-                PartnerMark(deal = deal, size = 40.dp)
-            }
-            // Only rendered when the feed actually carries a promotion — most deals have none.
-            discount?.let { discount ->
-                Text(
-                    text = discount,
-                    fontSize = 22.sp,
-                    lineHeight = 26.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.align(Alignment.BottomStart).padding(horizontal = 14.dp, vertical = 10.dp),
-                )
-            }
-        }
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(TappySpacing.xs),
-        ) {
-            Text(
-                text = deal.title,
-                fontSize = 16.sp,
-                lineHeight = 20.sp,
-                fontWeight = FontWeight.Bold,
-                color = HomeV3.OnSurface,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                // "{category} · via {partner}" — composed from the Deals screen's own `via` string
-                // so the two surfaces attribute a partner in exactly the same words.
-                text = deal.category + " · " + stringResource(R.string.deals_via_source, deal.partnerName),
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                color = HomeV3.OnSurfaceVariant,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-/** Panel tint per deal category. Presentation only — the feed carries no colour or image.
- *  Composable because the fallback tint is a V3 palette token, which follows light/dark. */
-@Composable
-@ReadOnlyComposable
-private fun dealAccent(category: String): Color = when (category.lowercase()) {
-    "food", "an uong", "food & drink" -> Color(0xFFFF8A4C)
-    "travel", "du lich" -> Color(0xFF3391FF)
-    "shopping", "mua sam" -> Color(0xFFFF5FA2)
-    "entertainment", "giai tri" -> Color(0xFF9B6BFF)
-    else -> HomeV3.Purple
-}
-
 private data class HomeCategory(val id: String, val emoji: String, val labelRes: Int)
 
 // Mirrors the web home's CategoryPills (components/CategoryPills.tsx + CATEGORIES in lib/utils.ts):
@@ -1172,20 +701,6 @@ private val HOME_CATEGORIES = listOf(
     HomeCategory("entertainment", "🎭", R.string.home_category_entertainment),
     HomeCategory("travel", "✈️", R.string.home_category_travel),
     HomeCategory("spa", "💆", R.string.home_category_spa),
-)
-
-private data class HomeSuggestion(@StringRes val textRes: Int, val category: String, val emoji: String)
-
-// Curated prompt cards mirroring web HomeView's Suggestions section. UI parity ONLY — a fixed
-// subset of the web WITTY_PROMPTS pool, deliberately NOT the personalization engine (owner: no new
-// features). Tapping opens Chat pre-filled with the prompt, like the web `/chat?q=…` link.
-private val HOME_SUGGESTIONS = listOf(
-    HomeSuggestion(R.string.home_suggestion_1, "food", "🍜"),
-    HomeSuggestion(R.string.home_suggestion_2, "entertainment", "🎁"),
-    HomeSuggestion(R.string.home_suggestion_3, "food", "🍜"),
-    HomeSuggestion(R.string.home_suggestion_4, "travel", "✈️"),
-    HomeSuggestion(R.string.home_suggestion_5, "shopping", "🛍️"),
-    HomeSuggestion(R.string.home_suggestion_6, "entertainment", "🎮"),
 )
 
 // Discoverability fix (2026-07-20): the pill strip used to be a single horizontalScroll Row, so on a
@@ -1242,22 +757,28 @@ private fun CategoryPill(emoji: String, label: String, onClick: () -> Unit) {
 
 @Composable
 private fun SuggestionsSection(onOpenChatWithPrefill: (String) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
-        SectionHeader(title = stringResource(R.string.home_section_suggested))
-        // 2-column grid of curated prompt cards (web HomeView Suggestions). UI parity only.
-        // Art per card, the web's way: unique across the row while the pool allows it.
-        val art = remember { assignInspireArt(HOME_SUGGESTIONS.map { it.category }) }
-        HOME_SUGGESTIONS.chunked(2).forEachIndexed { rowIndex, pair ->
+    // 29/11 (iOS `HomeSuggestionsSection`): five cards drawn the web's way — `getDynamicPrompts` for the hour and
+    // weekday in Vietnam time, then `assignCardArt` — once per appearance of Home (not on every redraw), in the app language.
+    val english = booleanResource(R.bool.resources_are_english)
+    val suggestions = remember(english) {
+        val (hour, day) = HomeSuggestedPrompts.vietnamHourAndDay(System.currentTimeMillis())
+        val prompts = HomeSuggestedPrompts.get(hour = hour, dayOfWeek = day, count = SUGGESTION_COUNT).take(SUGGESTION_COUNT)
+        val art = HomeCardArt.assign(prompts.map { HomeCardArt.Card(category = it.category, topic = it.topic) })
+        prompts.mapIndexed { i, p -> HomeSuggestionCard(text = if (english) p.textEn else p.text, category = p.category, emoji = p.emoji, tone = p.tone, art = art[i]) }
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.lg)) {
+        SectionHeader(title = stringResource(R.string.home_section_suggested), showSparkle = true)
+        // 2-column grid, 12 apart (iOS LazyVGrid).
+        suggestions.chunked(2).forEach { pair ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(IntrinsicSize.Min),
-                horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
+                horizontalArrangement = Arrangement.spacedBy(TappySpacing.lg),
             ) {
-                pair.forEachIndexed { column, suggestion ->
+                pair.forEach { suggestion ->
                     SuggestionCard(
                         suggestion = suggestion,
-                        art = art[rowIndex * 2 + column],
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight(),
@@ -1270,6 +791,12 @@ private fun SuggestionsSection(onOpenChatWithPrefill: (String) -> Unit) {
     }
 }
 
+/** Web `getDynamicPrompts(…, 5)` → five cards (iOS `HomeSuggestionsSection.cardCount`). */
+private const val SUGGESTION_COUNT = 5
+
+/** One drawn card: the prompt it sends (in the app language), its category, badge emoji and tone, and the picture the web rule assigned. */
+private data class HomeSuggestionCard(val text: String, val category: String, val emoji: String, val tone: String, val art: String)
+
 /**
  * One "Gợi ý cho bạn" card — the web Home's for-you tile (`HomeV3.tsx`): the photograph on top
  * (`object-cover`, 94px), the category as a small dark badge on the art, the prompt's emoji in a
@@ -1279,30 +806,41 @@ private fun SuggestionsSection(onOpenChatWithPrefill: (String) -> Unit) {
  */
 @Composable
 private fun SuggestionCard(
-    suggestion: HomeSuggestion,
-    @DrawableRes art: Int,
+    suggestion: HomeSuggestionCard,
     modifier: Modifier,
     onClick: (String) -> Unit,
 ) {
-    val text = stringResource(suggestion.textRes)
-    TappyCard(
+    val text = suggestion.text
+    val cardShape = RoundedCornerShape(16.dp)
+    Column(
         modifier = modifier
-            .clip(TappyShapes.card)
+            .clip(cardShape)
+            .background(HomeV3.Surface)
+            .border(1.dp, HomeV3.Outline, cardShape)
             .clickable { onClick(text) },
-        contentPadding = PaddingValues(0.dp),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        run {
+            val mascot = HomeCardArt.isMascot(suggestion.art)
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(94.dp), // web h-[94px]
+                    .height(94.dp) // web h-[94px]
+                    .clipToBounds()
+                    // Web: a mascot card sits on a deep-blue gradient (HomeV3.tsx:727).
+                    .then(
+                        if (mascot) Modifier.background(Brush.linearGradient(0f to Color(0xFF1B2A5E), 0.55f to Color(0xFF2B2260), 1f to Color(0xFF162447)))
+                        else Modifier.background(HomeV3.SurfaceVariant),
+                    ),
             ) {
-                Image(
-                    painter = painterResource(art),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize(),
-                )
+                homeCardArtRes(suggestion.art)?.let { res ->
+                    Image(
+                        painter = painterResource(res),
+                        contentDescription = null,
+                        // Photos fill the art box; a mascot pose is fitted with 8dp of padding, as on the web.
+                        contentScale = if (mascot) ContentScale.Fit else ContentScale.Crop,
+                        modifier = if (mascot) Modifier.fillMaxSize().padding(8.dp) else Modifier.fillMaxSize(),
+                    )
+                }
                 // The category is a badge on the art (web); the value is the card's real category.
                 suggestionCategoryLabel(suggestion.category)?.let { labelRes ->
                     Text(
@@ -1326,44 +864,48 @@ private fun SuggestionCard(
                         .padding(10.dp)
                         .size(32.dp)
                         .clip(RoundedCornerShape(12.dp))
-                        .background(suggestionGradient(suggestion.category)),
+                        .background(suggestionGradient(suggestion.tone)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(text = suggestion.emoji, fontSize = 15.sp)
                 }
             }
-            Text(
-                text = text,
-                modifier = Modifier.padding(TappySpacing.lg), // web p-3 = 12px
-                style = MaterialTheme.typography.bodySmall,
-                fontWeight = FontWeight.Medium,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2, // web line-clamp-2
-                overflow = TextOverflow.Ellipsis,
-            )
         }
+        // Web does not clamp the prompt (HomeV3.tsx:761); 13 medium, 12 padding, at least 60 high (iOS).
+        Text(
+            text = text,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(12.dp),
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            fontWeight = FontWeight.Medium,
+            color = HomeV3.OnSurface,
+        )
     }
 }
 
-/** The web's `CATEGORY_LABEL` for the badge on the art — the app's own category strings. */
+/** The web's `CATEGORY_LABEL` for the badge on the art; any-topic cards carry none. */
 @StringRes
 private fun suggestionCategoryLabel(category: String): Int? = when (category) {
-    "food" -> R.string.home_category_food
-    "travel" -> R.string.home_category_travel
-    "shopping" -> R.string.home_category_shopping
-    "entertainment" -> R.string.home_category_entertainment
-    "spa" -> R.string.home_category_spa
+    "food" -> R.string.home_suggest_cat_food
+    "travel" -> R.string.home_suggest_cat_travel
+    "shopping" -> R.string.home_suggest_cat_shopping
+    "entertainment" -> R.string.home_suggest_cat_entertainment
+    "spa" -> R.string.home_suggest_cat_spa
     else -> null
 }
 
-/** Category → light gradient, mirroring the web DEFAULT_GRADIENT tints for the suggestion header. */
-private fun suggestionGradient(category: String): Brush = when (category) {
-    "food" -> Brush.verticalGradient(listOf(Color(0xFFFFEDD5), Color(0xFFFFF7ED)))
-    "shopping" -> Brush.verticalGradient(listOf(Color(0xFFFCE7F3), Color(0xFFFDF2F8)))
-    "entertainment" -> Brush.verticalGradient(listOf(Color(0xFFF3E8FF), Color(0xFFFAF5FF)))
-    "travel" -> Brush.verticalGradient(listOf(Color(0xFFDBEAFE), Color(0xFFEFF6FF)))
-    "spa" -> Brush.verticalGradient(listOf(Color(0xFFDCFCE7), Color(0xFFF0FDF4)))
-    else -> Brush.verticalGradient(listOf(Color(0xFFF3F4F6), Color(0xFFF9FAFB)))
+/** Badge gradient per tone (web `DEFAULT_GRADIENT` / `CAFE_GRADIENT`: `from-*-100 to-*-50`, bottom-right). */
+private fun suggestionGradient(tone: String): Brush {
+    val (from, to) = when (tone) {
+        "food" -> 0xFFFFEDD5 to 0xFFFFF7ED
+        "shopping" -> 0xFFFCE7F3 to 0xFFFDF2F8
+        "entertainment" -> 0xFFF3E8FF to 0xFFFAF5FF
+        "travel" -> 0xFFDBEAFE to 0xFFEFF6FF
+        "spa" -> 0xFFDCFCE7 to 0xFFF0FDF4
+        "cafe" -> 0xFFFEF3C7 to 0xFFFFFBEB
+        else -> 0xFFEDE9FE to 0xFFF5F3FF // general: violet
+    }
+    return Brush.linearGradient(listOf(Color(from), Color(to)))
 }
 
 @Composable
@@ -1372,7 +914,7 @@ private fun RecentActivitySection(
     onOpenConversation: (String) -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
-        SectionHeader(title = stringResource(R.string.home_section_recent_activity))
+        SectionHeader(title = stringResource(R.string.home_v3_continue))
         when (state) {
             UiState.Loading -> LoadingBlock()
             is UiState.Success -> {
@@ -1390,26 +932,41 @@ private fun RecentActivitySection(
             }
             // Empty / Error / Idle → the honest empty-chat state (web parity: user with no
             // conversations sees the empty prompt, not a fabricated list).
-            else -> TappyEmptyState(
-                icon = Icons.Filled.History,
-                title = stringResource(R.string.home_empty_recent_title),
-                message = stringResource(R.string.home_empty_recent_message),
-            )
+            // iOS: a 16-radius card (surface + outline), the clock glyph, a 15 semibold title and a
+            // 13 centred message.
+            else -> Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .background(HomeV3.Surface)
+                    .border(1.dp, HomeV3.Outline, RoundedCornerShape(16.dp))
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Icon(Icons.Filled.History, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.size(26.dp))
+                Text(stringResource(R.string.home_empty_recent_title), fontSize = 15.sp, fontWeight = FontWeight.SemiBold, color = HomeV3.OnSurface)
+                Text(stringResource(R.string.home_empty_recent_message), fontSize = 13.sp, color = HomeV3.OnSurfaceVariant, textAlign = TextAlign.Center)
+            }
         }
     }
 }
 
 @Composable
 private fun RecentConversationRow(conversation: Conversation, nowMillis: Long, onClick: () -> Unit) {
-    TappyCard(
+    // iOS row: 14 padding, 16 radius, surface + outline, 12 between the tile, the copy and the arrow.
+    Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(TappyShapes.card)
-            .clickable(onClick = onClick),
+            .clip(RoundedCornerShape(16.dp))
+            .background(HomeV3.Surface)
+            .border(1.dp, HomeV3.Outline, RoundedCornerShape(16.dp))
+            .clickable(onClick = onClick)
+            .padding(14.dp),
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             // Web parity: a 40px rounded-xl gray tile with a MessageCircle icon in primary-400
@@ -1418,7 +975,7 @@ private fun RecentConversationRow(conversation: Conversation, nowMillis: Long, o
                 modifier = Modifier
                     .size(40.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(HomeV3.SurfaceVariant),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
@@ -1428,25 +985,30 @@ private fun RecentConversationRow(conversation: Conversation, nowMillis: Long, o
                     modifier = Modifier.size(18.dp),
                 )
             }
-            Column(modifier = Modifier.weight(1f)) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = conversation.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
+                    fontSize = 15.sp,
+                    lineHeight = 20.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = HomeV3.OnSurface,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
                     text = stringResource(R.string.home_recent_message_count, conversation.messageCount) +
                         " · " + formatRelativeTime(conversation.updatedAtMillis, nowMillis),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    color = HomeV3.OnSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowForward,
                 contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                tint = HomeV3.OnSurfaceVariant,
             )
         }
     }
@@ -1650,35 +1212,26 @@ private fun SectionHeader(
             Icon(
                 imageVector = Icons.Filled.AutoAwesome,
                 contentDescription = null,
-                tint = HeroAccent500, // accent-500 #FF9500
-                modifier = Modifier.size(16.dp),
+                tint = HomeV3.BrandSpark, // accent-500 #FF9500
+                modifier = Modifier.size(14.dp),
             )
         }
+        // iOS `HomeSmallHeading`: 17pt semibold in the page's text colour.
         Text(
             text = title,
-            style = MaterialTheme.typography.titleMedium,
+            fontSize = 17.sp,
+            lineHeight = 22.sp,
             fontWeight = FontWeight.SemiBold,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = HomeV3.OnSurface,
             modifier = Modifier.weight(1f),
         )
         action?.invoke()
     }
 }
 
-/** Web section "See all"/"Open" trailing link: `text-sm text-primary-500 font-medium`. */
+/** iOS `HomeSeeAll`: the accent link, 14pt semibold, with its trailing chevron. */
 @Composable
-private fun SectionLink(text: String, onClick: () -> Unit) {
-    Text(
-        text = text,
-        style = MaterialTheme.typography.bodySmall,
-        fontWeight = FontWeight.Medium,
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = TappySpacing.sm, vertical = TappySpacing.xs),
-    )
-}
+private fun SectionLink(text: String, onClick: () -> Unit) = V3SeeAll(text = text, onClick = onClick)
 
 @Composable
 private fun LoadingBlock() {

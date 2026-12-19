@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Thẻ QR, khung dưới: cả hai cửa hàng, mỗi nơi một mã QR riêng (iOS share.card.appsTitle) -->
+    <string name="share_card_apps_title">Tải ứng dụng TappyAI</string>
+</resources>

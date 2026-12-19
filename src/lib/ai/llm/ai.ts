@@ -129,7 +129,7 @@ export const AI = {
    * AI SDK stream result (use .toDataStreamResponse() for HTTP streaming). */
   stream(opts: AIStreamOptions) {
     return streamText({
-      model: modelForRole(opts.role ?? 'smart', { budgetKind: opts.budgetKind }),
+      model: modelForRole(opts.role ?? 'smart', { budgetKind: opts.budgetKind, claudeModel: opts.claudeModel }),
       messages: buildMessages(opts),
       // Undefined leaves the SDK default in place, so every existing caller is unchanged; the chat route names it explicitly.
       maxRetries: opts.maxRetries,
@@ -156,7 +156,7 @@ export const AI = {
     const role = opts.role ?? 'intent'
     return generateObject({
       abortSignal: opts.abortSignal,
-      model: modelForRole(role, { structured: true, agentRuntime: opts.agentRuntime, budgetKind: opts.budgetKind }),
+      model: modelForRole(role, { structured: true, agentRuntime: opts.agentRuntime, budgetKind: opts.budgetKind, claudeModel: opts.claudeModel }),
       schema: opts.schema,
       schemaName: opts.schemaName,
       messages: buildMessages(opts, { role, agentRuntime: opts.agentRuntime }),

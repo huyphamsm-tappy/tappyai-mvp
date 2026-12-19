@@ -58,7 +58,18 @@ describe('guard — every scheduler route uses it', () => {
     // 17 since the two moderation crons (moderation-digest, moderation-snapshot-purge; 02/10, flagged, not scheduled)
     // 18 since subscriptions-expire (P7 subscriptions; flagged, not scheduled)
     // 19 since business-order-expiry (Tappy Business e0f48b3, 21/10; not scheduled — owner 30/10: "fix hết", mục D)
-    expect(routes.length).toBe(20)
+    // 20 cron routes since chat-media-retention (Messenger picture retention, 04/11/2026; scheduled in vercel.json). Each one is checked by the it.each below.
+    // 21 cron routes since video-source-cleanup (Explore video part 3, 05/11/2026; scheduled in vercel.json).
+    // 23 cron routes since video-reconcile (Explore video part 4, 05/11/2026; scheduled in vercel.json).
+    // 24 cron routes since video-takedown (Explore video publishing, 05/11/2026; scheduled in vercel.json).
+    // 25 with cron/mcp-jobs (MCP Gateway job worker trigger, 12/11/2026): flag-gated, cron-secret guarded, NOT scheduled in vercel.json.
+    // 26 with cron/scam-shield-sync (Scam Shield weekly knowledge sync, 18/11/2026): cron-secret guarded (checked by the it.each below), scheduled weekly in vercel.json.
+    // 27 with cron/tvi-maintain (TVI promotion + coverage report, 20/11/2026): flag-gated (TVI_MAINTAIN), cron-secret guarded, NOT scheduled in vercel.json.
+    // 28 with cron/tvi-ingest (TVI official-content ingestion, 20/11/2026): flag-gated (TVI_INGEST), cron-secret guarded, NOT scheduled in vercel.json, curated list empty.
+    // 29 with cron/takedown-clock (watch on the legal clock of authority takedown requests, 25/11/2026): flag-gated (MODERATION_ADMIN_ENABLED), cron-secret guarded (checked by the it.each below), scheduled four times a day in vercel.json.
+    // 30 with cron/deal-ingest (Accesstrade promotions for Lazada and Vexere -> partner_deals, 26/11/2026): cron-secret guarded (checked by the it.each below), scheduled daily in vercel.json.
+    // 31 with cron/chat-media-orphans (pictures of chats with Tappy uploaded and never saved, 1/12/2026): cron-secret guarded (checked by the it.each below), dry-run unless CHAT_MEDIA_SWEEP_DELETE=true, scheduled daily.
+    expect(routes.length).toBe(31)
   })
 
   it.each(routes)('%s', (file) => {

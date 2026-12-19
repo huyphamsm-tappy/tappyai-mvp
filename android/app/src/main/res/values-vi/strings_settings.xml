@@ -2,29 +2,35 @@
     <!-- Settings screen (profile/SettingsScreen.kt, SettingsViewModel.kt) -->
     <string name="settings_title">Cài đặt</string>
     <string name="settings_subtitle">Tùy chỉnh TappyAI theo cách bạn muốn</string>
-    <string name="settings_notifications_desc">Quản lý thông báo từ TappyAI</string>
-    <string name="settings_memory_desc">Xem và quản lý thông tin Tappy đã nhớ</string>
+    <string name="settings_notifications_desc">Nhắc nhở và cập nhật</string>
+    <string name="settings_memory_desc">Quản lý thông tin AI ghi nhớ</string>
     <string name="settings_language_desc">Chọn ngôn ngữ hiển thị</string>
     <string name="settings_how_to_use_desc">Tìm hiểu cách sử dụng TappyAI</string>
     <string name="settings_terms_of_service_desc">Xem điều khoản và điều kiện</string>
     <string name="settings_privacy_policy_desc">Cách chúng tôi bảo vệ dữ liệu của bạn</string>
     <string name="settings_copyright_policy_desc">Báo cáo nội dung vi phạm</string>
+    <string name="settings_community_guidelines">Quy tắc cộng đồng</string>
+    <string name="settings_community_guidelines_desc">Điều được và không được phép trên TappyAI</string>
     <string name="settings_delete_account_desc">Gửi yêu cầu xóa tài khoản và dữ liệu của bạn</string>
     <string name="settings_section_options">Tùy chọn</string>
     <string name="settings_notifications">Thông báo</string>
-    <string name="settings_memory">Bộ nhớ</string>
+    <string name="settings_memory">Trí nhớ</string>
     <string name="settings_language">Ngôn ngữ</string>
     <string name="settings_appearance">Giao diện</string>
     <string name="settings_appearance_desc">Theo hệ thống, hoặc luôn sáng / tối</string>
     <string name="settings_appearance_system">Theo hệ thống</string>
     <string name="settings_appearance_light">Sáng</string>
     <string name="settings_appearance_dark">Tối</string>
+    <string name="settings_clear_photo_cache">Xóa bộ nhớ đệm ảnh</string>
+    <string name="settings_clear_photo_cache_desc">Giải phóng dung lượng trên thiết bị này. Ảnh trong tin nhắn vẫn còn, sẽ tải lại từ máy chủ khi bạn mở.</string>
+    <string name="settings_clear_photo_cache_button">Xóa</string>
+    <string name="settings_clear_photo_cache_done">Đã xóa bộ nhớ đệm ảnh trên thiết bị này.</string>
     <string name="settings_section_other">Khác</string>
     <string name="settings_how_to_use">Hướng dẫn sử dụng</string>
     <string name="settings_terms_of_service">Điều khoản dịch vụ</string>
     <string name="settings_privacy_policy">Chính sách bảo mật</string>
     <string name="settings_copyright_policy">Chính sách bản quyền</string>
-    <string name="settings_version">Phiên bản %1$s</string>
+    <string name="settings_version">Phiên bản hiện tại: %1$s</string>
     <string name="settings_signing_out">Đang đăng xuất…</string>
     <string name="settings_sign_out">Đăng xuất</string>
     <string name="settings_sign_in">Đăng nhập</string>
@@ -39,6 +45,8 @@
     <string name="profile_qr_feature_name">Hồ sơ QR</string>
     <string name="profile_section_account">Tài khoản</string>
     <string name="profile_menu_account">Tài khoản</string>
+    <string name="profile_menu_user_search">Tìm người dùng</string>
+    <string name="profile_menu_user_search_desc">Tìm và theo dõi người khác</string>
     <string name="profile_menu_chat_history">Lịch sử chat</string>
     <string name="profile_menu_bookings">Lịch đặt chỗ</string>
     <string name="profile_menu_preferences">Sở thích của tôi</string>
@@ -48,7 +56,6 @@
     <string name="profile_menu_app_connections">Kết nối ứng dụng</string>
     <string name="profile_menu_my_reviews">Đánh giá của tôi</string>
     <string name="profile_menu_group_dining">Đi nhóm</string>
-    <string name="profile_menu_upgrade_to_pro">Nâng cấp lên Pro</string>
     <string name="profile_section_settings">Cài đặt</string>
     <string name="profile_settings_row_title">Cài đặt</string>
     <string name="profile_settings_subtitle">Ngôn ngữ, thông báo, giao diện</string>
@@ -86,6 +93,7 @@
     <string name="notif_push_on_description">Đang bật — Tappy sẽ nhắc bạn đúng lúc</string>
     <string name="notif_push_off_description">Đang tắt — bật để nhận nhắc nhở từ Tappy</string>
     <string name="notif_toggle_content_description">Bật/tắt thông báo đẩy</string>
+    <string name="notif_off_failed">Chưa tắt được thông báo — kiểm tra mạng rồi thử lại. Thông báo vẫn đang BẬT.</string>
     <string name="notif_os_blocked">Thiết bị đang chặn thông báo của TappyAI. Hãy cho phép trong cài đặt hệ thống để nhận nhắc nhở.</string>
     <string name="notif_os_allow">Cho phép</string>
     <string name="notif_receive_header">BẠN SẼ NHẬN ĐƯỢC GÌ</string>
@@ -117,4 +125,6 @@
     <string name="account_cover_too_large">Ảnh bìa tối đa 5MB</string>
     <string name="account_cover_not_image">Chỉ chấp nhận file ảnh</string>
     <string name="account_cover_error">Không thể cập nhật ảnh bìa</string>
+    <string name="profile_menu_account_compact_desc">Hồ sơ, lịch sử chat, đặt chỗ, đã lưu, sở thích…</string>
+    <string name="account_more_section">Của tôi</string>
 </resources>

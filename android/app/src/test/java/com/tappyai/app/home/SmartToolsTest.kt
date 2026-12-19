@@ -1,5 +1,6 @@
 package com.tappyai.app.home
 
+import com.tappyai.app.ProductFlags
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -39,13 +40,88 @@ class SmartToolsTest {
         // 🔑 Android drops `suggest` (Home already has "Gợi ý cho bạn") and `music` (music reuse
         // retired — the backend endpoints answer 410); every other row, in the web's order, with the
         // web's group and flags.
-        val ours = SMART_TOOLS.map { listOf(it.id.name.lowercase(), it.group.name.lowercase(), it.home.toString(), it.auth.toString()) }
-        assertEquals(rows.filter { it[0] != "suggest" && it[0] != "music" }, ours)
-        assertEquals(8, SMART_TOOLS.size)
-        assertEquals(listOf("scan", "translate", "currency", "split", "safety", "together", "fortune", "captions"), SMART_TOOLS.map { it.id.name.lowercase() })
-        assertEquals(listOf("daily", "discover", "fun"), smartToolGroups().map { it.first.name.lowercase() })
-        assertEquals(listOf(5, 1, 2), smartToolGroups().map { it.second.size })
-        assertEquals(setOf(SmartToolId.Together), SMART_TOOLS.filter { it.auth }.map { it.id }.toSet())
+        // The FULL catalogue (hidden tools included) is still the web's registry, row for row.
+        val ours = SMART_TOOL_CATALOGUE.map { listOf(it.id.name.lowercase(), it.group.name.lowercase(), it.home.toString(), it.auth.toString()) }
+        // 30/11 owner decision (via the iOS session): Home previews ONLY the five DAILY tools, as iOS `SmartTool.home` (group == .daily).
+        // The web registry still says `home: true` for Tappy Together (group "discover"); Android follows the owner, so that ONE
+        // flag differs (false here). Id, order, group and sign-in flag stay the web's, row for row.
+        val webWithOwnerHome = rows.filter { it[0] != "suggest" && it[0] != "music" }
+            .map { if (it[0] == "together") listOf(it[0], it[1], "false", it[3]) else it }
+        assertEquals(webWithOwnerHome, ours)
+        assertEquals("the home flag is exactly the daily group", SMART_TOOL_CATALOGUE.filter { it.group == SmartToolGroup.Daily }, SMART_TOOL_CATALOGUE.filter { it.home })
+        assertEquals(listOf("safety", "scan", "translate", "currency", "split"), SMART_TOOL_CATALOGUE.filter { it.home }.map { it.id.name.lowercase() })
+        assertEquals(8, SMART_TOOL_CATALOGUE.size)
+        assertEquals(listOf("safety", "scan", "translate", "currency", "split", "together", "fortune", "captions"), SMART_TOOL_CATALOGUE.map { it.id.name.lowercase() })
+        // Un-hidden, the offered list is the whole catalogue again — the day the flags flip nothing is lost.
+        assertEquals(SMART_TOOL_CATALOGUE, smartTools(showTranslate = true, showVietContent = true, showFortune = true, showScan = true, showCurrency = true))
+        assertEquals(listOf("daily", "discover", "fun"), smartToolGroups(SMART_TOOL_CATALOGUE).map { it.first.name.lowercase() })
+        assertEquals(listOf(5, 1, 2), smartToolGroups(SMART_TOOL_CATALOGUE).map { it.second.size })
+        // Web #357 (28/11): everything but the chat needs an account, so the registry marks all six sign-in tools; a visitor sees the lock on each.
+        assertEquals(
+            setOf(SmartToolId.Safety, SmartToolId.Scan, SmartToolId.Translate, SmartToolId.Currency, SmartToolId.Split, SmartToolId.Together),
+            SMART_TOOL_CATALOGUE.filter { it.auth }.map { it.id }.toSet(),
+        )
+    }
+
+    @Test
+    fun `Dịch and Viết nội dung are hidden by default - same flags and default as web and iOS - and every other tool is untouched`() {
+        assertFalse(ProductFlags.SHOW_TRANSLATE)
+        assertFalse(ProductFlags.SHOW_VIET_CONTENT)
+        // Coi bói is hidden too (owner decision 2026-11-18), so the "fun" group is empty and drops out.
+        assertFalse(ProductFlags.SHOW_FORTUNE)
+        // Quét and Tỷ giá are hidden too (web SHOW_SCAN / SHOW_CURRENCY = false, owner decision 2026-11-20).
+        assertFalse(ProductFlags.SHOW_SCAN)
+        assertFalse(ProductFlags.SHOW_CURRENCY)
+        assertFalse(ProductFlags.SHOW_RECOMMENDATIONS)
+        val shipped = SMART_TOOLS.map { it.id.name.lowercase() }
+        assertEquals(listOf("safety", "split", "together"), shipped)
+        assertEquals(listOf(2, 1), smartToolGroups().map { it.second.size })
+        assertEquals(listOf("daily", "discover"), smartToolGroups().map { it.first.name.lowercase() })
+        // Each flag hides only its own tool.
+        assertEquals(listOf("translate"), (SMART_TOOL_CATALOGUE.map { it.id } - smartTools(showTranslate = false, showVietContent = true, showFortune = true, showScan = true, showCurrency = true).map { it.id }.toSet()).map { it.name.lowercase() })
+        assertEquals(listOf("captions"), (SMART_TOOL_CATALOGUE.map { it.id } - smartTools(showTranslate = true, showVietContent = false, showFortune = true, showScan = true, showCurrency = true).map { it.id }.toSet()).map { it.name.lowercase() })
+        assertEquals(listOf("fortune"), (SMART_TOOL_CATALOGUE.map { it.id } - smartTools(showTranslate = true, showVietContent = true, showFortune = false, showScan = true, showCurrency = true).map { it.id }.toSet()).map { it.name.lowercase() })
+        assertEquals(listOf("scan"), (SMART_TOOL_CATALOGUE.map { it.id } - smartTools(showTranslate = true, showVietContent = true, showFortune = true, showScan = false, showCurrency = true).map { it.id }.toSet()).map { it.name.lowercase() })
+        assertEquals(listOf("currency"), (SMART_TOOL_CATALOGUE.map { it.id } - smartTools(showTranslate = true, showVietContent = true, showFortune = true, showScan = true, showCurrency = false).map { it.id }.toSet()).map { it.name.lowercase() })
+        // Home and the Smart Tools page (and its search) read SMART_TOOLS, so Dịch, Viết and Coi bói appear on none of them.
+        assertTrue(SMART_TOOLS.none { it.id == SmartToolId.Translate || it.id == SmartToolId.Captions || it.id == SmartToolId.Fortune || it.id == SmartToolId.Scan || it.id == SmartToolId.Currency })
+        assertTrue("the page searches the shipped list", screen.contains("smartToolGroups(filterSmartTools(SMART_TOOLS, query))"))
+        assertTrue("Home previews from the shipped list, daily tools only", home.contains("val tools = homeSmartTools()"))
+        // Decision on Home (pure): with the shipped flags only Chống lừa đảo and Chia tiền show; the eating group never does.
+        assertEquals(listOf("safety", "split"), homeSmartTools().map { it.id.name.lowercase() })
+        assertEquals(listOf("safety", "scan", "translate", "currency", "split"), homeSmartTools(smartTools(showTranslate = true, showVietContent = true, showFortune = true, showScan = true, showCurrency = true)).map { it.id.name.lowercase() })
+        assertTrue(homeSmartTools(SMART_TOOL_CATALOGUE).none { it.id == SmartToolId.Together })
+        assertTrue("Together stays in the full list (Smart Tools page)", SMART_TOOLS.any { it.id == SmartToolId.Together })
+    }
+
+    @Test
+    fun `a stale route to a hidden tool pops straight back, the repositories send nothing, and the guide does not describe Translate`() {
+        // Destination guards (no crash, back to a valid screen).
+        assertTrue(host.contains("if (ProductFlags.SHOW_TRANSLATE) {"))
+        assertTrue(host.contains("if (ProductFlags.SHOW_VIET_CONTENT) {"))
+        // Translate, Viết, and the four Bói (fortune) routes - SHOW_FORTUNE = false since df0274a (that commit was never compiled, so this count was stale).
+        // 6 -> 9: Quét, Tỷ giá and the Gợi ý cho bạn page joined them (web SHOW_SCAN / SHOW_CURRENCY / SHOW_RECOMMENDATIONS = false).
+        assertTrue(host.contains("if (ProductFlags.SHOW_SCAN) {"))
+        assertTrue(host.contains("if (ProductFlags.SHOW_CURRENCY) {"))
+        assertTrue(host.contains("if (ProductFlags.SHOW_RECOMMENDATIONS) {"))
+        assertEquals(9, Regex("LeaveHiddenTool\\(onLeave = \\{ navController\\.popBackStack\\(\\) \\}\\)").findAll(host).count())
+        assertTrue(host.contains("LaunchedEffect(Unit) { onLeave() }"))
+        // Neither flag has a deep link, shortcut or manifest entry to reach the screens another way.
+        val manifest = src("app/src/main/AndroidManifest.xml")
+        assertFalse(manifest.contains("translate", ignoreCase = true))
+        assertFalse(manifest.contains("VietWriter"))
+        // The repositories take the flag as the only thing between the screen and the network.
+        assertTrue(src("app/src/main/java/com/tappyai/app/translate/data/RealTranslateRepository.kt").contains("ProductFlags.SHOW_TRANSLATE"))
+        assertTrue(src("app/src/main/java/com/tappyai/app/vietwriter/data/RealVietWriterRepository.kt").contains("ProductFlags.SHOW_VIET_CONTENT"))
+        assertTrue(src("app/src/main/java/com/tappyai/app/scan/data/RealScanRepository.kt").contains("ProductFlags.SHOW_SCAN"))
+        assertTrue(src("app/src/main/java/com/tappyai/app/currency/data/RealRatesRepository.kt").contains("ProductFlags.SHOW_CURRENCY"))
+        assertTrue(src("app/src/main/java/com/tappyai/app/recommendations/data/RecommendationsRepository.kt").contains("ProductFlags.SHOW_RECOMMENDATIONS"))
+        // 02/12 (web guide): the guide lists ONLY the tools the app shows (Scam Shield, Split the Bill, Tappy Together); there is no Scan / Translate / Currency variant of it any more.
+        assertFalse(src("app/src/main/java/com/tappyai/app/profile/HowToUseScreen.kt").contains("guide_tools_body_with_translate"))
+        val en = src("app/src/main/res/values/strings_guide.xml")
+        assertFalse(en.contains("guide_tools_body_with_translate"))
+        val body = Regex("""<string name="guide_tools_body">(.*?)</string>""", RegexOption.DOT_MATCHES_ALL).find(en)!!.groupValues[1]
+        assertFalse("the shipped guide must not describe Translate", body.contains("Translate"))
     }
 
     @Test
@@ -58,14 +134,19 @@ class SmartToolsTest {
         assertFalse("orphaned en string", en.contains("name=\"smart_tool_suggest"))
         assertFalse("Smart Tools no longer routes to Recommendations", host.contains("SmartToolId.Suggest"))
         assertFalse(home.contains("SmartToolId.Suggest"))
-        // The Recommendations screen is SHARED — Home's "Gợi ý cho bạn" still opens it — so it stays.
-        assertTrue(host.contains("onOpenRecommendations = { navController.navigate(RecommendationsRoute.Main) }"))
+        // 2026-10-03: Home's "Gợi ý nhanh" / "Gợi ý dành cho bạn" rails (the only callers of the Recommendations
+        // route) were removed, so Home passes no onOpenRecommendations any more. The destination itself stays registered.
+        assertFalse(host.contains("onOpenRecommendations"))
         assertTrue(host.contains("composable<RecommendationsRoute.Main>"))
         assertTrue(src("app/src/main/java/com/tappyai/app/recommendations/RecommendationsRoute.kt").contains("data object Main : RecommendationsRoute"))
         // Home keeps its own "Gợi ý cho bạn" section, untouched.
         assertTrue(home.contains("private fun SuggestionsSection("))
-        assertTrue(home.contains("SectionHeader(title = stringResource(R.string.home_section_suggested))"))
-        assertTrue(vi.contains("<string name=\"home_section_suggested\">Gợi ý cho bạn</string>"))
+        // 29/11: the heading leads with the orange sparkle, as iOS `HomeSmallHeading(sparkle: true)` does.
+        assertTrue(home.contains("SectionHeader(title = stringResource(R.string.home_section_suggested), showSparkle = true)"))
+        // Renamed to the web's "Hỏi Tappy thử" / "Try asking Tappy" (`v3.home.forYouTitle`): the web gave the
+        // strip its own name because "Gợi ý cho bạn" is the hidden personalised-places page.
+        assertTrue(vi.contains("<string name=\"home_section_suggested\">Hỏi Tappy thử</string>"))
+        assertTrue(en.contains("<string name=\"home_section_suggested\">Try asking Tappy</string>"))
     }
 
     @Test
@@ -76,11 +157,12 @@ class SmartToolsTest {
             SmartToolId.Safety to ("Cảnh báo lừa đảo" to "Kiểm tra link, website mã QR an toàn"), SmartToolId.Together to ("Nhóm ăn" to "Chọn quán cùng nhau"),
             SmartToolId.Fortune to ("Bói" to "Xem tử vi hôm nay"), SmartToolId.Captions to ("Viết" to "Viết caption"),
         )
-        assertEquals(SMART_TOOLS.map { it.id }.toSet(), titles.keys)
-        val hits = SMART_TOOLS.filter { val (t, d) = titles.getValue(it.id); matchesSmartToolQuery("gợi ý", t, d) }
+        // The search rule is checked over the whole catalogue, hidden tools included: it is a property of the rule, not of the flags.
+        assertEquals(SMART_TOOL_CATALOGUE.map { it.id }.toSet(), titles.keys)
+        val hits = SMART_TOOL_CATALOGUE.filter { val (t, d) = titles.getValue(it.id); matchesSmartToolQuery("gợi ý", t, d) }
         assertTrue("no Smart Tool answers to gợi ý", hits.isEmpty())
-        for (tool in SMART_TOOLS) { val (t, d) = titles.getValue(tool.id); assertTrue(tool.id.name, matchesSmartToolQuery(t, t, d)) }
-        assertEquals(8, SMART_TOOLS.count { val (t, d) = titles.getValue(it.id); matchesSmartToolQuery("", t, d) })
+        for (tool in SMART_TOOL_CATALOGUE) { val (t, d) = titles.getValue(tool.id); assertTrue(tool.id.name, matchesSmartToolQuery(t, t, d)) }
+        assertEquals(8, SMART_TOOL_CATALOGUE.count { val (t, d) = titles.getValue(it.id); matchesSmartToolQuery("", t, d) })
     }
 
     @Test
@@ -139,7 +221,7 @@ class SmartToolsTest {
         assertTrue("the glyph in a solid badge", card.contains(".background(palette.badge)") && card.contains("tint = palette.badgeFg"))
         assertTrue("the mascot, a real image in the corner", card.contains("painterResource(tool.mascotRes)") && card.contains(".align(Alignment.TopEnd)"))
         assertTrue("copy starts under the mascot", card.contains("Spacer(modifier = Modifier.height((mascot - badgeSize + 4.dp).coerceAtLeast(12.dp)))"))
-        assertTrue("sign-in hint is text and an icon", card.contains("if (tool.auth) {") && card.contains("Icons.Filled.Lock") && card.contains("R.string.smart_tools_auth_hint"))
+        assertTrue("sign-in hint is text and an icon", card.contains("if (showAuthHint) {") && card.contains("!rememberSignedIn() && tool.auth") && card.contains("Icons.Filled.Lock") && card.contains("R.string.smart_tools_auth_hint"))
         assertTrue("the way in", card.contains("Icons.Filled.ChevronRight") && card.contains(".align(Alignment.BottomEnd)"))
         assertTrue("pressed: ripple + the web's active:scale(0.99)", card.contains("collectIsPressedAsState()") && card.contains(".scale(if (pressed) 0.99f else 1f)") && card.contains("indication = ripple(color = Color.White)"))
         assertTrue("the web's paint order: hue gradient, dark-only scrim, the sheen at 88%/8% behind the mascot", card.contains("if (dark) {") && card.contains("Color.Black.copy(alpha = 0.32f)") && card.contains("Offset(size.width * 0.88f, size.height * 0.08f)"))
@@ -210,8 +292,8 @@ class SmartToolsTest {
         assertTrue(page.contains("onBack = { navController.popBackStack() }"))
         assertTrue("the landing's own callback", host.contains("onOpenSmartTools = { navController.navigate(HomeTabRoute.SmartTools) },"))
         assertTrue(src("app/src/main/java/com/tappyai/app/home/HomeTabRoute.kt").contains("data object SmartTools : HomeTabRoute"))
-        val section = home.substring(home.indexOf("private fun SmartToolsSection("), home.indexOf("private fun V3DealsSection("))
-        assertTrue("the section previews the registry's cards, compact", section.contains("SMART_TOOLS.filter { it.id in previewed }") && section.contains("variant = SmartToolCardVariant.Compact"))
+        val section = home.substring(home.indexOf("private fun SmartToolsSection("), home.indexOf("private fun V3ScamShieldSection("))
+        assertTrue("the section previews the registry's cards, compact", section.contains("val tools = homeSmartTools()") && section.contains("variant = SmartToolCardVariant.Compact"))
         assertTrue("Xem tất cả → the page", section.contains("SectionLink(text = stringResource(R.string.smart_tools_see_all), onClick = onOpenSmartTools)"))
         assertEquals("the seven the section shows (music dropped with reuse)", 7, Regex("""SmartToolId\.\w+ -> onOpen(?!SmartTools)\w+\(\)""").findAll(section).count())
         assertFalse("the old hand-built tiles are gone", home.contains("private fun FeatureTile(") || home.contains("featureGradient("))

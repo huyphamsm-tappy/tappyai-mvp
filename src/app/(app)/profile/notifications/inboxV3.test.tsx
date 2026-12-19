@@ -6,7 +6,15 @@ const push = vi.fn()
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ push, replace: vi.fn(), back: vi.fn(), refresh: vi.fn() }),
   usePathname: () => '/profile/notifications',
-  useSearchParams: () => new URLSearchParams(),
+  useSearchParams: () => new URLSearchParams(query),
+}))
+let query = ''
+
+// The shared unread reader opens a real auth client + Realtime channel; here it is a plain number pair.
+let messageUnreadPair = { messages: 0, messageNotifications: 0 }
+vi.mock('@/lib/messaging/useMessageUnread', () => ({
+  useMessageUnread: () => messageUnreadPair,
+  badgeTotal: (n: number, u: { messages: number; messageNotifications: number }) => Math.max(0, n - u.messageNotifications) + u.messages,
 }))
 
 // The real settings panel talks to the Push API and the marketing-consent endpoint. This file is
@@ -17,9 +25,10 @@ vi.mock('@/components/notifications/NotificationSettings', () => ({
 }))
 
 const markAllRead = vi.fn()
+const markRead = vi.fn()
 let store: { notifications: unknown[]; unreadCount: number; loading: boolean }
 vi.mock('@/components/NotificationProvider', () => ({
-  useNotifications: () => ({ ...store, refetch: vi.fn(), markAllRead }),
+  useNotifications: () => ({ ...store, refetch: vi.fn(), markAllRead, markRead }),
 }))
 
 // The messaging store opens a real Supabase client and a Realtime channel. This file is about the
@@ -92,6 +101,9 @@ const socialDto = (over: Record<string, unknown> = {}) => dto({
 beforeEach(() => {
   push.mockClear()
   markAllRead.mockClear()
+  markRead.mockClear()
+  query = ''
+  messageUnreadPair = { messages: 0, messageNotifications: 0 }
   store = { notifications: [], unreadCount: 0, loading: false }
   messageStore = { threads: [], unreadTotal: 0, loading: false }
 })
@@ -152,6 +164,7 @@ describe('the Inbox is two tabs over two independent data models', () => {
 
   it('shows the notification centre only on its own tab', () => {
     store = { notifications: [dto({ title: 'Deal moi' })], unreadCount: 1, loading: false }
+    messageStore = { threads: [], unreadTotal: 1, loading: false } // unread messages too -> the Inbox opens on Messages
     renderPage()
     expect(screen.queryByText('Deal moi'), 'notifications do not leak into the Messages tab').toBeNull()
     fireEvent.click(screen.getByRole('tab', { name: /thông báo|announcements/i }))
@@ -303,6 +316,44 @@ describe('filtering and rows', () => {
     const { container } = renderInbox()
     expect(container.textContent, 'two likes on one review collapse to one row saying +2').toContain('+2')
   })
+
+  describe('a collapsed MESSAGE row (DR-4 D4)', () => {
+    const messageDto = (count: unknown, over: Record<string, unknown> = {}) => dto({
+      id: 'm1', type: 'message', category: 'social', title: 'An', body: 'Đã gửi cho bạn một tin nhắn',
+      actor: { id: 'u2', name: 'An', avatar: null },
+      entity_url: '/profile/notifications?tab=messages&thread=t1', data: { threadId: 't1', kind: 'message', count },
+      ...over,
+    })
+
+    it('says how many messages in words, by the client — one row, the sender as title, no "+N" stack chip', () => {
+      store = { notifications: [messageDto(10)], unreadCount: 1, loading: false }
+      const { container } = renderInbox()
+      expect(container.textContent).toContain('An')
+      expect(container.textContent).toContain('10 tin nhắn mới')
+      expect(container.textContent, 'a conversation is not a stack of N notifications').not.toContain('+10')
+      expect(container.textContent, 'the fixed one-message sentence is replaced by the count').not.toContain('Đã gửi cho bạn một tin nhắn')
+    })
+
+    it('a single new message keeps the fixed sentence (no "1 tin nhắn mới")', () => {
+      store = { notifications: [messageDto(1)], unreadCount: 1, loading: false }
+      const { container } = renderInbox()
+      expect(container.textContent).toContain('Đã gửi cho bạn một tin nhắn')
+      expect(container.textContent).not.toContain('1 tin nhắn mới')
+    })
+
+    it('a malformed count (edited row) falls back to the fixed sentence', () => {
+      store = { notifications: [messageDto('999'), messageDto(-5, { id: 'm2' }), messageDto(1e9 + 0.5, { id: 'm3' })], unreadCount: 3, loading: false }
+      const { container } = renderInbox()
+      expect(container.textContent).not.toMatch(/\d+ tin nhắn mới/)
+    })
+
+    it('the row opens its conversation (the deep link the server wrote)', () => {
+      store = { notifications: [messageDto(3)], unreadCount: 1, loading: false }
+      renderInbox()
+      fireEvent.click(screen.getByText('An'))
+      expect(push).toHaveBeenCalledWith('/profile/notifications?tab=messages&thread=t1')
+    })
+  })
 })
 
 describe('empty and loading', () => {
@@ -435,6 +486,8 @@ describe('the shell keeps a path to the inbox on desktop', () => {
     // rendering. Asserting the link survives keeps the fix from being undone by a nav tidy-up.
     const shell = require('node:fs').readFileSync('src/components/v3/V3Shell.tsx', 'utf8')
     const links = [...shell.matchAll(/href: '\/profile\/notifications'/g)]
-    expect(links.length, 'sidebar row and top tab both point at the inbox').toBeGreaterThanOrEqual(2)
+    // 12/12/2026: the top tab strip is gone, so the sidebar row is the one link (the bell in the
+    // header links to /profile/notifications as well, but through `Link href=`, not this shape).
+    expect(links.length, 'the sidebar row points at the inbox').toBeGreaterThanOrEqual(1)
   })
 })

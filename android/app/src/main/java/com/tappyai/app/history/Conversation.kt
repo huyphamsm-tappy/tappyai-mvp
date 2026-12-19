@@ -14,10 +14,26 @@ data class Conversation(
     val category: String,
     val updatedAtMillis: Long,
     val messageCount: Int,
+    /** Web chat workspace (`is_pinned` / `is_archived`). A missing or null value (an older server) reads as false. */
+    val isPinned: Boolean = false,
+    val isArchived: Boolean = false,
+    /** `updated_at` exactly as the server wrote it: the cursor of the next, older page (`?before=`) must not lose its microseconds. */
+    val updatedAtRaw: String = "",
 )
 
 /** One stored turn, used only when resuming a conversation into Chat (see `ChatHistoryRepository.getConversationMessages`). */
-data class StoredChatMessage(val role: String, val content: String)
+data class StoredChatMessage(
+    val role: String,
+    val content: String,
+    val attachments: List<SavedAttachment> = emptyList(),
+    /** 01/12: set by the server on a READ when this reply is a finished report. Never sent back (the server derives it from [content]). */
+    val document: StoredDocument? = null,
+    /** 02/12 (web `answerMedia`): the pictures and place cards of an assistant reply (see [AnswerMedia]); sent back on every save. */
+    val media: List<kotlinx.serialization.json.JsonObject> = emptyList(),
+)
+
+/** `document: { kind: 'report', title, sourceCount }` of GET /api/conversations (web `lib/chat/documentMeta.ts`). */
+data class StoredDocument(val kind: String, val title: String, val sourceCount: Int)
 
 /** One conversation row together with its stored turns — what the AI Planner derives plans from. */
 data class ConversationWithMessages(val conversation: Conversation, val messages: List<StoredChatMessage>)

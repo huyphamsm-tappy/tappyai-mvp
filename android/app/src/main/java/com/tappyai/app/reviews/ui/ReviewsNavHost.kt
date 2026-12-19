@@ -77,11 +77,8 @@ fun ReviewsNavHost(
                     navController.navigate(ReviewsRoute.AuthorProfile(userId = userId))
                 },
                 onCompose = { navController.navigate(ReviewsRoute.Composer) },
-                onNotifications = { navController.navigate(ReviewsRoute.Notifications) },
-                onSearch = { navController.navigate(ReviewsRoute.Search) },
-                // Explore → My Profile (V3): the feed header's person button.
-                onProfile = { navController.navigate(ReviewsRoute.SelfProfile) },
                 onBack = onBack,
+                onSearch = { navController.navigate(ReviewsRoute.Search) },
                 requestedFeedType = requested?.let { ReviewFeedType.Following },
                 onAskTappy = askTappy,
             )
@@ -109,8 +106,10 @@ fun ReviewsNavHost(
                             navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId))
                         CreatorProfileTab.Saved ->
                             navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, saved = true))
-                        CreatorProfileTab.Liked, CreatorProfileTab.Shared ->
-                            navController.navigate(ReviewsRoute.Detail(reviewId = reviewId))
+                        CreatorProfileTab.Liked ->
+                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "liked"))
+                        CreatorProfileTab.Shared ->
+                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "shared"))
                     }
                 },
                 // Explore → My Profile → Sửa hồ sơ → Edit Profile → Save → My Profile. Never the Tôi tab.
@@ -156,6 +155,8 @@ fun ReviewsNavHost(
                 .collectAsState()
             ReviewProfileScreen(
                 userId = route.userId,
+                // "Nhắn tin" on another person's profile opens the conversation (the same ThreadScreen as the Inbox).
+                onOpenThread = { threadId -> navController.navigate(ReviewsRoute.MessageThread(threadId)) },
                 // A tile opens THIS author's clip pager on that clip — only their posts are paged.
                 onReviewClick = { reviewId ->
                     navController.navigate(ReviewsRoute.ProfileClips(userId = route.userId, startReviewId = reviewId))
@@ -174,8 +175,10 @@ fun ReviewsNavHost(
                             navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId))
                         CreatorProfileTab.Saved ->
                             navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, saved = true))
-                        CreatorProfileTab.Liked, CreatorProfileTab.Shared ->
-                            navController.navigate(ReviewsRoute.Detail(reviewId = reviewId))
+                        CreatorProfileTab.Liked ->
+                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "liked"))
+                        CreatorProfileTab.Shared ->
+                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "shared"))
                     }
                 },
                 onBack = { navController.popBackStack() },
@@ -213,6 +216,9 @@ fun ReviewsNavHost(
                 onBack = { navController.popBackStack() },
                 onOpenNotification = { notification ->
                     when {
+                        // A message notification opens its conversation. Checked BEFORE the `/profile/` branch below, which would take `/profile/notifications?…` for a person called "notifications".
+                        com.tappyai.app.messaging.messageThreadIdFromLink(notification.url) != null ->
+                            navController.navigate(ReviewsRoute.MessageThread(com.tappyai.app.messaging.messageThreadIdFromLink(notification.url)!!))
                         notification.url.startsWith("/reviews/") -> {
                             val reviewId = notification.url.removePrefix("/reviews/").substringBefore('?')
                             navController.navigate(ReviewsRoute.Detail(reviewId = reviewId))
@@ -230,6 +236,7 @@ fun ReviewsNavHost(
                 onOpenSettings = { navController.navigate(ReviewsRoute.NotificationSettings) },
                 onSignIn = onSignIn,
                 onOpenThread = { threadId -> navController.navigate(ReviewsRoute.MessageThread(threadId)) },
+                onOpenActor = { userId -> navController.navigate(ReviewsRoute.AuthorProfile(userId = userId)) },
             )
         }
 

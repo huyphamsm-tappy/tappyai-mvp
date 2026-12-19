@@ -50,7 +50,11 @@ final class AIConsentStore: @unchecked Sendable {
         if aiPaths.contains(where: { clean == $0 || clean.hasPrefix($0 + "/") }) { return true }
         // POST /api/group/{id}/suggest — sends the members' details to the model.
         let parts = clean.split(separator: "/", omittingEmptySubsequences: true)
-        return parts.count == 4 && parts[0] == "api" && parts[1] == "group" && parts[3] == "suggest"
+        if parts.count == 4 && parts[0] == "api" && parts[1] == "group" && parts[3] == "suggest" { return true }
+        // POST /api/messaging/threads/{id}/media — a Messenger picture goes through the server's safety scan (the AI provider's moderation
+        // service) before it is stored, so it is the person's content leaving for the AI provider like the rest of this list. The text
+        // routes of the Messenger (`.../messages`, `.../read`) never reach a provider and are NOT in this list.
+        return parts.count == 5 && parts[0] == "api" && parts[1] == "messaging" && parts[2] == "threads" && parts[4] == "media"
     }
 
     /// True when a request to `path` must NOT leave the phone.
@@ -84,6 +88,39 @@ enum AIConsentSync {
         } catch {
             // Stays pending. The server keeps the last decision it accepted until this succeeds.
         }
+    }
+}
+
+/// What the server holds for the account (`GET /api/ai-consent` → `state`, web lib/ai/consent `consentState`).
+enum AIConsentServerState: String, Sendable {
+    case webOnly = "web_only", iosUnasked = "ios_unasked", agreed, refused, withdrawn, stale
+
+    /// The catalog key of the line Settings shows under the consent row.
+    var labelKey: String {
+        switch self {
+        case .webOnly: return "ai.settings.server.webOnly"
+        case .iosUnasked: return "ai.settings.server.unasked"
+        case .agreed: return "ai.settings.server.agreed"
+        case .refused: return "ai.settings.server.refused"
+        case .withdrawn: return "ai.settings.server.withdrawn"
+        case .stale: return "ai.settings.server.stale"
+        }
+    }
+
+    /// The state out of the answer body; nil for anything this build does not know.
+    static func parse(_ data: Data) -> AIConsentServerState? {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let state = json["state"] as? String else { return nil }
+        return AIConsentServerState(rawValue: state)
+    }
+}
+
+extension AIConsentSync {
+    /// `GET /api/ai-consent`: the state the server enforces for this account. Nil when it cannot be read (offline, signed out, unknown state).
+    static func fetchState(api: APIClient) async -> AIConsentServerState? {
+        let endpoint = Endpoint(path: "/api/ai-consent", method: .get, requiresAuth: true)
+        guard let response = try? await api.sendWithResponse(endpoint) else { return nil }
+        return AIConsentServerState.parse(response.data)
     }
 }
 

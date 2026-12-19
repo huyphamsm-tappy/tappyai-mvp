@@ -53,12 +53,13 @@ vi.mock('@/lib/apple-iap/jws', () => {
 
 import { POST as verify } from './verify/route'
 import { POST as notify } from './notifications/route'
-import { checkAppleTransaction, transactionMismatchKind } from '@/lib/apple-iap/transactionPolicy'
+import { checkAppleTransaction, transactionMismatchKind, missingAccountBinding } from '@/lib/apple-iap/transactionPolicy'
 
 const FUTURE = Date.now() + 30 * 86_400_000
 const OURS = {
   bundleId: 'com.tappyai.ios', environment: 'Production', productId: 'com.tappyai.ios.pro.monthly',
   originalTransactionId: '2000000123456789', expiresDate: FUTURE, type: 'Auto-Renewable Subscription',
+  appAccountToken: 'u1', // the iOS client sets the buyer's account id at purchase
 }
 const post = (body: unknown) => verify(new Request('http://localhost/api/iap/apple/verify', { method: 'POST', body: JSON.stringify(body) }))
 const claim = (otid = OURS.originalTransactionId) => ({ originalTransactionId: otid, productId: OURS.productId, signedTransactionInfo: 'jws' })
@@ -112,7 +113,8 @@ describe('checkAppleTransaction', () => {
     expect(transactionMismatchKind({ ...OURS, appAccountToken: USER }, { originalTransactionId: '999', appAccountToken: USER })).toBe('original_transaction_id')
     expect(transactionMismatchKind({ ...OURS, appAccountToken: USER }, { originalTransactionId: OURS.originalTransactionId, appAccountToken: '0b9a5c1e-2f3d-4a6b-8c7d-1e2f3a4b5c6d' })).toBe('app_account_token')
     expect(transactionMismatchKind({ ...OURS, appAccountToken: USER.toUpperCase() }, { originalTransactionId: OURS.originalTransactionId, appAccountToken: USER })).toBeNull()
-    expect(transactionMismatchKind(OURS, { originalTransactionId: OURS.originalTransactionId, appAccountToken: USER })).toBeNull()
+    // A transaction that carries no appAccountToken at all (OURS now carries one, so strip it) is not a mismatch of the account.
+    expect(transactionMismatchKind({ ...OURS, appAccountToken: undefined }, { originalTransactionId: OURS.originalTransactionId, appAccountToken: USER })).toBeNull()
   })
   it('the label is the same decision as checkAppleTransaction: whenever it refuses with transaction_mismatch the kind is not null', () => {
     const USER = '7d5a2b33-bb75-422e-b49a-7e2f0c1d9a11'
@@ -123,6 +125,26 @@ describe('checkAppleTransaction', () => {
       expect(checkAppleTransaction(tx, opts)).toBe('transaction_mismatch')
       expect(transactionMismatchKind(tx, opts)).not.toBeNull()
     }
+  })
+})
+
+describe('first registration must be bound to the account by appAccountToken (Production only)', () => {
+  it('refuses a Production transaction with no token the first time an account registers it; no write', async () => {
+    h.state.tx = { ...OURS, appAccountToken: undefined }
+    const res = await post(claim())
+    expect(res.status).toBe(400)
+    expect(h.state.upserts).toHaveLength(0)
+    expect(h.state.rpcCalls).toHaveLength(0)
+  })
+  it('a Sandbox/TestFlight transaction with no token is not affected', () => {
+    expect(missingAccountBinding({ environment: 'Sandbox' }, false)).toBe(false)
+  })
+  it('an account that already holds the transaction (restore, renewal, old purchase) is not affected', () => {
+    expect(missingAccountBinding({ environment: 'Production' }, true)).toBe(false)
+  })
+  it('the token present is fine; Production without it and not yet registered is the only refusal', () => {
+    expect(missingAccountBinding({ environment: 'Production', appAccountToken: 'u1' }, false)).toBe(false)
+    expect(missingAccountBinding({ environment: 'Production' }, false)).toBe(true)
   })
 })
 

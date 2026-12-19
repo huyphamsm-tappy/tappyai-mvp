@@ -162,24 +162,39 @@ describe('the knowledge library', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
-  it('in English, the chrome is English and the scenario content stays Vietnamese as published, with a note', () => {
+  it('in English, the chrome and the scenario are English, the published Vietnamese stays beside it, with a note', () => {
     setLocale('en')
     render(<ScamKnowledgeSection />)
     expect(within(section()).getByRole('heading', { level: 2 }).textContent).toBe('Anti-fraud knowledge')
     expect(section().textContent).toContain('Information from an official source')
     expect(section().textContent).toContain('25 scenarios')
     const card = cards()[0]
-    expect(card.textContent).toContain(BOCONGAN_2026.scenarios.find(s => s.officialNumber === 1)!.official.title)
+    const first = BOCONGAN_2026.scenarios.find(s => s.officialNumber === 1)!
+    // the card title is the English translation, not the Vietnamese
+    expect(card.textContent).toContain('Impersonating a relative in a deepfake video call')
+    expect(card.textContent).not.toContain(first.official.title)
     fireEvent.click(within(card).getByRole('button'))
     expect(card.textContent).toContain('Open the original source')
-    expect(card.textContent).toContain('Scenario content is shown in Vietnamese, as published by the source.')
+    expect(card.textContent).toContain('English translation by TappyAI. The Vietnamese text published by the source is the official version.')
+    // the guidance is English too, and the source's own words are still there, marked as the original
+    expect(card.textContent).toContain('Hang up and call your relative back on the number you have saved')
+    expect(card.querySelector('[data-kb-original]')?.textContent).toContain(first.official.title)
+    expect(card.querySelector('[data-kb-original]')?.getAttribute('lang')).toBe('vi')
+  })
+  it('in Vietnamese there is no translation block: the published text is the only text', () => {
+    setLocale('vi')
+    render(<ScamKnowledgeSection />)
+    const card = cards()[0]
+    fireEvent.click(within(card).getByRole('button'))
+    expect(card.querySelector('[data-kb-original]')).toBeNull()
+    expect(card.textContent).toContain(BOCONGAN_2026.scenarios.find(s => s.officialNumber === 1)!.official.title)
   })
 })
 
 describe('boundaries', () => {
   it('the section imports only the knowledge module — no model, no fetch, no quota', () => {
     const src = readFileSync('src/app/scam-shield/ScamKnowledgeSection.tsx', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
-    expect([...src.matchAll(/from '@\/lib\/([^']+)'/g)].map(m => m[1]).sort()).toEqual(['i18n/useTranslation', 'scam-shield/knowledge'])
+    expect([...src.matchAll(/from '@\/lib\/([^']+)'/g)].map(m => m[1]).sort()).toEqual(['i18n/useTranslation', 'scam-shield/knowledge', 'scam-shield/knowledge/localize'])
     expect(src).not.toMatch(/fetch\(|@\/lib\/ai|quota/)
   })
   it('holds no hardcoded Vietnamese UI text', () => {

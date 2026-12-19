@@ -38,6 +38,12 @@ struct ChatMessageList: View {
     var onReviewAIConsent: () -> Void = {}
     /// How the last reply ended when it was not a clean finish (see `ChatEndNotice`); nil = clean.
     var endNotice: ChatEndNotice? = nil
+    /// «Tải câu trả lời» of a reply the connection lost or cut: reads the stored answer back.
+    var onRecover: () -> Void = {}
+    var recovering = false
+    var recoverFailed = false
+    /// The day the Deep Research reports come back (`yyyy-MM-dd`) when the last question ran as Thinking because none were left; nil otherwise.
+    var deepResetOn: String? = nil
     /// The server's progress sentence for the thinking indicator (see `ThinkingIndicator.progressHint`).
     var progressHint: String? = nil
     /// Publishes a plan for «Xem kế hoạch đầy đủ trên Tappy» on the plan card (nil = the button stays inert).
@@ -52,11 +58,27 @@ struct ChatMessageList: View {
     @State private var parseCache = ParsedContentCache()
     /// Bumped to draw again when a streaming reply's last words were held back by the parse throttle.
     @State private var parseTick = 0
+    /// How many of the latest messages the list draws; «Xem tin cũ hơn» adds `ChatListMode.window` more.
+    @State private var shownRows = ChatListMode.window
+    /// Whether the first and the last row are on screen: they drive the up / down arrows (web: the same jump buttons).
+    @State private var atTop = true
+    @State private var atBottom = true
+    @State private var viewportHeight: CGFloat = 10_000
+    /// Starts at the screen's width, not 0: with 0 the rows were laid out UNCLAMPED in the first pass (a reopened chat draws every row at once) and
+    /// a wide row (a long trip plan) widened the whole stack before the real width arrived (owner UAT 05/12, a reopened chat).
+    @State private var viewportWidth: CGFloat = UIScreen.main.bounds.width
+    /// When the person last swiped the list and when it last followed the streaming text. A reference, so writing it draws nothing again.
+    @State private var scrollClock = ScrollClock()
 
     var body: some View {
         ScrollViewReader { proxy in
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Spacing.lg) {
+                ChatRowsContainer(eager: ChatListMode.eagerRows(messageCount: messages.count)) {
+                    Color.clear.frame(height: 1).id("top")
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: ChatTopMarkKey.self, value: g.frame(in: .named("chatScroll")).minY)
+                        })
+
                     // Memory indicator while chatting
                     if hasMemory && !messages.isEmpty {
                         HStack(spacing: 4) {
@@ -71,9 +93,29 @@ struct ChatMessageList: View {
                         .padding(.bottom, Spacing.xs)
                     }
 
-                    ForEach(Array(messages.enumerated()), id: \.element.id) { index, msg in
+                    // A long conversation: only the latest rows are on the screen's list (all of them laid out, none lazily); the older ones
+                    // come back with one tap. The list never has to estimate rows it has not drawn (the lazy list hung on that, 27/11).
+                    if messages.count > shownRows {
+                        Button {
+                            shownRows += ChatListMode.window
+                        } label: {
+                            Text(verbatim: LocalizationManager.currentLanguageCode == "en" ? "Show earlier messages" : "Xem tin cũ hơn")
+                                .font(TappyFont.footnote.weight(.medium))
+                                .foregroundStyle(TappyColor.primary)
+                                .frame(maxWidth: .infinity)
+                                .padding(.vertical, Spacing.xs)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("chat-show-earlier")
+                    }
+
+                    ForEach(Array(messages.enumerated()).suffix(shownRows), id: \.element.id) { index, msg in
                         if msg.isUser {
-                            UserBubble(content: msg.content, attachment: msg.attachment)
+                            UserBubble(content: msg.content, attachments: msg.attachments)
+                        } else if isStreaming && index == messages.count - 1 && msg.content.isEmpty {
+                            // The reply being written has no text yet: the thinking indicator below stands for it. An empty bubble here
+                            // was the blank screen while Tappy thought (a second question showed nothing but an avatar).
+                            EmptyView()
                         } else {
                             let isLast = index == messages.count - 1
                             // Parsed once per finished reply; the reply being written at most every ~50 ms (`ParsedContentCache`), so a long
@@ -82,16 +124,24 @@ struct ChatMessageList: View {
                             let _ = parseTick
                             let parsed = parseCache.parsed(id: msg.id, content: msg.content, isStreaming: isStreaming && isLast,
                                                            now: ProcessInfo.processInfo.systemUptime)
+                            // The partner and «more» link lines leave the text and come back as tiles under the answer.
+                            let partner = PartnerLinks.extract(parsed.text)
                             AssistantBubble(
                                 msgId: msg.id,
                                 messageIndex: index,
                                 conversationId: conversationId,
-                                content: parsed.text,
+                                content: partner.text,
+                                partnerLinks: partner.partners,
+                                moreLinks: partner.more,
                                 images: parsed.images,
                                 // the Deep Research card: the reply's own, or the running turn's while this is the reply being built
                                 research: msg.research ?? (isLast && isStreaming ? liveResearch : nil),
+                                reportDocument: msg.reportDocument,
                                 charts: msg.charts.isEmpty && isLast && isStreaming ? liveCharts : msg.charts,
                                 docMedia: msg.docMedia,
+                                safetyCards: msg.safetyCards,
+                                presentation: msg.presentation,
+                                subjectImages: msg.subjectImages,
                                 segments: parsed.segments,
                                 chartLang: locale == "vi" ? "vi" : "en",
                                 isStreaming: isStreaming && isLast,
@@ -111,6 +161,8 @@ struct ChatMessageList: View {
                                     ?? parsed.places.compactMap { $0.toCardView() },
                                 placesMapsURL: msg.livePlaces?.mapsSearchUrl,
                                 placesShown: msg.livePlaces?.shown,
+                                placesDomain: msg.livePlaces?.domain,
+                                hasRawText: !msg.content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                                 followups: isLast && !isStreaming ? parsed.followups : [],
                                 media: parsed.media,
                                 isLastMessage: isLast,
@@ -126,6 +178,10 @@ struct ChatMessageList: View {
                                 onSavePlaceFavorite: onSavePlaceFavorite,
                                 onZoomImage: onZoomImage
                             )
+                            // Drawing marks for the diagnostics (lengths only): a frozen screen leaves the last mark it reached.
+                            .onAppear {
+                                DiagnosticSnapshot.shared.record("chat list: reply drawn index=\(index) chars=\(msg.content.count) streaming=\(isStreaming && isLast)")
+                            }
                         }
                     }
 
@@ -161,7 +217,16 @@ struct ChatMessageList: View {
                     // A reply that did not finish cleanly says so under itself (web `chat.streamCut` /
                     // `chat.turnIncomplete` / `chat.turnInterrupted`); a cut reply also offers «answer again».
                     if let endNotice, error == nil, !isStreaming {
-                        ChatEndNoticeView(notice: endNotice, onRegenerate: onRegenerate)
+                        ChatEndNoticeView(notice: endNotice, onRegenerate: onRegenerate,
+                                          onRecover: onRecover, recovering: recovering, recoverFailed: recoverFailed)
+                    }
+
+                    // Web `chat.deepExhausted`: a report asked for with none left this month ran as Thinking. One fixed sentence, never the model's.
+                    if let deepResetOn, error == nil, !isStreaming {
+                        Text(String(format: NSLocalizedString("chat.deepExhausted", comment: ""), DeepResetHeader.displayDate(deepResetOn)))
+                            .font(.system(size: 12)).foregroundStyle(TappyColor.textSecondary)
+                            .padding(.leading, 44)
+                            .accessibilityIdentifier("deep-exhausted-note")
                     }
 
                     // Read-aloud notice. Deliberately NOT folded into ChatErrorBanner: that models
@@ -177,13 +242,45 @@ struct ChatMessageList: View {
                     }
 
                     Color.clear.frame(height: 1).id("bottom")
+                        .background(GeometryReader { g in
+                            Color.clear.preference(key: ChatBottomMarkKey.self, value: g.frame(in: .named("chatScroll")).maxY)
+                        })
                 }
+                // The rows are held to the phone's width, whatever any one of them asks for. A row that wants more than it is offered (a
+                // chip row, a carousel, a table, a long unbreakable line) used to widen the whole non-lazy stack, so every answer was laid
+                // out wider than the screen and cut off on both sides (owner UAT 30/11, a reopened chat). One rule here covers every kind of
+                // answer; what is still wider than the column is clipped at the column's edge, never allowed to move the rest.
+                .frame(width: viewportWidth > 0 ? max(0, viewportWidth - Spacing.md * 2) : nil, alignment: .leading)
+                .clipped()
                 .padding(.horizontal, Spacing.md)
                 .padding(.vertical, Spacing.md)
             }
+            // The arrows follow where the first and last row really are, measured in the scroll view's own space. onAppear/onDisappear
+            // cannot tell: a non-lazy list (the freeze mitigation of 27/11, `eager`) "appears" every row at once and never disappears one, so
+            // atBottom stayed true and the down arrow vanished in a long chat. A row that is not built reports nothing (nil) = not on screen.
+            .coordinateSpace(name: "chatScroll")
+            .background(GeometryReader { g in
+                Color.clear
+                    .onAppear { viewportHeight = g.size.height; viewportWidth = g.size.width }
+                    .onChange(of: g.size.height) { viewportHeight = $0 }
+                    .onChange(of: g.size.width) { viewportWidth = $0 }
+            })
+            .onPreferenceChange(ChatTopMarkKey.self) { y in
+                let value = y.map { $0 > -40 } ?? false
+                if value != atTop { atTop = value }
+            }
+            .onPreferenceChange(ChatBottomMarkKey.self) { y in
+                let value = y.map { $0 < viewportHeight + 80 } ?? false
+                if value != atBottom { atBottom = value }
+            }
             .onChange(of: messages.count) { _ in
-                withAnimation(.easeOut(duration: 0.2)) {
+                // No animation and not inside this layout pass: an animated jump to a not-yet-measured row of the lazy list, started in the
+                // same pass that adds the row, is the suspected cause of the list freezing when the second question is sent (diagnostics
+                // 27/11: main thread stalled at the start of turn 2 and never came back). The down arrow below keeps its own animated jump.
+                DiagnosticSnapshot.shared.record("chat list: message count changed, scrolling to the bottom")
+                DispatchQueue.main.async {
                     proxy.scrollTo("bottom", anchor: .bottom)
+                    DiagnosticSnapshot.shared.record("chat list: scrolled to the bottom")
                 }
             }
             // The error card is not a message: bring it into view when it appears (it sat below the fold, behind the keyboard).
@@ -192,6 +289,9 @@ struct ChatMessageList: View {
                     withAnimation(.easeOut(duration: 0.2)) { proxy.scrollTo("bottom", anchor: .bottom) }
                 }
             }
+            .onChange(of: isStreaming) { streaming in
+                DiagnosticSnapshot.shared.record("chat list: streaming=\(streaming), messages=\(messages.count)")
+            }
             .scrollDismissesKeyboard(.interactively)
             // The parse throttle holds back words that arrived inside its interval; when the tokens pause, draw once more so they show.
             .task(id: messages.last?.content.utf8.count ?? 0) { @MainActor in
@@ -199,11 +299,48 @@ struct ChatMessageList: View {
                 if parseCache.hasPendingRefresh { parseTick &+= 1 }
             }
             .onChange(of: messages.last?.content) { _ in
-                if isStreaming {
-                    proxy.scrollTo("bottom", anchor: .bottom)
-                }
+                guard isStreaming else { return }
+                let now = Date()
+                // The person is reading (a swipe in the last 3 s) away from the bottom: the list is not pulled back under their finger.
+                // Before, every word jumped the list to the bottom, so swiping up to read a streaming answer fought the app and looked frozen.
+                if now.timeIntervalSince(scrollClock.lastDrag) < 3, !atBottom { return }
+                // At most ~6 jumps a second: each one lays out the whole list.
+                guard now.timeIntervalSince(scrollClock.lastAuto) > 0.16 else { return }
+                scrollClock.lastAuto = now
+                proxy.scrollTo("bottom", anchor: .bottom)
             }
+            .simultaneousGesture(DragGesture(minimumDistance: 8).onChanged { _ in scrollClock.lastDrag = Date() })
+            .overlay(alignment: .bottomTrailing) { jumpButtons(proxy: proxy) }
         }
+    }
+
+    /// The up / down arrows of the web chat: shown only when the first or the last row is off screen.
+    @ViewBuilder
+    private func jumpButtons(proxy: ScrollViewProxy) -> some View {
+        VStack(spacing: Spacing.xs) {
+            if !atTop { jumpButton("chevron.up", id: "top", anchor: .top, proxy: proxy) }
+            if !atBottom { jumpButton("chevron.down", id: "bottom", anchor: .bottom, proxy: proxy) }
+        }
+        .padding(.trailing, Spacing.xxs)
+        .padding(.bottom, Spacing.xs)
+    }
+
+    private func jumpButton(_ symbol: String, id: String, anchor: UnitPoint, proxy: ScrollViewProxy) -> some View {
+        Button {
+            withAnimation(.easeOut(duration: 0.25)) { proxy.scrollTo(id, anchor: anchor) }
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundStyle(TappyColor.primary)
+                .frame(width: 30, height: 30)
+                // Smaller and see-through: at 38 pt and solid the arrows hid the end of the answer's lines (owner UAT 02/12).
+                .background(TappyColor.surface.opacity(0.82), in: Circle())
+                .overlay(Circle().stroke(TappyColor.border.opacity(0.7), lineWidth: 1))
+                .frame(width: 44, height: 44)   // the touch target stays finger-sized
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("chat-jump-\(id)")
     }
 
     private var waitingForReply: Bool {
@@ -217,32 +354,60 @@ struct ChatMessageList: View {
 
 private struct UserBubble: View {
     let content: String
-    var attachment: ChatAttachment? = nil
+    var attachments: [ChatAttachment] = []
 
     var body: some View {
         HStack {
-            Spacer(minLength: Spacing.xxl)
+            Spacer(minLength: Spacing.lg)   // was xxl: the person's own message gets more of the width
             VStack(alignment: .trailing, spacing: Spacing.xxs) {
-                // The photo or PDF sent with the question (web: above the text, which is hidden when empty).
-                if let attachment {
+                // The photos and documents sent with the question (web: above the text, which is hidden when empty).
+                ForEach(attachments) { attachment in
                     switch attachment.kind {
                     case .image: AttachmentPhotoView(attachment: attachment)
-                    case .pdf: AttachmentPdfChip(name: attachment.name)
+                    case .pdf, .word, .excel: AttachmentPdfChip(name: attachment.name, symbol: attachment.kind.symbol)
                     }
                 }
-                if attachment == nil || !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                if attachments.isEmpty || !content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                     Text(content)
                         .font(TappyFont.body)
                         .foregroundStyle(.white)
                         .padding(.horizontal, Spacing.md)
                         .padding(.vertical, Spacing.sm)
-                        .background(TappyColor.primary)
-                        .clipShape(RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+                        // web: the person's bubble is #0062CC, all corners round except a nearly square bottom-right
+                        .background(ChatTheme.userBubble)
+                        .clipShape(UserBubbleShape(radius: ChatTheme.userBubbleRadius, squareCorner: ChatTheme.userBubbleSquareCorner))
                 }
                 // the answers have their action bar; the question has its copy button (web UserMessageCopy)
                 UserMessageCopyButton(text: content)
             }
         }
+    }
+}
+
+/// Rounded rectangle whose bottom-right corner has a small radius (iOS 16 has no UnevenRoundedRectangle).
+private struct UserBubbleShape: Shape {
+    var radius: CGFloat
+    var squareCorner: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let r = min(radius, min(rect.width, rect.height) / 2)
+        let s = min(squareCorner, r)
+        var p = Path()
+        p.move(to: CGPoint(x: rect.minX + r, y: rect.minY))
+        p.addLine(to: CGPoint(x: rect.maxX - r, y: rect.minY))
+        p.addRelativeArc(center: CGPoint(x: rect.maxX - r, y: rect.minY + r), radius: r,
+                         startAngle: .degrees(-90), delta: .degrees(90))
+        p.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - s))
+        p.addRelativeArc(center: CGPoint(x: rect.maxX - s, y: rect.maxY - s), radius: s,
+                         startAngle: .degrees(0), delta: .degrees(90))
+        p.addLine(to: CGPoint(x: rect.minX + r, y: rect.maxY))
+        p.addRelativeArc(center: CGPoint(x: rect.minX + r, y: rect.maxY - r), radius: r,
+                         startAngle: .degrees(90), delta: .degrees(90))
+        p.addLine(to: CGPoint(x: rect.minX, y: rect.minY + r))
+        p.addRelativeArc(center: CGPoint(x: rect.minX + r, y: rect.minY + r), radius: r,
+                         startAngle: .degrees(180), delta: .degrees(90))
+        p.closeSubpath()
+        return p
     }
 }
 
@@ -253,13 +418,23 @@ private struct AssistantBubble: View {
     let messageIndex: Int
     let conversationId: String?
     let content: String
+    /// The partner links (Vexere, Agoda, Lazada) and the other platforms the text carried, as tiles under the answer.
+    var partnerLinks: [PartnerLink] = []
+    var moreLinks: [PartnerLink] = []
     let images: [ParsedImage]
     /// The Deep Research card of this reply; drawn above its text (nil on every other reply).
     var research: ResearchStatus? = nil
+    /// A stored reply the server calls a report (a reopened conversation): drawn as the report's summary card and full page, as when it was written.
+    var reportDocument: ReportDocumentInfo? = nil
     /// The report's charts (empty on every other reply): each drawn under the section it names, the rest after the text (`ArticleLayout`).
     var charts: [ResearchChart] = []
     /// The pictures that go under the answer's headings / list items (`tappy.doc_media.v1`; empty on every other reply).
     var docMedia: [DocMediaItem] = []
+    /// The emergency hotlines of this reply (`tappy.safety.v1`), drawn as a card with call buttons (empty on every other reply).
+    var safetyCards: [EmergencyCardItem] = []
+    /// The blocks the model declared (`tappy.presentation.v1`) and the pictures found for them (`tappy.subject_images.v1`); nil on every other reply.
+    var presentation: PresentationFrame? = nil
+    var subjectImages: SubjectImagesFrame? = nil
     /// The reply's prose and pictures in the order written (`ParsedContent.segments`).
     var segments: [ReplySegment] = []
     /// "vi" or "en": the language the charts' figures are written in.
@@ -267,6 +442,11 @@ private struct AssistantBubble: View {
     let isStreaming: Bool
     let status: MessageStatus
     let ctaButtons: [CTAButton]
+
+    /// The reply's buttons without the ones the place cards of this reply already carry.
+    private var shownCTAButtons: [CTAButton] {
+        PresentationRules.ctaButtonsNotOnPlaces(ctaButtons, placeURLs: places.flatMap { $0.actions.map(\.url) })
+    }
     let plan: TappyPlan?
     /// The `[TAPPY_PLAN]` block verbatim and the publisher, for the plan card's full-plan button.
     var planJSON: String? = nil
@@ -279,8 +459,13 @@ private struct AssistantBubble: View {
     /// The «Xem tất cả trên bản đồ» link and the fold size, from the live annotation only.
     var placesMapsURL: String? = nil
     var placesShown: Int? = nil
-    /// Whether the comparison sheet is open for this row.
-    @State private var showComparison = false
+    /// The live decision's domain («hotel», «food», ...): it names the section of a trip answer («Gợi ý chỗ ở»).
+    var placesDomain: String? = nil
+    /// The reply has text on the wire (before the markers are removed); with nothing visible left, the message says it cannot be shown.
+    var hasRawText = false
+    /// The page of a tapped link that opens in the quick-read sheet (web LinkDrawer); nil when no sheet is open.
+    @State private var readerLink: ReaderTarget?
+    /// The whole report of a finished Deep Research reply, opened from its summary card (web: the report card opens the full text).
     let followups: [String]
     /// The turn's news pictures / subject cards (`[TAPPY_MEDIA]`, already host-checked).
     var media: [MediaBlock] = []
@@ -298,32 +483,69 @@ private struct AssistantBubble: View {
     let onZoomImage: (String) -> Void
 
     var body: some View {
-        HStack(alignment: .top, spacing: Spacing.xs) {
-            // Avatar
-            TappyAvatar()
+        // Mockup v206: the mascot and «TappyAI» on a line of their own, the answer under it across the whole width (no avatar column on the left).
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            HStack(spacing: 6) {
+                TappyAvatar(size: 26)
+                    // The quick-read sheet of a tapped link, anchored here (outside the link scope, so the sheet's own "open the original" link is a
+                    // plain link, never read again; and no extra row in the bubble).
+                    .background(Color.clear.sheet(item: $readerLink) { LinkReaderSheet(target: $0).presentationDetents([.medium, .large]) })
+                Text(verbatim: "TappyAI").font(.system(size: 12, weight: .bold)).foregroundStyle(BlockTheme.sky)
+            }
 
             VStack(alignment: .leading, spacing: Spacing.xs) {
                 // Deep Research: the card above its report (web: the card before the message content)
                 if let research {
                     ResearchCardView(status: research, report: isStreaming ? nil : content, charts: charts, lang: chartLang,
-                                     onOpenLink: { UIApplication.shared.open($0) })
+                                     onOpenLink: { UIApplication.shared.open($0) },
+                                     onRetry: onRegenerate)
                 }
 
-                if let parts = articleParts {
+                if isUnreadable {
+                    UnreadableMessageView(onRetry: onRegenerate, onCopy: onCopy)
+                } else if research != nil || reportDocument != nil, !isStreaming, !content.isEmpty {
+                    // web: a finished research report shows as a summary card; the full text opens from it. A reopened conversation draws
+                    // the same card for a reply the server marked as a report.
+                    ReportSummaryCard(report: content, title: research?.title ?? reportDocument?.title ?? "", links: research?.links ?? [],
+                                      charts: charts, lang: chartLang)
+                } else if let parts = articleParts {
                     // An answer with structure (heading, list, table, ...), charts or section pictures, or a picture in the middle of its text:
                     // drawn block by block, each chart / picture right under the section it names (web ArticleAnswer, Android ArticleViews)
-                    ForEach(Array(parts.enumerated()), id: \.offset) { _, part in
-                        articlePartView(part)
+                    // The cards the reply carries (subject pictures and cards, places, trip, products) stand right after its OPENING paragraph, as on
+                    // the web (the lead, then the cards, then the rest of the text), not under the whole text. One rule for every reply.
+                    ForEach(Array(parts.enumerated()), id: \.offset) { index, part in
+                        if index == 0, case .blocks(let blocks) = part, let first = blocks.first, case .paragraph = first {
+                            MarkdownBlocksView(blocks: [first], foldable: false).readerLinks { readerLink = $0 }
+                            embeddedBlocks
+                            if blocks.count > 1 {
+                                MarkdownBlocksView(blocks: Array(blocks.dropFirst()), foldable: true).readerLinks { readerLink = $0 }
+                            }
+                        } else {
+                            articlePartView(part).readerLinks { readerLink = $0 }
+                        }
                     }
+                    if !Self.leadPlaced(parts) { embeddedBlocks }
                 } else {
-                    // Message text
+                    // Message text: the opening paragraph, the cards, the rest.
+                    let split = Self.splitLead(content)
                     if !content.isEmpty {
-                        Text(attributedContent)
+                        Text(ContentParser.renderMarkdown(split.lead))
+                            .readerLinks { readerLink = $0 }
                             .font(TappyFont.body)
-                            .foregroundStyle(TappyColor.textPrimary)
-                            .textSelection(.enabled)
+                            .foregroundStyle(ChatTheme.text)
+                            .selectable(!isStreaming)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                    if !split.rest.isEmpty || content.isEmpty { embeddedBlocks }
+                    if !split.rest.isEmpty {
+                        Text(ContentParser.renderMarkdown(split.rest))
+                            .readerLinks { readerLink = $0 }
+                            .font(TappyFont.body)
+                            .foregroundStyle(ChatTheme.text)
+                            .selectable(!isStreaming)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if split.rest.isEmpty, !content.isEmpty { embeddedBlocks }
 
                     // Inline image strip
                     if !images.isEmpty {
@@ -331,47 +553,31 @@ private struct AssistantBubble: View {
                     }
                 }
 
-                // Plan card
-                if let plan {
-                    ChatPlanCardView(plan: plan, planJSON: planJSON, planShare: planShare, onShare: onShare)
+                // The partner links as tiles (owner UAT 27/11), once the reply is complete.
+                if !isStreaming, !(partnerLinks.isEmpty && moreLinks.isEmpty) {
+                    PartnerLinkTiles(partners: partnerLinks, more: moreLinks)
                 }
 
-                // D1 — the shopping DECISION. Rendered only once streaming ends, like every other
-                // structured block: a half-arrived decision is not a decision, and showing one
-                // mid-stream is how partial JSON reached users in the first place.
-                // The place decision. Rendered only once streaming ends, like every other
-                // structured block: a half-arrived card is not a card, and showing one mid-stream
-                // is how partial JSON reached users in the first place.
-                if !places.isEmpty, !isStreaming {
-                    PlaceCardsView(places: places, mapsSearchURL: placesMapsURL, shown: placesShown)
+                // "Nguồn · N": the pages the finished answer links to (web SourcesFooter). A research report lists its own sources on its card.
+                if research == nil, reportDocument == nil, !isStreaming, status == .complete {
+                    SourcesFooterView(sources: AnswerSources.of(content))
+                        .readerLinks { readerLink = $0 }
                 }
 
-                // News pictures / Wikipedia subject cards (CONSULT_V3 / ANSWER_V4): only validated blocks, only
-                // once the reply is complete. Empty on every default turn.
-                if !media.isEmpty, !isStreaming {
-                    MediaBlocksView(blocks: media)
+                // «Dùng gói Pro…» under a finished answer of a Free account, while the plans are on sale (web ProUpsellNote).
+                if !isStreaming, status == .complete {
+                    ProUpsellNote()
                 }
 
-                if let shopping, !isStreaming {
-                    ShoppingDecisionCardView(view: shopping)
+                // The questions and the booking handoff the model declared (web `declaredNode`): under the answer, drawn once it is complete.
+                if let other = otherPresentation, !isStreaming {
+                    PresentationBlocksView(frame: other, onSend: { onFollowup($0) }, disabled: !isLastMessage,
+                                           subjectImages: subjectImages?.images ?? [:], galleryImages: subjectImages?.gallery ?? [:])
+                }
 
-                    // Comparison (DD-005), derived from the SAME payload the card above renders —
-                    // no extra request, nothing inferred. Opens in a sheet: a four-column grid is
-                    // unreadable inline at phone width, so the container differs while the data
-                    // does not.
-                    if let comparison = shoppingComparison(from: shopping, labels: .localized) {
-                        Button {
-                            showComparison = true
-                        } label: {
-                            Text(String(localized: "comparison.titleShort"))
-                                .font(TappyFont.body)
-                                .foregroundStyle(TappyColor.primary)
-                        }
-                        .minimumTapTarget()
-                        .sheet(isPresented: $showComparison) {
-                            ShoppingComparisonSheet(comparison: comparison) { showComparison = false }
-                        }
-                    }
+                // The emergency hotlines, one tap each (web: the safety card under the reply)
+                if !safetyCards.isEmpty {
+                    EmergencyCardView(cards: safetyCards)
                 }
 
                 // Full action bar (not streaming)
@@ -416,9 +622,10 @@ private struct AssistantBubble: View {
                 }
 
                 // CTA buttons with favorite toggle
-                if !ctaButtons.isEmpty {
+                // Buttons a place card already offers are not repeated under the answer (layout step 5, spec §5.1).
+                if !shownCTAButtons.isEmpty {
                     ChatFlowLayout(spacing: Spacing.xs) {
-                        ForEach(ctaButtons) { btn in
+                        ForEach(shownCTAButtons) { btn in
                             HStack(spacing: 4) {
                                 CTAButtonView(button: btn)
                                 if btn.type == "internal_booking",
@@ -457,8 +664,141 @@ private struct AssistantBubble: View {
         }
     }
 
+    // MARK: The cards that stand after the opening paragraph
+
+    /// The model's declared frame as the page draws it (profiles are drawn by the subject / place cards, never a third time).
+    private var framedPresentation: PresentationFrame? {
+        guard let presentation, presentation.hasBlocks else { return nil }
+        return AnswerBlockAssembly.frameWithoutProfiles(
+            PresentationRules.framed(presentation, hasPlaces: !places.isEmpty, textHasTable: PresentationRules.textHasTable(content)))
+    }
+
+    /// The gallery and the comparison table of the frame: they open the answer, right after its first paragraph (web `subjectsNode`).
+    private var subjectPresentation: PresentationFrame? {
+        guard let frame = framedPresentation else { return nil }
+        let kept = frame.blocks.filter { block in
+            switch block {
+            case .gallery, .compare: return true
+            default: return false
+            }
+        }
+        return kept.isEmpty ? nil : PresentationFrame(blocks: kept, links: frame.links)
+    }
+
+    /// The questions and the booking handoff: under the answer.
+    private var otherPresentation: PresentationFrame? {
+        guard let frame = framedPresentation else { return nil }
+        // When the hotel cards carry their own «Đặt phòng» (the provider's page for THAT hotel), one more booking button at the bottom is a
+        // duplicate that points at no hotel in particular (owner UAT 05/12).
+        let cardsBook = placeEntries.contains { $0.place.stayOffer?.url != nil }
+        let kept = frame.blocks.filter { block in
+            switch block {
+            case .gallery, .compare: return false
+            case .booking(_, let kind, _, _, _, _): return !(cardsBook && kind == .hotel)
+            default: return true
+            }
+        }
+        return kept.isEmpty ? nil : PresentationFrame(blocks: kept, links: frame.links)
+    }
+
+    /// Everything the reply carries as cards, in the web's order: the gallery and table, the subject cards, the trip, the places, the news / option
+    /// blocks, the products. Drawn once the reply is complete (a half-arrived card is not a card), the trip while it streams like before.
+    @ViewBuilder private var embeddedBlocks: some View {
+        if let subject = subjectPresentation, !isStreaming {
+            PresentationBlocksView(frame: subject, onSend: { onFollowup($0) }, disabled: true,
+                                   subjectImages: subjectImages?.images ?? [:], galleryImages: subjectImages?.gallery ?? [:])
+        }
+        // The subject cards (person, company, thing): the model's profile points joined with the Wikipedia entity of the same name, once.
+        // None when place cards are on the page (their points are in those cards).
+        if !isStreaming, !subjectEntries.isEmpty {
+            EntityKnowledgeBlock(entries: subjectEntries, subjectImages: subjectImages?.images ?? [:], title: profilesTitle)
+                .readerLinks { readerLink = $0 }
+        }
+        // The trip answer: overview, the days, the budget, the PDF; its places ride inside it once the reply is complete.
+        if let plan {
+            ItineraryBlock(plan: plan, stopImages: subjectImages?.stops ?? [:],
+                           // A trip plan stands alone: the stops are in its days. The place cards that follow it were extra, unasked
+                           // recommendations (owner UAT 05/12: asked for a day out, got a list of venues after the plan).
+                           placeEntries: [], placesTitle: tripPlacesTitle,
+                           mapsSearchURL: placesMapsURL, placesShown: placesShown)
+        }
+        // The place decision (a reply without a plan draws its places here).
+        if !places.isEmpty, !isStreaming, plan == nil {
+            PlaceBlockList(entries: placeEntries, mapsSearchURL: placesMapsURL, shown: placesShown)
+                .environment(\.savePlaceAction, onSavePlaceFavorite)
+        }
+        // News pictures / option cards: only validated blocks, only once the reply is complete.
+        if !shownMedia.isEmpty, !isStreaming {
+            MediaBlocksView(blocks: shownMedia)
+                .readerLinks { readerLink = $0 }
+        }
+        // The product list, «Nói gọn» and the comparison sheet: all from this one decision (`ProductListBlock`).
+        if let shopping, !isStreaming {
+            ProductListBlock(decision: shopping)
+        }
+    }
+
+    /// The title the model gave its subject cards («Tin rao MacBook Pro cũ đáng xem»): the section's eyebrow.
+    private var profilesTitle: String? {
+        guard let presentation else { return nil }
+        for block in presentation.blocks {
+            if case .profiles(_, let title, _) = block, let title, !title.isEmpty { return title }
+        }
+        return nil
+    }
+
+    /// The first paragraph of a plain-text reply and the rest (split at the first blank line); the rest is empty for a one-paragraph reply.
+    static func splitLead(_ text: String) -> (lead: String, rest: String) {
+        guard let range = text.range(of: "\n\n") else { return (text, "") }
+        let lead = String(text[..<range.lowerBound])
+        let rest = String(text[range.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+        return (lead, rest)
+    }
+
+    /// Whether the laid-out answer opens with a paragraph the cards can follow (then `articleParts` places them there itself).
+    static func leadPlaced(_ parts: [ArticlePart]) -> Bool {
+        guard case .blocks(let blocks)? = parts.first, case .paragraph? = blocks.first else { return false }
+        return true
+    }
+
+    /// The place cards with the points of the same-name profile merged in (`AnswerBlockAssembly`): one card per place, as the web draws it.
+    private var placeEntries: [AnswerBlockAssembly.PlaceEntry] {
+        AnswerBlockAssembly.entries(places: places, profiles: AnswerBlockAssembly.profileItems(presentation))
+    }
+
     private var attributedContent: AttributedString {
         ContentParser.renderMarkdown(content)
+    }
+
+    /// The `[TAPPY_MEDIA]` blocks drawn under the answer: the subject cards the model declared replace the server's own subject row (web
+    /// `entities && !profilesNode`): one look, never both.
+    private var shownMedia: [MediaBlock] {
+        // The subject entities are drawn by `EntityKnowledgeBlock` (joined with the model's profile of the same name), never here.
+        media.filter { block in
+            if case .entities = block { return false }
+            return true
+        }
+    }
+
+    /// The subject cards of this reply (`AnswerBlockAssembly.entities`).
+    private var subjectEntries: [AnswerBlockAssembly.EntityEntry] {
+        AnswerBlockAssembly.entities(profiles: AnswerBlockAssembly.profileItems(presentation), media: media, hasPlaces: !places.isEmpty)
+    }
+
+    /// Layout step 2 (spec §D): a reply that has text on the wire but nothing the phone can show (every part of it is a marker or a block that
+    /// draws nothing) says so, with «Thử lại» and «Sao chép», instead of leaving an empty bubble. One message failing never breaks the others.
+    private var isUnreadable: Bool {
+        !isStreaming && hasRawText && content.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            && plan == nil && places.isEmpty && !(presentation?.hasBlocks ?? false) && research == nil && media.isEmpty
+            && safetyCards.isEmpty && shopping == nil && images.isEmpty && docMedia.isEmpty
+    }
+
+    /// The header of the places inside a trip answer, by what the decision is about; nil for a domain the app has no word for.
+    private var tripPlacesTitle: String? {
+        let domain = (placesDomain ?? "").lowercased()
+        if ["hotel", "stay", "lodging", "accommodation"].contains(where: { domain.contains($0) }) { return NSLocalizedString("trip.places.stays", comment: "") }
+        if ["food", "restaurant", "cafe", "eat"].contains(where: { domain.contains($0) }) { return NSLocalizedString("trip.places.food", comment: "") }
+        return NSLocalizedString("trip.places.generic", comment: "")
     }
 
     /// The laid-out answer, or nil when the reply is plain prose (then the single text view above draws it, as it always did).
@@ -470,7 +810,7 @@ private struct AssistantBubble: View {
     private func articlePartView(_ part: ArticlePart) -> some View {
         switch part {
         case .blocks(let blocks):
-            MarkdownBlocksView(blocks: blocks)
+            MarkdownBlocksView(blocks: blocks, foldable: true)
         case .chart(let chart):
             // Deep Research: the report's chart under the section it names
             ResearchChartView(chart: chart, lang: chartLang)
@@ -479,6 +819,25 @@ private struct AssistantBubble: View {
         case .images(let pictures):
             ChatImageStrip(images: pictures, onZoom: onZoomImage)
         }
+    }
+}
+
+
+/// Timestamps the message list reads while a reply streams (see `ChatMessageList.body`). Not published: changing them draws nothing.
+private final class ScrollClock {
+    var lastDrag = Date.distantPast
+    var lastAuto = Date.distantPast
+}
+
+private extension View {
+    /// Text selection adds layout work to every update of the text; it is on once the reply has finished, off while the words are arriving.
+    ///
+    /// 27/11: NOT toggled any more. The switch from disabled to enabled happened at the exact moment a reply finished, and that is where the screen
+    /// froze for the owner (diagnostics: the stream finished, the answer was drawn, then silence; also a stall when the next turn began). Switching
+    /// changes the view's identity, so the whole reply text is rebuilt with selection on, and selection on a long text with links is heavy. The text
+    /// stays unselectable in this plain-text path (Copy under the reply copies it); a suspect change until the stall stack says otherwise.
+    @ViewBuilder func selectable(_ on: Bool) -> some View {
+        self.textSelection(.disabled)
     }
 }
 
@@ -530,13 +889,33 @@ private struct ThinkingIndicator: View {
 private struct ChatEndNoticeView: View {
     let notice: ChatEndNotice
     let onRegenerate: () -> Void
+    var onRecover: () -> Void = {}
+    var recovering = false
+    var recoverFailed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.xs) {
             Text(LocalizedStringKey(notice.messageKey))
                 .font(.footnote)
                 .foregroundColor(.secondary)
-            if notice == .cut {
+            // The answer the server stored whole is read back: the text on screen may be only a part of it.
+            if notice.isRecoverable {
+                Button(action: onRecover) {
+                    HStack(spacing: Spacing.xxs) {
+                        if recovering { ProgressView().controlSize(.small) } else { Image(systemName: "arrow.down.circle").font(.caption) }
+                        Text("chat.recover").font(TappyFont.caption)
+                    }
+                }
+                .buttonStyle(.plain)
+                .foregroundColor(TappyColor.primary)
+                .disabled(recovering)
+                .accessibilityIdentifier("chat-recover")
+                if recoverFailed && !recovering {
+                    Text("chat.recoverFailed").font(.footnote).foregroundColor(.secondary)
+                }
+            }
+            // «Trả lời lại» for a cut reply and for a reply whose connection dropped (the layout spec, step 2 §D).
+            if notice == .cut || notice == .connectionLost {
                 Button(action: onRegenerate) {
                     HStack(spacing: Spacing.xxs) {
                         Image(systemName: "arrow.counterclockwise")
@@ -750,19 +1129,69 @@ private struct StreamingCursor: View {
     }
 }
 
+// MARK: - Rows container
+
+/// The conversation's rows: lazy (the original) or eager. 27/11: on the simulator the main thread hung for over a minute inside
+/// `LazyStack.measureEstimates` after a reply had been drawn (CI freeze hunt), so the freeze hunt runs both and the launch argument
+/// `-uitest-eager-list` picks the eager one for that comparison.
+enum ChatListMode {
+    /// CI freeze hunt (27/11, runs 45970726700 and 45973249100): with the lazy list the main thread hung for over a minute inside
+    /// `LazyStack.measureEstimates` after a reply was drawn (plain prose and an article, no place cards needed); with the eager list the same
+    /// replies, two turns each, did not hang. So the conversation is held eagerly, up to `maxEagerMessages` rows; a very long conversation falls
+    /// back to the lazy list (laying out hundreds of replies at once would be slow). `-uitest-lazy-list` forces the old behaviour for comparison.
+    ///
+    /// Owner 27/11: «a dùng cả 100 câu một ngày vẫn phải chạy». So the list is never lazy; instead it draws a WINDOW of the latest `window`
+    /// messages (a message is one turn: a question or an answer) and the older ones come back with «Xem tin cũ hơn», `window` at a time.
+    static let window = 60
+
+    static func eagerRows(messageCount: Int) -> Bool {
+        !ProcessInfo.processInfo.arguments.contains("-uitest-lazy-list")
+    }
+}
+
+struct ChatRowsContainer<Content: View>: View {
+    let eager: Bool
+    let content: Content
+
+    init(eager: Bool, @ViewBuilder content: () -> Content) {
+        self.eager = eager
+        self.content = content()
+    }
+
+    var body: some View {
+        if eager {
+            VStack(alignment: .leading, spacing: Spacing.lg) { content }
+        } else {
+            LazyVStack(alignment: .leading, spacing: Spacing.lg) { content }
+        }
+    }
+}
+
 // MARK: - ChatFlowLayout
 
 struct ChatFlowLayout: Layout {
     var spacing: CGFloat = 8
 
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        let result = arrangeSubviews(proposal: proposal, subviews: subviews)
+    /// The measured size of every chip, taken ONCE per update of the subviews. 27/11: the main thread's own call stack, read while the screen was
+    /// frozen after a reply with place cards, was inside `Text.sizeThatFits` reached through `LayoutProxy.explicitAlignment`: SwiftUI asks a
+    /// layout for its size again and again while it works out the alignment of the stacks around it, and this layout re-measured every chip's text
+    /// on each of those asks (cards × chips × nesting). Measured once, a repeated ask costs a loop over numbers.
+    struct Cache {
+        var sizes: [CGSize] = []
+    }
+
+    func makeCache(subviews: Subviews) -> Cache {
+        Cache(sizes: subviews.map { $0.sizeThatFits(.unspecified) })
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) -> CGSize {
+        let result = arrangeSubviews(proposal: proposal, sizes: cache.sizes)
         return result.size
     }
 
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        let result = arrangeSubviews(proposal: proposal, subviews: subviews)
-        for (index, position) in result.positions.enumerated() {
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Cache) {
+        let result = arrangeSubviews(proposal: proposal, sizes: cache.sizes)
+        for (index, position) in result.positions.enumerated() where index < subviews.count {
             subviews[index].place(at: CGPoint(x: bounds.minX + position.x, y: bounds.minY + position.y),
                                    proposal: .unspecified)
         }
@@ -773,7 +1202,7 @@ struct ChatFlowLayout: Layout {
         let size: CGSize
     }
 
-    private func arrangeSubviews(proposal: ProposedViewSize, subviews: Subviews) -> ArrangeResult {
+    private func arrangeSubviews(proposal: ProposedViewSize, sizes: [CGSize]) -> ArrangeResult {
         let maxWidth = proposal.width ?? .infinity
         var positions: [CGPoint] = []
         var x: CGFloat = 0
@@ -781,8 +1210,7 @@ struct ChatFlowLayout: Layout {
         var rowHeight: CGFloat = 0
         var maxX: CGFloat = 0
 
-        for subview in subviews {
-            let size = subview.sizeThatFits(.unspecified)
+        for size in sizes {
             if x + size.width > maxWidth && x > 0 {
                 x = 0
                 y += rowHeight + spacing

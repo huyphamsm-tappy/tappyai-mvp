@@ -16,6 +16,9 @@ final class ChatViewModel: AppObservableObject {
     /// How the last reply ended when it was not a clean finish (cut stream, server turn status, `3:` part).
     /// A line under the reply; never part of the answer text. Cleared when a new turn starts.
     @AppPublished var endNotice: ChatEndNotice? = nil
+    /// The day the monthly Deep Research reports come back (`yyyy-MM-dd`), set when the last question asked for a report with none left and the
+    /// server answered it as Thinking (header `x-tappy-deep-reset`, web `deepResetOn`). Drawn as one fixed note under the reply; cleared when a new turn starts.
+    @AppPublished var deepResetOn: String? = nil
     /// What the pipeline is doing right now, as the server wrote it (`tappy.progress.v1`); shown in the
     /// thinking indicator until the answer starts. Never text of the answer, never persisted.
     @AppPublished var progressHint: String? = nil
@@ -102,7 +105,10 @@ final class ChatViewModel: AppObservableObject {
     typealias DateOfBirthSaver = @Sendable (String) async throws -> DateOfBirthUpdateResponse
     /// Reads the account's `ageStatus` / `canCorrectAge` (`GET /api/profile`).
     typealias AgeStatusLoader = @Sendable () async throws -> DateOfBirthUpdateResponse
+    /// Records a signed-in account's one-button 18+ answer (`POST /api/age-declaration`) and returns the verdict read back from the server.
+    typealias AgeDeclarer = @Sendable (Bool) async throws -> DateOfBirthUpdateResponse
     private let saveDateOfBirth: DateOfBirthSaver?
+    private let declareAgeRequest: AgeDeclarer?
     private let loadAgeStatus: AgeStatusLoader?
     private let guestAge: GuestAgeStore
 
@@ -134,27 +140,33 @@ final class ChatViewModel: AppObservableObject {
         mode = .auto
     }
 
-    // MARK: - Attachment (the composer's "+" -> photo or PDF)
+    // MARK: - Attachments (the composer's "+" -> photos, PDF / Word / Excel, text files)
 
-    /// The photo or PDF chosen for the next question; sent with it (even with no text) and then cleared.
-    @AppPublished private(set) var stagedAttachment: ChatAttachment? = nil
+    /// The pictures and documents chosen for the next question (up to 5 pictures and 3 documents, 3 MB together); sent with it (even with no text) and then cleared.
+    @AppPublished private(set) var stagedAttachments: [ChatAttachment] = []
+    /// The first of them (a question used to carry one).
+    var stagedAttachment: ChatAttachment? { stagedAttachments.first }
     /// Why the last chosen file was not taken (the web's `attachError`), in the app's language; nil when there is nothing to say.
     @AppPublished private(set) var attachError: String? = nil
 
-    /// Offers a chosen file to the composer. `attachmentCheck` decides by type and size; a refusal says why and stages nothing, and a
-    /// file that passed but could not be read says so. `data` may be nil only for a file refused by its size alone.
+    /// Offers a chosen file to the composer. `attachmentCheck` decides by type and size, `attachmentRoom` by what is already chosen; a refusal says why
+    /// and stages nothing, and a file that passed but could not be read says so. `data` may be nil only for a file refused by its size alone.
     func attach(mime: String?, name: String, byteCount: Int, data: Data?) {
-        let check = attachmentCheck(mime: mime, byteCount: byteCount)
+        let check = attachmentCheck(mime: mime, byteCount: byteCount, name: name)
         guard case .ok(let kind) = check else {
             attachError = NSLocalizedString(check.errorKey ?? "chat.attach.unsupported", comment: "")
             return
         }
-        guard let data, let mime else {
+        guard let data else {
             attachError = NSLocalizedString("chat.attach.readFailed", comment: "")
             return
         }
+        if let refusal = attachmentRoom(current: stagedAttachments, kind: kind, byteCount: data.count) {
+            attachError = NSLocalizedString(refusal.errorKey ?? "chat.attach.tooBig", comment: "")
+            return
+        }
         attachError = nil
-        stagedAttachment = ChatAttachment(kind: kind, name: name, mime: mime.lowercased(), data: data)
+        stagedAttachments.append(ChatAttachment(kind: kind, name: name, mime: ChatAttachmentLimits.normalizedMime(mime, name: name), data: data))
     }
 
     /// A photo from the photo library: read, turned into a JPEG within the server's bounds, then offered as any file.
@@ -170,23 +182,85 @@ final class ChatViewModel: AppObservableObject {
         attach(mime: "image/jpeg", name: "", byteCount: jpeg.count, data: jpeg)
     }
 
-    /// A file from the Files picker (`fileImporter`'s result): read with its security scope, then offered as any file.
-    func attachFile(from result: Result<[URL], Error>) async {
-        guard case .success(let urls) = result, let url = urls.first else {
+    /// Several photos chosen at once, in the order picked; each is checked against the room left, so the last ones past the limit say why.
+    func attachPhotos(from items: [PhotosPickerItem]) async {
+        for item in items { await attachPhoto(from: item) }
+    }
+
+    /// Files from the Files picker (`fileImporter`'s result, several allowed): read with their security scope. A text file goes into the message box;
+    /// a picture becomes a JPEG within the server's bounds like a library photo; a PDF / Word / Excel file goes through the type and size check.
+    func attachFiles(from result: Result<[URL], Error>) async {
+        guard case .success(let urls) = result, !urls.isEmpty else {
             // The person cancelled, or the picker failed: only a failure is worth a sentence.
             if case .failure = result { attachError = NSLocalizedString("chat.attach.readFailed", comment: "") }
             return
         }
+        // At most 12 looked at (the web's `attachableList`), readable ones first so a refused file does not hide the good ones.
+        for url in urls.prefix(12) {
+            await attachOneFile(at: url)
+        }
+    }
+
+    private func attachOneFile(at url: URL) async {
         guard let picked = await AttachmentPreparer.readPickedFile(at: url) else {
             attachError = NSLocalizedString("chat.attach.readFailed", comment: "")
+            return
+        }
+        if ChatTextFile.isTextFile(name: picked.name) {
+            attachTextFile(name: picked.name, data: picked.data)
+            return
+        }
+        // A picture chosen in Files (any format the system reads: HEIC, TIFF, …) is brought to a JPEG within the
+        // server's bounds exactly like a library photo; everything else (a document) goes through the type and size check.
+        if let mime = picked.mime, mime.hasPrefix("image/"), let raw = picked.data {
+            guard let jpeg = await AttachmentPreparer.prepareJPEG(raw) else {
+                attachError = NSLocalizedString("chat.attach.unsupported", comment: "")
+                return
+            }
+            attach(mime: "image/jpeg", name: "", byteCount: jpeg.count, data: jpeg)
             return
         }
         attach(mime: picked.mime, name: picked.name, byteCount: picked.byteCount, data: picked.data)
     }
 
-    /// The preview card's ×.
+    /// A plain text file: its text is put into the message box as a fenced block after what the person typed (nothing is uploaded).
+    func attachTextFile(name: String, data: Data?) {
+        guard let data else {
+            attachError = NSLocalizedString("chat.attach.textUnreadable", comment: "")
+            return
+        }
+        let room = ChatTextFile.messageLimit - ChatTextFile.reservedForTyping - inputText.count
+        switch ChatTextFile.read(data: data, name: name, room: room) {
+        case .unreadable:
+            attachError = NSLocalizedString("chat.attach.textUnreadable", comment: "")
+        case .noRoom:
+            attachError = NSLocalizedString("chat.attach.textNoRoom", comment: "")
+        case .ok(let block, let truncated):
+            inputText += block
+            attachError = truncated ? NSLocalizedString("chat.attach.textTruncated", comment: "") : nil
+        }
+    }
+
+    /// A photo taken with the camera: the same JPEG preparation as a library photo.
+    func attachCameraPhoto(_ image: UIImage?) async {
+        guard let image else { return }   // cancelled
+        guard let raw = image.jpegData(compressionQuality: 0.9),
+              let jpeg = await AttachmentPreparer.prepareJPEG(raw) else {
+            attachError = NSLocalizedString("chat.attach.readFailed", comment: "")
+            return
+        }
+        attach(mime: "image/jpeg", name: "", byteCount: jpeg.count, data: jpeg)
+    }
+
+    /// The preview card's ×: takes that one file off (the others stay).
+    func removeAttachment(id: String) {
+        stagedAttachments.removeAll { $0.id == id }
+        attachError = nil
+    }
+
+    /// Takes every chosen file off.
     func removeAttachment() {
-        stagedAttachment = nil
+        stagedAttachments = []
         attachError = nil
     }
 
@@ -194,9 +268,11 @@ final class ChatViewModel: AppObservableObject {
          conversationId: String? = nil, savedMessages: [Conversation.ConversationMessage]? = nil,
          planShare: PlanSharing? = nil, saveDateOfBirth: DateOfBirthSaver? = nil,
          loadAgeStatus: AgeStatusLoader? = nil,
+         declareAge: AgeDeclarer? = nil,
          guestAge: GuestAgeStore = GuestAgeStore(),
          consent: AIConsentCoordinator? = nil) {
         self.consent = consent
+        self.declareAgeRequest = declareAge
         self.service = service
         self.session = session
         self.planShare = planShare
@@ -209,13 +285,7 @@ final class ChatViewModel: AppObservableObject {
         wireReadAloudLanguage()
 
         if let saved = savedMessages {
-            self.messages = saved.enumerated().map { idx, m in
-                ChatMessage(
-                    id: String(idx),
-                    role: MessageRole(rawValue: m.role) ?? .user,
-                    content: m.content
-                )
-            }
+            self.messages = saved.enumerated().map { idx, m in m.chatMessage(id: String(idx)) }
         }
 
         voice.onTranscript = { [weak self] text in
@@ -260,6 +330,25 @@ final class ChatViewModel: AppObservableObject {
         guard !isStreaming else { return }
         guestAge.save(value)
         retry()
+    }
+
+    /// The one-button 18+ screen (web 18/11/2026): a guest's answer rides on the next request as `18plus` / `under18` and the turn is resent;
+    /// an account's answer is recorded on the account and the server's verdict decides (eligible → resend, under 18 → the blocked state).
+    func declareAge(adult: Bool) async {
+        guard !ageSubmitting, !isStreaming else { return }
+        if isGuest {
+            declareGuestAge(adult ? GuestAgeDeclaration.adult : "under18")
+            return
+        }
+        guard let declareAgeRequest else {
+            ageFormError = NSLocalizedString("chat.age.error.failed", comment: "")
+            return
+        }
+        ageSubmitting = true
+        defer { ageSubmitting = false }
+        let result: Result<DateOfBirthUpdateResponse, Error>
+        do { result = .success(try await declareAgeRequest(adult)) } catch { result = .failure(error) }
+        apply(AgeCorrectionOutcome.from(result))
     }
 
     /// The signed-in user entered (or corrected) a date of birth: save it, then resend the turn if
@@ -343,23 +432,22 @@ final class ChatViewModel: AppObservableObject {
         isLoadingConversation = true
         do {
             let conversation = try await service.loadConversation(id: id)
-            let history = conversation.messages.enumerated().map { idx, m in
-                ChatMessage(
-                    id: String(idx),
-                    role: MessageRole(rawValue: m.role) ?? .user,
-                    content: m.content
-                )
-            }
+            let history = conversation.messages.enumerated().map { idx, m in m.chatMessage(id: String(idx)) }
+            DiagnosticSnapshot.shared.record("chat history loaded messages=\(history.count) pictures=\(history.reduce(0) { $0 + $1.attachments.count }) withLink=\(history.reduce(0) { $0 + $1.attachments.filter { !$0.isGone }.count }) reports=\(history.filter { $0.reportDocument != nil }.count) media=\(Self.mediaSummary(conversation.messages.flatMap(\.media))) drawnDocMedia=\(history.filter { !$0.docMedia.isEmpty }.count) drawnPlaces=\(history.filter { $0.livePlaces != nil }.count)")
             // The stored history goes IN FRONT of whatever is already on screen: a question sent while it
             // was loading must not be overwritten when it arrives.
             messages = history + messages
+        } catch where Task.isCancelled || (error as? AppError) == .cancellation {
+            // 03/11: leaving the screen cancelled the load; that is not a failed history. Keep the id so the next appearance loads it again
+            // (before, it turned the chat into a new one and the person came back to an empty screen).
+            log.debug("load conversation cancelled")
         } catch {
             // Saving is a PUT that replaces the whole stored list. A chat that could not load its history
             // and kept this id would overwrite the stored conversation with the new messages only: it is a
             // new chat now.
             conversationId = nil
             self.error = Self.mapError(error, isGuest: isGuest)
-            log.error("load conversation failed: \(error)")
+            log.error("load conversation failed: \(error.diagnosticTag)")
         }
         isLoadingConversation = false
     }
@@ -385,6 +473,20 @@ final class ChatViewModel: AppObservableObject {
         }
     }
 
+    /// Asks the phone for a NEW fix (up to 10 s). Success replaces the kept one; failure (no permission, no answer) clears it, so this question
+    /// goes out without a location and the next one cannot reuse a position that may be hours or days old.
+    private func freshLocation() async -> [String: Double]? {
+        guard let loc = await locationCoordinator.requestOnce(timeout: 10) else {
+            cachedLocation = nil
+            hasLocationContext = false
+            return nil
+        }
+        let fix = ["lat": loc.coordinate.latitude, "lng": loc.coordinate.longitude]
+        cachedLocation = fix
+        hasLocationContext = true
+        return fix
+    }
+
     func completeOnboarding(prefs: [String]) {
         showOnboarding = false
         UserDefaults.standard.set(true, forKey: Self.onboardedKey)
@@ -408,27 +510,29 @@ final class ChatViewModel: AppObservableObject {
     func send() {
         cancelAutoSend()
         let text = inputText.trimmingCharacters(in: .whitespacesAndNewlines)
-        let attachment = stagedAttachment
-        // A staged photo or PDF is a question by itself (the web sends it with an empty box).
-        guard !text.isEmpty || attachment != nil, !isStreaming, !isAgeBlocked, !isAwaitingConsent else { return }
+        let attachments = stagedAttachments
+        // Staged photos or documents are a question by themselves (the web sends them with an empty box).
+        guard !text.isEmpty || !attachments.isEmpty, !isStreaming, !isAgeBlocked, !isAwaitingConsent else { return }
         inputText = ""
         error = nil
-        stagedAttachment = nil
+        stagedAttachments = []
         attachError = nil
 
-        let userMsg = ChatMessage(role: .user, content: text, status: .complete, attachment: attachment)
+        let userMsg = ChatMessage(role: .user, content: text, status: .complete, attachments: attachments)
         messages.append(userMsg)
+        AppAnalytics.log(.chatSent(hasAttachment: !attachments.isEmpty))   // never the text
 
         startStreaming()
     }
 
     func sendQuickPrompt(_ text: String) {
         guard !isStreaming, !isAgeBlocked, !isAwaitingConsent else { return }
-        inputText = ""
+        // 03/11: the box is NOT cleared here. A suggestion chip sends its own text; wiping what the person was typing lost their draft.
         error = nil
 
         let userMsg = ChatMessage(role: .user, content: text, status: .complete)
         messages.append(userMsg)
+        AppAnalytics.log(.chatSent(hasAttachment: false))
 
         startStreaming()
     }
@@ -644,7 +748,7 @@ final class ChatViewModel: AppObservableObject {
                 self.startStreaming()
             } else if let last = self.messages.last, last.isUser {
                 self.inputText = last.content
-                self.stagedAttachment = last.attachment
+                self.stagedAttachments = last.attachments.filter { !$0.data.isEmpty }
                 self.messages.removeLast()
             }
         }
@@ -676,6 +780,7 @@ final class ChatViewModel: AppObservableObject {
         isStreaming = true
         activeTool = nil
         endNotice = nil
+        deepResetOn = nil
         progressHint = nil
         clearLiveAnnotations()
         startThinkTimer()
@@ -693,11 +798,20 @@ final class ChatViewModel: AppObservableObject {
             @MainActor func reply() -> ChatMessage? {
                 self.messages.first(where: { $0.id == assistantId })
             }
+            // A "near me" question goes out with a NEW fix and never an older one (web Round 42: maximumAge 0, 10 s, and without a location
+            // when it fails, so the server asks where the person is). Any other question keeps the fix taken when the chat opened.
+            var sentLocation = self.activeLocation
+            if self.locationContextEnabled, let asked = payloads.last(where: { $0.role == MessageRole.user.rawValue })?.content,
+               NearMeRequest.matches(asked) {
+                sentLocation = await self.freshLocation()
+                // Stopped or replaced while the phone was locating: this turn does not start.
+                guard !Task.isCancelled, self.turnToken == token else { return }
+            }
             let stream = self.service.chatWithContext(
                 messages: payloads,
                 userPreferences: self.userPreferences.isEmpty ? nil : self.userPreferences,
-                responseStyle: nil,
-                userLocation: self.activeLocation,
+                responseStyle: ResponseStyle.current(),
+                userLocation: sentLocation,
                 guestAgeDeclaration: self.isGuest ? self.guestAge.declaration : nil,
                 chatSessionId: self.chatSessionId,
                 decisionEvidenceId: self.decisionEvidenceId,
@@ -749,6 +863,13 @@ final class ChatViewModel: AppObservableObject {
                             $0.placesView = SharePlacesView(from: view)
                         }
 
+                    case .placesCleared:
+                        // The turn's decision names no place: the card drawn earlier comes off, as the web's `cleared` does.
+                        edit {
+                            $0.livePlaces = nil
+                            $0.placesView = nil
+                        }
+
                     case .stepEnd:
                         self.activeTool = nil
 
@@ -764,6 +885,10 @@ final class ChatViewModel: AppObservableObject {
                     case .decisionEvidenceId(let key):
                         self.decisionEvidenceId = key
 
+                    // The reports ran out: the question was answered as Thinking, and the person is told when they come back.
+                    case .deepResetOn(let date):
+                        self.deepResetOn = date
+
                     case .done:
                         sawDone = true
 
@@ -771,7 +896,8 @@ final class ChatViewModel: AppObservableObject {
                     // turn finished as an empty "complete" reply and the person saw no answer and no error.
                     case .unknown(let prefix, let payload) where prefix == "3":
                         streamReportedError = true
-                        self.log.error("server error part in the chat stream: \(String(decoding: payload.prefix(200), as: UTF8.self))")
+                        // I-02: the payload is the server's own words (it can quote the person's text); only its size is logged.
+                        self.log.error("server error part in the chat stream (\(payload.count) bytes)")
 
                     // The Deep Research card, its charts and the section pictures (read and checked by the parser). The latest
                     // of each is the turn's. They go on the reply bubble as they arrive - so a Stop, or a drop after some text,
@@ -787,6 +913,24 @@ final class ChatViewModel: AppObservableObject {
                     case .docMedia(let items):
                         edit { $0.docMedia = items }
                         self.liveDocMedia = items
+
+                    // The emergency hotlines: held on the reply (never in `content`), drawn as a card with call buttons.
+                    case .safety(let cards):
+                        edit { $0.safetyCards = cards }
+
+                    // The blocks the model declared: held on the reply (the latest frame is the answer's), never in `content`.
+                    case .presentation(let frame):
+                        edit { $0.presentation = frame }
+
+                    // The pictures for those blocks (they can arrive before or after the blocks themselves).
+                    case .subjectImages(let frame):
+                        edit { $0.subjectImages = frame }
+
+                    // The pictures and place cards of this reply as the server sent them: kept on the reply and saved with the conversation.
+                    case .mediaRecord(let kind, let data):
+                        if let value = try? JSONDecoder().decode(JSONValue.self, from: data) {
+                            edit { $0.recordMedia(kind: kind, value: value) }
+                        }
 
                     case .messageStart, .unknown:
                         break
@@ -815,11 +959,18 @@ final class ChatViewModel: AppObservableObject {
                 self.clearLiveAnnotations()
                 self.stopThinkTimer()
                 self.hasMemory = true
+                // A whole reply (not a cut one): the shell may now ask, once, for the notification permission (see NotificationAsk).
+                if self.endNotice == nil { NotificationCenter.default.post(name: .chatAnswerCompleted, object: nil) }
 
                 // The save is NOT this turn's work: it runs in its own Task, after the message is built, so
                 // Stop cannot cancel it and the input is not locked while the network call is out. A turn
                 // that was stopped is saved by `stop()` itself.
-                self.scheduleSave()
+                if self.endNotice == .cut {
+                    // Half an answer the server stored whole: it is read back first, then saved (recovery saves in every outcome).
+                    self.startAutoRecovery(token: token)
+                } else {
+                    self.scheduleSave()
+                }
 
             } catch {
                 // Not this turn's any more (stopped or replaced): leave the current state alone.
@@ -839,14 +990,98 @@ final class ChatViewModel: AppObservableObject {
                                               hasPlaces: reply()?.livePlaces != nil) {
                     // nothing the person could read: no empty bubble next to the error
                     self.messages.removeAll { $0.id == assistantId }
+                    self.error = Self.mapError(error, isGuest: self.isGuest)
+                } else if Self.isConnectionDrop(error) {
+                    // Half an answer and a lost (or silent) connection: the text stays, the line says so, and the whole answer is read
+                    // back from the conversation the server stored. The writing area is free again (`isStreaming` is already false).
+                    edit { $0.status = .complete }
+                    self.endNotice = .connectionLost
+                    self.startAutoRecovery(token: token)
                 } else {
                     edit { $0.status = .failed }
+                    self.error = Self.mapError(error, isGuest: self.isGuest)
                 }
-
-                self.error = Self.mapError(error, isGuest: self.isGuest)
                 if case .ageIneligible? = self.error { self.refreshAgeCorrection() }
-                self.log.error("stream error: \(error)")
+                self.log.error("stream error: \(error.diagnosticTag)")
             }
+        }
+    }
+
+    // MARK: - Recovery of a reply the connection lost
+
+    /// A lost, timed-out, offline or watchdog-ended stream (not a refusal by the server): half an answer may be on screen.
+    nonisolated static func isConnectionDrop(_ error: Error) -> Bool {
+        switch error as? AppError {
+        case .offline?, .streaming?: return true
+        case .network(let status, _)?: return status == nil
+        default: return false
+        }
+    }
+
+    /// The turn whose reply was already read back once on its own (a second drop of the same turn waits for the button).
+    private var autoRecoveredToken: UUID?
+    /// A recovery is running (the button shows a spinner).
+    @AppPublished private(set) var recovering = false
+    /// The last recovery found no stored answer yet (the button stays; the line says so).
+    @AppPublished private(set) var recoverFailed = false
+
+    /// Reads the stored answer back once, by itself, for the turn that just lost its connection.
+    private func startAutoRecovery(token: UUID) {
+        guard autoRecoveredToken != token else { return }
+        autoRecoveredToken = token
+        Task { @MainActor in
+            // A guest has no stored conversation to read back: the reply is kept as it is on screen.
+            guard self.session.state.isAuthenticated else { self.scheduleSave(); return }
+            await self.recoverReply()
+        }
+    }
+
+    /// Back in the foreground with an unfinished reply on screen: the same read-back.
+    func recoverIfInterrupted() {
+        guard endNotice?.isRecoverable == true, !recovering, !isStreaming else { return }
+        Task { @MainActor in await self.recoverReply() }
+    }
+
+    /// The server stores the whole answer even when the phone's connection dropped (a stored conversation, newest first). This reads it back and
+    /// puts the whole text in place of the unfinished one. It takes the stored answer only when the stored last question is the one asked here
+    /// and its answer is longer than what is on screen. Saves the conversation in every outcome (a reply that was held back from the save).
+    func recoverReply() async {
+        guard !isStreaming, !recovering, session.state.isAuthenticated,
+              let index = messages.lastIndex(where: { $0.role == .assistant }),
+              let asked = messages[..<index].last(where: { $0.role == .user })?.content else { return }
+        let targetId = messages[index].id
+        let partial = messages[index].content
+        recovering = true
+        recoverFailed = false
+        defer { recovering = false }
+        let askedKey = asked.trimmingCharacters(in: .whitespacesAndNewlines)
+        do {
+            let found: Conversation?
+            if let id = conversationId {
+                found = try await service.loadConversation(id: id)
+            } else {
+                found = try await service.savedConversation(endingWith: askedKey)
+            }
+            guard let conversation = found,
+                  conversation.messages.last(where: { $0.role == MessageRole.user.rawValue })?
+                      .content.trimmingCharacters(in: .whitespacesAndNewlines) == askedKey,
+                  let full = conversation.messages.last(where: { $0.role == MessageRole.assistant.rawValue })?.content,
+                  full.count > partial.count,
+                  let at = messages.firstIndex(where: { $0.id == targetId }) else {
+                recoverFailed = true
+                scheduleSave()
+                return
+            }
+            messages[at].content = full
+            messages[at].status = .complete
+            endNotice = nil
+            conversationId = conversation.id
+            hasMemory = true
+            scheduleSave()
+        } catch {
+            log.error("recover reply failed: \(error.diagnosticTag)")
+            recoverFailed = true
+            scheduleSave()
         }
     }
 
@@ -877,15 +1112,28 @@ final class ChatViewModel: AppObservableObject {
             .sink { [weak self] _ in
                 self?.thinkHintIndex += 1
             }
+        // A turn is streaming: the diagnostics will say if the main thread stops answering meanwhile (a frozen screen cannot report itself).
+        stallWatch.start()
     }
 
     private func stopThinkTimer() {
         thinkTimer?.cancel()
         thinkTimer = nil
         thinkHintIndex = 0
+        // Not stopped at once: the finished answer is drawn after the stream ends, and a hang there must leave a line too.
+        stallWatch.stopLater(after: 90)
     }
 
+    private let stallWatch = MainThreadStallWatch()
+
     // MARK: - Conversation persistence
+
+    /// Kinds and counts of the media elements a save sends or a reopened chat brings (diagnostics only; no content): `doc_media:1,places:2`, or `none`.
+    nonisolated static func mediaSummary(_ elements: [JSONValue]) -> String {
+        var counts: [String: Int] = [:]
+        for element in elements { counts[(element.kind ?? "?").replacingOccurrences(of: "tappy.", with: "").replacingOccurrences(of: ".v1", with: ""), default: 0] += 1 }
+        return counts.isEmpty ? "none" : counts.sorted { $0.key < $1.key }.map { "\($0.key):\($0.value)" }.joined(separator: ",")
+    }
 
     /// Asks for the conversation to be saved. The save runs in a Task of its own (not the turn's `streamTask`, which
     /// Stop cancels) and one save at a time: a request that comes while a save is out is folded into ONE more save
@@ -910,15 +1158,21 @@ final class ChatViewModel: AppObservableObject {
     /// is still streaming is not part of it.
     private func persistConversation() async {
         guard session.state.isAuthenticated else { return }
+        // The pictures of the questions go to the server first (once each); a failed upload leaves the picture without a path and the save
+        // carries the text as before: the next save tries again.
+        await uploadPendingPictures()
         let stored = messages.filter { $0.status != .streaming }
         guard !stored.isEmpty else { return }
-        // Text only: a photo or PDF is not saved (a question that was only a file is saved as the note naming it).
+        // A picture is saved as a REFERENCE to the copy the server holds; a PDF or other document is not saved (a question that was only a
+        // file is saved as the note naming it).
         let payloads = MessagePayload.saved(from: stored)
+        DiagnosticSnapshot.shared.record("chat save messages=\(payloads.count) pictureRefs=\(payloads.reduce(0) { $0 + $1.refs.count }) media=\(Self.mediaSummary(payloads.flatMap(\.media)))")
         let title = payloads.first(where: { $0.role == MessageRole.user.rawValue })?.content.prefix(50).description ?? "Chat"
 
         do {
             if let id = conversationId {
-                try await service.updateConversation(id: id, title: title, messages: payloads)
+                // Messages only: the server writes just what it is sent, so a title renamed elsewhere is not overwritten by the first 50 characters.
+                try await service.updateConversation(id: id, messages: payloads)
             } else {
                 let saved = try await service.saveConversation(
                     title: title, category: category, messages: payloads
@@ -928,7 +1182,22 @@ final class ChatViewModel: AppObservableObject {
             // Reopening this chat from history later keeps the same chatSessionId (R14).
             if let id = conversationId { sessionIdStore.put(id, chatSessionId) }
         } catch {
-            log.error("persist failed: \(error)")
+            log.error("persist failed: \(error.diagnosticTag)")
+        }
+    }
+
+    /// Uploads every picture of the person's questions that the server does not hold yet (`POST /api/chat-media`, at most 4 per question, one by
+    /// one: the server allows 20 uploads a minute) and remembers each one's path on its message.
+    private func uploadPendingPictures() async {
+        for message in messages where message.role == .user {
+            let pending = message.attachments.filter { $0.kind == .image && $0.remotePath == nil && !$0.data.isEmpty && $0.mime != "image/gif" }
+            let held = message.attachments.filter { $0.remotePath != nil }.count
+            for attachment in pending.prefix(max(0, 4 - held)) {
+                guard let path = await service.uploadChatPicture(attachment),
+                      let m = messages.firstIndex(where: { $0.id == message.id }),
+                      let a = messages[m].attachments.firstIndex(where: { $0.id == attachment.id }) else { continue }
+                messages[m].attachments[a].remotePath = path
+            }
         }
     }
 
@@ -1010,20 +1279,27 @@ final class ChatViewModel: AppObservableObject {
 /// How a reply that did not finish cleanly ended. A fixed line under the reply, in the app's language, and
 /// never text of the answer; no billing claim is made (only the server decides about a refund).
 enum ChatEndNotice: Equatable, Sendable {
-    /// The body closed without its finish frame (`d:`): half an answer. Offers «answer again».
+    /// The body closed without its finish frame (`d:`): half an answer. Offers «answer again» and «load the answer».
     case cut
     /// Server turn status `incomplete`: the answer may be missing its end.
     case incomplete
     /// Server turn status `interrupted`, or a `3:` error part after some text.
     case interrupted
+    /// The connection dropped, or went silent, after some text: the text stays and the whole answer can be read back from the saved
+    /// conversation («Tải câu trả lời»).
+    case connectionLost
 
     var messageKey: String {
         switch self {
         case .cut: return "chat.streamCut"
         case .incomplete: return "chat.turnIncomplete"
         case .interrupted: return "chat.turnInterrupted"
+        case .connectionLost: return "chat.streamLost"
         }
     }
+
+    /// The reply may be only a part of what the server wrote and stored: the whole one can be fetched.
+    var isRecoverable: Bool { self == .cut || self == .connectionLost }
 }
 
 // MARK: - Chat error enum

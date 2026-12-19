@@ -57,15 +57,15 @@ private val ComposerTextPrimary = Color(0xFFFFFFFF)
 private val ComposerTextSecondary = Color(0xB3FFFFFF)
 private val ComposerTextPlaceholder = Color(0x66FFFFFF)
 private val ComposerDivider = Color(0x33FFFFFF)
-private val ComposerAccent = Color(0xFFFE2C55)
-private val ComposerAccentDisabled = Color(0x66FE2C55)
+private val ComposerAccent = Color(0xFF007AFF) // brand blue, as the web composer (was TikTok pink FE2C55)
+private val ComposerAccentDisabled = Color(0x66007AFF)
 private val MediaTabActive = Color(0xFF2A2A2A)
 private val MediaTabInactive = Color.Transparent
 private val MediaTabText = Color(0xFFFFFFFF)
 private val MediaTabTextInactive = Color(0x80FFFFFF)
 private val MediaPlaceholderBorder = Color(0x4DFFFFFF)
 private val MediaPlaceholderIcon = Color(0x66FFFFFF)
-private val ActionRowIcon = Color(0xFFFE2C55)
+private val ActionRowIcon = Color(0xFF007AFF)
 private val CharCountColor = Color(0x66FFFFFF)
 private val PhotoRemoveScrim = Color(0x99000000)
 
@@ -104,23 +104,33 @@ fun ReviewComposerScreen(
     hasVideo: Boolean = false,
     isUploadingVideo: Boolean = false,
     videoProgress: Int = 0,
+    /** A heavy clip is being shrunk on the phone before upload ("Đang nén clip…"). */
+    isCompressingVideo: Boolean = false,
+    compressProgress: Int = 0,
+    onCancelCompress: () -> Unit = {},
     onPickVideo: () -> Unit = {},
     onRemoveVideo: () -> Unit = {},
+    /** Explore-video pipeline state of the picked clip (processing / waiting for review / ready / refused). */
+    explore: ExploreVideoUi = ExploreVideoUi(),
+    onRetryExplore: () -> Unit = {},
+    onOpenOverlayEditor: () -> Unit = {},
 ) {
     // A valid pasted link, an uploaded clip or photos are postable on their own (no body needed),
     // matching the web + backend rule that a review needs body OR media.
     val hasValidLink = linkSourceType != null && linkUrl.isNotBlank()
     val hasMedia = when (mediaMode) {
         ComposerMediaMode.Photo -> photoUrls.isNotEmpty()
-        ComposerMediaMode.Video -> hasVideo
+        ComposerMediaMode.Video -> hasVideo || explore.canPost
         ComposerMediaMode.Link -> hasValidLink
     }
+    // A clip that is still being processed (or waiting for review) cannot be posted yet: the Post button stays off.
+    val exploreBlocksPost = mediaMode == ComposerMediaMode.Video && explore.active && !explore.canPost
     Column(
         modifier = modifier
             .fillMaxSize()
             .background(ComposerBackground),
     ) {
-        ComposerHeader(onBack = onBack, onPost = onPost, canPost = (body.isNotBlank() || hasMedia) && !isUploadingVideo && !isUploadingPhoto)
+        ComposerHeader(onBack = onBack, onPost = onPost, canPost = (body.isNotBlank() || hasMedia) && !isUploadingVideo && !isUploadingPhoto && !exploreBlocksPost)
         HorizontalDivider(color = ComposerDivider, thickness = 0.5.dp)
 
         Column(
@@ -141,8 +151,14 @@ fun ReviewComposerScreen(
                     uploaded = hasVideo,
                     isUploading = isUploadingVideo,
                     progress = videoProgress,
+                    isCompressing = isCompressingVideo,
+                    compressProgress = compressProgress,
+                    onCancelCompress = onCancelCompress,
                     onPick = onPickVideo,
                     onRemove = onRemoveVideo,
+                    explore = explore,
+                    onRetryExplore = onRetryExplore,
+                    onOpenOverlayEditor = onOpenOverlayEditor,
                 )
                 ComposerMediaMode.Photo -> ComposerPhotoSection(
                     photoUrls = photoUrls,
@@ -620,7 +636,20 @@ private fun ComposerFilledPreview() {
  * poster while it uploads with a progress line, "Video đã tải lên" when the server confirmed it.
  */
 @Composable
-private fun ComposerVideoSection(preview: String?, uploaded: Boolean, isUploading: Boolean, progress: Int, onPick: () -> Unit, onRemove: () -> Unit) {
+private fun ComposerVideoSection(
+    preview: String?,
+    uploaded: Boolean,
+    isUploading: Boolean,
+    progress: Int,
+    isCompressing: Boolean = false,
+    compressProgress: Int = 0,
+    onCancelCompress: () -> Unit = {},
+    onPick: () -> Unit,
+    onRemove: () -> Unit,
+    explore: ExploreVideoUi = ExploreVideoUi(),
+    onRetryExplore: () -> Unit = {},
+    onOpenOverlayEditor: () -> Unit = {},
+) {
     Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
         Box(
             modifier = Modifier
@@ -643,6 +672,13 @@ private fun ComposerVideoSection(preview: String?, uploaded: Boolean, isUploadin
         }
         Text(stringResource(R.string.reviews_composer_video_hint), color = androidx.compose.ui.graphics.Color(0xFF9CA3AF), fontSize = 12.sp)
         when {
+            isCompressing -> Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.reviews_composer_video_compressing, compressProgress), color = androidx.compose.ui.graphics.Color(0xFF93C5FD), fontSize = 13.sp, modifier = Modifier.weight(1f).testTag("composer-video-compressing"))
+                Text(stringResource(R.string.reviews_composer_video_compress_cancel), color = androidx.compose.ui.graphics.Color(0xFFFCA5A5), fontSize = 13.sp, modifier = Modifier.clickable(onClick = onCancelCompress).testTag("composer-video-compress-cancel"))
+            }
+            explore.failure != null -> ExploreFailureRow(explore.failure, onRetryExplore, onPick)
+            explore.active -> ExploreStatusRow(explore, onRemove, onOpenOverlayEditor, onRetryExplore)
+            isUploading && explore.durationMs != null -> Text(stringResource(R.string.explore_video_sending, progress), color = androidx.compose.ui.graphics.Color(0xFF93C5FD), fontSize = 13.sp)
             isUploading -> Text(stringResource(R.string.reviews_composer_video_uploading) + " " + progress + "%", color = androidx.compose.ui.graphics.Color(0xFF93C5FD), fontSize = 13.sp)
             uploaded -> Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(stringResource(R.string.reviews_composer_video_uploaded), color = androidx.compose.ui.graphics.Color(0xFF6EE7B7), fontSize = 13.sp, modifier = Modifier.weight(1f))

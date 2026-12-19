@@ -2,6 +2,7 @@ package com.tappyai.app.reviews.data
 
 import com.tappyai.core.network.NetworkResult
 import com.tappyai.core.network.safeApiCall
+import com.tappyai.app.reviews.video.safeApiCallKeepingErrorCode
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.MultipartBody
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -35,6 +36,11 @@ class RealReviewsRepository @Inject constructor(
         },
     )
 
+    /** The account changed (iOS c662e4a): the retained reviews carry the previous person's "liked / saved by me" marks, so they go. */
+    fun clearAccountData() {
+        reviewCache.clear()
+    }
+
     override suspend fun getFeed(
         page: Int,
         limit: Int,
@@ -42,6 +48,7 @@ class RealReviewsRepository @Inject constructor(
         userId: String?,
         search: String?,
         following: Boolean,
+        reshared: Boolean,
     ): NetworkResult<List<Review>> {
         val result = safeApiCall {
             // Send following=true only when set; null keeps it off the query string (web parity).
@@ -52,6 +59,7 @@ class RealReviewsRepository @Inject constructor(
                 userId = userId,
                 search = search,
                 following = if (following) true else null,
+                reshared = if (reshared) true else null,
             ).reviews.map { it.toDomain() }
         }
         if (result is NetworkResult.Success) {
@@ -78,6 +86,9 @@ class RealReviewsRepository @Inject constructor(
 
     override suspend fun deleteComment(reviewId: String, commentId: String): NetworkResult<Int> =
         safeApiCall { api.deleteComment(reviewId, commentId).count }
+
+    override suspend fun setCommentHidden(commentId: String, hidden: Boolean): NetworkResult<Unit> =
+        safeApiCall { api.hideComment(commentId, HideCommentRequestDto(hidden = hidden)); Unit }
 
     override suspend fun setReaction(commentId: String, reactionKey: String): NetworkResult<Unit> =
         safeApiCall { api.postReaction(commentId, ReactionRequestDto(reaction = reactionKey)); Unit }
@@ -106,6 +117,9 @@ class RealReviewsRepository @Inject constructor(
     override suspend fun markAllNotificationsRead(): NetworkResult<Unit> =
         safeApiCall { api.markAllNotificationsRead(); Unit }
 
+    override suspend fun markNotificationsRead(ids: List<String>): NetworkResult<Unit> =
+        if (ids.isEmpty()) NetworkResult.Success(Unit) else safeApiCall { api.markNotificationsRead(MarkReadRequestDto(ids)); Unit }
+
     override suspend fun getLikers(reviewId: String, before: String?): NetworkResult<LikersPage> =
         safeApiCall { api.getLikers(reviewId, before).let { LikersPage(it.likers.map { l -> l.toDomain() }, it.nextCursor) } }
 
@@ -133,9 +147,11 @@ class RealReviewsRepository @Inject constructor(
         photos: List<String>?,
         link: LinkAttachment?,
         video: UploadedVideo?,
-    ): NetworkResult<ReviewModeration?> = safeApiCall {
+        videoAssetId: String?,
+    ): NetworkResult<ReviewModeration?> = safeApiCallKeepingErrorCode(keep = videoAssetId != null) {
         api.createReview(
             CreateReviewRequestDto(
+                videoAssetId = videoAssetId,
                 placeId = placeId,
                 placeName = placeName,
                 body = body,
@@ -145,7 +161,7 @@ class RealReviewsRepository @Inject constructor(
                 // media_url + thumbnail + source_type 'upload' + duration; link → 'video' +
                 // media_url = source_url + source_type/source_url + thumbnail.
                 contentType = when {
-                    video != null || link != null -> "video"
+                    video != null || link != null || videoAssetId != null -> "video"
                     !photos.isNullOrEmpty() -> "photo"
                     else -> null
                 },

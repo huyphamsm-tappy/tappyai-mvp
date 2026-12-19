@@ -7,7 +7,8 @@ import { stripUnservableMedia } from '@/lib/media/servableMedia'
 import { NextRequest, NextResponse } from 'next/server'
 import { rebuildProfile } from '@/lib/preferences/profileCache'
 import { gone } from '@/lib/http/gone'
-import { dailyRateLimit, clientIp } from '@/lib/security/rateLimit'
+import { clientIp } from '@/lib/security/rateLimit'
+import { publicDailyRateLimit } from '@/lib/security/publicRateLimit'
 import { isAcceptableVideoDuration, MAX_VIDEO_DURATION_ACCEPT_SEC } from '@/lib/config/product'
 import { searchParam } from '@/lib/http/searchParams'
 import { requestLocale } from '@/lib/i18n/requestLocale'
@@ -17,6 +18,13 @@ import { getAccountRestriction, accountRestrictionMessage, accountRestrictionCod
 import { refuseIneligible } from '@/lib/account/requireEligibleUser'
 import { getTrack } from '@/modules/music/server'
 import { createAdminClient } from '@/lib/supabase/admin'
+import { exploreVideoPipelineEnabled } from '@/lib/media/video/flags'
+import { claimVideoForPost, inspectVideoForPost, parseVideoAssetId, videoPostDepsFromEnv, type VideoPostFailure } from '@/lib/media/video/publishPost'
+import { notifyFollowersOfPost } from '@/lib/notifications/friendPost'
+import { refuseUnsafeText } from '@/lib/safety/autoModeration/http'
+import { checkPostMediaFields } from '@/lib/reviews/postMediaFields'
+import { isYouTubeEmbeddable } from '@/lib/links/resolve'
+import { canonicalYouTubeUrl } from '@/lib/links/platforms'
 
 const MUSIC_PAYLOAD_VERSION = 1
 
@@ -70,7 +78,8 @@ export async function GET(req: NextRequest) {
 // POST /api/reviews  → create review (community — no booking required)
 // If user has a past booking at this place, is_verified = true (badge)
 export async function POST(req: NextRequest) {
-  if (!dailyRateLimit(`reviews:${clientIp(req)}`, DAILY_POST_LIMIT).ok) {
+  // 4/12/2026 (security audit): the shared store, not a per-instance counter, so many instances do not multiply the daily allowance.
+  if (!(await publicDailyRateLimit(`reviews:${clientIp(req)}`, DAILY_POST_LIMIT)).ok) {
     return NextResponse.json({ error: 'rate_limit', message: serverMessage('rate.postLimit', requestLocale(req), { n: DAILY_POST_LIMIT }) }, { status: 429 })
   }
 
@@ -100,6 +109,9 @@ export async function POST(req: NextRequest) {
   let placeId: string, placeName: string, placeAddress: string, rating: number, body: string, photos: string[]
   let media_url: string, thumbnail: string, content_type: string, source_type: string, source_url: string, hashtags: string[]
   let videoDuration = 0
+  // Explore video pipeline: a post may carry a processed, approved video by id. ONLY read while EXPLORE_VIDEO_PIPELINE_ENABLED is on; with the flag off the field is ignored
+  // and this route behaves exactly as it always has.
+  let videoAssetRaw: unknown
   // A soundtrack from the Music LIBRARY (Phase 7). The client sends {trackId, startSec, volume};
   // only the id is trusted after the library check below. A clip's OWN audio is unaffected.
   let music: ReviewMusic | null = null
@@ -116,8 +128,11 @@ export async function POST(req: NextRequest) {
     content_type = b.content_type?.trim() || 'photo'
     source_type = b.source_type?.trim() || 'upload'
     source_url = b.source_url?.trim() || ''
+    // Whatever shape of YouTube link the client sent is stored as `watch?v=<id>` (every client, old versions included, reads that).
+    if (source_type === 'youtube' && source_url) source_url = canonicalYouTubeUrl(source_url) ?? source_url
     hashtags = Array.isArray(b.hashtags) ? b.hashtags.filter((t: unknown) => typeof t === 'string').slice(0, 10) : []
     videoDuration = Number(b.duration) || 0
+    if (exploreVideoPipelineEnabled()) videoAssetRaw = b.videoAssetId
     if (b.music) {
       const trackId = typeof b.music.trackId === 'string' ? b.music.trackId.trim() : ''
       if (!trackId) throw new Error('invalid music')
@@ -126,12 +141,16 @@ export async function POST(req: NextRequest) {
       music = { version: MUSIC_PAYLOAD_VERSION, trackId, startSec, volume, origin: 'attached' }
     }
     if (!placeId || !placeName) throw new Error('missing fields')
-    if (!body && photos.length === 0 && !media_url) throw new Error('need body or photos or media')
+    if (!body && photos.length === 0 && !media_url && (videoAssetRaw === undefined || videoAssetRaw === null || videoAssetRaw === '')) throw new Error('need body or photos or media')
     if (rating && (rating < 1 || rating > 5 || !Number.isInteger(rating))) throw new Error('invalid rating')
     if (body.length > 1000) throw new Error('body too long')
   } catch {
     return NextResponse.json({ error: 'empty_post', message: serverMessage('review.contentRequired', requestLocale(req)) }, { status: 400 })
   }
+
+  // Automatic moderation (Vietnam-law rules), BEFORE any claim or write below: the caption, the hashtags and the place text must pass, or nothing is stored.
+  const moderationRefusal = await refuseUnsafeText(req, user.id, 'review', [body, placeName, placeAddress, ...hashtags])
+  if (moderationRefusal) return moderationRefusal
 
   // Confirm the referenced track still exists (no DB-level FK to Music by
   // design — validated here via the Music Module's own public API). Sound model
@@ -162,6 +181,39 @@ export async function POST(req: NextRequest) {
     if (!track) return gone('music-reuse:attach-sound')
   }
 
+  // ── Explore video: the post carries a processed, approved video ────────────
+  // (flag on AND a videoAssetId in the body; otherwise none of this runs.) The video must be the caller's own, ready and approved; a retry of a post that already exists answers
+  // with that post and writes nothing. The claim itself (promote + publish) happens below, after every other check passed.
+  let videoPost: { assetId: string; resumeReviewId: string | null } | null = null
+  const parsedVideo = parseVideoAssetId(videoAssetRaw)
+  if (!parsedVideo.ok) {
+    return NextResponse.json({ error: 'invalid_video', message: serverMessage('video.notAvailable', requestLocale(req)) }, { status: 400 })
+  }
+  const videoDeps = parsedVideo.id ? videoPostDepsFromEnv(req) : null
+  // Every URL the post carries (photos, media, poster, link) must be an https address of a public host or our own placeholder, and a link post must really
+  // belong to its provider. On the video pipeline the server replaces media_url / source_* with its own facts at the claim, so only what it keeps is checked.
+  const serverOwnsMedia = !!(parsedVideo.id && videoDeps)
+  const mediaCheck = checkPostMediaFields({
+    photos, thumbnail,
+    media_url: serverOwnsMedia ? '' : media_url,
+    source_type: serverOwnsMedia ? 'upload' : source_type,
+    source_url: serverOwnsMedia ? '' : source_url,
+  })
+  if (!mediaCheck.ok) {
+    return NextResponse.json({ error: 'invalid_media', field: mediaCheck.field, message: serverMessage('review.invalidMedia', requestLocale(req)) }, { status: 400 })
+  }
+  // A YouTube link whose owner forbids playing it outside YouTube would show "video unavailable" in every feed (web, iPhone and Android all pass through here).
+  // Refused only when YouTube explicitly says so; a network error or timeout never blocks a post.
+  if (!serverOwnsMedia && source_type === 'youtube' && source_url && !(await isYouTubeEmbeddable(source_url))) {
+    return NextResponse.json({ error: 'video_not_embeddable', message: serverMessage('links.notEmbeddable', requestLocale(req)) }, { status: 400 })
+  }
+  if (parsedVideo.id && videoDeps) {
+    const inspected = await inspectVideoForPost({ assetId: parsedVideo.id, ownerId: user.id }, videoDeps)
+    if (!inspected.ok) return videoFailureResponse(inspected, requestLocale(req))
+    if (inspected.reused) return NextResponse.json({ ok: true, reused: true, review_id: inspected.reviewId })
+    videoPost = { assetId: parsedVideo.id, resumeReviewId: inspected.reviewId }
+  }
+
   // Check if user has a past booking here → verified badge
   const today = new Date().toISOString().slice(0, 10)
   const { data: booking } = await supabase
@@ -187,6 +239,21 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'already_reviewed', message: serverMessage('review.alreadyReviewed', requestLocale(req)) }, { status: 409 })
   }
 
+  // Explore video: claim the video for this post (promote the HLS copy, ready -> published, post id stamped atomically). From here on a retry resumes the SAME post.
+  let videoReviewId: string | null = null
+  if (videoPost && videoDeps) {
+    const claimed = await claimVideoForPost({ assetId: videoPost.assetId, ownerId: user.id, resumeReviewId: videoPost.resumeReviewId }, videoDeps)
+    if (!claimed.ok) return videoFailureResponse(claimed, requestLocale(req))
+    if (claimed.reused) return NextResponse.json({ ok: true, reused: true, review_id: claimed.reviewId })
+    videoReviewId = claimed.reviewId
+    // The server's facts replace whatever the client sent about the media: the playable URL, the type, the real length.
+    media_url = claimed.manifestUrl
+    content_type = 'video'
+    source_type = 'upload'
+    source_url = ''
+    videoDuration = claimed.durationSec ?? 0
+  }
+
   // Music reuse is retired: a clip's audio is no longer auto-registered as a
   // reusable "original sound" (that only existed so others could "use this
   // sound", which is gone). A clip plays its OWN embedded audio unless the poster
@@ -210,6 +277,8 @@ export async function POST(req: NextRequest) {
   if (source_url) reviewData.source_url = source_url
   if (hashtags.length > 0) reviewData.hashtags = hashtags
   if (music) reviewData.music = music
+  // Explore video: the post id was fixed at the claim, so a retry after a crash writes the same post.
+  if (videoReviewId) reviewData.id = videoReviewId
 
   // ── Content safety publication gate ────────────────────────────────────────
   // The actual publication boundary. New content receives its lifecycle state
@@ -218,6 +287,8 @@ export async function POST(req: NextRequest) {
   // While the gate is inactive this adds no columns at all, and the post is
   // stored exactly as it always was. When it is active, an evaluation that fails
   // yields UNDER_REVIEW — held, never restricted, and never an accusation.
+  const isLinkPost = typeof reviewData.source_type === 'string' && reviewData.source_type !== 'upload' && !!reviewData.source_url
+  const textOnlyGate = !!videoReviewId || isLinkPost
   const { columns: lifecycle } = await decidePublication(
     {
       id: 'pending',
@@ -225,10 +296,16 @@ export async function POST(req: NextRequest) {
       hashtags: reviewData.hashtags,
       place_name: reviewData.place_name,
       place_address: reviewData.place_address,
-      content_type: reviewData.content_type,
-      source_type: reviewData.source_type,
-      media_url: reviewData.media_url,
-      thumbnail: reviewData.thumbnail,
+      // A clip that came through the Explore pipeline was ALREADY examined there (frames, speech and on-screen text) and is only here because it
+      // was approved (inspectVideoForPost refuses anything else). This older engine cannot examine a video at all (examination INCOMPLETE ->
+      // LEGAL_REVIEW_REQUIRED -> RESTRICTED), which held every approved clip back: the first real clip (26/11/2026) was approved in 70 s and
+      // then parked. So for such a post it judges the TEXT (caption, hashtags, place) only; the media was judged by the pipeline.
+      // A link post (YouTube etc.) is the same case, by Owner decision 14/12/2026: the video lives on the other platform and is moderated there, and this
+      // engine cannot examine it, so every such post was parked for good (nothing ever re-reviews it). It judges the TEXT only.
+      content_type: textOnlyGate ? undefined : reviewData.content_type,
+      source_type: textOnlyGate ? undefined : reviewData.source_type,
+      media_url: textOnlyGate ? undefined : reviewData.media_url,
+      thumbnail: textOnlyGate ? undefined : reviewData.thumbnail,
     },
     new Date().toISOString(),
   )
@@ -266,6 +343,12 @@ export async function POST(req: NextRequest) {
     insertError = retryError2 ?? null
   }
 
+  // Explore video: the same post id written twice (two retries racing) is the post already being there, not a failure.
+  if (insertError && videoReviewId && insertError.code === '23505') {
+    const { data: already } = await writer.from('reviews').select('id').eq('id', videoReviewId).maybeSingle()
+    if (already) insertError = null
+  }
+
   if (insertError) {
     // Log concise detail server-side for debugging; never leak DB error text to the client.
     console.error('Review insert error:', insertError.code ?? insertError.message)
@@ -273,6 +356,20 @@ export async function POST(req: NextRequest) {
   }
 
   rebuildProfile(user.id, supabase).catch(() => {})
+
+  // People who follow the author hear about a post that is PUBLIC now (gate off = no state column = public). A held post notifies nobody.
+  const publishedId = videoReviewId ?? (insData as { id?: string } | null)?.id
+  const state = (lifecycle as { publication_state?: string }).publication_state
+  if (publishedId && (!state || state === 'PUBLISHED')) {
+    await notifyFollowersOfPost({
+      admin: writer,
+      authorId: user.id,
+      reviewId: publishedId,
+      contentType: reviewData.content_type as string | undefined,
+      body: reviewData.body as string | undefined,
+      placeName: reviewData.place_name as string | undefined,
+    })
+  }
 
   // Tell the author what happened to their own post.
   //
@@ -286,5 +383,15 @@ export async function POST(req: NextRequest) {
     'vi'
   const moderation = authorModerationPayload(lifecycle, lang.toLowerCase().startsWith('en') ? 'en' : 'vi')
 
-  return NextResponse.json({ ok: true, is_verified: isVerified, ...(moderation ? { moderation } : {}) })
+  return NextResponse.json({ ok: true, is_verified: isVerified, ...(videoReviewId ? { review_id: videoReviewId } : {}), ...(moderation ? { moderation } : {}) })
+}
+
+/** Explore video: the answer for a video that cannot be posted (not yours, not ready, not deliverable right now). Codes the apps can act on, plus a sentence for people. */
+function videoFailureResponse(f: VideoPostFailure, locale: ReturnType<typeof requestLocale>) {
+  // One literal code per branch (the API error contract wants literals, not a computed value).
+  if (f.error === 'video_not_ready') return NextResponse.json({ error: 'video_not_ready', message: serverMessage('video.notReady', locale) }, { status: f.status })
+  if (f.error === 'video_promoting') return NextResponse.json({ error: 'video_promoting', message: serverMessage('video.notReady', locale) }, { status: f.status })
+  if (f.error === 'video_in_use') return NextResponse.json({ error: 'video_in_use', message: serverMessage('video.notReady', locale) }, { status: f.status })
+  if (f.error === 'video_unavailable') return NextResponse.json({ error: 'video_unavailable', message: serverMessage('video.deliveryUnavailable', locale) }, { status: f.status })
+  return NextResponse.json({ error: 'video_not_found', message: serverMessage('video.notAvailable', locale) }, { status: f.status })
 }
