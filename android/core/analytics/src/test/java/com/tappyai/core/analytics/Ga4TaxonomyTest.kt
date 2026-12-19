@@ -21,6 +21,16 @@ class Ga4TaxonomyTest {
     }
 
     @Test
+    fun `the iOS-named events exist and carry no free text`() {
+        assertEquals(emptyMap<String, Any>(), Ga4Taxonomy.project("chat_message_sent", mapOf("text" to "xin chao")))
+        assertEquals(emptyMap<String, Any>(), Ga4Taxonomy.project("review_repost", mapOf("review_id" to "r-1")))
+        assertEquals(
+            mapOf("check_type" to "url", "risk_level" to "HIGH"),
+            Ga4Taxonomy.project("scam_shield_check", mapOf("check_type" to "url", "risk_level" to "HIGH", "url" to "http://x")),
+        )
+    }
+
+    @Test
     fun `only allowlisted params survive, everything else is stripped`() {
         val out = Ga4Taxonomy.project(
             "login",

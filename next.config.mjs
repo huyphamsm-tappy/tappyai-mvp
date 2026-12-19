@@ -1,5 +1,6 @@
 import { execSync } from 'node:child_process'
 import { assertNotProduction } from './scripts/prodEnvGuard.mjs'
+import { addVideoCdnHost } from './scripts/videoCdnCsp.mjs'
 
 // ── Environment identity + production-DB startup guard (consolidation 2026-09-24) ──
 // Prevents the "UAT'd the wrong worktree on the production database" class of bug.
@@ -19,6 +20,11 @@ const WORKTREE = process.cwd()
 const NEXT_COMMAND = (process.argv.find((a) => ['dev', 'build', 'start'].includes(a))) || 'unknown'
 assertNotProduction({ command: NEXT_COMMAND })
 
+// The host of THIS deployment's own Supabase project (for next/image's allow-list); null when the URL is not set or not parseable. 🔑 Same rule as supabaseImageHost() in src/lib/media/imageHosts.ts.
+const SUPABASE_IMAGE_HOST = (() => {
+  try { return new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '').hostname || null } catch { return null }
+})()
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   // Security audit 04/11 (W-11): no `X-Powered-By: Next.js` header.
@@ -34,6 +40,11 @@ const nextConfig = {
     // taken before the user chatted, so savedMessages is outdated.
     // Setting dynamic to 0 forces every navigation (including Back) to re-fetch.
     staleTimes: { dynamic: 0 },
+    // Explore video download: the watermark/overlay renderer reads its bundled font and logo with fs, which the file tracer cannot see, so the files are listed for the routes
+    // that render text (Next 14.2 keeps this option under `experimental`). Without it the font is missing in the serverless bundle and the render fails closed.
+    outputFileTracingIncludes: {
+      '/api/video/uploads/[id]/download': ['./src/lib/media/video/overlay/fonts/**', './src/lib/media/video/overlay/assets/**'],
+    },
   },
   // Bake the deploy's commit SHA into the client bundle so a running tab can
   // tell when a newer version has shipped and reload itself (see VersionWatcher).
@@ -48,9 +59,14 @@ const nextConfig = {
     NEXT_PUBLIC_DEV_WORKTREE: WORKTREE,
   },
   images: {
+    // 4/12/2026 (security audit; Next 14 has open image-optimizer advisories): AVIF and SVG are the formats those advisories concern. Both are already off by default; they are pinned off here so a later
+    // edit cannot switch them on by accident.
+    formats: ['image/webp'],
+    dangerouslyAllowSVG: false,
     remotePatterns: [
       { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
-      { protocol: 'https', hostname: '*.supabase.co' },
+      // Our OWN Supabase project only: `*.supabase.co` let anybody's project be fetched and re-encoded by our optimizer. The wildcard stays only as the fallback when the URL is not set at build time.
+      { protocol: 'https', hostname: SUPABASE_IMAGE_HOST ?? '*.supabase.co' },
       { protocol: 'https', hostname: '*.public.blob.vercel-storage.com' },
       // Cloud Storage media bridge. Without this next/image 400s on every image
       // written after MEDIA_PROVIDER is switched to gcs.
@@ -116,8 +132,10 @@ const nextConfig = {
       "script-src-attr 'none'",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
       "font-src 'self' data: https://fonts.gstatic.com",
-      "img-src 'self' data: blob: https:",
-      "media-src 'self' data: blob: https:",
+      // Explore video: the CDN host (VIDEO_CDN_HOST, no default) is added to img/media/connect ONLY when that variable is set; unset, these three are exactly as they were.
+      // hls.js fetches the playlists and segments with XHR (the connect directive below) and plays them through a blob: MediaSource.
+      addVideoCdnHost("img-src 'self' data: blob: https:", process.env),
+      addVideoCdnHost("media-src 'self' data: blob: https:", process.env),
       // Blob hosts: *.public.blob.vercel-storage.com / blob.vercel-storage.com are
       // the STORAGE hosts — they serve blobs for playback/display. They are NOT
       // where uploads go. @vercel/blob/client PUTs the file to its API host,
@@ -128,7 +146,7 @@ const nextConfig = {
       // network error and retries 10x with backoff, so the UI hung on "Đang tải
       // clip lên" instead of showing an error. Playback kept working (storage
       // hosts were allowed), which is what hid the breakage.
-      "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://nominatim.openstreetmap.org https://graph.zalo.me https://vitals.vercel-insights.com https://*.public.blob.vercel-storage.com https://blob.vercel-storage.com https://vercel.com https://storage.googleapis.com",
+      addVideoCdnHost("connect-src 'self' https://*.supabase.co wss://*.supabase.co https://us.i.posthog.com https://us-assets.i.posthog.com https://*.google-analytics.com https://*.analytics.google.com https://www.googletagmanager.com https://nominatim.openstreetmap.org https://graph.zalo.me https://vitals.vercel-insights.com https://*.public.blob.vercel-storage.com https://blob.vercel-storage.com https://vercel.com https://storage.googleapis.com", process.env),
       "frame-src 'self' https://www.youtube.com",
       "worker-src 'self' blob:",
       "manifest-src 'self'",

@@ -39,19 +39,20 @@ const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
 describe('the Home tagline does not leak to other destinations', () => {
   it('keeps the shared dictionary string as the original wording', () => {
     // Deals, Marketplace, Profile and Explore all resolve this key.
-    expect(viDict['v3.brand.tagline']).toBe('Your Personal AI Agent')
+    // 12/12/2026 (owner): the Vietnamese UI reads "Trợ lý cá nhân" instead of the English line.
+    expect(viDict['v3.brand.tagline']).toBe('Trợ lý cá nhân')
     expect(enDict['v3.brand.tagline']).toBe('Your Personal AI Agent')
   })
 
   it('carries the Home wording in a separate key', () => {
-    expect(viDict['v3.brand.taglineHome']).toBe('Personal AI Agent')
+    expect(viDict['v3.brand.taglineHome']).toBe('Trợ lý cá nhân')
     expect(enDict['v3.brand.taglineHome']).toBe('Personal AI Agent')
   })
 
   it('shows the SHARED wording when a page does not opt in', () => {
     // This is what Deals, Marketplace and Profile render — none of them passes `brandTagline`.
     const { container } = render(<V3Shell title="Deals"><div /></V3Shell>)
-    expect(container.textContent).toContain('Your Personal AI Agent')
+    expect(container.textContent).toContain('Trợ lý cá nhân')
     expect(container.textContent).not.toContain('Personal AI Agent — ')
   })
 

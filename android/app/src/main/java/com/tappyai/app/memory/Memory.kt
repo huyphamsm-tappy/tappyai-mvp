@@ -17,6 +17,8 @@ data class Memory(
     val preferences: MemoryPreferences,
     val budget: List<BudgetItem>,
     val history: List<String>,
+    /** The city the person is going to, kept apart from where they live (web `discovery_city`). */
+    val discoveryCity: String? = null,
 )
 
 data class MemoryPreferences(
@@ -25,20 +27,27 @@ data class MemoryPreferences(
     val entertainment: List<String> = emptyList(),
     val shopping: List<String> = emptyList(),
     val avoid: List<String> = emptyList(),
+    /**
+     * About the person (web CONSULT_PERSON_MODEL, `personFacts.ts`): what they do, what they are building, what they want. NULL = the app does not hold
+     * the group, and the PATCH then leaves it out so the server keeps what it stored; an EMPTY list is sent and removes it (the person deleted the last one).
+     */
+    val work: List<String>? = null,
+    val projects: List<String>? = null,
+    val goals: List<String>? = null,
 )
 
 data class BudgetItem(val category: String, val min: Int, val max: Int)
 
 /** Response-style personalization (web `tappy_response_style`) — user preference, not memory data. */
-enum class ResponseTone(@StringRes val labelRes: Int) {
-    Friendly(R.string.memory_tone_friendly),
-    Neutral(R.string.memory_tone_neutral),
-    Formal(R.string.memory_tone_formal),
+enum class ResponseTone(@StringRes val labelRes: Int, val wire: String) {
+    Friendly(R.string.memory_tone_friendly, "friendly"),
+    Neutral(R.string.memory_tone_neutral, "neutral"),
+    Formal(R.string.memory_tone_formal, "formal"),
 }
 
-enum class ResponseLength(@StringRes val labelRes: Int) {
-    Short(R.string.memory_length_short),
-    Detailed(R.string.memory_length_detailed),
+enum class ResponseLength(@StringRes val labelRes: Int, val wire: String) {
+    Short(R.string.memory_length_short, "short"),
+    Detailed(R.string.memory_length_detailed, "detailed"),
 }
 
 @Composable
@@ -51,11 +60,14 @@ fun ResponseLength.label(): String = stringResource(labelRes)
 fun Memory.factCount(): Int {
     var n = 0
     if (!locationBase.isNullOrBlank()) n++
+    if (!discoveryCity.isNullOrBlank()) n++
     if (!companions.isNullOrBlank()) n++
     if (!timing.isNullOrBlank()) n++
     if (!personality.isNullOrBlank()) n++
-    listOf(preferences.food, preferences.spa, preferences.entertainment, preferences.shopping, preferences.avoid)
-        .forEach { if (it.isNotEmpty()) n += minOf(it.size, 3) }
+    listOfNotNull(
+        preferences.food, preferences.spa, preferences.entertainment, preferences.shopping, preferences.avoid,
+        preferences.work, preferences.projects, preferences.goals,
+    ).forEach { if (it.isNotEmpty()) n += minOf(it.size, 3) }
     n += budget.size
     n += minOf(history.size, 5)
     return n

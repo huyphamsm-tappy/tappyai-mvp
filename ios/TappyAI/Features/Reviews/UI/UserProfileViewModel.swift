@@ -14,6 +14,8 @@ final class UserProfileViewModel: AppObservableObject {
     @AppPublished var state: LoadState = .loading
     @AppPublished var profile: PublicUserProfile?
     @AppPublished var reviews: [Review] = []
+    /// Posts this person reposted (shown in the Shares tab, merged with their link-only posts).
+    @AppPublished var reposted: [Review] = []
     @AppPublished var isLoadingMore = false
     @AppPublished var isTogglingFollow = false
 
@@ -45,7 +47,9 @@ final class UserProfileViewModel: AppObservableObject {
             // the screen paints once rather than twice.
             async let profileTask = service.fetchUserProfile(userId: userId)
             async let feedTask = service.fetchUserReviews(userId: userId, page: 0)
+            async let resharedTask = service.fetchResharedReviews(userId: userId)  // never throws: empty on failure
             let (loadedProfile, feed) = try await (profileTask, feedTask)
+            reposted = await resharedTask
             profile = loadedProfile
             reviews = feed.reviews
             hasMore = feed.reviews.count >= feed.limit

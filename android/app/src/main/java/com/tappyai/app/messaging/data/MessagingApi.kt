@@ -64,7 +64,39 @@ interface MessagingApi {
     /** The two numbers behind the navigation badge: unread messages, and how many unread notifications are message notifications. */
     @GET("api/messaging/unread")
     suspend fun getUnread(): UnreadResponseDto
+
+    /**
+     * "Tin nhắn chờ" (message requests, migration 20261210): the threads of people who do not follow each other with the caller. `incoming` ones are NOT in [getThreads] and are
+     * not counted in [getUnread]; `outgoing` ones are also in [getThreads] and say how many of the sender's 3 messages remain.
+     */
+    @GET("api/messaging/requests")
+    suspend fun getRequests(): RequestsResponseDto
+
+    /** Ignore an incoming request (`{ declined: true }`); 404 when the caller is not its recipient or it was already handled. The sender is never told. */
+    @POST("api/messaging/threads/{id}/decline")
+    suspend fun declineRequest(@Path("id") threadId: String): DeclineResponseDto
 }
+
+@Serializable
+data class RequestsResponseDto(val requests: List<MessageRequestDto> = emptyList())
+
+/** An element of [ThreadsResponseDto.threads] plus `direction` (`incoming` | `outgoing`), `remaining` (0-3) and `startedAt`. */
+@Serializable
+data class MessageRequestDto(
+    val id: String = "",
+    val kind: String = "direct",
+    val title: String? = null,
+    val lastMessageAt: String = "",
+    val lastMessage: LastMessageDto? = null,
+    val unreadCount: Int = 0,
+    val participants: List<ParticipantDto> = emptyList(),
+    val direction: String = "incoming",
+    val remaining: Int = 0,
+    val startedAt: String = "",
+)
+
+@Serializable
+data class DeclineResponseDto(val declined: Boolean = false)
 
 @Serializable
 data class ThreadsResponseDto(val threads: List<ThreadSummaryDto> = emptyList())

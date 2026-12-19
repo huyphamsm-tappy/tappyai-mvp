@@ -45,6 +45,16 @@ data class TappyPlan(
     @SerialName("budget_per_person") val budgetPerPerson: String? = null,
     /** Up to 4 "Điểm nổi bật" tiles, each with its STORED image key. */
     val highlights: List<PlanHighlight>? = null,
+    // ── Plan v2 sections (web `planV2.ts` + `planStaysDishes.ts`). Kept as raw JSON and read leniently by `planExtrasOf`, so a wrong-typed
+    //    field is simply absent and never costs the whole plan. ──
+    /** `{ party, pace, interests[] }`: who the plan is built for. */
+    val traveler: kotlinx.serialization.json.JsonElement? = null,
+    /** What the plan took for granted because the person did not say (at most 4). */
+    val assumptions: kotlinx.serialization.json.JsonElement? = null,
+    /** "Chỗ ở gợi ý": hotels the turn's lookups returned (at most 3). */
+    val stays: kotlinx.serialization.json.JsonElement? = null,
+    /** "Món nên thử": dishes (at most 6). */
+    val dishes: kotlinx.serialization.json.JsonElement? = null,
 )
 
 /** One "Điểm nổi bật" tile. [image] is a stored key (`diem-<loai>` or a hero key), never a URL. */
@@ -181,6 +191,8 @@ data class ParsedAssistantReply(
     val places: List<PersistedPlace> = emptyList(),
     /** Consult V2 ASK questions (`[TAPPY_ASK]`), rendered as [AskCard]. Empty on every other turn. */
     val ask: List<AskQuestion> = emptyList(),
+    /** The server's `[TAPPY_MEDIA]` blocks (news pictures, Wikipedia subject cards, option cards, topic banner), re-validated. Empty on every other turn. */
+    val mediaBlocks: List<MediaBlock> = emptyList(),
 )
 
 /**
@@ -337,6 +349,10 @@ object ChatResponseParser {
         val ask = AskBlock.parse(text)
         text = ask.text
 
+        // 0b. The server's media block ([TAPPY_MEDIA]): news pictures, Wikipedia subject cards, option cards, a topic banner. Always stripped, like every marker.
+        val media = MediaBlocks.parse(text)
+        text = media.text
+
         // 1. Trip/evening plan.
         val planMatch = PLAN_RE.find(text)
         val plan = planMatch?.let {
@@ -490,6 +506,7 @@ object ChatResponseParser {
             shopping = shopping,
             places = places,
             ask = ask.questions,
+            mediaBlocks = media.blocks,
         )
     }
 
@@ -515,7 +532,10 @@ object ChatResponseParser {
         for (run in IMAGE_RUN_RE.findAll(text)) {
             val before = text.substring(cursor, run.range.first).trim()
             if (before.isNotEmpty()) segments += ReplySegment.Text(before)
-            val urls = IMAGE_RE.findAll(run.value).map { it.groupValues[1] }.toList()
+            // Security review 02/12: a picture the MODEL wrote is fetched at once, unasked — so only https + public host + no query/fragment + ≤400 chars
+            // (a query is how a hijacked answer would carry the person's words out). Others are dropped, not shown as a broken box.
+            val urls = IMAGE_RE.findAll(run.value).map { it.groupValues[1] }
+                .mapNotNull { com.tappyai.core.common.SafeUrl.safeModelImageUrl(it) }.toList()
             if (urls.isNotEmpty()) segments += ReplySegment.Images(urls)
             cursor = run.range.last + 1
         }

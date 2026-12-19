@@ -40,6 +40,22 @@ data class Deal(
 )
 
 /**
+ * The cards the Deals grid draws: EVERY deal of the (filtered) pool, in the server's order — web
+ * `DealsView.tsx` and iOS draw them all.
+ *
+ * 🚨 It used to keep only `isFeatured` rows (falling back to all only when none was featured). On the
+ * live feed the generic partner rows are featured but the real Accesstrade offers (voucher code,
+ * discount label, end date) are not, so the grid showed two plain partner cards and hid every real
+ * promotion ("the Android app shows no promotions").
+ */
+fun dealsForGrid(deals: List<Deal>): List<Deal> = deals
+
+/** One tile per partner NAME for the "by platform" rail: offers of one partner carry a slug each
+ *  (`shopee-at-shopee-…`), so keying on the slug drew "Shopee" once per offer. */
+fun distinctPartners(deals: List<Deal>): List<Deal> =
+    deals.distinctBy { it.partnerName.trim().lowercase().ifBlank { it.partnerSlug } }
+
+/**
  * Collision-free LazyColumn keys for [deals], positionally aligned with the list.
  *
  * 🚨 This exists because of a real crash, and the crash is worth keeping in mind before anyone

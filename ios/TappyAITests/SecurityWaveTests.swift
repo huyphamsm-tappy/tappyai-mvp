@@ -16,6 +16,32 @@ final class SecurityWaveTests: XCTestCase {
         }
     }
 
+    func testEveryWayAPersonCopiesAYouTubeLinkGivesItsId() {
+        let id = "dQw4w9WgXcQ"
+        let links = [
+            "https://www.youtube.com/watch?feature=share&v=\(id)", "https://www.youtube.com/watch?app=desktop&v=\(id)",
+            "https://www.youtube.com/watch?list=PL123&v=\(id)", "https://www.youtube.com/watch?v=\(id)&list=PL123&index=2",
+            "https://m.youtube.com/watch?v=\(id)", "https://music.youtube.com/watch?v=\(id)&si=abc",
+            "https://youtu.be/\(id)?list=RD\(id)", "youtu.be/\(id)", "youtube.com/watch?v=\(id)",
+            "https://m.youtube.com/shorts/\(id)", "https://www.youtube-nocookie.com/embed/\(id)",
+            "https://www.youtube.com/v/\(id)", "https://www.youtube.com/e/\(id)",
+            "https://www.youtube.com/attribution_link?a=x&u=%2Fwatch%3Fv%3D\(id)%26feature%3Dshare",
+            "HTTPS://WWW.YOUTUBE.COM/watch?v=\(id)", "  https://youtu.be/\(id)  ",
+        ]
+        for u in links { XCTAssertEqual(ExternalSource.extractYouTubeId(u), id, u) }
+        for u in ["https://www.youtube.com/playlist?list=PL123", "https://www.youtube.com/@somechannel",
+                  "https://www.youtube.com/clip/UgkxABCDEF", "https://www.youtube.com/",
+                  "https://evil.example/?x=youtube.com/watch?v=\(id)"] {
+            XCTAssertNil(ExternalSource.extractYouTubeId(u), u)
+        }
+    }
+
+    func testShortsEmbedAndLiveLinksGiveTheirId() {
+        XCTAssertEqual(ExternalSource.extractYouTubeId("https://www.youtube.com/shorts/vL4QGiYFw80?feature=share"), "vL4QGiYFw80")
+        XCTAssertEqual(ExternalSource.extractYouTubeId("https://www.youtube.com/embed/dQw4w9WgXcQ"), "dQw4w9WgXcQ")
+        XCTAssertEqual(ExternalSource.extractYouTubeId("https://www.youtube.com/live/dQw4w9WgXcQ?si=x"), "dQw4w9WgXcQ")
+    }
+
     func testExtractYouTubeIdReturnsOnlyAPlainId() {
         XCTAssertEqual(ExternalSource.extractYouTubeId("https://www.youtube.com/watch?v=dQw4w9WgXcQ"), "dQw4w9WgXcQ")
         XCTAssertEqual(ExternalSource.extractYouTubeId("https://youtu.be/dQw4w9WgXcQ?t=10"), "dQw4w9WgXcQ")
@@ -25,13 +51,21 @@ final class SecurityWaveTests: XCTestCase {
         XCTAssertNil(ExternalSource.extractYouTubeId("https://example.com/watch?v=dQw4w9WgXcQ"))
     }
 
+    func testYouTubeErrorCodesThatMeanItCannotPlayHere() {
+        for code in ["2", "5", "100", "101", "150", "152", "153", "timeout"] { XCTAssertTrue(YouTubeEmbedView.isPlaybackError(code), code) }
+        for code in ["", "0", "1", "3", "abc"] { XCTAssertFalse(YouTubeEmbedView.isPlaybackError(code), code) }
+    }
+
     func testEmbedPageMayOnlyNavigateToYouTube() {
         XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: nil))
         XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: "about:blank")))
         XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: "https://www.youtube.com/")))
         XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: "https://youtube.com/watch?v=dQw4w9WgXcQ")))
         XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: "https://m.youtube.com/x")))
-        for bad in ["https://evil.example/x", "http://www.youtube.com/", "https://youtube.com.evil.example/", "https://notyoutube.com/",
+        // the player page's own base address: it must load, or the player never starts
+        XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: "https://www.tappyai.com")))
+        XCTAssertTrue(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: "https://www.tappyai.com/")))
+        for bad in ["https://www.tappyai.com.evil.example/", "http://www.tappyai.com/", "https://evil.example/www.tappyai.com", "https://evil.example/x", "http://www.youtube.com/", "https://youtube.com.evil.example/", "https://notyoutube.com/",
                     "javascript:alert(1)", "file:///etc/hosts", "tel:+84123456789"] {
             XCTAssertFalse(YouTubeEmbedView.allowsMainFrameNavigation(to: URL(string: bad)), bad)
         }

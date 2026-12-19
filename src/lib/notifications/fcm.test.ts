@@ -102,6 +102,17 @@ describe('the Android payload contract', () => {
     expect(buildFcmMessage(TOKEN, payload()).message.data).not.toHaveProperty('link')
   })
 
+  it('the link emitNotification puts in data.url (the web service worker key) reaches the phone as `link` (4/12/2026: a tap opened Home)', () => {
+    expect(buildFcmMessage(TOKEN, payload({ data: { url: '/notifications' } }), 'ios').message.data.link).toBe('/notifications')
+    expect(buildFcmMessage(TOKEN, payload({ data: { url: '/notifications' } })).message.data.link).toBe('/notifications')
+  })
+
+  it('`link` wins over `url`, and an empty or non-string url is no link', () => {
+    expect(buildFcmMessage(TOKEN, payload({ data: { link: '/a', url: '/b' } })).message.data.link).toBe('/a')
+    expect(buildFcmMessage(TOKEN, payload({ data: { url: '' } })).message.data).not.toHaveProperty('link')
+    expect(buildFcmMessage(TOKEN, payload({ data: { url: 42 } })).message.data).not.toHaveProperty('link')
+  })
+
   it('every data value is a string, as FCM requires', () => {
     const msg = buildFcmMessage(TOKEN, payload({ data: { kind: 'tappy_identity', link: 'x://y' } }))
     for (const [k, v] of Object.entries(msg.message.data)) {
@@ -110,9 +121,79 @@ describe('the Android payload contract', () => {
   })
 
   it('identity notifications are delivered promptly, normal ones need not wake the device', () => {
-    expect(buildFcmMessage(TOKEN, payload({ data: { kind: 'tappy_identity' } })).message.android.priority)
+    expect((buildFcmMessage(TOKEN, payload({ data: { kind: 'tappy_identity' } })).message as any).android.priority)
       .toBe('high')
-    expect(buildFcmMessage(TOKEN, payload()).message.android.priority).toBe('normal')
+    expect((buildFcmMessage(TOKEN, payload()).message as any).android.priority).toBe('normal')
+  })
+})
+
+describe('the iOS payload (3/12/2026: data-only is silent on an iPhone)', () => {
+  it('carries an APNs alert, default sound and high priority, and keeps data', () => {
+    const msg = buildFcmMessage(TOKEN, payload({ data: { link: '/chat' } }), 'ios') as any
+    expect(msg.message.apns.payload.aps.alert).toEqual({ title: 'Deal gần bạn', body: 'Giảm 30% phở tối nay' })
+    expect(msg.message.apns.payload.aps.sound).toBe('default')
+    expect(msg.message.apns.headers['apns-priority']).toBe('10')
+    expect(msg.message.apns.headers['apns-push-type']).toBe('alert')
+    expect(msg.message.data.link).toBe('/chat')
+    expect(msg.message).not.toHaveProperty('android')
+  })
+  it('android and unknown platforms stay data-only, unchanged', () => {
+    for (const p of ['android', undefined] as const) {
+      const msg = buildFcmMessage(TOKEN, payload(), p) as any
+      expect(msg.message).not.toHaveProperty('apns')
+      expect(msg.message.android.priority).toBe('normal')
+    }
+  })
+  it('a rejected send names Google\'s status word, never the body', async () => {
+    const body = JSON.stringify({ error: { status: 'INVALID_ARGUMENT', message: `bad ${TOKEN}` } })
+    const fetchImpl = (async () => new Response(body, { status: 400 })) as unknown as typeof fetch
+    const err = await sendFcmMessage(TOKEN, payload(), { getAccessToken: async () => 't', config: readFcmConfig(ENV)!, fetchImpl }, 'ios')
+      .then(() => new Error('expected reject'), (e: unknown) => e as Error)
+    expect(err.message).toBe('FCM send rejected with status 400 INVALID_ARGUMENT')
+    expect(err.message).not.toContain(TOKEN)
+  })
+})
+
+describe('a rejected token names the reason (3/12/2026)', () => {
+  it('403 carries the status word, still counts as gone, never leaks the body', async () => {
+    const body = JSON.stringify({ error: { status: 'PERMISSION_DENIED', message: `x ${TOKEN}`, details: [{ errorCode: 'SENDER_ID_MISMATCH' }] } })
+    const fetchImpl = (async () => new Response(body, { status: 403 })) as unknown as typeof fetch
+    const err = await sendFcmMessage(TOKEN, payload(), { getAccessToken: async () => 't', config: readFcmConfig(ENV)!, fetchImpl })
+      .then(() => new Error('expected reject'), (e: unknown) => e as Error)
+    expect(err).toBeInstanceOf(FcmTokenGoneError)
+    expect((err as FcmTokenGoneError).statusCode).toBe(404)
+    expect(err.message).toBe('FCM token rejected with status 403 PERMISSION_DENIED SENDER_ID_MISMATCH')
+    expect(err.message).not.toContain(TOKEN)
+  })
+})
+
+describe('FCM details.errorCode is surfaced (3/12/2026)', () => {
+  it('names status + errorCode, ignores free text', async () => {
+    const body = JSON.stringify({ error: { status: 'PERMISSION_DENIED', message: `x ${TOKEN}`, details: [{ '@type': 't', errorCode: 'SENDER_ID_MISMATCH' }, { errorCode: 'bad value with spaces' }] } })
+    const fetchImpl = (async () => new Response(body, { status: 403 })) as unknown as typeof fetch
+    const err = await sendFcmMessage(TOKEN, payload(), { getAccessToken: async () => 't', config: readFcmConfig(ENV)!, fetchImpl })
+      .then(() => new Error('expected reject'), (e: unknown) => e as Error)
+    expect(err.message).toBe('FCM token rejected with status 403 PERMISSION_DENIED SENDER_ID_MISMATCH')
+    expect(err.message).not.toContain(TOKEN)
+  })
+})
+
+describe('403 handling (3/12/2026)', () => {
+  const run = async (status: number, error: unknown) => {
+    const fetchImpl = (async () => new Response(JSON.stringify({ error }), { status })) as unknown as typeof fetch
+    return sendFcmMessage(TOKEN, payload(), { getAccessToken: async () => 't', config: readFcmConfig(ENV)!, fetchImpl })
+      .then(() => new Error('expected reject'), (e: unknown) => e as Error)
+  }
+  it('a bare 403 PERMISSION_DENIED is OUR problem: not gone, device stays subscribed', async () => {
+    const err = await run(403, { status: 'PERMISSION_DENIED' })
+    expect(err).toBeInstanceOf(FcmSendError)
+    expect(err).not.toBeInstanceOf(FcmTokenGoneError)
+    expect(err.message).toBe('FCM send rejected with status 403 PERMISSION_DENIED')
+  })
+  it('403 with SENDER_ID_MISMATCH or UNREGISTERED is token-specific: gone', async () => {
+    for (const code of ['SENDER_ID_MISMATCH', 'UNREGISTERED']) {
+      expect(await run(403, { status: 'PERMISSION_DENIED', details: [{ errorCode: code }] })).toBeInstanceOf(FcmTokenGoneError)
+    }
   })
 })
 
@@ -160,7 +241,8 @@ describe('sending', () => {
   it('treats a deleted token as permanently gone, matching the existing pruning contract', async () => {
     // send.ts prunes on statusCode 404/410; reusing that shape means dead Android tokens are
     // disabled by the code that already does it for web push.
-    for (const status of [404, 403]) {
+    // (a 403 is gone only when FCM names a token-specific errorCode: see the "403 handling" tests below)
+    for (const status of [404]) {
       const fetchImpl = (async () => new Response('{}', { status })) as unknown as typeof fetch
       await expect(sendFcmMessage(TOKEN, payload(), deps(fetchImpl))).rejects.toBeInstanceOf(
         FcmTokenGoneError

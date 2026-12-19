@@ -7,6 +7,7 @@ import com.tappyai.app.messaging.data.ChatMessage
 import com.tappyai.app.messaging.data.ChatPhotoPreparer
 import com.tappyai.app.messaging.data.ChatThreadSummary
 import com.tappyai.app.messaging.data.MessagePage
+import com.tappyai.app.messaging.data.MessageRequest
 import com.tappyai.app.messaging.data.MessageUnread
 import com.tappyai.app.messaging.data.MessagingRepository
 import com.tappyai.app.messaging.data.PreparedPhoto
@@ -85,6 +86,8 @@ class ThreadViewModelTest {
         }
         override suspend fun markRead(threadId: String): NetworkResult<Unit> { reads += threadId; return NetworkResult.Success(Unit) }
         override suspend fun getUnread(): NetworkResult<MessageUnread> = NetworkResult.Success(MessageUnread(0, 0))
+        override suspend fun getRequests(): NetworkResult<List<MessageRequest>> = NetworkResult.Success(emptyList())
+        override suspend fun declineRequest(threadId: String): NetworkResult<Unit> = NetworkResult.Success(Unit)
     }
 
     private object Member : SafetySession {

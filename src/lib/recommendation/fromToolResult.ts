@@ -4,6 +4,7 @@ import type { CanonicalEntity, EntityDomain } from './entity'
 import { applyEligibility } from './eligibility'
 import { admitStays } from './stayAdmission'
 import { cityInText } from '@/lib/ai/tools/vietnamCities'
+import { normalizeVN } from '@/lib/ai/intent'
 
 // ── The one adapter from a tool result to recommendations ────────────────────
 //
@@ -51,6 +52,20 @@ function statedDomainOf(r: Record<string, unknown>): EntityDomain | null {
  *     for it — this only labels the entity, and it is what shipped before.
  */
 const ENTITY_DOMAIN_DEFAULT: EntityDomain = 'food'
+
+/** Provider category words (Google Maps labels in either language, OSM tags) that mean a place to sleep. Matched on whole words after folding diacritics. */
+const LODGING_TYPE_RE = /(?:^|[\s_])(hotel|resort|motel|hostel|homestay|villa|lodging|guest[\s_]?house|khach[\s_]san|nha[\s_]nghi|nha[\s_]khach|can[\s_]ho|biet[\s_]thu)(?:$|[\s_])/
+
+function isLodgingRow(row: Record<string, unknown>): boolean {
+  const types = Array.isArray(row.place_types) ? row.place_types : []
+  const tags = [row.tourism, row.amenity].filter((t): t is string => typeof t === 'string')
+  return [...types, ...tags].some(t => typeof t === 'string' && LODGING_TYPE_RE.test(normalizeVN(t.toLowerCase())))
+}
+
+function mostlyLodging(list: Record<string, unknown>[]): boolean {
+  if (list.length === 0) return false
+  return list.filter(isLodgingRow).length * 2 > list.length
+}
 
 const rows = (r: Record<string, unknown>, key: string): Record<string, unknown>[] => {
   const v = r[key]
@@ -146,7 +161,10 @@ export function placeRecommendations(result: unknown, location?: string, pick?: 
   if (list.length === 0) return []
 
   const statedDomain = statedDomainOf(r)
-  const domain = statedDomain ?? ENTITY_DOMAIN_DEFAULT
+  // 3/12/2026: an unknown stated domain used to label EVERY entity 'food' (a Quy Nhơn hotel search came back domain=food, so clients drew a restaurant card). The LABEL now follows
+  // what the rows themselves are (provider categories), never the query words: a set that is mostly lodging is 'travel'. Only the label: `statedDomain` (the eligibility boundary and
+  // the action list) is untouched.
+  const domain = statedDomain ?? (mostlyLodging(list) ? 'travel' : ENTITY_DOMAIN_DEFAULT)
   const source = sourceOf(r as { source?: unknown })
 
   /**

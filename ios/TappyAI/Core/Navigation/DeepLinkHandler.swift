@@ -22,10 +22,17 @@ enum DeepLinkTarget: Equatable {
     case group(id: String)
     /// `/profile/notifications?tab=messages&thread={id}` — a Messenger conversation (a message notification's link).
     case messageThread(id: String)
+    /// `/notifications` or `/profile/notifications` (no thread) — the Inbox («Tin nhắn | Thông báo»). A general notification opens «Thông báo»;
+    /// `?tab=messages` opens «Tin nhắn». The tab is always named, never left to the unread-count default.
+    case notificationsInbox(tab: InboxContainerView.Tab)
     /// `/group/new` — the create-a-group screen.
     case groupCreate
     /// `/copyright` — the music copyright policy.
     case copyrightPolicy
+    /// `/r/{slug}` (a shared Scam Shield result), `/plan/{id}` (a shared travel plan) and
+    /// `/scam-shield/{slug}`: public pages the web renders. The app opens that page instead of
+    /// ignoring the link; `path` is rebuilt from a plain id only, never the raw input.
+    case webPage(path: String)
 }
 
 /// Parses inbound URLs (custom scheme `tappyai://…`, universal links, and push `data.url` paths)
@@ -61,14 +68,32 @@ struct DeepLinkHandler {
                 path = url.path
             }
         } else {
-            path = urlOrPath
+            // 03/11: a bare path may carry a query or fragment ("/reviews/abc?utm=x"), which became part of the id.
+            path = String(urlOrPath.prefix { $0 != "?" && $0 != "#" })
         }
-        return target(forPath: path)
+        let resolved = target(forPath: path)
+        // The Inbox page names its list in the query (`?tab=messages|notifications`); with none, a general notification → «Thông báo».
+        if case .notificationsInbox = resolved { return .notificationsInbox(tab: Self.inboxTab(fromLink: urlOrPath)) }
+        return resolved
+    }
+
+    /// `tab=messages` → «Tin nhắn»; `tab=notifications`, any other value or none → «Thông báo».
+    static func inboxTab(fromLink link: String) -> InboxContainerView.Tab {
+        let afterQuery = link.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false).dropFirst().first ?? ""
+        let query = afterQuery.prefix { $0 != "#" }
+        for pair in query.split(separator: "&") {
+            let kv = pair.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
+            if kv.count == 2, kv[0] == "tab", kv[1] == "messages" { return .messages }
+        }
+        return .notifications
     }
 
     func target(forPath path: String) -> DeepLinkTarget? {
         let normalized = path.hasPrefix("/") ? path : "/" + path
         if normalized == "/" { return .tab(.home) }
+        // A trailing slash or capital letters name the same page («/Notifications/»).
+        let page = normalized.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "/"))
+        if page == "notifications" || page == "profile/notifications" { return .notificationsInbox(tab: .notifications) }
 
         // Content links are matched BEFORE the tab prefixes. `/reviews/{id}` also has the Explore
         // tab's `/reviews` prefix, and whichever is checked first wins — checking the tab first is
@@ -86,6 +111,8 @@ struct DeepLinkHandler {
                 case "users": return .userProfile(id: id)
                 // `/group/new` is the CREATE screen, not a room with the id "new".
                 case "group": return id == "new" ? .groupCreate : .group(id: id)
+                case "r", "plan", "scam-shield":
+                    return Self.isSafeId(id) ? .webPage(path: "/" + segments[0] + "/" + id) : nil
                 default: break
                 }
             }

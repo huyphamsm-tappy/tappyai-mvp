@@ -21,7 +21,7 @@
 
     <string name="service_booking_title">Book now</string>
     <string name="service_booking_name_label">Full name *</string>
-    <string name="service_booking_name_hint">Nguyễn Văn A</string>
+    <string name="service_booking_name_hint">John Smith</string>
     <string name="service_booking_phone_label">Phone number *</string>
     <string name="service_booking_phone_hint">09xxxxxxxx</string>
     <string name="service_booking_date_label">Date *</string>

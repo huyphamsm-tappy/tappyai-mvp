@@ -3,12 +3,14 @@ import { withRetrievedAt } from './retrievalClock'
 import { normalizeVN } from '@/lib/ai/intent'
 import { cityInText, haversineKm } from './vietnamCities'
 import { LUXURY_KEYWORDS } from '@/lib/ai/budget'
-import { searchPlacesOSM } from './food'
+import { searchPlacesOSM, placeCoordinates } from './food'
+import { radiusForNamedArea, withinNamedArea } from './placesAreaGuard'
 import { serperPlaces, serperPlaceToRow } from './serperPlaces'
 import { cityForName } from './vietnamCities'
 import { SERPER_PLACES_SOURCE } from '@/lib/recommendation/buildEntity'
 import { buildCoachLandingLink, buildFlightLinks, buildHotelSearchLinks } from '@/lib/platformLinks/travel'
 import { messages } from '@/lib/ai/messages'
+import { airportForPlace } from '@/lib/geo/vnAirports'
 import { flightsCacheKey, hotelsCacheKey, transportCacheKey } from './cacheKeys'
 
 // Kiem tra link co phai trang CU THE cua 1 khach san tren Booking.com/Agoda/Traveloka
@@ -72,6 +74,9 @@ const IATA_MAP: Record<string, string> = {
 export function cityToIATA(name: string): string | null {
   const n = normalizeVN((name || '').toLowerCase().trim())
   if (/^[a-z]{3}$/i.test(n)) return n.toUpperCase()
+  // 5/12/2026: the national place table first (Vân Đồn, Hạ Long, Côn Đảo ... any place Vexere knows), then the older list, which also holds the foreign cities.
+  const domestic = airportForPlace(name)
+  if (domestic) return domestic
   for (const [key, code] of Object.entries(IATA_MAP)) {
     if (n.includes(key)) return code
   }
@@ -141,13 +146,21 @@ async function getHotelPricesImpl(location: string, checkIn?: string, checkOut?:
      * measured returning nothing for narrow queries. It is no longer the plan.
      */
     const city = cityForName(location) ?? cityInText(location)
+    // Owner 06/12: a place the city list does not know (an island, a hill town) is looked up by its own name, so the search is centred ON it and a row
+    // from another town (Vũng Tàu for Côn Đảo, mainland Hải Phòng for Cát Bà) is not shown as a hotel there. No coordinates found ⇒ no filter, as before.
+    // "Ba Vì, Hà Nội": the city is known but the person asked about a place INSIDE it — that part is looked up and centres the search (a city centre
+    // answers with the city's downtown). Only a comma-separated part that is not itself a city and carries letters counts.
+    const subArea = city ? location.split(',').map(s => s.trim()).find(s => s && (s.match(/\p{L}/gu)?.length ?? 0) >= 3 &&!cityInText(s) && !/^(khu vực|quận|huyện|phường|thành phố|tp)\b/i.test(s)) ?? null : null
+    const lookup = city ? subArea : location
+    const named = lookup ? await placeCoordinates(lookup).catch(() => null) : null
     const mapsHotels = await serperPlaces(
       'khách sạn ' + location,
-      city ? { lat: city.coords[0], lng: city.coords[1] } : null,
+      named ? { lat: named.lat, lng: named.lng } : city ? { lat: city.coords[0], lng: city.coords[1] } : null,
     )
-    const mapsRows = (mapsHotels ?? []).map(rec => serperPlaceToRow(rec, {
+    const mapsAll = (mapsHotels ?? []).map(rec => serperPlaceToRow(rec, {
       ratingText: (r, c) => messages.places.googleRating(lang, r, c),
     }))
+    const mapsRows = named ? withinNamedArea(mapsAll, named, radiusForNamedArea('place', false)) : mapsAll
 
     // Buoc 1b: danh sach khach san OSM chi khi /maps khong tra du
     const [serperResults, places] = await Promise.all([
@@ -322,13 +335,11 @@ async function geocodeForTransport(loc: string): Promise<[number, number] | null
   const preset = cityInText(locKey)
   if (preset) return [preset.coords[0], preset.coords[1]]
   try {
-    const geoResp = await Promise.race([
-      fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(loc + ' Vietnam') + '&format=json&limit=1', {
-        headers: { 'User-Agent': 'TappyAI/1.0 (huypham.sm@gmail.com)' }
-      }),
-      new Promise<never>((_, reject) => setTimeout(() => reject(new Error('timeout')), 4000))
-    ])
-    const geoData = await (geoResp as Response).json()
+    const geoResp = await fetch('https://nominatim.openstreetmap.org/search?q=' + encodeURIComponent(loc + ' Vietnam') + '&format=json&limit=1', {
+      headers: { 'User-Agent': 'TappyAI/1.0 https://www.tappyai.com' },
+      signal: AbortSignal.timeout(4000), // covers the body read too
+    })
+    const geoData = await geoResp.json()
     if (geoData[0]) return [parseFloat(geoData[0].lat), parseFloat(geoData[0].lon)]
   } catch { /* fallback */ }
   return null

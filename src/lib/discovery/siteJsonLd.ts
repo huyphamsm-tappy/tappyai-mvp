@@ -48,7 +48,7 @@ export function organizationJsonLd(env: NodeJS.ProcessEnv = process.env): Record
     name: BRAND.name,
     url: home,
     logo: absoluteUrl('/branding/otter-logo.png', env),
-    description: BRAND.tagline.en,
+    description: BRAND.positioning.en,
     email: SUPPORT_EMAIL,
     // Public, already-published facts only (they are on /startup today). No
     // social profiles are listed because none is verified as official yet —

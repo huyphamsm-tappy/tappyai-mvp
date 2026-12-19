@@ -47,6 +47,11 @@
     <string name="share_v6_other">Tùy chọn khác</string>
     <string name="share_v6_inbox">Tappy Inbox</string>
     <string name="share_v6_inbox_desc">Gửi qua TappyAI</string>
+    <string name="share_v6_repost">Đăng lại lên trang của tôi</string>
+    <string name="share_v6_repost_desc">Bài hiện ở tab Chia sẻ trên hồ sơ của bạn</string>
+    <string name="share_v6_reposted">Đã thêm vào trang của bạn</string>
+    <string name="share_v6_reposted_desc">Bấm để bỏ đăng lại</string>
+    <string name="share_v6_repost_failed">Chưa đăng lại được. Bạn đăng nhập rồi thử lại nhé.</string>
     <string name="share_v6_save">Lưu về máy</string>
     <string name="share_v6_save_desc">Tải ảnh hoặc link về thiết bị</string>
     <string name="share_v6_more">Ứng dụng khác</string>

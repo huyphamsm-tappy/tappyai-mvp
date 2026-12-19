@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
         log.info("didFinishLaunching")
         // Firebase Cloud Messaging (push). Must run before the first remote-notification registration.
         FirebaseSetup.configureIfAvailable()
+        AppAnalytics.enableCollection()
         return true
     }
 

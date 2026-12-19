@@ -20,6 +20,8 @@ final class AppRouter: AppObservableObject {
     /// A message another screen wants the Chat tab to send (e.g. "Hỏi Tappy về chỗ này" on a
     /// recommendation). The chat view consumes it and clears it.
     @AppPublished var chatSeed: String?
+    /// The home ask bar's "+" → Deep Research: the chat view turns the mode on for the next question, then clears this.
+    @AppPublished var chatWantsDeep = false
 
     /// The ONE login screen. Every «sign in» entry (chat card, Profile, account icon, locked rows) calls
     /// `requestLogin()`; the shell presents it over whatever is on screen, so the person never changes tab.
@@ -29,6 +31,14 @@ final class AppRouter: AppObservableObject {
     @AppPublished var loginCompleted = 0
 
     func requestLogin() { showLogin = true }
+
+    private var lastAccountPrompt = Date.distantPast
+    /// A guest touched something closed to guests: offer the sign-in screen over the current one (never twice within 20 s, never while it is up).
+    func requestLoginForAccount() {
+        guard !showLogin, Date().timeIntervalSince(lastAccountPrompt) > 20 else { return }
+        lastAccountPrompt = Date()
+        showLogin = true
+    }
     func loginFinished(signedIn: Bool) {
         showLogin = false
         if signedIn { loginCompleted += 1 }
@@ -45,6 +55,14 @@ final class AppRouter: AppObservableObject {
     }
 
     func switchTo(_ tab: AppTab) { selectedTab = tab }
+
+    /// 03/11: the person is no longer signed in (signed out, or the session ended). Screens of the account (my posts, favourites, settings, an
+    /// open sheet) must not stay on the stack showing the previous person's data to a guest.
+    func resetAfterSignOut() {
+        for tab in AppTab.allCases { paths[tab] = NavigationPath() }
+        presentedSheet = nil
+        chatSeed = nil
+    }
 
     func push<V: Hashable>(_ value: V, on tab: AppTab? = nil) {
         let target = tab ?? selectedTab
@@ -88,6 +106,9 @@ final class AppRouter: AppObservableObject {
         case .messageThread(let id):
             open(MessagingDestination.thread(id: id), on: .profile)
 
+        case .notificationsInbox(let tab):
+            open(ProfileDestination.notificationsInboxOpening(tab), on: .profile)
+
         case .groupCreate:
             open(ProfileDestination.groupDining, on: .profile)
 
@@ -95,6 +116,10 @@ final class AppRouter: AppObservableObject {
             // Music is hidden everywhere (copyright), so the native music-policy screen is no longer a
             // destination: the general policy is the web page, the same one Settings opens.
             if let url = URL(string: TappyShare.canonicalOrigin + "/copyright") { UIApplication.shared.open(url) }
+
+        case .webPage(let path):
+            // A shared result/plan page of our own site; the path was rebuilt from a plain id by the parser.
+            if let url = URL(string: TappyShare.canonicalOrigin + path) { UIApplication.shared.open(url) }
         }
     }
 

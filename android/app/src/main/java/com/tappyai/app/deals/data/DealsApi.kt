@@ -22,6 +22,13 @@ interface DealsApi {
     suspend fun getDeals(@Query("lang") lang: String): DealsResponseDto
 
     /**
+     * The booking partners that have a tracked affiliate link (web `GET /api/deals/partners`, iOS
+     * `fetchPartnerCards`). Always shown on the page next to the managed deals.
+     */
+    @GET("api/deals/partners")
+    suspend fun getPartners(@Query("lang") lang: String): DealPartnersResponseDto
+
+    /**
      * Best-effort +1 on a deal's popularity counter (`increment_deal_click`, SECURITY DEFINER).
      *
      * The route swallows every failure and returns 200 with no body, so [Response]<[Unit]> is the

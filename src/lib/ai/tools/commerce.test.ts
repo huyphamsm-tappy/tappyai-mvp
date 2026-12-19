@@ -221,11 +221,13 @@ describe('end to end through the canonical recommendation architecture', () => {
     const hotels = { search_results: [hotel], booking_link: 'https://www.booking.com/searchresults.html?ss=x' }
     await attachCommerceLinks('get_hotel_prices', hotels, { enabled: true, search, now: NOW, checkIn: '2026-10-10', checkOut: '2026-10-12' })
     const stay = stayRecommendations(hotels)[0]
-    expect(stay.entity.actions[0]).toMatchObject({ kind: 'booking', urlKind: 'direct', platform: 'Trip.com' })
+    // 06/12 owner: Trip.com's hotel link is still resolved on the row (a Commerce Link), but it is no button on the stay card —
+    // it lives in the "Tham khảo thêm" row under the answer.
+    expect(links(hotel).some(l => l.providerId === 'tripcom' && l.intentType === 'book_hotel')).toBe(true)
+    expect(stay.entity.actions.some(a => a.platform === 'Trip.com')).toBe(false)
     // The live view (the enabled web channel) carries the commerce facts for the label + handoff beacon.
     const view = buildPlacesLiveView([stay], {})
-    expect(view?.items[0].actions[0].commerce?.linkId).toBe(stay.entity.actions[0].commerce?.linkId)
-    expect(view?.items[0].actions[0].platform).toBe("Trip.com")
+    expect(view?.items[0].actions.some(a => a.platform === 'Trip.com')).toBe(false)
     // Completion Pass (14 Sep 2026): the row's own Booking.com page is now a Commerce Link WITH the
     // stay ("Đặt phòng trên Booking.com"); the legacy Booking.com SEARCH and the bare row link give
     // way to it — one Booking.com action, the property page, never a duplicate.

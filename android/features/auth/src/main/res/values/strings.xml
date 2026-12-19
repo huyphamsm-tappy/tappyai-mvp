@@ -27,6 +27,7 @@
     <string name="auth_error_too_many_attempts">Too many attempts. Please wait a moment and try again.</string>
     <string name="auth_error_generic_with_code">Something went wrong (code %1$d). Please try again.</string>
     <string name="auth_error_no_connectivity">No internet connection. Check your network and try again.</string>
+    <string name="auth_error_server_unreachable">Can\'t reach the TappyAI server. Please try again later.</string>
     <string name="auth_error_timeout">The request took too long. Please try again.</string>
     <string name="auth_error_generic">Something went wrong. Please try again.</string>
 
@@ -49,6 +50,10 @@
     <string name="auth_agree_prefix">By continuing, you agree to our</string>
     <string name="auth_terms">Terms of Service</string>
     <string name="auth_and">and</string>
+    <string name="auth_terms_agree">I agree to the Terms of Service and the Community Guidelines.</string>
+    <string name="auth_terms_link_guidelines">Community Guidelines</string>
+    <string name="auth_terms_zero_tolerance">TappyAI has no tolerance for objectionable content or abusive users. Content can be reported and accounts blocked; violating content is removed and offending accounts may be restricted or removed.</string>
+    <string name="auth_terms_required">Please agree to the Terms of Service to continue.</string>
     <string name="auth_privacy">Privacy Policy</string>
     <string name="auth_footer_rights">© 2026 TappyAI. All rights reserved.</string>
     <string name="auth_password_label">Password</string>
@@ -57,4 +62,6 @@
     <string name="auth_create_account">Create account</string>
     <string name="auth_continue_guest">Continue as Guest</string>
     <string name="auth_signin_failed">That email or password is not correct.</string>
+    <string name="auth_session_expired">Your session has expired. Please sign in again.</string>
+    <string name="auth_session_offline">Could not reach the server to restore your session. Check your connection and reopen the app.</string>
 </resources>

@@ -5,6 +5,9 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -25,12 +28,14 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.PhotoCamera
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -49,7 +54,10 @@ import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.tappyai.app.BuildConfig
 import com.tappyai.app.R
+import com.tappyai.app.groupdining.data.MemberAction
 import com.tappyai.core.common.UiState
+import com.tappyai.core.designsystem.component.TappyAvatar
+import com.tappyai.core.designsystem.component.TappyAvatarSize
 import com.tappyai.core.designsystem.component.TappyButton
 import com.tappyai.core.designsystem.component.TappyCard
 import com.tappyai.core.designsystem.component.TappyErrorState
@@ -78,6 +86,8 @@ fun GroupDetailScreen(
             Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
         }
     }
+    // Left, withdrew or deleted: the group is gone for this person, so the screen closes.
+    LaunchedEffect(viewModel.didExit) { if (viewModel.didExit) onBack() }
 
     // Hoisted here (rather than inline inside shareLink/copyLink's non-composable bodies) since
     // those need localized text but aren't @Composable — same pattern as QrProfileSheet's
@@ -149,13 +159,28 @@ private fun GroupContent(
     onCopy: (String) -> Unit,
 ) {
     val shareLink = "${BuildConfig.WEB_APP_URL}/${viewModel.groupLinkPath}"
+    val userId = viewModel.userId
+    val isMember = group.state == "member"
+    val sees = GroupRules.seesGroup(group, userId)
+    val pickAvatar = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri -> uri?.let(viewModel::onAvatarPicked) }
 
-    // Header card — name + member count.
-    GroupHeaderCard(name = group.name, memberCount = group.members.size)
+    // Header card — picture (the leader can change it), name + member count (only for people who may see the group).
+    GroupHeaderCard(
+        name = group.name,
+        memberCount = group.members.size,
+        showCount = sees,
+        avatarUrl = group.avatarUrl,
+        canChangeAvatar = isCreator,
+        uploading = viewModel.uploadingAvatar,
+        onChangeAvatar = { pickAvatar.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) },
+    )
 
     if (isCreator) {
         ShareLinkCard(link = shareLink, onCopy = { onCopy(shareLink) }, onShare = { onShare(shareLink) })
-        MemberListCard(members = group.members)
+        RequestsCard(requests = group.pendingRequests, working = viewModel.isWorking, onAction = viewModel::manage)
+        MemberListCard(members = group.members, canRemove = true, working = viewModel.isWorking, onRemove = { viewModel.manage(it, MemberAction.Remove) })
         if (group.members.isNotEmpty() && group.suggestion == null) {
             TappyButton(
                 text = stringResource(R.string.groupdining_suggest_button),
@@ -164,47 +189,106 @@ private fun GroupContent(
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-    } else if (!viewModel.joined) {
+    } else if (isMember) {
+        MemberListCard(members = group.members, canRemove = false, working = false, onRemove = {})
+        if (group.suggestion == null) JoinedWaitingCard()
+    } else if (GroupRules.isPending(group)) {
+        PendingCard(working = viewModel.isWorking, onWithdraw = viewModel::leave)
+    } else if (group.state == "none" || !viewModel.joined) {
         JoinFormCard(viewModel = viewModel)
     } else if (group.suggestion == null) {
+        // An older server (no `state`): the person joined on this device before.
         JoinedWaitingCard()
     }
 
-    group.suggestion?.let { SuggestionCard(it) }
+    if (sees) {
+        if (group.cards.isNotEmpty()) {
+            CardsSection(group = group, userId = userId, working = viewModel.isWorking, onVote = viewModel::vote, onChoose = viewModel::choose)
+        } else {
+            group.suggestion?.let { SuggestionCard(it) }
+        }
+        if (GroupRules.canShowBill(group, userId)) {
+            BillSection(
+                group = group,
+                isLeader = isCreator,
+                working = viewModel.isWorking,
+                error = viewModel.billError,
+                onSave = viewModel::saveBill,
+                onMarkPaid = viewModel::markPaid,
+                onDelete = viewModel::deleteBill,
+                onEditStart = viewModel::clearBillError,
+                saved = viewModel.billSavedCount,
+            )
+        }
+        LeaveDeleteSection(
+            canLeave = GroupRules.canLeave(group, userId),
+            isLeader = isCreator,
+            working = viewModel.isWorking,
+            onLeave = viewModel::leave,
+            onDelete = viewModel::deleteGroup,
+        )
+    }
 }
 
 @Composable
-private fun GroupHeaderCard(name: String, memberCount: Int) {
+private fun GroupHeaderCard(
+    name: String,
+    memberCount: Int,
+    showCount: Boolean,
+    avatarUrl: String?,
+    canChangeAvatar: Boolean,
+    uploading: Boolean,
+    onChangeAvatar: () -> Unit,
+) {
     TappyCard {
         Row(
             horizontalArrangement = Arrangement.spacedBy(TappySpacing.md),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Box(
-                modifier = Modifier
-                    .size(48.dp)
-                    .clip(TappyShapes.card)
-                    .background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.Filled.Group,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.size(24.dp),
-                )
+            if (avatarUrl != null) {
+                TappyAvatar(name = name, imageUrl = avatarUrl, size = TappyAvatarSize.ProfileCard)
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(TappyShapes.card)
+                        .background(MaterialTheme.colorScheme.primaryContainer),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Group,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
-            Column {
+            Column(modifier = Modifier.weight(1f)) {
                 Text(text = name, style = MaterialTheme.typography.titleMedium)
-                Text(
-                    text = if (memberCount == 1) {
-                        stringResource(R.string.groupdining_members_one, memberCount)
-                    } else {
-                        stringResource(R.string.groupdining_members_other, memberCount)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                if (showCount) {
+                    Text(
+                        text = if (memberCount == 1) {
+                            stringResource(R.string.groupdining_members_one, memberCount)
+                        } else {
+                            stringResource(R.string.groupdining_members_other, memberCount)
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+            if (canChangeAvatar) {
+                if (uploading) {
+                    TappyLoadingIndicator()
+                } else {
+                    IconButton(onClick = onChangeAvatar) {
+                        Icon(
+                            Icons.Filled.PhotoCamera,
+                            contentDescription = stringResource(R.string.groupdining_avatar_change),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
             }
         }
     }
@@ -276,7 +360,7 @@ private fun ShareLinkCard(link: String, onCopy: () -> Unit, onShare: () -> Unit)
 }
 
 @Composable
-private fun MemberListCard(members: List<GroupMember>) {
+private fun MemberListCard(members: List<GroupMember>, canRemove: Boolean, working: Boolean, onRemove: (GroupMember) -> Unit) {
     TappyCard {
         Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
             Text(
@@ -295,6 +379,11 @@ private fun MemberListCard(members: List<GroupMember>) {
                 members.forEachIndexed { index, member ->
                     if (index > 0) HorizontalDivider()
                     MemberRow(member)
+                    if (canRemove) {
+                        TextButton(onClick = { onRemove(member) }, enabled = !working) {
+                            Text(stringResource(R.string.groupdining_member_remove))
+                        }
+                    }
                 }
             }
         }

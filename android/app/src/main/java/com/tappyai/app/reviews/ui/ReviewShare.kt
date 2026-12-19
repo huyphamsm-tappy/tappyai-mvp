@@ -6,6 +6,8 @@ import android.content.Intent
 import android.net.Uri
 import android.webkit.MimeTypeMap
 import android.widget.Toast
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.core.content.FileProvider
 import com.tappyai.app.BuildConfig
 import com.tappyai.app.R
@@ -99,6 +101,9 @@ internal fun ReviewShareSheetHost(review: Review, onDismiss: () -> Unit) {
         )
     }
     val isUploadedClip = shareMediaFor(review)?.family == "video"
+    // "Repost to my profile": unknown (= not reposted) each time the sheet opens, like the web.
+    var repostState by androidx.compose.runtime.remember(review.id) { androidx.compose.runtime.mutableStateOf(RepostState()) }
+    val genericRepostError = androidx.compose.ui.res.stringResource(R.string.share_v6_repost_failed)
     com.tappyai.app.share.TappyShareSheet(
         artifact = artifact,
         onDismiss = onDismiss,
@@ -108,6 +113,24 @@ internal fun ReviewShareSheetHost(review: Review, onDismiss: () -> Unit) {
         clipVideo = if (isUploadedClip) ({ uploadedClipUri(context, review) }) else null,
         onNativeShare = { scope.launch { shareReview(context, review) } },
         onShared = { channel -> ShareHistoryRecorder.recordChannel(context, review.id, channel) },
+        repost = com.tappyai.app.share.ShareRepostRow(
+            reposted = repostState.reposted,
+            busy = repostState.busy,
+            error = if (repostState.failed) (repostState.errorMessage ?: genericRepostError) else null,
+            onClick = {
+                val before = repostState
+                if (RepostMachine.actionFor(before) != null) {
+                    repostState = RepostMachine.begin(before)
+                    scope.launch {
+                        val repository = runCatching {
+                            dagger.hilt.android.EntryPointAccessors.fromApplication(context.applicationContext, ShareHistoryRecorder.Deps::class.java).collectionsRepository()
+                        }.getOrNull()
+                        repostState = if (repository == null) RepostMachine.failed(before, null)
+                        else RepostMachine.perform(repository, review.id, before)
+                    }
+                }
+            },
+        ),
     )
 }
 
@@ -181,6 +204,8 @@ internal fun shareTextFor(review: Review, webAppUrl: String, subject: String): S
 private suspend fun fetchForShare(context: Context, reviewId: String, media: ReviewShareMedia): ReviewShareStream? =
     withContext(Dispatchers.IO) {
         runCatching {
+            // Security review 02/12: the address is another user's data, and the id becomes a file name — both are checked before anything is fetched or written.
+            if (!SAFE_SHARE_ID.matches(reviewId) || com.tappyai.core.common.SafeUrl.safeHttpsUrl(media.url) == null) return@runCatching null
             val dir = File(context.cacheDir, SHARE_CACHE_DIR).apply { mkdirs() }
             val now = System.currentTimeMillis()
             dir.listFiles()?.filter { now - it.lastModified() > STALE_SHARE_MS }?.forEach { it.delete() }
@@ -188,7 +213,7 @@ private suspend fun fetchForShare(context: Context, reviewId: String, media: Rev
             val connection = (URL(media.url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = CONNECT_TIMEOUT_MS
                 readTimeout = READ_TIMEOUT_MS
-                instanceFollowRedirects = true
+                instanceFollowRedirects = false // a redirect could lead to an address the gate never saw; the CDN serves the file directly
             }
             try {
                 if (connection.responseCode !in 200..299) return@runCatching null
@@ -227,6 +252,9 @@ private suspend fun fetchForShare(context: Context, reviewId: String, media: Rev
             }
         }.getOrNull()
     }
+
+/** A review id is a UUID-like token; anything else (a path, dots, slashes) is never used as a file name. */
+private val SAFE_SHARE_ID = Regex("^[A-Za-z0-9-]{1,64}$")
 
 /** `cacheDir/share/` — the one folder `share_paths.xml` exposes. */
 internal const val SHARE_CACHE_DIR = "share"

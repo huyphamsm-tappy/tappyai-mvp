@@ -39,6 +39,8 @@ interface ReviewsRepository {
         userId: String? = null,
         search: String? = null,
         following: Boolean = false,
+        /** With [userId]: that user's REPOSTED posts (`reshared=true`) instead of their own. */
+        reshared: Boolean = false,
     ): NetworkResult<List<Review>>
 
     /** Toggles like; returns the new liked state. Backend returns no count — caller adjusts locally. */
@@ -58,6 +60,9 @@ interface ReviewsRepository {
 
     /** Deletes one of the caller's own comments; returns the review's updated comment count. */
     suspend fun deleteComment(reviewId: String, commentId: String): NetworkResult<Int>
+
+    /** The post's owner hides ([hidden] = true) or shows again a comment under their own post. */
+    suspend fun setCommentHidden(commentId: String, hidden: Boolean): NetworkResult<Unit>
 
     /** Sets (or changes) the caller's single reaction ([reactionKey]) on [commentId]. One per user. */
     suspend fun setReaction(commentId: String, reactionKey: String): NetworkResult<Unit>
@@ -79,6 +84,9 @@ interface ReviewsRepository {
 
     /** Marks every unread notification of the caller read (`POST /api/notifications/read`, no body). */
     suspend fun markAllNotificationsRead(): NetworkResult<Unit>
+
+    /** Marks just [ids] read (`POST /api/notifications/read` `{ids}`); an empty list sends nothing (it would mean "all"). */
+    suspend fun markNotificationsRead(ids: List<String>): NetworkResult<Unit>
 
     /** The people who like [reviewId] right now, newest first; [before] pages further back. */
     suspend fun getLikers(reviewId: String, before: String?): NetworkResult<LikersPage>
@@ -117,6 +125,12 @@ interface ReviewsRepository {
         link: LinkAttachment? = null,
         /** An uploaded clip (web: content_type 'video', media_url, thumbnail, source_type 'upload'). */
         video: UploadedVideo? = null,
+        /**
+         * An Explore-video asset (the new transcode pipeline) that is `ready`: the server owns the media URL/type/length.
+         * When set, a failed result's [com.tappyai.core.network.NetworkError.Http.message] carries the server's `error`
+         * code (`video_not_ready`, `video_in_use`, …) so the composer can say exactly why.
+         */
+        videoAssetId: String? = null,
         /**
          * 🚨 Success is NOT the same as published. The returned [ReviewModeration] is the safety
          * gate's outcome for this post: null when the gate is inactive, `PUBLISHED` when it went

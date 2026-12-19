@@ -33,10 +33,10 @@ import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.QrCode2
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.WorkspacePremium
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -104,16 +104,15 @@ internal enum class ProfileMenuItem(
     TappyKnows(Icons.Filled.Lightbulb, R.string.profile_menu_tappy_knows, R.string.profile_menu_tappy_knows_desc, Color(0xFFD9A50B)),
     AppConnections(Icons.Filled.Cable, R.string.profile_menu_app_connections, R.string.profile_menu_app_connections_desc, Color(0xFF06B6D4)),
     GroupDining(Icons.Filled.Group, R.string.profile_menu_group_dining, R.string.profile_menu_group_dining_desc, Color(0xFFEC4899)),
-    UpgradeToPro(Icons.Filled.WorkspacePremium, R.string.profile_menu_upgrade_to_pro, R.string.profile_menu_upgrade_to_pro, Color(0xFFF59E0B)),
 }
 
 @Composable
 private fun ProfileMenuItem.title(): String = stringResource(titleRes)
 
-// Web parity 2026-07-11: the Pro upsell is HIDDEN app-wide during the free test phase
-// (mirrors web ProfileView's `SHOW_PRO_UPGRADE = false` — no legal entity for payments yet).
-// Flip to true together with the web flag when Pro launches; MembershipScreen stays intact.
-private const val SHOW_PRO_UPGRADE = false
+// 30/11/2026: the compile-time constant that hid the Pro upsell (SHOW_PRO_UPGRADE) and its "Upgrade to Pro" row are GONE. They
+// hid the Plans screen for good (the owner could not reach it from the Tôi tab), while the server
+// already says whether plans are on sale. The entry point is now the plan card ([ProfilePlanCard],
+// the web's `AccountPlanCard`), drawn only while `GET /api/config` -> `flags.subscriptions` is on.
 
 // App Connections entry point hidden app-wide (owner decision 2026-07-17) — the web's
 // `SHOW_APP_CONNECTIONS`. Flip both together.
@@ -137,7 +136,6 @@ internal fun accountMenuItems(): List<ProfileMenuItem> = buildList {
     add(ProfileMenuItem.TappyKnows)
     if (SHOW_APP_CONNECTIONS) add(ProfileMenuItem.AppConnections)
     add(ProfileMenuItem.GroupDining)
-    if (SHOW_PRO_UPGRADE) add(ProfileMenuItem.UpgradeToPro)
 }
 
 /**
@@ -155,8 +153,8 @@ private val TileShape = RoundedCornerShape(12.dp)
 
 /**
  * Profile landing — matches the web `ProfileView` section order: profile hero → sign-in card
- * (guests only) → "Account" menu section (10 rows; +1 "Upgrade to Pro" row gated OFF by
- * [SHOW_PRO_UPGRADE], web parity) → privacy card → "Settings" entry. **No fake user**: the hero
+ * (guests only) → plan card (only while plans are on sale, web `AccountPlanCard`) → "Account" menu
+ * section → privacy card → "Settings" entry. **No fake user**: the hero
  * shows the signed-in profile's name, email and avatar, or the placeholder identity ("Your
  * profile" / "Sign in to personalize"). The QR button opens the real [QrProfileSheet] when a user
  * id exists; every row drills into its real screen through the callback the tab passes.
@@ -182,6 +180,8 @@ fun ProfileScreen(
     /** AI Planner (web `/planner`) and Following / Followers (web `/social`). */
     onOpenPlanner: () -> Unit = {},
     onOpenSocial: () -> Unit = {},
+    /** The "Tìm người dùng" row (iOS ProfileMainView `.userSearch`) -> the people/post search screen, which no longer has a button in a header. */
+    onOpenUserSearch: () -> Unit = {},
     /** The hero's "Chỉnh sửa hồ sơ" — the existing Account edit screen (web `/profile/edit`). */
     onEditProfile: () -> Unit = onOpenAccount,
     /** A tile in a collection → that clip in the collection's own pager / detail; a Following row → that creator. */
@@ -191,6 +191,7 @@ fun ProfileScreen(
     onCompose: () -> Unit = onOpenMyReviews,
     viewModel: ProfileViewModel = hiltViewModel(),
     contentViewModel: ProfileHubContentViewModel = hiltViewModel(),
+    planViewModel: ProfilePlanViewModel = hiltViewModel(),
 ) {
     var comingSoonFeature by remember { mutableStateOf<String?>(null) }
     var showQrSheet by remember { mutableStateOf(false) }
@@ -204,6 +205,7 @@ fun ProfileScreen(
     // flight, so the start-up load is never doubled.
     LifecycleResumeEffect(Unit) {
         contentViewModel.refresh()
+        planViewModel.refresh()
         onPauseOrDispose { }
     }
 
@@ -258,6 +260,11 @@ fun ProfileScreen(
                     )
                 }
 
+                // The plan card sits between the hero/content and the Account group, as on the web
+                // (`<AccountPlanCard />` before `<AccountSettingsHub />`). A visitor sees it too: the
+                // Plans screen is where sign-in is asked, to buy.
+                ProfilePlanCard(state = planViewModel.card, onOpen = onOpenMembership)
+
                 Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
                     MenuSectionHeader(stringResource(R.string.profile_section_account))
                     ProfileGroupCard {
@@ -271,7 +278,6 @@ fun ProfileScreen(
                                 // key (not the localized title) so this keeps working once the app
                                 // language changes.
                                 onClick = if (locked) onSignIn else when (item) {
-                                    ProfileMenuItem.UpgradeToPro -> onOpenMembership
                                     ProfileMenuItem.TappyKnows -> onOpenTappyKnows
                                     ProfileMenuItem.ChatHistory -> onOpenChatHistory
                                     ProfileMenuItem.Saved -> onOpenSaved
@@ -285,6 +291,15 @@ fun ProfileScreen(
                                 },
                             )
                         }
+                        // iOS: the search lives here, not in a top bar. Open to a visitor too (the search needs no account).
+                        HorizontalDivider(color = HomeV3.Outline, modifier = Modifier.padding(start = 72.dp))
+                        ProfileV3Row(
+                            icon = Icons.Filled.Search,
+                            tint = Color(0xFF3B82F6),
+                            title = stringResource(R.string.profile_menu_user_search),
+                            subtitle = stringResource(R.string.profile_menu_user_search_desc),
+                            onClick = onOpenUserSearch,
+                        )
                     }
                 }
 

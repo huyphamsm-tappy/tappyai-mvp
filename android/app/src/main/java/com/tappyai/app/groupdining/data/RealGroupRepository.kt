@@ -3,6 +3,9 @@ package com.tappyai.app.groupdining.data
 import com.tappyai.app.groupdining.Group
 import com.tappyai.core.network.NetworkResult
 import com.tappyai.core.network.safeApiCall
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -43,6 +46,37 @@ class RealGroupRepository @Inject constructor(
         Unit
     }
 
-    override suspend fun suggest(id: String): NetworkResult<String> =
-        safeApiCall { api.suggest(id).suggestion }
+    override suspend fun suggest(id: String): NetworkResult<GroupSuggestion> =
+        safeApiCall {
+            val r = api.suggest(id)
+            GroupSuggestion(r.suggestion, r.options.mapNotNull { it.toDomain() })
+        }
+
+    override suspend fun manageMember(id: String, memberId: String, action: MemberAction): NetworkResult<Unit> =
+        safeApiCall { api.manageMember(id, MemberActionRequestDto(memberId, action.wire)); Unit }
+
+    override suspend fun leave(id: String): NetworkResult<Unit> = safeApiCall { api.leave(id); Unit }
+
+    override suspend fun deleteGroup(id: String): NetworkResult<Unit> = safeApiCall { api.deleteGroup(id); Unit }
+
+    override suspend fun uploadAvatar(id: String, bytes: ByteArray, mimeType: String): NetworkResult<Unit> =
+        safeApiCall {
+            val body = bytes.toRequestBody(mimeType.toMediaType())
+            api.uploadAvatar(id, MultipartBody.Part.createFormData("avatar", "avatar", body))
+            Unit
+        }
+
+    override suspend fun vote(id: String, optionId: String): NetworkResult<Unit> =
+        safeApiCall { api.vote(id, OptionRequestDto(optionId)); Unit }
+
+    override suspend fun choose(id: String, optionId: String): NetworkResult<Unit> =
+        safeApiCall { api.choose(id, OptionRequestDto(optionId)); Unit }
+
+    override suspend fun saveBill(id: String, draft: BillDraft): NetworkResult<Unit> =
+        safeApiCall { api.saveBill(id, draft.toRequest()); Unit }
+
+    override suspend fun markPaid(id: String, memberKey: String, paid: Boolean): NetworkResult<Unit> =
+        safeApiCall { api.markPaid(id, MarkPaidRequestDto(memberKey, paid)); Unit }
+
+    override suspend fun deleteBill(id: String): NetworkResult<Unit> = safeApiCall { api.deleteBill(id); Unit }
 }

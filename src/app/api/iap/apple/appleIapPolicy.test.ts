@@ -53,12 +53,13 @@ vi.mock('@/lib/apple-iap/jws', () => {
 
 import { POST as verify } from './verify/route'
 import { POST as notify } from './notifications/route'
-import { checkAppleTransaction } from '@/lib/apple-iap/transactionPolicy'
+import { checkAppleTransaction, missingAccountBinding } from '@/lib/apple-iap/transactionPolicy'
 
 const FUTURE = Date.now() + 30 * 86_400_000
 const OURS = {
   bundleId: 'com.tappyai.ios', environment: 'Production', productId: 'com.tappyai.ios.pro.monthly',
   originalTransactionId: '2000000123456789', expiresDate: FUTURE, type: 'Auto-Renewable Subscription',
+  appAccountToken: 'u1', // the iOS client sets the buyer's account id at purchase
 }
 const post = (body: unknown) => verify(new Request('http://localhost/api/iap/apple/verify', { method: 'POST', body: JSON.stringify(body) }))
 const claim = (otid = OURS.originalTransactionId) => ({ originalTransactionId: otid, productId: OURS.productId, signedTransactionInfo: 'jws' })
@@ -104,6 +105,26 @@ describe('checkAppleTransaction', () => {
   it('refuses product mismatch between expectedProductId and transaction productId', () => {
     expect(checkAppleTransaction(OURS, { expectedProductId: 'tappy_sunny_1m' })).toBe('product_mismatch')
     expect(checkAppleTransaction(OURS, { expectedProductId: OURS.productId })).toBeNull()
+  })
+})
+
+describe('first registration must be bound to the account by appAccountToken (Production only)', () => {
+  it('refuses a Production transaction with no token the first time an account registers it; no write', async () => {
+    h.state.tx = { ...OURS, appAccountToken: undefined }
+    const res = await post(claim())
+    expect(res.status).toBe(400)
+    expect(h.state.upserts).toHaveLength(0)
+    expect(h.state.rpcCalls).toHaveLength(0)
+  })
+  it('a Sandbox/TestFlight transaction with no token is not affected', () => {
+    expect(missingAccountBinding({ environment: 'Sandbox' }, false)).toBe(false)
+  })
+  it('an account that already holds the transaction (restore, renewal, old purchase) is not affected', () => {
+    expect(missingAccountBinding({ environment: 'Production' }, true)).toBe(false)
+  })
+  it('the token present is fine; Production without it and not yet registered is the only refusal', () => {
+    expect(missingAccountBinding({ environment: 'Production', appAccountToken: 'u1' }, false)).toBe(false)
+    expect(missingAccountBinding({ environment: 'Production' }, false)).toBe(true)
   })
 })
 

@@ -4,7 +4,8 @@ import { searchParam } from '@/lib/http/searchParams'
 import { requestLocale } from '@/lib/i18n/requestLocale'
 import { serverMessage } from '@/lib/i18n/serverMessages'
 import { refuseAnonymousSocialWrite } from '@/lib/auth/socialWriteAccess'
-import { rateLimit } from '@/lib/security/rateLimit'
+import { publicRateLimit } from '@/lib/security/publicRateLimit'
+import { rateLimitedResponse } from '@/lib/security/rateLimitResponse'
 import type { ChatMessage } from '@/lib/messaging/types'
 import { emitMessageNotification, messageNotificationsEnabled } from '@/lib/messaging/messageNotifications'
 import { isOwnChatMediaPath, signChatMedia } from '@/lib/messaging/media'
@@ -136,12 +137,9 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
   // Per-user, not per-IP: this throttles a runaway client without letting one
   // office network's shared address throttle everyone behind it.
-  if (!rateLimit(`messaging:send:${user.id}`, 60, 60_000).ok) {
-    return NextResponse.json(
-      { error: 'rate_limit', message: serverMessage('rate.tooFast', requestLocale(req)) },
-      { status: 429 },
-    )
-  }
+  // SEC4 slice 5: the shared store (in-process only when none is configured), same limit and key as before.
+  const rl = await publicRateLimit(`messaging:send:${user.id}`, 60, 60_000)
+  if (!rl.ok) return rateLimitedResponse(req, rl, 'messaging_send')
 
   let payload: unknown
   try {
@@ -247,6 +245,19 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
       return NextResponse.json(
         { error: 'not_found', message: serverMessage('server.notFound', requestLocale(req)) },
         { status: 404 },
+      )
+    }
+    // Message requests (migration 20261210): the sender of a waiting request may send 3 text messages until the recipient replies.
+    if (error.code === '22023' && error.message.includes('request_limit')) {
+      return NextResponse.json(
+        { error: 'request_limit', message: serverMessage('messaging.requestLimit', requestLocale(req)) },
+        { status: 403 },
+      )
+    }
+    if (error.code === '22023' && error.message.includes('request_text_only')) {
+      return NextResponse.json(
+        { error: 'request_text_only', message: serverMessage('messaging.requestTextOnly', requestLocale(req)) },
+        { status: 403 },
       )
     }
     // The database backstop on sending (trigger chat_messages_send_limit, 120 a minute per sender): answered like the route's own limiter.

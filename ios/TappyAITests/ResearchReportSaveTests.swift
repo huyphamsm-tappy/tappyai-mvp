@@ -48,8 +48,11 @@ final class ResearchReportSaveTests: XCTestCase {
         XCTAssertEqual(ResearchExportFormat.markdown.fileExtension, "md")
     }
 
-    func testThereAreThreeFormatsMarkdownPdfAndWordEachWithItsNameExtensionAndType() {
-        XCTAssertEqual(ResearchExportFormat.allCases, [.markdown, .pdf, .word])
+    func testThereAreFourFormatsMarkdownPdfWordAndHtmlEachWithItsNameExtensionAndType() {
+        XCTAssertEqual(ResearchExportFormat.allCases, [.markdown, .pdf, .word, .html])
+        XCTAssertEqual(ResearchExportFormat.html.label, "HTML")
+        XCTAssertEqual(ResearchExportFormat.html.fileExtension, "html")
+        XCTAssertEqual(ResearchExportFormat.html.contentType, .html)
         XCTAssertEqual(ResearchExportFormat.pdf.label, "PDF")
         XCTAssertEqual(ResearchExportFormat.pdf.fileExtension, "pdf")
         XCTAssertEqual(ResearchExportFormat.pdf.contentType, .pdf)
@@ -70,6 +73,26 @@ final class ResearchReportSaveTests: XCTestCase {
         let word = ResearchReportFile.data(format: .word, report: report, charts: charts, links: links, lang: "vi", title: "Xe điện")
         XCTAssertEqual([UInt8](word.prefix(4)), [0x50, 0x4B, 0x03, 0x04]) // a zip
         XCTAssertEqual(word, writeReportDocx(title: "Xe điện", markdown: ResearchReportFile.markdown(report: report, charts: charts, links: links, lang: "vi")))
+    }
+
+    func testTheHtmlPageIsStandaloneEscapedAndKeepsTheBlocks() throws {
+        let page = reportHtmlPage(title: "A <b> & \"c\"", markdown: "# Tổng quan\n\nXin **chào** [liên kết](https://example.com/a) <script>x</script>\n\n- một\n- hai\n\n| A | B |\n|---|---|\n| 1 | 2 |\n",
+                                  lang: "vi", date: "01/12/2026", sources: 3)
+        XCTAssertTrue(page.hasPrefix("<!doctype html>"))
+        XCTAssertTrue(page.contains("<title>A &lt;b&gt; &amp; &quot;c&quot;</title>"), "the title is escaped")
+        XCTAssertTrue(page.contains("<strong>chào</strong>"))
+        XCTAssertTrue(page.contains("href=\"https://example.com/a\""))
+        XCTAssertTrue(page.contains("&lt;script&gt;x&lt;/script&gt;"), "markup in the text is shown as text, never run")
+        XCTAssertFalse(page.contains("<script"), "no script in the page")
+        XCTAssertTrue(page.contains("<ul>") && page.contains("<li>một</li>"))
+        XCTAssertTrue(page.contains("<table>") && page.contains("<th>A</th>") && page.contains("<td>2</td>"))
+        XCTAssertTrue(page.contains("Cập nhật 01/12/2026") && page.contains("3 nguồn"))
+        XCTAssertTrue(page.contains("lang=\"vi\""))
+    }
+
+    func testAnHttpLinkIsNotAnHtmlLink() {
+        XCTAssertFalse(inlineHtml("[x](http://example.com)").contains("<a "))
+        XCTAssertFalse(inlineHtml("[x](javascript:alert(1))").contains("<a "))
     }
 
     // MARK: - The document

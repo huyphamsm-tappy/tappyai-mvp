@@ -38,8 +38,16 @@ final class AppDependencies: AppObservableObject {
         let authService = SupabaseAuthService(supabase: supabase)
 
         // SessionStore is the single JWT authority; refresh is SDK-backed (ADR-004/005).
-        let session = SessionStore(storage: KeychainTokenStorage(),
-                                   refresher: SupabaseTokenRefreshing(auth: authService))
+        #if DEBUG
+        // CI screenshot test `-uitest-expired`: the CI runner has no real Supabase, so a renewal there is «no connection» (which keeps the
+        // session since 03/11), never «refused». This makes the renewal REFUSED, as the server does for a dead token. Debug builds only.
+        let refresher: TokenRefreshing = ProcessInfo.processInfo.arguments.contains("-uitest-expired")
+            ? UnavailableTokenRefreshing()
+            : SupabaseTokenRefreshing(auth: authService)
+        #else
+        let refresher: TokenRefreshing = SupabaseTokenRefreshing(auth: authService)
+        #endif
+        let session = SessionStore(storage: KeychainTokenStorage(), refresher: refresher)
         let interceptor = AuthInterceptor(provider: SessionAuthProvider(session: session))
         let api = URLSessionAPIClient(baseURL: env.apiBaseURL, auth: interceptor)
 
@@ -101,6 +109,8 @@ final class AppDependencies: AppObservableObject {
         c.register(SupabaseClient.self, instance: supabase)
         c.register(AppConfigService.self, instance: configService)
         c.register(NotificationManager.self, instance: notificationManager)
+        // Explore video pipeline handle for the feed player and the post menu (every route answers 404 while the server flag is off).
+        ExploreVideoRuntime.service = ExploreVideoService(api: api)
     }
 
     /// Fast, synchronous launch routing (F12): read Keychain, pick the root, no blocking network.

@@ -9,6 +9,8 @@ export const vi: Record<string, string> = {
   'reviewNew.successTitle': 'Đã đăng bài!',
   'reviewNew.successSubtitle': 'Cảm ơn bạn đã chia sẻ',
   'reviewNew.moderationGoToProfile': 'Xem trong Hồ sơ của tôi',
+  'reviewNew.reviewingTitle': 'Bài của bạn đang được kiểm duyệt',
+  'reviewNew.reviewingDetail': 'Bài đã được lưu và chưa hiển thị công khai. Khi kiểm duyệt xong, bài sẽ tự hiện trên Explore. Bạn có thể theo dõi trạng thái ở Hồ sơ, mục bài đang chờ kiểm duyệt.',
 
   // Media tabs
   'reviewNew.tabPhoto': 'Ảnh',
@@ -107,6 +109,8 @@ export const en: Record<string, string> = {
   'reviewNew.successTitle': 'Posted!',
   'reviewNew.successSubtitle': 'Thanks for sharing',
   'reviewNew.moderationGoToProfile': 'View in my Profile',
+  'reviewNew.reviewingTitle': 'Your post is being reviewed',
+  'reviewNew.reviewingDetail': 'Your post is saved but not public yet. Once the review is done it will appear on Explore by itself. You can follow its status in your Profile, in the held-posts tab.',
 
   // Media tabs
   'reviewNew.tabPhoto': 'Photo',

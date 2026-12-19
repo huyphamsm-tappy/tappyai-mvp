@@ -34,5 +34,7 @@ sealed interface ReviewsRoute {
         /** True for the self profile's "Đã lưu" grid: the pager pages the caller's saved reviews
          *  (`/api/reviews/saved`) instead of a profile's posts. [userId] is ignored then. */
         val saved: Boolean = false,
+        /** "liked" / "shared": the self profile's other grids as a swipeable sequence (iOS 08ec3a2); null = posts (or saved when [saved]). */
+        val collection: String? = null,
     ) : ReviewsRoute
 }

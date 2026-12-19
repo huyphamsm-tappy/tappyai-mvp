@@ -23,7 +23,8 @@ final class NotificationsViewModel: AppObservableObject {
     }
 
     func load() async {
-        state = .loading
+        // 03/11: a reload of a list already on screen (after mark-read, a realtime push) must not blank it to the spinner.
+        if state != .loaded { state = .loading }
         do {
             let response = try await service.fetchNotifications()
             items = response.notifications
@@ -32,6 +33,21 @@ final class NotificationsViewModel: AppObservableObject {
         } catch {
             state = Task.isCancelled ? .idle : .failed
             log.error("notifications load failed: \(error)")
+        }
+    }
+
+    /// Rows the person opened in this visit: they stop looking unread at once, before the server answers.
+    @AppPublished var openedIds: Set<String> = []
+
+    func isUnread(_ item: NotificationDTO) -> Bool { item.isUnread && !openedIds.contains(item.id) }
+
+    /// Opening a row reads it (as the web does): the dot goes at once, the server is told, the count is reconciled.
+    func markOpened(_ item: NotificationDTO) {
+        guard isUnread(item) else { return }
+        openedIds.insert(item.id)
+        unreadCount = max(0, unreadCount - 1)
+        Task {
+            do { try await service.markRead(id: item.id) } catch { log.error("mark-read failed: \(error)") }
         }
     }
 
@@ -67,11 +83,15 @@ final class NotificationsViewModel: AppObservableObject {
                 try await channel.subscribeWithError()
             } catch {
                 self.log.error("notifications realtime subscribe failed: \(error)")
+                await self.supabase.removeChannel(channel)
                 return
             }
             for await _ in changes {
+                guard !Task.isCancelled else { break }
                 self.scheduleRefetch()
             }
+            // 03/11: see NotificationCenterStore: leaving the screen must leave the channel too.
+            await self.supabase.removeChannel(channel)
         }
     }
 

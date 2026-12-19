@@ -8,11 +8,11 @@ import com.tappyai.core.designsystem.component.TappyChatRole
 
 /** One message in a conversation. [isError] flags backend error responses so the UI can
  *  suppress action buttons that don't apply to error text (copy, share, feedback, TTS).
- *  [imageUri] is a locally-picked photo attached to a user turn (vision input, mirrors the
- *  web's `experimental_attachments`) — display-only here; [ChatRepository] reads and
- *  base64-encodes it at send time, it is never persisted as base64 in this model. */
+ *  [attachments] are the pictures and documents attached to a user turn (mirrors the web's
+ *  `experimental_attachments`); [ChatRepository] base64-encodes them at send time, and they are
+ *  never persisted — a saved conversation keeps the words that name them. */
 /** [DeclareAge] = a guest's 18+ gate, [VerifyAge] = an account without a date of birth; both open the 18+ screen. */
-enum class ChatErrorAction { SignIn, DeclareAge, VerifyAge }
+enum class ChatErrorAction { SignIn, DeclareAge, VerifyAge, AllowAi }
 
 data class ChatMessage(
     val id: Long,
@@ -21,6 +21,8 @@ data class ChatMessage(
     val followups: List<String> = emptyList(),
     /** Consult V2 ASK questions of this turn (see [AskBlock]); shown as [AskCard] on the last reply. */
     val ask: List<AskQuestion> = emptyList(),
+    /** The server's `[TAPPY_MEDIA]` blocks of this reply (news pictures, Wikipedia subject cards, option cards, topic banner); rebuilt from the stored text on reopen. */
+    val mediaBlocks: List<MediaBlock> = emptyList(),
     // Structured cards parsed out of an assistant reply (web parity — see [ChatResponseParser]).
     val plan: TappyPlan? = null,
     // The plan block verbatim — the payload a plan share publishes (see ParsedAssistantReply.planJson).
@@ -51,11 +53,17 @@ data class ChatMessage(
      * self-declaration step for `age_declaration_required`. Null = a plain error line.
      */
     val errorAction: ChatErrorAction? = null,
-    val imageUri: Uri? = null,
-    /** 02/11: what [imageUri] points at when it is not a photo - `application/pdf` (sent as an attachment, as on the web); null = a photo. */
-    val attachmentMime: String? = null,
-    /** The attached file's name (a PDF's, shown in the bubble and named in the history). */
-    val attachmentName: String? = null,
+    /**
+     * 29/11 (iOS `ChatMessage.attachments`, web `experimental_attachments`): the pictures and documents of a user turn — several per message
+     * (5 pictures, 3 documents, 3 MB together), shown in the bubble and sent with the last question only; an earlier turn's are named in the history.
+     */
+    val attachments: List<ChatAttachment> = emptyList(),
+    /**
+     * 30/11 (web `savedAttachments.ts`): the pictures a REOPENED user turn carries from the history, as references ([com.tappyai.app.history.SavedAttachment]).
+     * Drawn from their signed `url` (none = "picture no longer available"); a save sends their `path` again so the server does not drop them.
+     * Empty on a live turn (its pictures are in [attachments], and their uploaded paths are kept by the ViewModel).
+     */
+    val savedAttachments: List<com.tappyai.app.history.SavedAttachment> = emptyList(),
     /**
      * The assistant's reply EXACTLY as it arrived, markers included.
      *
@@ -80,4 +88,13 @@ data class ChatMessage(
     val docMedia: List<DocMediaItem> = emptyList(),
     /** `incomplete` / `interrupted` from the server, or null. */
     val turnStatus: String? = null,
+    /** The blocks the model declared (tappy.presentation.v1): live-only like [livePlaces], null on a reopened chat. */
+    val presentation: com.tappyai.app.chat.data.PresentationFrame? = null,
+    /** The emergency hotlines of this reply (tappy.safety.v1), drawn as a card with call buttons. In memory only; empty on every other reply. */
+    val safetyCards: List<com.tappyai.app.chat.data.EmergencyCardItem> = emptyList(),
+    /**
+     * The answer's pictures and place cards as they are SAVED (`media` of a stored assistant message: tappy.doc_media.v1, tappy.subject_images.v1, tappy.places.v1), re-validated.
+     * Every save replaces the whole row, so the ones of a reopened reply are sent back unchanged (web `answerMedia`).
+     */
+    val media: List<kotlinx.serialization.json.JsonObject> = emptyList(),
 )

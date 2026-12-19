@@ -139,7 +139,12 @@ describe('Android posts video through the shared duration limit (ANDROID-REQUEST
   it('when the video path exists: accepts up to 305 s, the shared ceiling', () => {
     if (!androidSources().some(uploadsVideo)) return
     expect(read(VM)).toMatch(/MAX_VIDEO_DURATION_ACCEPT_SEC\s*=\s*305\b/)
-    expect(read(VM)).toMatch(/durationSec\s*>\s*MAX_VIDEO_DURATION_ACCEPT_SEC/)
+    // The ceiling the composer applies is the server's `upload` limit (`limits.maxDurationSec`, which
+    // defaults to the 305 above); the comparison itself lives in `ClipCompression.durationVerdict`,
+    // which the composer calls. It stays exclusive of the ceiling: exactly 305 s is accepted.
+    expect(read(VM)).toMatch(/ClipCompression\.durationVerdict\(durationSec,\s*limits\)/)
+    expect(read('android/app/src/main/java/com/tappyai/app/reviews/video/ClipCompression.kt'))
+      .toMatch(/durationSec\s*>\s*limits\.maxDurationSec/)
     expect(read(VM)).not.toMatch(/MAX_VIDEO_DURATION_ACCEPT_SEC\s*=\s*62\b/)
   })
 

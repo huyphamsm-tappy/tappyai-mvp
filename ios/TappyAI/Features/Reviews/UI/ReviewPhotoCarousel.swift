@@ -8,7 +8,7 @@ struct ReviewPhotoCarousel: View {
         ZStack {
             TabView(selection: $currentPage) {
                 ForEach(Array(photos.enumerated()), id: \.offset) { index, url in
-                    AsyncImage(url: URL(string: url)) { phase in
+                    AsyncImage(url: safeImageURL(url)) { phase in
                         switch phase {
                         case .success(let image):
                             image

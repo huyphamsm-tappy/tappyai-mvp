@@ -184,6 +184,21 @@ class SettingsViewModel @Inject constructor(
     val isAnonymous: Boolean
         get() = authRepository.isAnonymous()
 
+    /**
+     * "Xóa bộ nhớ đệm ảnh" (web `settings.clearCache`): removes this phone's copies of Messenger pictures
+     * ([com.tappyai.app.messaging.data.ChatPhotoFiles]) and empties the image cache. The server keeps the
+     * pictures, so they load again when opened. [onDone] runs on the main thread when it has finished.
+     */
+    fun clearPhotoCache(onDone: () -> Unit) {
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) {
+                com.tappyai.app.messaging.data.ChatPhotoFiles.clearAll(appContext.filesDir)
+                com.tappyai.core.designsystem.component.clearTappyImageCache(appContext)
+            }
+            onDone()
+        }
+    }
+
     fun signOut() {
         if (isSigningOut) return
         isSigningOut = true

@@ -8,16 +8,20 @@ struct ReviewsFeedView: View {
     /// Set when this is a profile's clip viewer: that list, opened at one clip, instead of the network feed.
     private let seed: ClipSeed?
     @Environment(\.scenePhase) private var scenePhase
-    @State private var videoPlayers: [String: FeedVideoPlayer] = [:]
+    /// Not `@State` of a dictionary: `playerFor` runs while a page is being built, and writing state there is a mutation during a view update.
+    @State private var players: FeedPlayerPool
     @State private var showCreateReview = false
+    @State private var showSearch = false
     @State private var soundPageTrackId: String?
     @ObservedObject private var safety: SafetyStore
     @State private var safetyTarget: SafetyTarget?
+    @State private var likersReviewId: StringIdentifiable?
 
     init(deps: AppDependencies, seed: ClipSeed? = nil) {
         self.deps = deps
         self.seed = seed
         _safety = ObservedObject(wrappedValue: deps.safety)
+        _players = State(wrappedValue: FeedPlayerPool())
         let service = ReviewsService(api: deps.api)
         let model = ReviewsFeedViewModel(service: service, session: deps.session)
         if let seed { model.seed(seed.posts, start: seed.start) }
@@ -42,6 +46,28 @@ struct ReviewsFeedView: View {
                 // The picture runs to the very top: the status bar is hidden here, so a safe-area inset would only
                 // leave a black band above the clip (seen at the top of the App Store picture).
                 feedContent.ignoresSafeArea(edges: .top)
+                    // A horizontal swipe changes the tab (Theo dõi ‹ Dành cho bạn › Mới nhất), as in TikTok and as the owner
+                    // asked in UAT. Simultaneous with the vertical pager, and only for a mostly-horizontal stroke; not in a
+                    // profile's clip viewer (`seed`), which has no tabs.
+                    .simultaneousGesture(
+                        DragGesture(minimumDistance: 40)
+                            .onEnded { value in
+                                // A profile's clip viewer hides the navigation bar, which also loses the system swipe-back: a sideways swipe
+                                // leaves it (owner UAT 28/11). A post with several photos keeps its own sideways swipe between photos, so
+                                // there only a swipe that starts at the left edge leaves.
+                                if seed != nil {
+                                    let dx = value.translation.width, dy = value.translation.height
+                                    guard abs(dx) >= 60, abs(dx) > abs(dy) * 2 else { return }
+                                    let post = vm.reviews.indices.contains(vm.activeIndex) ? vm.reviews[vm.activeIndex] : nil
+                                    let hasPhotoPages = (post?.photos?.count ?? 0) > 1
+                                    if !hasPhotoPages || (dx > 0 && value.startLocation.x < 40) { router.pop() }
+                                    return
+                                }
+                                guard let target = FeedTab.neighbour(of: vm.activeTab, dx: value.translation.width, dy: value.translation.height)
+                                else { return }
+                                vm.switchTab(target)
+                            }
+                    )
             }
 
             if seed == nil {
@@ -69,6 +95,8 @@ struct ReviewsFeedView: View {
                 replyingTo: vm.replyingTo,
                 onReply: { vm.replyingTo = $0 },
                 onReact: { vm.react(to: $0, with: $1) },
+                isPostOwner: vm.isPostOwner,
+                onHide: { vm.setCommentHidden($0, hidden: $1) },
                 onDismiss: { vm.closeComments() }
             )
             .presentationDetents([.medium, .large])
@@ -83,8 +111,29 @@ struct ReviewsFeedView: View {
                 .presentationDetents([.large])
             }
         }
+        .sheet(item: $likersReviewId) { wrapper in
+            ReviewLikersSheet(service: ReviewsService(api: deps.api), reviewId: wrapper.id) { uid in
+                router.push(ReviewsDestination.userProfile(id: uid), on: .explore)
+            }
+            .presentationDetents([.medium, .large])
+        }
         .fullScreenCover(isPresented: $showCreateReview) {
             CreateReviewView(deps: deps)
+        }
+        // The create-post screen covers the feed without taking its pages off screen: the clip under it must stop (it kept playing).
+        .onChange(of: showCreateReview) { isShown in
+            if isShown { FeedVideoPlayer.pauseAll() }
+        }
+        .fullScreenCover(isPresented: $showSearch) {
+            NavigationStack {
+                UserSearchView(deps: deps, autoFocus: true)
+                    .toolbar {
+                        ToolbarItem(placement: .navigationBarLeading) {
+                            Button { showSearch = false } label: { Image(systemName: "xmark") }
+                                .accessibilityLabel(Text("common.close"))
+                        }
+                    }
+            }
         }
         .sheet(item: $safetyTarget) { target in
             SafetySheet(target: target, safety: safety) { safetyTarget = nil }
@@ -109,12 +158,16 @@ struct ReviewsFeedView: View {
         // may go on playing. Coming back re-activates the clip that is on screen (its page's `onAppear`).
         .onDisappear { FeedVideoPlayer.pauseAll() }
         .onChange(of: scenePhase) { if $0 != .active { FeedVideoPlayer.pauseAll() } }
-        .onChange(of: vm.reviews.map(\.id)) { newIDs in
-            let active = Set(newIDs)
-            for key in videoPlayers.keys where !active.contains(key) {
-                videoPlayers.removeValue(forKey: key)
-            }
-        }
+        .onChange(of: vm.reviews.map(\.id)) { _ in prunePlayers() }
+        .onChange(of: vm.activeIndex) { _ in prunePlayers() }
+    }
+
+    /// Only the post on screen and two either side keep a player (and its video in memory); a long session no longer piles up every clip it showed.
+    private func prunePlayers() {
+        let lo = max(0, vm.activeIndex - 2)
+        let hi = min(vm.reviews.count - 1, vm.activeIndex + 2)
+        guard lo <= hi else { players.prune(keeping: []); return }
+        players.prune(keeping: Set(vm.reviews[lo...hi].map(\.id)))
     }
 
     // MARK: - Sheet bindings
@@ -189,12 +242,32 @@ struct ReviewsFeedView: View {
 
     private var feedTabs: some View {
         VStack {
+            // The search bar sits ABOVE the tabs (owner 2/12), on the screen itself (posts and people), not behind a profile menu: a tap opens
+            // the search with the keyboard up. Its right end stops short of the «+» button, which sits in the same top row.
+            Button { showSearch = true } label: {
+                HStack(spacing: Spacing.xs) {
+                    Image(systemName: "magnifyingglass").font(.system(size: 14, weight: .semibold))
+                    Text("feed.search.placeholder").font(.system(size: 14)).lineLimit(1)
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(.white.opacity(0.9))
+                .padding(.horizontal, Spacing.sm + 2)
+                .frame(height: 36)
+                .background(Capsule().fill(Color.black.opacity(0.35)))
+                .overlay(Capsule().stroke(Color.white.opacity(0.25), lineWidth: 1))
+            }
+            .buttonStyle(.plain)
+            .padding(.leading, Spacing.md)
+            .padding(.trailing, Spacing.md + 38 + Spacing.sm)
+            .padding(.top, Spacing.xxl - 3)
+            .accessibilityIdentifier("feed-search")
+
             HStack(spacing: Spacing.lg) {
                 tabButton(NSLocalizedString("feed.tab.following", comment: ""), tab: .following)
                 tabButton(NSLocalizedString("feed.tab.forYou", comment: ""), tab: .forYou)
                 tabButton(NSLocalizedString("feed.tab.latest", comment: ""), tab: .latest)
             }
-            .padding(.top, Spacing.xxl)
+            .padding(.top, Spacing.sm)
 
             Spacer()
         }
@@ -228,12 +301,18 @@ struct ReviewsFeedView: View {
             pageCount: vm.reviews.count,
             currentPage: $vm.activeIndex,
             onPageChange: { index in
+                // The clip that was on screen stops the moment the swipe completes, whatever the next post is (a photo or a link post activates no player).
+                FeedVideoPlayer.deactivateActive()
+                // A YouTube clip is stopped too, unless the page just reached is itself a YouTube clip (it stops the others when its own player loads).
+                if !(vm.reviews.indices.contains(index) && vm.reviews[index].sourceType == "youtube") { YouTubePlayerController.stopAll() }
                 vm.checkLoadMore(currentIndex: index)
             },
             onNearEnd: {
                 Task { await vm.loadMore() }
             }
         ) { index in
+            // The page controller can ask for a page the list no longer has (a post just blocked, reported, deleted or the tab switched): never index blindly.
+            if vm.reviews.indices.contains(index) {
             let review = vm.reviews[index]
             ReviewPostView(
                 review: review,
@@ -241,12 +320,14 @@ struct ReviewsFeedView: View {
                 isNeighbor: abs(index - vm.activeIndex) <= 1,
                 isAuthenticated: vm.isAuthenticated,
                 isOwnPost: review.userId == vm.currentUserId,
+                isFollowing: review.userId.map { vm.followedAuthors.contains($0) } ?? false,
                 videoPlayer: playerFor(review),
                 onLike: { vm.toggleLike(reviewId: review.id) },
                 onDoubleTapLike: { vm.doubleTapLike(reviewId: review.id) },
                 onSave: { vm.toggleSave(reviewId: review.id) },
                 onComment: { vm.openComments(reviewId: review.id) },
                 onShare: { vm.openShare(reviewId: review.id) },
+                onShowLikers: { likersReviewId = StringIdentifiable(id: review.id) },
                 onFollow: {
                     if let uid = review.userId { vm.toggleFollow(userId: uid) }
                 },
@@ -269,6 +350,9 @@ struct ReviewsFeedView: View {
                                                 summary: review.placeName ?? review.body)
                 } : nil
             )
+            } else {
+                TappyColor.feedBackground
+            }
         }
         .ignoresSafeArea()
     }
@@ -345,15 +429,15 @@ struct ReviewsFeedView: View {
     // MARK: - Video player pool
 
     private func playerFor(_ review: Review) -> FeedVideoPlayer {
-        if let existing = videoPlayers[review.id] { return existing }
-        let player = FeedVideoPlayer()
         let reviewId = review.id
         let service = vm.service
-        player.onInteract = { watchSeconds, completionRate in
-            Task { await service.interact(reviewId: reviewId, watchSeconds: watchSeconds, completionRate: completionRate) }
+        return players.player(for: reviewId) {
+            let player = FeedVideoPlayer()
+            player.onInteract = { watchSeconds, completionRate in
+                Task { await service.interact(reviewId: reviewId, watchSeconds: watchSeconds, completionRate: completionRate) }
+            }
+            return player
         }
-        videoPlayers[review.id] = player
-        return player
     }
 }
 

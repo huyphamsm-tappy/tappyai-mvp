@@ -50,12 +50,14 @@ import {
 } from 'lucide-react'
 import V3Shell from '@/components/v3/V3Shell'
 import { useNotifications } from '@/components/NotificationProvider'
+import { useMessageUnread, badgeTotal } from '@/lib/messaging/useMessageUnread'
 import { useTranslation } from '@/lib/i18n/useTranslation'
 import { createClient } from '@/lib/supabase/client'
 import LinkPoster from '@/components/LinkPoster'
 import { ClipViewer } from '@/app/reviews/ProfileTab'
 import { isShareOnlyName, type Review } from '@/app/reviews/feedShared'
 import { SafetyMenu } from '@/components/safety/SafetyMenu'
+import { myBlocks, setBlocked, rememberBlock } from '@/lib/safety/safetyClient'
 import { rejectCoverFile, uploadCover, removeCover, CoverRequestError } from '@/lib/profile/cover'
 import { uploadErrorKey } from '@/lib/profile/uploadError'
 import { loadLiked, loadSaved, loadHidden } from './ownerCollections'
@@ -88,15 +90,19 @@ export interface Viewer { id: string; avatarUrl: string | null }
 
 export default function PublicProfileView({ userId, viewer, onBack }: { userId: string; viewer: Viewer | null; onBack: () => void }) {
   const { t, locale } = useTranslation()
-  const { unreadCount } = useNotifications()
+  const { unreadCount: notificationUnread } = useNotifications()
+  const unreadCount = badgeTotal(notificationUnread, useMessageUnread())
   const viewerId = viewer?.id ?? null
   const isOwn = viewerId === userId
   const supabase = useMemo(() => createClient(), [])
 
   const [profile, setProfile] = useState<PublicProfile | null>(null)
   const [reviews, setReviews] = useState<Review[]>([])
+  const [reshared, setReshared] = useState<Review[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
+  const [iBlocked, setIBlocked] = useState(false)
+  const [reloadTick, setReloadTick] = useState(0)
   const [following, setFollowing] = useState(false)
   const [followBusy, setFollowBusy] = useState(false)
   const [messageBusy, setMessageBusy] = useState(false)
@@ -115,11 +121,18 @@ export default function PublicProfileView({ userId, viewer, onBack }: { userId: 
       setLoading(true)
       setLoadError(false)
       try {
+        // Reposts ("Đăng lại lên trang của tôi"): best-effort, never blocks the profile.
+        const resharedReq = fetch(`/api/reviews/feed?userId=${userId}&reshared=true&limit=20&lang=${encodeURIComponent(locale)}`)
+          .then(r => r.ok ? r.json() : { reviews: [] }).catch(() => ({ reviews: [] }))
         const [p, feed] = await Promise.all([
           fetch(`/api/users/${userId}`).then(r => { if (!r.ok) throw new Error('profile_failed'); return r.json() as Promise<PublicProfile> }),
           fetch(`/api/reviews/feed?userId=${userId}&limit=50&lang=${encodeURIComponent(locale)}`).then(r => { if (!r.ok) throw new Error('feed_failed'); return r.json() }),
         ])
+        const re = await resharedReq
         if (cancelled) return
+        setReshared(((re.reviews || []) as Array<Review & { publication_state?: string | null }>)
+          .filter(r => !r.publication_state || r.publication_state === 'PUBLISHED')
+          .map(r => ({ ...r, is_hidden: false, liked_by_me: r.liked_by_me ?? false, saved_by_me: r.saved_by_me ?? false })))
         setProfile(p)
         setFollowing(!!p.is_following)
         // The owner's own request also returns posts the safety gate is still holding
@@ -133,14 +146,18 @@ export default function PublicProfileView({ userId, viewer, onBack }: { userId: 
         // contribution is shared links should not land on an empty "Bài đăng".
         if (!rows.some(r => !isShareOnlyName(r.place_name)) && rows.some(r => isShareOnlyName(r.place_name))) setTab('shares')
       } catch {
-        if (!cancelled) setLoadError(true)
+        if (!cancelled) {
+          setLoadError(true)
+          // A blocked account answers "not found". If it is one the viewer blocked, say so and offer Unblock (there was no other place on the web to undo a block).
+          if (viewerId) myBlocks().then(s => { if (!cancelled) setIBlocked(s.has(userId)) }).catch(() => {})
+        }
       } finally {
         if (!cancelled) setLoading(false)
       }
     }
     load()
     return () => { cancelled = true }
-  }, [userId, locale])
+  }, [userId, locale, viewerId, reloadTick])
 
   // ── Private collections: on demand, owner only ───────────────────────────
   const loadCollection = useCallback(async (which: PrivateTab) => {
@@ -162,7 +179,8 @@ export default function PublicProfileView({ userId, viewer, onBack }: { userId: 
   }, [tab, collections, loadCollection])
 
   const posts = useMemo(() => reviews.filter(r => !isShareOnlyName(r.place_name)), [reviews])
-  const shares = useMemo(() => reviews.filter(r => isShareOnlyName(r.place_name)), [reviews])
+  // "Chia sẻ" = the link posts this person made + the posts of others they reposted to their profile.
+  const shares = useMemo(() => [...reviews.filter(r => isShareOnlyName(r.place_name)), ...reshared.filter(r => !reviews.some(o => o.id === r.id))], [reviews, reshared])
   const shown: Review[] = tab === 'posts' ? posts : tab === 'shares' ? shares : collections[tab].rows
   const tabs = isOwn ? OWNER_TAB_ORDER : VISITOR_TAB_ORDER
 
@@ -366,7 +384,19 @@ export default function PublicProfileView({ userId, viewer, onBack }: { userId: 
         ) : loadError || !profile ? (
           <div className="flex flex-col items-center gap-2 py-24 text-white/60">
             <AlertCircle size={34} className="opacity-40" />
-            <p className="text-sm">{t('reviews.profileLoadError')}</p>
+            <p className="text-sm">{t(iBlocked ? 'v3.publicProfile.youBlocked' : 'reviews.profileLoadError')}</p>
+            {iBlocked && (
+              <button
+                type="button"
+                data-testid="profile-unblock"
+                className="mt-2 rounded-full bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15"
+                onClick={async () => {
+                  if ((await setBlocked(userId, false)) === 'ok') { await rememberBlock(userId, false); setIBlocked(false); setReloadTick(n => n + 1) }
+                }}
+              >
+                {t('safety.unblock')}
+              </button>
+            )}
           </div>
         ) : (
           <>

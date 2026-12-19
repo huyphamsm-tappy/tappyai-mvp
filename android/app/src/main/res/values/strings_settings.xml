@@ -10,6 +10,8 @@
     <string name="settings_terms_of_service_desc">Read the terms and conditions</string>
     <string name="settings_privacy_policy_desc">How we protect your data</string>
     <string name="settings_copyright_policy_desc">Report infringing content</string>
+    <string name="settings_community_guidelines">Community guidelines</string>
+    <string name="settings_community_guidelines_desc">What is and is not allowed on TappyAI</string>
     <string name="settings_delete_account_desc">Request deletion of your account and data</string>
     <string name="settings_section_options">Options</string>
     <string name="settings_notifications">Notifications</string>
@@ -20,6 +22,10 @@
     <string name="settings_appearance_system">System</string>
     <string name="settings_appearance_light">Light</string>
     <string name="settings_appearance_dark">Dark</string>
+    <string name="settings_clear_photo_cache">Clear photo cache</string>
+    <string name="settings_clear_photo_cache_desc">Free up space on this device. Photos in your messages stay safe and load again from the server when you open them.</string>
+    <string name="settings_clear_photo_cache_button">Clear</string>
+    <string name="settings_clear_photo_cache_done">Photo cache on this device cleared.</string>
     <string name="settings_section_other">Other</string>
     <string name="settings_how_to_use">How to use TappyAI</string>
     <string name="settings_terms_of_service">Terms of Service</string>
@@ -42,6 +48,8 @@
     <string name="profile_qr_feature_name">QR profile</string>
     <string name="profile_section_account">Account</string>
     <string name="profile_menu_account">Account</string>
+    <string name="profile_menu_user_search">Find people</string>
+    <string name="profile_menu_user_search_desc">Find and follow other people</string>
     <string name="profile_menu_chat_history">Chat history</string>
     <string name="profile_menu_bookings">Bookings</string>
     <string name="profile_menu_preferences">My preferences</string>
@@ -51,7 +59,6 @@
     <string name="profile_menu_app_connections">App connections</string>
     <string name="profile_menu_my_reviews">My reviews</string>
     <string name="profile_menu_group_dining">Group dining</string>
-    <string name="profile_menu_upgrade_to_pro">Upgrade to Pro</string>
     <string name="profile_section_settings">Settings</string>
     <string name="profile_settings_row_title">Settings</string>
     <string name="profile_settings_subtitle">Language, notifications, appearance</string>

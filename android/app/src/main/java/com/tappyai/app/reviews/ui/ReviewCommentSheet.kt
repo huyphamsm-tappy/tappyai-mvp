@@ -131,6 +131,8 @@ internal fun ReviewCommentSheet(
                         viewModel.toggleReaction(id, key)
                     },
                     onReportComment = if (safetyFlags.reports) ({ id -> reportCommentFor = id }) else null,
+                    viewerOwnsPost = uiState.currentUserId != null && uiState.review?.userId == uiState.currentUserId,
+                    onToggleCommentHidden = viewModel::setCommentHidden,
                 )
             }
             ReviewCommentInputBar(

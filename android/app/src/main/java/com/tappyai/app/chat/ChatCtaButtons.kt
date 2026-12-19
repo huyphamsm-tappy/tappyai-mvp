@@ -266,5 +266,5 @@ private fun openCta(context: Context, button: CtaButton) {
     } else {
         button.url
     }
-    runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+    com.tappyai.app.openSafeWebUrl(context, url) // a model's button: http(s) + public host only, never another AI product
 }

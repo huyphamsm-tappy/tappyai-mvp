@@ -94,6 +94,11 @@ fun TappyTextField(
      * `primary-500/50`): a filled field with 16dp corners. Default false keeps the outlined field every other screen uses.
      */
     filled: Boolean = false,
+    /**
+     * A field that sits INSIDE a surface of its own (the chat composer's capsule, iOS 29/11): no fill, no outline, no focus ring,
+     * a 16sp body. Same IME, Enter and composition behaviour; only the paint is dropped.
+     */
+    bare: Boolean = false,
 ) {
     val isError = errorText != null
 
@@ -128,8 +133,22 @@ fun TappyTextField(
             ),
             keyboardActions = KeyboardActions(onSend = { onSubmit?.invoke() }),
             visualTransformation = visualTransformation,
-            textStyle = if (filled) MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp) else MaterialTheme.typography.bodyMedium,
-            colors = if (filled) webComposerFieldColors() else OutlinedTextFieldDefaults.colors(),
+            textStyle = when {
+                bare -> MaterialTheme.typography.bodyLarge.copy(fontSize = 16.sp)
+                filled -> MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp)
+                else -> MaterialTheme.typography.bodyMedium
+            },
+            colors = when {
+                bare -> OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = Color.Transparent, unfocusedContainerColor = Color.Transparent, disabledContainerColor = Color.Transparent,
+                    focusedBorderColor = Color.Transparent, unfocusedBorderColor = Color.Transparent, disabledBorderColor = Color.Transparent,
+                    focusedTextColor = MaterialTheme.colorScheme.onSurface, unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                    focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant, unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    cursorColor = Color(0xFF007AFF),
+                )
+                filled -> webComposerFieldColors()
+                else -> OutlinedTextFieldDefaults.colors()
+            },
         )
         if (isError) {
             Text(

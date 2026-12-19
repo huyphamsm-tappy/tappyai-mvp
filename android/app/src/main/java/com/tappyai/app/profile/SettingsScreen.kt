@@ -24,6 +24,7 @@ import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.BrightnessAuto
 import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.DeleteOutline
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Copyright
 import androidx.compose.material.icons.filled.Description
@@ -106,18 +107,65 @@ fun SettingsScreen(
     onOpenTappyKnows: () -> Unit,
     onOpenGuide: () -> Unit,
     onOpenTerms: () -> Unit,
+    onOpenGuidelines: () -> Unit,
     onOpenPrivacy: () -> Unit,
     /** Opens the blocked-accounts list; the row exists only while the server supports blocking. */
     onOpenBlocked: () -> Unit = {},
+    /** Opens the violation notices and appeals; the row exists only while `p8.moderationNotices` is on. */
+    onOpenNotices: () -> Unit = {},
     viewModel: SettingsViewModel = hiltViewModel(),
     safetyViewModel: SafetyViewModel = hiltViewModel(),
+    aiConsentViewModel: com.tappyai.app.consent.AiConsentSettingsViewModel = hiltViewModel(),
 ) {
     val safetyFlags by safetyViewModel.flags.collectAsStateWithLifecycle()
+    val aiConsentState by aiConsentViewModel.state.collectAsStateWithLifecycle()
+    var showAiConsentSheet by remember { mutableStateOf(false) }
+    var confirmAiWithdraw by remember { mutableStateOf(false) }
     var showLanguagePicker by remember { mutableStateOf(false) }
     var showAppearancePicker by remember { mutableStateOf(false) }
     var confirmDeleteAccount by remember { mutableStateOf(false) }
+    var confirmClearPhotoCache by remember { mutableStateOf(false) }
     val appearanceMode by viewModel.appearanceMode.collectAsStateWithLifecycle()
     val context = LocalContext.current
+
+    // AI data sharing (iOS: Settings > Privacy): "agree" is recorded by the server inside the sheet; withdrawing asks first.
+    if (showAiConsentSheet) {
+        com.tappyai.app.consent.AiConsentDialog(onDecided = { showAiConsentSheet = false })
+    }
+    if (confirmAiWithdraw) {
+        TappyDialog(
+            title = stringResource(R.string.ai_consent_withdraw_title),
+            message = stringResource(R.string.ai_consent_withdraw_body),
+            confirmText = stringResource(R.string.ai_consent_withdraw_confirm),
+            dismissText = stringResource(R.string.ai_consent_withdraw_cancel),
+            onConfirm = { confirmAiWithdraw = false; aiConsentViewModel.withdraw() },
+            onDismiss = { confirmAiWithdraw = false },
+        )
+    }
+    if (aiConsentViewModel.withdrawFailed) {
+        TappyDialog(
+            title = stringResource(R.string.ai_consent_settings_title),
+            message = stringResource(R.string.ai_consent_withdraw_failed),
+            confirmText = stringResource(R.string.ai_consent_ok),
+            dismissText = null,
+            onConfirm = aiConsentViewModel::clearFailure,
+            onDismiss = aiConsentViewModel::clearFailure,
+        )
+    }
+
+    if (confirmClearPhotoCache) {
+        val cleared = stringResource(R.string.settings_clear_photo_cache_done)
+        TappyDialog(
+            title = stringResource(R.string.settings_clear_photo_cache),
+            message = stringResource(R.string.settings_clear_photo_cache_desc),
+            confirmText = stringResource(R.string.settings_clear_photo_cache_button),
+            onConfirm = {
+                confirmClearPhotoCache = false
+                viewModel.clearPhotoCache { Toast.makeText(context, cleared, Toast.LENGTH_SHORT).show() }
+            },
+            onDismiss = { confirmClearPhotoCache = false },
+        )
+    }
 
     V3HomeTheme {
         Column(
@@ -203,6 +251,17 @@ fun SettingsScreen(
                             titleFontWeight = FontWeight.SemiBold,
                             onClick = { showAppearancePicker = true },
                         )
+                        SettingsDivider()
+                        // "Xóa bộ nhớ đệm ảnh" (web `settings.clearCache`): frees the space this phone's copy of
+                        // Messenger pictures and the image cache take. Nothing is lost: pictures load again.
+                        TappyMenuRow(
+                            icon = Icons.Filled.DeleteSweep,
+                            title = stringResource(R.string.settings_clear_photo_cache),
+                            subtitle = stringResource(R.string.settings_clear_photo_cache_desc),
+                            accent = AccentSlate,
+                            titleFontWeight = FontWeight.SemiBold,
+                            onClick = { confirmClearPhotoCache = true },
+                        )
                     }
                 }
 
@@ -230,6 +289,16 @@ fun SettingsScreen(
                             onClick = onOpenTerms,
                         )
                         SettingsDivider()
+                        // Apple 1.2 / web /community-guidelines: the published rules and the 24 h report clock.
+                        TappyMenuRow(
+                            icon = Icons.Filled.Shield,
+                            title = stringResource(R.string.settings_community_guidelines),
+                            subtitle = stringResource(R.string.settings_community_guidelines_desc),
+                            accent = AccentBlue,
+                            titleFontWeight = FontWeight.SemiBold,
+                            onClick = onOpenGuidelines,
+                        )
+                        SettingsDivider()
                         TappyMenuRow(
                             icon = Icons.Filled.Shield,
                             title = stringResource(R.string.settings_privacy_policy),
@@ -239,6 +308,24 @@ fun SettingsScreen(
                             onClick = onOpenPrivacy,
                         )
                         SettingsDivider()
+                        // Whether TappyAI may send this account's content to OpenAI (web ai_consent_required, iOS aiConsent.toggle).
+                        // An account is needed to record it; a visitor has nothing to consent for.
+                        if (!viewModel.isAnonymous) {
+                            TappyMenuRow(
+                                icon = Icons.Filled.Shield,
+                                title = stringResource(R.string.ai_consent_settings_title),
+                                subtitle = stringResource(R.string.ai_consent_settings_desc),
+                                valueText = stringResource(com.tappyai.app.consent.aiConsentValueRes(aiConsentState)),
+                                valueColor = if (aiConsentState == com.tappyai.app.consent.AiConsentState.Granted) AccentGreen else null,
+                                accent = AccentBlue,
+                                titleFontWeight = FontWeight.SemiBold,
+                                onClick = {
+                                    if (com.tappyai.app.consent.aiConsentRowOffersWithdraw(aiConsentState)) confirmAiWithdraw = true
+                                    else showAiConsentSheet = true
+                                },
+                            )
+                            SettingsDivider()
+                        }
                         // People the viewer blocked, with "Bỏ chặn". Drawn only while the server says
                         // it supports blocking (`/api/config` → p8.userBlocks); absent otherwise.
                         if (safetyFlags.userBlocks) {
@@ -249,6 +336,18 @@ fun SettingsScreen(
                                 accent = AccentSlate,
                                 titleFontWeight = FontWeight.SemiBold,
                                 onClick = onOpenBlocked,
+                            )
+                            SettingsDivider()
+                        }
+                        // Violation notices + appeal (web /profile/notices): only while the server turned moderation notices on.
+                        if (safetyFlags.moderationNotices && !viewModel.isAnonymous) {
+                            TappyMenuRow(
+                                icon = Icons.Filled.Shield,
+                                title = stringResource(R.string.safety_notices_title),
+                                subtitle = stringResource(R.string.safety_notices_desc),
+                                accent = AccentSlate,
+                                titleFontWeight = FontWeight.SemiBold,
+                                onClick = onOpenNotices,
                             )
                             SettingsDivider()
                         }

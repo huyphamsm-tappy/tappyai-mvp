@@ -60,7 +60,7 @@ export function extensionJsonLd(input: { name: string; description: string }, en
     description: input.description,
     url: absoluteUrl(EXTENSION_PATH, env),
     applicationCategory: 'BrowserApplication',
-    operatingSystem: 'Chrome, Microsoft Edge, Chromium',
+    operatingSystem: 'Chrome, Cốc Cốc, Microsoft Edge, Chromium',
     softwareVersion: EXTENSION_VERSION,
     isAccessibleForFree: true,
     offers: { '@type': 'Offer', price: '0', priceCurrency: 'VND' },

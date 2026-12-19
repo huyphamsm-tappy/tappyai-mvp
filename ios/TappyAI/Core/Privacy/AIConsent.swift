@@ -91,6 +91,39 @@ enum AIConsentSync {
     }
 }
 
+/// What the server holds for the account (`GET /api/ai-consent` → `state`, web lib/ai/consent `consentState`).
+enum AIConsentServerState: String, Sendable {
+    case webOnly = "web_only", iosUnasked = "ios_unasked", agreed, refused, withdrawn, stale
+
+    /// The catalog key of the line Settings shows under the consent row.
+    var labelKey: String {
+        switch self {
+        case .webOnly: return "ai.settings.server.webOnly"
+        case .iosUnasked: return "ai.settings.server.unasked"
+        case .agreed: return "ai.settings.server.agreed"
+        case .refused: return "ai.settings.server.refused"
+        case .withdrawn: return "ai.settings.server.withdrawn"
+        case .stale: return "ai.settings.server.stale"
+        }
+    }
+
+    /// The state out of the answer body; nil for anything this build does not know.
+    static func parse(_ data: Data) -> AIConsentServerState? {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let state = json["state"] as? String else { return nil }
+        return AIConsentServerState(rawValue: state)
+    }
+}
+
+extension AIConsentSync {
+    /// `GET /api/ai-consent`: the state the server enforces for this account. Nil when it cannot be read (offline, signed out, unknown state).
+    static func fetchState(api: APIClient) async -> AIConsentServerState? {
+        let endpoint = Endpoint(path: "/api/ai-consent", method: .get, requiresAuth: true)
+        guard let response = try? await api.sendWithResponse(endpoint) else { return nil }
+        return AIConsentServerState.parse(response.data)
+    }
+}
+
 /// Presents the consent sheet and hands the answer back to whoever asked.
 @MainActor
 final class AIConsentCoordinator: AppObservableObject {

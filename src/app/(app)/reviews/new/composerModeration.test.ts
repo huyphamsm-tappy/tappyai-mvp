@@ -40,6 +40,16 @@ describe('F2 — the composer renders the server outcome', () => {
     expect(SRC.slice(branch, success)).not.toContain('setSuccess(true)')
   })
 
+  it('a post held UNDER_REVIEW shows the "being reviewed" screen, not "posted"', () => {
+    const held = SRC.indexOf("data.moderation?.state === 'UNDER_REVIEW'")
+    const success = SRC.indexOf('setSuccess(true)')
+    expect(held).toBeGreaterThan(-1)
+    expect(held).toBeLessThan(success)
+    expect(SRC.slice(held, success)).toMatch(/setReviewing\(true\)[\s\S]{0,40}return\b/)
+    expect(DICT).toContain('reviewNew.reviewingTitle')
+    expect(DICT).toContain('reviewNew.reviewingDetail')
+  })
+
   it('renders the SERVER wording, never a client-side reason map', () => {
     expect(SRC).toContain('{moderation.title}')
     expect(SRC).toContain('{moderation.detail}')

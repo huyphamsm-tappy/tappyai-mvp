@@ -6,6 +6,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.tappyai.app.ProductFlags
+import com.tappyai.app.account.AccountGate
 import com.tappyai.app.currency.CurrencyRoute
 import com.tappyai.app.currency.CurrencyScreen
 import com.tappyai.app.deals.DealsRoute
@@ -51,6 +52,9 @@ fun HomeTabHost(
     onOpenChatWithPrefill: (String) -> Unit,
     onOpenChatWithCategory: (String) -> Unit,
     onOpenConversation: (String) -> Unit,
+    onSignIn: () -> Unit = {},
+    /** Home's ask box "+ → Deep Research": the Chat tab, the next question set to Deep Research. */
+    onOpenChatDeep: () -> Unit = {},
 ) {
     val navController = rememberNavController()
     ReportNestedScreen(HomeTab.Home, navController)
@@ -61,6 +65,7 @@ fun HomeTabHost(
                 onNavigateToTab = onNavigateToTab,
                 onOpenChatWithCategory = onOpenChatWithCategory,
                 onOpenChatWithPrefill = onOpenChatWithPrefill,
+                onOpenChatDeep = onOpenChatDeep,
                 onOpenConversation = onOpenConversation,
                 onOpenTranslate = { navController.navigate(TranslateRoute.Main) },
                 onOpenCurrency = { navController.navigate(CurrencyRoute.Main) },
@@ -94,18 +99,25 @@ fun HomeTabHost(
             )
         }
         composable<HomeTabRoute.GroupDining> {
-            GroupDiningScreen(onBack = { navController.popBackStack() })
+            // Everything but the chat with Tappy needs an account (web #357): a visitor may look, not use.
+            AccountGate(onSignIn = onSignIn) { GroupDiningScreen(onBack = { navController.popBackStack() }) }
         }
         composable<SplitBillRoute.Main> {
-            SplitBillScreen(onBack = { navController.popBackStack() })
+            // Runs entirely on the phone, and is locked for a visitor all the same (web AccountGate does too).
+            AccountGate(onSignIn = onSignIn) { SplitBillScreen(onBack = { navController.popBackStack() }) }
         }
         composable<RecommendationsRoute.Main> {
-            RecommendationsScreen(
-                onBack = { navController.popBackStack() },
-                onAskAboutPlace = { prompt -> onOpenChatWithPrefill(prompt) },
-                // "Xem thêm" → the community Explore feed these places come from (web: /reviews).
-                onSeeMore = { onNavigateToTab(HomeTab.Explore) },
-            )
+            // Hidden (ProductFlags.SHOW_RECOMMENDATIONS, web owner decision 2026-11-20): a stale route leaves at once.
+            if (ProductFlags.SHOW_RECOMMENDATIONS) {
+                RecommendationsScreen(
+                    onBack = { navController.popBackStack() },
+                    onAskAboutPlace = { prompt -> onOpenChatWithPrefill(prompt) },
+                    // "Xem thêm" → the community Explore feed these places come from (web: /reviews).
+                    onSeeMore = { onNavigateToTab(HomeTab.Explore) },
+                )
+            } else {
+                LeaveHiddenTool(onLeave = { navController.popBackStack() })
+            }
         }
         composable<TranslateRoute.Main> {
             // Hidden (ProductFlags.SHOW_TRANSLATE, owner decision 2026-10-25): a stale route leaves at once.
@@ -116,10 +128,15 @@ fun HomeTabHost(
             }
         }
         composable<ScamShieldRoute.Main> {
-            ScamShieldScreen(onBack = { navController.popBackStack() })
+            AccountGate(onSignIn = onSignIn) { ScamShieldScreen(onBack = { navController.popBackStack() }) }
         }
         composable<ScanRoute.Main> {
-            ScanScreen(onBack = { navController.popBackStack() })
+            // Hidden (ProductFlags.SHOW_SCAN, web SHOW_SCAN = false): a stale route leaves at once.
+            if (ProductFlags.SHOW_SCAN) {
+                AccountGate(onSignIn = onSignIn) { ScanScreen(onBack = { navController.popBackStack() }) }
+            } else {
+                LeaveHiddenTool(onLeave = { navController.popBackStack() })
+            }
         }
         composable<VietWriterRoute.Main> {
             // Hidden (ProductFlags.SHOW_VIET_CONTENT, owner decision 2026-10-25): a stale route leaves at once.
@@ -130,7 +147,12 @@ fun HomeTabHost(
             }
         }
         composable<CurrencyRoute.Main> {
-            CurrencyScreen(onBack = { navController.popBackStack() })
+            // Hidden (ProductFlags.SHOW_CURRENCY, web SHOW_CURRENCY = false): a stale route leaves at once.
+            if (ProductFlags.SHOW_CURRENCY) {
+                AccountGate(onSignIn = onSignIn) { CurrencyScreen(onBack = { navController.popBackStack() }) }
+            } else {
+                LeaveHiddenTool(onLeave = { navController.popBackStack() })
+            }
         }
         composable<DealsRoute.Main> {
             DealsScreen(onBack = { navController.popBackStack() })
@@ -138,16 +160,40 @@ fun HomeTabHost(
         composable<GamesRoute.Main> {
             GamesScreen(onBack = { navController.popBackStack() })
         }
+        // Hidden (ProductFlags.SHOW_FORTUNE, owner decision 2026-11-18): a stale route to any fortune
+        // screen leaves at once.
         composable<FortuneRoute.Hub> {
-            FortuneHubScreen(
-                onBack = { navController.popBackStack() },
-                onOpenTarot = { navController.navigate(FortuneRoute.Tarot) },
-                onOpenTuVi = { navController.navigate(FortuneRoute.TuVi) },
-                onOpenZodiac = { navController.navigate(FortuneRoute.Zodiac) },
-            )
+            if (ProductFlags.SHOW_FORTUNE) {
+                FortuneHubScreen(
+                    onBack = { navController.popBackStack() },
+                    onOpenTarot = { navController.navigate(FortuneRoute.Tarot) },
+                    onOpenTuVi = { navController.navigate(FortuneRoute.TuVi) },
+                    onOpenZodiac = { navController.navigate(FortuneRoute.Zodiac) },
+                )
+            } else {
+                LeaveHiddenTool(onLeave = { navController.popBackStack() })
+            }
         }
-        composable<FortuneRoute.Tarot> { TarotScreen(onBack = { navController.popBackStack() }) }
-        composable<FortuneRoute.TuVi> { TuViScreen(onBack = { navController.popBackStack() }) }
-        composable<FortuneRoute.Zodiac> { ZodiacScreen(onBack = { navController.popBackStack() }) }
+        composable<FortuneRoute.Tarot> {
+            if (ProductFlags.SHOW_FORTUNE) {
+                TarotScreen(onBack = { navController.popBackStack() })
+            } else {
+                LeaveHiddenTool(onLeave = { navController.popBackStack() })
+            }
+        }
+        composable<FortuneRoute.TuVi> {
+            if (ProductFlags.SHOW_FORTUNE) {
+                TuViScreen(onBack = { navController.popBackStack() })
+            } else {
+                LeaveHiddenTool(onLeave = { navController.popBackStack() })
+            }
+        }
+        composable<FortuneRoute.Zodiac> {
+            if (ProductFlags.SHOW_FORTUNE) {
+                ZodiacScreen(onBack = { navController.popBackStack() })
+            } else {
+                LeaveHiddenTool(onLeave = { navController.popBackStack() })
+            }
+        }
     }
 }

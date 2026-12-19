@@ -30,6 +30,22 @@ struct ReviewsService: Sendable {
         return try await api.send(endpoint, as: FeedResponse.self)
     }
 
+    // MARK: - Post search
+
+    /// `GET /api/reviews/feed?search=&limit=20` — the web's Explore search (place, text and hashtags).
+    /// Two characters minimum, as for people. A `#` typed in front of a hashtag is not part of the word.
+    func searchPosts(query: String) async throws -> [Review] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let term = trimmed.hasPrefix("#") ? String(trimmed.dropFirst()) : trimmed
+        guard term.count >= 2 else { return [] }
+        let endpoint = Endpoint(
+            path: "/api/reviews/feed",
+            method: .get,
+            query: [URLQueryItem(name: "search", value: term), URLQueryItem(name: "limit", value: "20")]
+        )
+        return try await api.send(endpoint, as: FeedResponse.self).reviews
+    }
+
     // MARK: - People search
 
     /// `GET /api/users/search?q=` — the people search Web and Android both have and iOS did not.
@@ -152,6 +168,17 @@ struct ReviewsService: Sendable {
         return try await api.send(endpoint, as: LikeResponse.self)
     }
 
+    // MARK: - Who likes it
+
+    /// `GET /api/reviews/{id}/likes` — the people who like the post right now (public read: a name
+    /// and a picture only). `before` is the previous page's `next_cursor`.
+    func fetchLikers(reviewId: String, before: String? = nil) async throws -> LikersPage {
+        guard DeepLinkHandler.isSafeId(reviewId) else { throw AppError.validation(message: "invalid review id") }
+        let query = before.map { [URLQueryItem(name: "before", value: $0)] } ?? []
+        let endpoint = Endpoint(path: "/api/reviews/\(reviewId)/likes", query: query)
+        return try await api.send(endpoint, as: LikersPage.self)
+    }
+
     // MARK: - Save toggle
 
     func toggleSave(reviewId: String) async throws -> SaveResponse {
@@ -200,6 +227,14 @@ struct ReviewsService: Sendable {
         _ = try await api.send(endpoint)
     }
 
+    /// `POST /api/comments/{id}/hide {hidden}`: the post's owner hides (or shows again) a comment under their own post.
+    /// 404 when the caller is not the owner; 409 `held_by_moderation` when showing again a comment hidden by reports or a moderator.
+    func setCommentHidden(commentId: String, hidden: Bool) async throws {
+        let payload = try JSONSerialization.data(withJSONObject: ["hidden": hidden])
+        let endpoint = Endpoint(path: "/api/comments/\(commentId)/hide", method: .post, body: payload, requiresAuth: true)
+        _ = try await api.send(endpoint)
+    }
+
     func deleteComment(reviewId: String, commentId: String) async throws -> DeleteCommentResponse {
         let endpoint = Endpoint(
             path: "/api/reviews/\(reviewId)/comments",
@@ -236,6 +271,21 @@ struct ReviewsService: Sendable {
               let body = try? JSONSerialization.data(withJSONObject: ["channel": safe]) else { return }
         let endpoint = Endpoint(path: "/api/reviews/\(reviewId)/share", method: .post, body: body, requiresAuth: true)
         _ = try? await api.send(endpoint)
+    }
+
+    /// Repost to my profile (`channel: "profile"`). Throws on refusal: `.validation("own_post"…)` for one's own post, auth errors signed out.
+    func repost(reviewId: String) async throws {
+        _ = try await api.send(RepostRequests.add(reviewId: reviewId))
+    }
+
+    func removeRepost(reviewId: String) async throws {
+        _ = try await api.send(RepostRequests.remove(reviewId: reviewId))
+    }
+
+    /// The posts a person reposted. Never throws: a failure is an empty list so the profile still loads.
+    func fetchResharedReviews(userId: String) async -> [Review] {
+        let feed = try? await api.send(RepostRequests.resharedFeed(userId: userId), as: FeedResponse.self)
+        return feed?.reviews ?? []
     }
 
     // MARK: - Report review

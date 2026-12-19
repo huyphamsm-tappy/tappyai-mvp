@@ -31,8 +31,11 @@ import com.tappyai.app.chat.data.SharePreview
 import com.tappyai.app.chat.data.ShareOutcome
 import com.tappyai.app.chat.data.SharedResultRepository
 import com.tappyai.app.chat.data.MessageLanguage
-import com.tappyai.app.chat.data.SuggestedPromptsRepository
 import com.tappyai.app.chat.data.VoiceLanguageRepository
+import com.tappyai.app.history.AnswerMedia
+import com.tappyai.app.history.MediaUploadFailure
+import com.tappyai.app.history.MediaUploadOutcome
+import com.tappyai.app.history.SavedAttachments
 import com.tappyai.app.history.StoredChatMessage
 import com.tappyai.app.history.data.ChatHistoryRepository
 import com.tappyai.app.maps.data.MapsRepository
@@ -49,6 +52,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -61,9 +65,9 @@ class ChatViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     private val chatRepository: ChatRepository,
     private val chatHistoryRepository: ChatHistoryRepository,
+    private val chatMediaRepository: com.tappyai.app.history.data.ChatMediaRepository,
     private val messageFeedbackRepository: MessageFeedbackRepository,
     private val sharedResultRepository: SharedResultRepository,
-    private val suggestedPromptsRepository: SuggestedPromptsRepository,
     private val mapsRepository: MapsRepository,
     private val voiceLanguageRepository: VoiceLanguageRepository,
     private val commerceHandoffReporter: CommerceHandoffReporter,
@@ -79,6 +83,13 @@ class ChatViewModel @Inject constructor(
 
     /** The web's SHOW_PUBLIC_SHARE (`/api/config` flags.publicShare); false until the server says on. */
     val publicShareEnabled: kotlinx.coroutines.flow.StateFlow<Boolean> = productFlags.publicShare
+
+    /** The plan word the server gave (null until it answers or when the read fails). */
+    private val planName = MutableStateFlow<String?>(null)
+
+    /** Free (or visitor) account AND plans on sale: the Pro note under every finished answer (web ProUpsellNote). */
+    val showProNote: StateFlow<Boolean> = kotlinx.coroutines.flow.combine(productFlags.subscriptions, planName, ::shouldShowProNote)
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, false)
 
     val category: ChatCategory = savedStateHandle.get<String>("category")
         ?.let { name -> ChatCategory.entries.find { it.name.equals(name, ignoreCase = true) } }
@@ -139,7 +150,8 @@ class ChatViewModel @Inject constructor(
     private var currentAnnotations: TurnAnnotations? = null
 
     // The answer mode sent with the next turn (web parity, 02/11: the one-brain modes; the web starts on Auto).
-    private val _mode = MutableStateFlow(ChatMode.Default)
+    // 29/11 (iOS `chatWantsDeep`): the Home ask box's "+ → Deep Research" opens Chat with the next question set to Deep Research.
+    private val _mode = MutableStateFlow(if (savedStateHandle.get<Boolean>("deep") == true) ChatMode.Deep else ChatMode.Default)
     val mode: StateFlow<ChatMode> = _mode.asStateFlow()
     fun onModeSelected(mode: ChatMode) {
         if (mode !in _menuModes.value) return
@@ -156,6 +168,11 @@ class ChatViewModel @Inject constructor(
     // offers «answer again». Cleared as soon as a new turn starts. Web parity: ChatInterface `streamCut`.
     private val _streamCut = MutableStateFlow(false)
     val streamCut: StateFlow<Boolean> = _streamCut.asStateFlow()
+
+    // The day (yyyy-MM-dd) the Deep Research reports come back, when the server ran the last question as Thinking because none were left
+    // (header x-tappy-deep-reset, web `deepResetOn`, iOS `deepResetOn`). One fixed note under the reply; cleared when a new turn starts.
+    private val _deepResetOn = MutableStateFlow<String?>(null)
+    val deepResetOn: StateFlow<String?> = _deepResetOn.asStateFlow()
 
     // The reply text revealed AS IT STREAMS (structured blocks stripped, image markdown KEPT — the
     // UI segments it live so photo galleries appear inline mid-stream, matching the committed
@@ -186,9 +203,9 @@ class ChatViewModel @Inject constructor(
     var input by mutableStateOf("")
         private set
 
-    /** A photo picked for the next outgoing turn (vision input), staged until send — mirrors the
-     *  web's `experimental_attachments` preview-before-send UX. */
-    var pendingImageUri by mutableStateOf<Uri?>(null)
+    /** The pictures and documents chosen for the next outgoing turn, staged until send — mirrors the web's
+     *  `experimental_attachments` preview-before-send UX (several at once since 29/11, as on the web and iOS). */
+    var stagedAttachments by mutableStateOf<List<ChatAttachment>>(emptyList())
         private set
 
     /**
@@ -205,38 +222,6 @@ class ChatViewModel @Inject constructor(
      *  `reportState === 'reported'` disabling its own report button. */
     private val _reportedMessageIds = MutableStateFlow<Set<Long>>(emptySet())
     val reportedMessageIds: StateFlow<Set<Long>> = _reportedMessageIds.asStateFlow()
-
-    /** Dynamic starter prompts (GET /api/suggested-prompts) for the general-category welcome. Empty
-     *  until loaded / on failure, in which case the screen keeps the static [quickPrompts]. */
-    private val _dynamicPrompts = MutableStateFlow<List<String>>(emptyList())
-    val dynamicPrompts: StateFlow<List<String>> = _dynamicPrompts.asStateFlow()
-
-    /**
-     * Loads the general-category welcome's dynamic, time/memory-aware prompts (the web's
-     * /api/suggested-prompts); specific categories keep their static starter prompts. Best-effort —
-     * a failure leaves the static fallback in place.
-     *
-     * 🚨 [english] is a parameter, and this is called from the screen rather than from `init`. Both
-     * are deliberate. It used to read `languageManager.current` inside `init`, which fixes the
-     * language at the moment the ViewModel is built — and below API 33 a language switch
-     * re-resolves resources without recreating the ViewModel, so the welcome kept offering prompts
-     * in the language the user had just left. The Home hero had the identical defect and was the
-     * one the owner reported. The caller passes `booleanResource(R.bool.resources_are_english)` and
-     * re-invokes on change, so the prompts follow the language the screen is actually rendering.
-     */
-    fun loadDynamicPrompts(english: Boolean) {
-        if (category != ChatCategory.General) return
-        promptsJob?.cancel()
-        promptsJob = viewModelScope.launch {
-            when (val result = suggestedPromptsRepository.getPrompts(english)) {
-                is NetworkResult.Success -> _dynamicPrompts.value = result.data
-                is NetworkResult.Error ->
-                    logger.e("ChatViewModel", "Suggested prompts load failed: ${result.error}")
-            }
-        }
-    }
-
-    private var promptsJob: Job? = null
 
     private var nextId = 0L
     private var respondingJob: Job? = null
@@ -320,6 +305,7 @@ class ChatViewModel @Inject constructor(
 
     init {
         viewModelScope.launch { productFlags.refresh() }
+        viewModelScope.launch { planName.value = membershipRepository.getPlanName() }
         viewModelScope.launch {
             _menuModes.value = ChatMode.menuFor(membershipRepository.getPlanAccess())
             // a mode picked before the answer came, that the plan does not have, goes back to Auto
@@ -357,10 +343,21 @@ class ChatViewModel @Inject constructor(
                                 ctaButtons = parsed?.ctaButtons ?: emptyList(),
                                 followups = parsed?.followups ?: emptyList(),
                                 ask = parsed?.ask ?: emptyList(),
+                                mediaBlocks = parsed?.mediaBlocks ?: emptyList(),
                                 shopping = parsed?.shopping,
                                 places = parsed?.places ?: emptyList(),
                                 segments = parsed?.segments ?: emptyList(),
+                                // 01/12: a stored deep-research report comes back as the finished research card with its downloads
+                                research = if (isUser) null else RestoredReport.statusFor(stored.document, parsed?.text ?: stored.content),
+                                // 02/12 (web answerMedia): the pictures and place cards saved with the reply come back through the readers the live chat uses;
+                                // the stored list rides on the message so the next save sends it back (every save replaces the whole row)
+                                docMedia = AnswerMedia.docMediaOf(stored.media),
+                                livePlaces = AnswerMedia.placesOf(stored.media),
+                                placesView = AnswerMedia.placesOf(stored.media)?.toShareView(PlaceCardCopy.fromContext(context)),
+                                media = stored.media,
                                 raw = if (isUser) "" else stored.content,
+                                // the kept pictures of a user turn (fresh signed urls; the paths go back on the next save)
+                                savedAttachments = if (isUser) stored.attachments else emptyList(),
                             )
                         }
                         // the history goes first; a question sent while it was loading stays after it (it used to be overwritten)
@@ -500,44 +497,92 @@ class ChatViewModel @Inject constructor(
         voiceInputBase = null
     }
 
-    fun onImagePicked(uri: Uri) { pendingImageUri = uri; pendingMime = null; pendingName = null; attachError = null }
+    /** One file the picker returned: where it is, and what the system says of its type, name and size (any of them may be missing). */
+    class PickedFile(val uri: Uri, val mime: String?, val name: String?, val sizeBytes: Long?)
 
     /**
-     * 02/11 (web parity: the composer's «Thêm ảnh & tệp PDF»): a photo or a PDF picked from the "+" menu, checked with the web's limits
-     * before it is staged; a refused file says why (the web's words) and stages nothing.
+     * 29/11 (web parity and iOS `attachFiles`: «Thêm ảnh & tệp», several files at once): each picked file goes through the web's checks in turn.
+     * A plain text file is read into the message box; a picture is shrunk to a JPEG within the server's bounds; a PDF, Word or Excel file goes
+     * through the type and size check. [attachmentRoom] then says whether it still fits beside the files already chosen (5 pictures, 3 documents,
+     * 3 MB together). A refused file says why (the web's words) and stages nothing; the others still go in.
      */
-    fun onAttachmentPicked(uri: Uri, mime: String?, name: String?, sizeBytes: Long?) {
-        when (attachmentCheck(mime, sizeBytes)) {
-            AttachCheck.Image -> onImagePicked(uri)
-            AttachCheck.Pdf -> { pendingImageUri = uri; pendingMime = mime; pendingName = name; attachError = null }
-            AttachCheck.PdfTooLarge -> attachError = stringProvider.get(R.string.chat_attach_pdf_too_large)
-            AttachCheck.Unsupported -> attachError = stringProvider.get(R.string.chat_attach_unsupported)
+    fun onFilesPicked(files: List<PickedFile>) {
+        viewModelScope.launch {
+            // At most 12 looked at (the web's `attachableList`).
+            for (file in files.take(AttachLimits.MAX_PICKED_AT_ONCE)) attachOne(file)
         }
     }
 
-    fun onClearPendingImage() { pendingImageUri = null; pendingMime = null; pendingName = null }
+    private fun refuse(res: Int) { attachError = stringProvider.get(res) }
 
-    /** The staged file's type when it is a PDF (null = a photo) and its name; why the last pick was refused, or null. */
-    var pendingMime by mutableStateOf<String?>(null)
-        private set
-    var pendingName by mutableStateOf<String?>(null)
-        private set
+    private suspend fun attachOne(file: PickedFile) {
+        val name = file.name.orEmpty()
+        val resolver = context.contentResolver
+        if (ChatTextFile.isTextFile(name)) {
+            val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AttachmentPreparer.readBytes(resolver, file.uri, ChatTextFile.MAX_READ_BYTES.toLong()) }
+            if (bytes == null) { refuse(R.string.chat_attach_text_unreadable); return }
+            val room = ChatTextFile.MESSAGE_LIMIT - ChatTextFile.RESERVED_FOR_TYPING - input.length
+            when (val read = ChatTextFile.read(bytes, name, room)) {
+                ChatTextFile.Result.Unreadable -> refuse(R.string.chat_attach_text_unreadable)
+                ChatTextFile.Result.NoRoom -> refuse(R.string.chat_attach_text_no_room)
+                is ChatTextFile.Result.Ok -> {
+                    input += read.block
+                    attachError = if (read.truncated) stringProvider.get(R.string.chat_attach_text_truncated) else null
+                }
+            }
+            return
+        }
+        val mime = AttachLimits.normalizedMime(file.mime ?: resolver.getType(file.uri), name)
+        // A picture (any format the system reads: HEIC, BMP, …) becomes a JPEG within the server's bounds, like a library photo.
+        if (mime.startsWith("image/")) {
+            val jpeg = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                AttachmentPreparer.readBytes(resolver, file.uri, MAX_PICTURE_BYTES)?.let { AttachmentPreparer.jpegForSending(it) }
+            }
+            if (jpeg == null) { refuse(R.string.chat_attach_unsupported); return }
+            stage(AttachKind.Image, name = "", mime = "image/jpeg", bytes = jpeg, uri = file.uri)
+            return
+        }
+        val verdict = attachmentCheck(mime, file.sizeBytes, name)
+        val kind = (verdict as? AttachVerdict.Ok)?.kind
+        if (kind == null) { refuse(verdict.errorRes ?: R.string.chat_attach_unsupported); return }
+        val bytes = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { AttachmentPreparer.readBytes(resolver, file.uri, AttachLimits.DOCUMENT_BYTES) }
+        if (bytes == null) { refuse(R.string.chat_attach_read_failed); return }
+        // A provider that reported no size is measured from what was read.
+        if (bytes.size > AttachLimits.DOCUMENT_BYTES) { refuse(R.string.chat_attach_pdf_too_large); return }
+        stage(kind, name, mime, bytes, file.uri)
+    }
+
+    private fun stage(kind: AttachKind, name: String, mime: String, bytes: ByteArray, uri: Uri?) {
+        attachmentRoom(stagedAttachments, kind, bytes.size.toLong())?.let { refusal ->
+            refuse(refusal.errorRes ?: R.string.chat_attach_too_big)
+            return
+        }
+        attachError = null
+        stagedAttachments = stagedAttachments + ChatAttachment(id = java.util.UUID.randomUUID().toString(), kind = kind, name = name, mime = mime, bytes = bytes, uri = uri)
+    }
+
+    /** The preview card's ×: takes that one file off (the others stay). */
+    fun onRemoveAttachment(id: String) { stagedAttachments = stagedAttachments.filterNot { it.id == id }; attachError = null }
+
+    /** Takes every chosen file off. */
+    fun onClearAttachments() { stagedAttachments = emptyList(); attachError = null }
+
+    /** Why the last pick was refused, or null. */
     var attachError by mutableStateOf<String?>(null)
         private set
 
     fun onSend() {
         val text = input.trim()
-        val image = pendingImageUri
-        if (text.isEmpty() && image == null) return
+        val files = stagedAttachments
+        // Staged files are a question by themselves (the web sends them with an empty box).
+        if (text.isEmpty() && files.isEmpty()) return
         // the text send is locked while a reply streams, but the voice screen and the recognizer's auto-send come here too: sending now
         // would cancel the reply with nothing kept; the transcript stays in the field to send once the reply is done
         if (_isAssistantResponding.value) return
-        sendUserMessage(text, image, pendingMime, pendingName)
-        onClearPendingImage()
+        sendUserMessage(text, files)
+        stagedAttachments = emptyList()
         attachError = null
     }
-
-    fun onMoodSelected(mood: MoodChip) = sendUserMessage(mood.prompt)
 
     /**
      * The 18+ screen said "eligible" (it already stored the guest's declaration, or PATCHed the
@@ -551,7 +596,20 @@ class ChatViewModel @Inject constructor(
         if (history.lastOrNull()?.role == TappyChatRole.User) streamAssistantReply(history)
     }
 
-    fun onQuickPromptSelected(prompt: String) = sendUserMessage(prompt)
+    /** The AI consent sheet was agreed to (the server has recorded it): the refusal bubble goes and the waiting turn is sent again. */
+    fun onAiConsentGranted() = onAgeConfirmed()
+
+    /**
+     * The sheet was answered "Don't allow": nothing is sent. The refusal bubble says so (and keeps its "Review and decide" button),
+     * and no stream is started.
+     */
+    fun onAiConsentDeclined() {
+        _messages.update { msgs ->
+            val i = msgs.indexOfLast { it.role == TappyChatRole.Assistant }
+            if (i == -1 || !msgs[i].isError || msgs[i].errorAction != ChatErrorAction.AllowAi) msgs
+            else msgs.toMutableList().also { it[i] = msgs[i].copy(text = stringProvider.get(R.string.ai_consent_refusal)) }
+        }
+    }
 
     fun onFollowupSelected(followup: String) = sendUserMessage(followup)
 
@@ -577,6 +635,7 @@ class ChatViewModel @Inject constructor(
      * Only ever called for the last assistant message (the composer/action bar gates this).
      */
     fun onRegenerate() {
+        if (_isAssistantResponding.value) return
         val current = _messages.value
         val lastAssistantIndex = current.indexOfLast { it.role == TappyChatRole.Assistant }
         if (lastAssistantIndex == -1) return
@@ -724,20 +783,27 @@ class ChatViewModel @Inject constructor(
         analytics.track("shopping_search_click", mapOf("domain" to "shopping", "platform" to platform))
     }
 
-    private fun sendUserMessage(text: String, imageUri: Uri? = null, attachmentMime: String? = null, attachmentName: String? = null) {
-        _messages.update { it + ChatMessage(id = nextId++, role = TappyChatRole.User, text = text, imageUri = imageUri, attachmentMime = attachmentMime, attachmentName = attachmentName) }
+    private fun sendUserMessage(text: String, attachments: List<ChatAttachment> = emptyList()) {
+        _messages.update { it + ChatMessage(id = nextId++, role = TappyChatRole.User, text = text, attachments = attachments) }
         input = ""
+        analytics.track("chat_message_sent")
         streamAssistantReply(_messages.value)
     }
 
+    /** The number of the newest answer turn; a turn that is no longer the newest does not reset the shared streaming state. */
+    private var turnSeq = 0
+
     private fun streamAssistantReply(history: List<ChatMessage>) {
         respondingJob?.cancel()
-        // Explicitly reset before the new job starts so any in-flight finally{} from the
-        // cancelled job can't race with the new job's true state.
+        // Explicitly reset before the new job starts. The cancelled job's finally{} runs LATER and must not reset the new
+        // job's state (the stop button vanished and the field unlocked mid-stream): each turn has a number, and only the
+        // newest turn's finally{} resets the shared state.
+        val turn = ++turnSeq
         _isAssistantResponding.value = false
         respondingJob = viewModelScope.launch {
             _isAssistantResponding.value = true
             _streamCut.value = false
+            _deepResetOn.value = null
             _streamingText.value = ""
             _streamingHint.value = null
             _streamingPlaces.value = null
@@ -756,7 +822,12 @@ class ChatViewModel @Inject constructor(
                 var research: ResearchStatus? = null
                 var charts: List<ResearchChart> = emptyList()
                 var docMedia: List<DocMediaItem> = emptyList()
+                // 02/12: the raw frames kept to be saved with the reply (AnswerMedia)
+                var placesRaw: kotlinx.serialization.json.JsonObject? = null
+                var subjectImagesRaw: kotlinx.serialization.json.JsonObject? = null
                 var turnStatus: String? = null
+                var presentation: com.tappyai.app.chat.data.PresentationFrame? = null
+                var safetyCards: List<com.tappyai.app.chat.data.EmergencyCardItem> = emptyList()
                 var serverSaidProgress = false
                 var lastParseAt = 0L
                 val turnMode = _mode.value
@@ -772,7 +843,8 @@ class ChatViewModel @Inject constructor(
                         is ChatStreamEvent.Text -> event.delta
                         // The last place frame is the turn's view (the preliminary set is replaced
                         // by the decision); both are shown live as they arrive.
-                        is ChatStreamEvent.Places -> { livePlaces = event.view; _streamingPlaces.value = event.view; return@collect }
+                        is ChatStreamEvent.Places -> { livePlaces = event.view; placesRaw = event.raw; _streamingPlaces.value = event.view; return@collect }
+                        is ChatStreamEvent.SubjectImages -> { subjectImagesRaw = event.raw; return@collect }
                         is ChatStreamEvent.Progress -> { serverSaidProgress = true; _streamingHint.value = event.text; return@collect }
                         // Last event of a reply that closed without `d:`/`3:`: the half answer stays, with an «answer again» notice.
                         ChatStreamEvent.Cut -> { _streamCut.value = true; return@collect }
@@ -780,6 +852,11 @@ class ChatViewModel @Inject constructor(
                         is ChatStreamEvent.Charts -> { charts = event.charts; annotations.charts = event.charts; return@collect }
                         is ChatStreamEvent.DocMedia -> { docMedia = event.items; annotations.docMedia = event.items; return@collect }
                         is ChatStreamEvent.TurnStatus -> { turnStatus = event.status; return@collect }
+                        // the last presentation frame is the turn's declared blocks (the web reads the last one too)
+                        is ChatStreamEvent.Presentation -> { presentation = event.frame; return@collect }
+                        // the emergency hotlines: held on the reply (never in its text), drawn as a card with dial buttons
+                        is ChatStreamEvent.Safety -> { safetyCards = event.cards; return@collect }
+                        is ChatStreamEvent.DeepReset -> { _deepResetOn.value = event.date; return@collect }
                         // Web parity (TOOL_HINTS): say which tool runs; the server's own progress line, when it sent one, wins.
                         is ChatStreamEvent.ToolCall -> { toolHint(event.name)?.takeIf { !serverSaidProgress }?.let { _streamingHint.value = it }; return@collect }
                         is ChatStreamEvent.ToolResult -> return@collect
@@ -820,19 +897,23 @@ class ChatViewModel @Inject constructor(
                         segments = parsed.segments,
                         followups = followups,
                         ask = parsed.ask,
+                        mediaBlocks = parsed.mediaBlocks,
                         // D1 — the decision the block carries, which Android used to discard.
                         shopping = parsed.shopping,
                         places = parsed.places,
                         livePlaces = livePlaces,
                         // Share parity (V3): the same `8:` decision projected for the share sheet.
-                        placesView = livePlaces?.toShareView(),
+                        placesView = livePlaces?.toShareView(PlaceCardCopy.fromContext(context)),
                         // What gets SAVED. See [ChatMessage.raw]: the stripped text cannot rebuild
                         // a card, so the unstripped reply is carried alongside it.
                         raw = finalReply,
                         research = research,
                         charts = charts,
                         docMedia = docMedia,
+                        media = AnswerMedia.forLive(docMedia, subjectImagesRaw, placesRaw, placesFinal = livePlaces?.preliminary == false),
                         turnStatus = turnStatus,
+                        presentation = presentation,
+                        safetyCards = safetyCards,
                     )
                 }
                 // The reply is final: the live bubble, its research card and the Stop button go now. Saving is a network call that must
@@ -856,6 +937,8 @@ class ChatViewModel @Inject constructor(
                 val action = when (e) {
                     is ChatException.AuthRequired, is ChatException.AnonLimitReached -> ChatErrorAction.SignIn
                     is ChatException.AgeDeclarationRequired -> ChatErrorAction.DeclareAge
+                    // 403 ai_consent_required: the consent sheet opens; "agree" sends this turn again, "no" sends nothing.
+                    is ChatException.AiConsentRequired -> ChatErrorAction.AllowAi
                     // A signed-in account with no date of birth: the same 18+ screen (web /age-check).
                     is ChatException.AgeGate -> if (e.code == "age_verification_required") ChatErrorAction.VerifyAge else null
                     else -> null
@@ -866,7 +949,8 @@ class ChatViewModel @Inject constructor(
                     msgs + ChatMessage(
                         id = nextId++,
                         role = TappyChatRole.Assistant,
-                        text = e.message?.takeIf { it.isNotBlank() } ?: stringProvider.get(R.string.chat_error_generic),
+                        text = if (e is ChatException.AiConsentRequired) stringProvider.get(R.string.ai_consent_chat_needed)
+                        else e.message?.takeIf { it.isNotBlank() } ?: stringProvider.get(R.string.chat_error_generic),
                         isError = true,
                         errorAction = action,
                     )
@@ -879,16 +963,22 @@ class ChatViewModel @Inject constructor(
                     msgs + ChatMessage(
                         id = nextId++,
                         role = TappyChatRole.Assistant,
-                        text = stringProvider.get(R.string.chat_error_connection),
+                        text = stringProvider.get(
+                            // Phone online + the call failed = the server did not answer, not "no internet".
+                            if (com.tappyai.core.network.NetworkAvailability.isOnline()) R.string.network_error_server_unreachable
+                            else R.string.chat_error_connection,
+                        ),
                         isError = true,
                     )
                 }
             } finally {
-                _isAssistantResponding.value = false
-                _streamingText.value = ""
-                _streamingHint.value = null
-                _streamingPlaces.value = null
-                _streamingResearch.value = null
+                if (turn == turnSeq) {
+                    _isAssistantResponding.value = false
+                    _streamingText.value = ""
+                    _streamingHint.value = null
+                    _streamingPlaces.value = null
+                    _streamingResearch.value = null
+                }
                 if (currentReply === reply) currentReply = null
                 if (currentAnnotations === annotations) currentAnnotations = null
             }
@@ -897,7 +987,8 @@ class ChatViewModel @Inject constructor(
 
     /** A6: the reply that failed after text, kept and marked interrupted; false when nothing arrived (the caller shows its error bubble). */
     private suspend fun keepInterrupted(reply: StringBuilder): Boolean {
-        val kept = partialReplyMessage(nextId++, reply.toString(), interrupted = true, currentAnnotations) ?: return false
+        val kept = partialReplyMessage(nextId++, reply.toString(), interrupted = true, currentAnnotations)
+            ?.copy(turnStatus = CONNECTION_LOST) ?: return false
         _messages.update { it + kept }
         viewModelScope.launch { persistConversation() }
         return true
@@ -989,7 +1080,7 @@ class ChatViewModel @Inject constructor(
         shareJob = viewModelScope.launch {
             _sharePublic.value = when (val outcome = sharedResultRepository.preview(id, index, shareLocale)) {
                 is ShareOutcome.Success -> SharePublicState.Preview(id, index, outcome.data, outcome.data.title)
-                else -> SharePublicState.Failed(outcome.toFailure())
+                else -> SharePublicState.Failed(outcome.toFailure(), (outcome as? ShareOutcome.Refused)?.message)
             }
         }
         return true
@@ -1007,7 +1098,7 @@ class ChatViewModel @Inject constructor(
         shareJob = viewModelScope.launch {
             _sharePublic.value = when (val outcome = sharedResultRepository.publish(current.conversationId, current.messageIndex, current.title, shareLocale)) {
                 is ShareOutcome.Success -> SharePublicState.Published(outcome.data)
-                else -> SharePublicState.Failed(outcome.toFailure())
+                else -> SharePublicState.Failed(outcome.toFailure(), (outcome as? ShareOutcome.Refused)?.message)
             }
         }
     }
@@ -1025,6 +1116,7 @@ class ChatViewModel @Inject constructor(
         is ShareOutcome.AccountRequired -> SharePublicFailure.AccountRequired
         is ShareOutcome.RateLimited -> SharePublicFailure.RateLimited
         is ShareOutcome.NotShareable -> SharePublicFailure.NotShareable
+        is ShareOutcome.Refused -> SharePublicFailure.Refused
         else -> SharePublicFailure.Network
     }
 
@@ -1060,20 +1152,55 @@ class ChatViewModel @Inject constructor(
     // answered would create a duplicate. The messages are read inside the lock, so a save always writes the latest list.
     private val persistLock = Mutex()
 
+    /** 30/11: the reference of each live picture already uploaded, by [ChatAttachment.id] (so a later save uploads nothing again), and those the server refused for good (never retried). */
+    private val uploadedPictures = mutableMapOf<String, com.tappyai.app.history.SavedAttachment>()
+    private val refusedPictures = mutableSetOf<String>()
+
     private suspend fun persistConversation() = persistLock.withLock {
         persistLocked()
     }
 
     private suspend fun persistLocked() {
-        val stored = _messages.value
-            .filterNot { it.isError }
+        val live = _messages.value.filterNot { it.isError }
+        // 30/11: every picture of a user turn that has no path yet goes up ONCE (a failure is not fatal: the text is saved as before and the
+        // picture is tried again on the next save); a turn reopened from the history sends its old paths again, or the server would drop them.
+        for (message in live) {
+            if (message.role != TappyChatRole.User) continue
+            for (file in message.attachments) {
+                if (!SavedAttachments.needsUpload(file, uploadedPictures, refusedPictures)) continue
+                when (val outcome = chatMediaRepository.upload(file.bytes, file.name)) {
+                    is MediaUploadOutcome.Uploaded -> uploadedPictures[file.id] = outcome.ref
+                    is MediaUploadOutcome.Failed -> {
+                        logger.w(TAG, "Picture upload failed: ${outcome.failure}")
+                        if (SavedAttachments.refusedForGood(outcome.failure)) refusedPictures += file.id
+                        // a rate limit: the rest of this save would meet the same, so the pictures wait for the next save
+                        if (outcome.failure == MediaUploadFailure.RateLimit) break
+                    }
+                }
+            }
+        }
+        val stored = live
             // 🚨 `raw`, NOT `text`. `text` has had every structured block decoded and REMOVED, so
             // saving it threw away the plan, the CTA buttons and the shopping decision — the
             // reopened conversation could never show them again because the data was gone from
             // storage, not merely undecoded. Web and iOS both save the unstripped content for this
             // exact reason. `ifBlank` covers user turns, which have no raw form and need none.
-            .map { StoredChatMessage(role = if (it.role == TappyChatRole.User) "user" else "assistant", content = it.raw.ifBlank { it.text }) }
+            // A question that was only files is saved as the words naming them (29/11, iOS `saved(from:)`), so it is not an empty message.
+            .map {
+                StoredChatMessage(
+                    role = if (it.role == TappyChatRole.User) "user" else "assistant",
+                    content = it.raw.ifBlank { it.text.ifBlank { if (it.attachments.isNotEmpty()) attachmentNote(it.attachments) else "" } },
+                    // 30/11: a user turn's pictures as references (path only). Every turn that has pictures sends them, the reopened ones too.
+                    attachments = if (it.role == TappyChatRole.User) SavedAttachments.refsForTurn(it.savedAttachments, it.attachments, uploadedPictures) else emptyList(),
+                )
+            }
         if (stored.isEmpty()) return
+
+        // 02/12 (web applyMediaBudget): the pictures and place cards of the assistant replies go with the save, the OLD ones too (a save replaces the whole row);
+        // held to the server's caps (24 KB of pictures and 32 KB of place cards per reply, 256 KB in all) so media is never the reason a save is refused
+        val textBytes = stored.sumOf { it.content.length + 32 }
+        val fitted = AnswerMedia.budget(live.map { if (it.role == TappyChatRole.Assistant) it.media else emptyList() }, textBytes)
+        val toSave = stored.mapIndexed { i, m -> m.copy(media = fitted[i]) }
 
         // Same title rule as the web: first message's text, capped at 50 chars.
         val title = stored.first().content.take(TITLE_MAX_CHARS).ifBlank { DEFAULT_TITLE }
@@ -1082,7 +1209,7 @@ class ChatViewModel @Inject constructor(
             when (val result = chatHistoryRepository.createConversation(
                 title = title,
                 category = category.name.lowercase(),
-                messages = stored,
+                messages = toSave,
             )) {
                 is NetworkResult.Success -> {
                     conversationId = result.data
@@ -1092,7 +1219,7 @@ class ChatViewModel @Inject constructor(
                 is NetworkResult.Error -> logger.w(TAG, "Conversation create failed: ${result.error}")
             }
         } else {
-            when (val result = chatHistoryRepository.updateConversation(id = id, title = title, messages = stored)) {
+            when (val result = chatHistoryRepository.updateConversation(id = id, title = title, messages = toSave)) {
                 is NetworkResult.Success -> Unit
                 is NetworkResult.Error -> logger.w(TAG, "Conversation update failed: ${result.error}")
             }
@@ -1110,6 +1237,8 @@ class ChatViewModel @Inject constructor(
 
     private companion object {
         const val TAG = "ChatViewModel"
+        /** The most of a picture read before it is shrunk (a phone photo is a few MB; this only stops a huge file being read whole). */
+        const val MAX_PICTURE_BYTES = 30_000_000L
         /** Read-aloud chars-per-second estimate — matches the web useTTS `CPS = 13` for progress/skip. */
         const val TTS_CPS = 13f
         /** Matches the web's `all[0]?.content?.slice(0, 50)` title rule. */
@@ -1128,7 +1257,8 @@ sealed interface SharePublicState {
     data class Preview(val conversationId: String, val messageIndex: Int, val preview: SharePreview, val title: String) : SharePublicState
     data object Publishing : SharePublicState
     data class Published(val share: PublishedShare) : SharePublicState
-    data class Failed(val reason: SharePublicFailure) : SharePublicState
+    /** [message] is the server's own sentence for a [SharePublicFailure.Refused] (moderation of the public page). */
+    data class Failed(val reason: SharePublicFailure, val message: String? = null) : SharePublicState
 }
 
-enum class SharePublicFailure { AccountRequired, RateLimited, NotShareable, Network }
+enum class SharePublicFailure { AccountRequired, RateLimited, NotShareable, Refused, Network }

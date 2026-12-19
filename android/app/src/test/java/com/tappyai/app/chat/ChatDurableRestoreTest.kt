@@ -202,7 +202,8 @@ class ChatDurableRestoreTest {
     fun `persistConversation saves the raw content, not the stripped text`() {
         assertTrue(
             "persistConversation must write ChatMessage.raw — saving `text` destroys every marker",
-            viewModel.contains("content = it.raw.ifBlank { it.text }"),
+            // 29/11: still raw first; only when a user turn has neither raw nor text (it was only files) the words naming them are saved
+            viewModel.contains("content = it.raw.ifBlank { it.text.ifBlank {"),
         )
     }
 

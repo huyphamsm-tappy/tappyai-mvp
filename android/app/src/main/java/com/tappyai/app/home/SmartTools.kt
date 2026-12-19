@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.tappyai.app.ProductFlags
 import com.tappyai.app.R
+import com.tappyai.app.account.rememberSignedIn
 import com.tappyai.core.designsystem.theme.TappySpacing
 
 // ── Smart Tools — the registry and THE card (web `src/lib/tools/registry.ts` +
@@ -132,11 +133,11 @@ internal data class SmartTool(
  * [SMART_TOOLS], which drops Dịch and Viết nội dung while their flags are off.
  */
 internal val SMART_TOOL_CATALOGUE: List<SmartTool> = listOf(
-    SmartTool(SmartToolId.Safety, R.string.smart_tool_safety, R.string.smart_tool_safety_desc, Icons.Filled.VerifiedUser, SmartToolHue.Blue, R.drawable.tappy_recommendation, SmartToolGroup.Daily, home = true),
-    SmartTool(SmartToolId.Scan, R.string.smart_tool_scan, R.string.smart_tool_scan_desc, Icons.Outlined.DocumentScanner, SmartToolHue.Blue, R.drawable.tappy_searching, SmartToolGroup.Daily, home = true),
-    SmartTool(SmartToolId.Translate, R.string.smart_tool_translate, R.string.smart_tool_translate_desc, Icons.Filled.Translate, SmartToolHue.Indigo, R.drawable.tappy_speaking, SmartToolGroup.Daily, home = true),
-    SmartTool(SmartToolId.Currency, R.string.smart_tool_currency, R.string.smart_tool_currency_desc, Icons.Filled.SwapHoriz, SmartToolHue.Emerald, R.drawable.tappy_deals, SmartToolGroup.Daily, home = true),
-    SmartTool(SmartToolId.Split, R.string.smart_tool_split, R.string.smart_tool_split_desc, Icons.Filled.Calculate, SmartToolHue.Amber, R.drawable.tappy_welcome, SmartToolGroup.Daily, home = true),
+    SmartTool(SmartToolId.Safety, R.string.smart_tool_safety, R.string.smart_tool_safety_desc, Icons.Filled.VerifiedUser, SmartToolHue.Blue, R.drawable.tappy_recommendation, SmartToolGroup.Daily, home = true, auth = true),
+    SmartTool(SmartToolId.Scan, R.string.smart_tool_scan, R.string.smart_tool_scan_desc, Icons.Outlined.DocumentScanner, SmartToolHue.Blue, R.drawable.tappy_searching, SmartToolGroup.Daily, home = true, auth = true),
+    SmartTool(SmartToolId.Translate, R.string.smart_tool_translate, R.string.smart_tool_translate_desc, Icons.Filled.Translate, SmartToolHue.Indigo, R.drawable.tappy_speaking, SmartToolGroup.Daily, home = true, auth = true),
+    SmartTool(SmartToolId.Currency, R.string.smart_tool_currency, R.string.smart_tool_currency_desc, Icons.Filled.SwapHoriz, SmartToolHue.Emerald, R.drawable.tappy_deals, SmartToolGroup.Daily, home = true, auth = true),
+    SmartTool(SmartToolId.Split, R.string.smart_tool_split, R.string.smart_tool_split_desc, Icons.Filled.Calculate, SmartToolHue.Amber, R.drawable.tappy_welcome, SmartToolGroup.Daily, home = true, auth = true),
     SmartTool(SmartToolId.Together, R.string.smart_tool_together, R.string.smart_tool_together_desc, Icons.Filled.Group, SmartToolHue.Rose, R.drawable.tappy_food, SmartToolGroup.Discover, home = false, auth = true),
     SmartTool(SmartToolId.Fortune, R.string.smart_tool_fortune, R.string.smart_tool_fortune_desc, Icons.Filled.AutoAwesome, SmartToolHue.Violet, R.drawable.tappy_thinking, SmartToolGroup.Fun, home = false),
     SmartTool(SmartToolId.Captions, R.string.smart_tool_captions, R.string.smart_tool_captions_desc, Icons.Filled.Edit, SmartToolHue.Pink, R.drawable.tappy_phone, SmartToolGroup.Fun, home = false),
@@ -150,16 +151,30 @@ internal val SMART_TOOL_CATALOGUE: List<SmartTool> = listOf(
 internal fun smartTools(
     showTranslate: Boolean = ProductFlags.SHOW_TRANSLATE,
     showVietContent: Boolean = ProductFlags.SHOW_VIET_CONTENT,
+    showFortune: Boolean = ProductFlags.SHOW_FORTUNE,
+    showScan: Boolean = ProductFlags.SHOW_SCAN,
+    showCurrency: Boolean = ProductFlags.SHOW_CURRENCY,
 ): List<SmartTool> = SMART_TOOL_CATALOGUE.filter {
     when (it.id) {
+        SmartToolId.Scan -> showScan
+        SmartToolId.Currency -> showCurrency
         SmartToolId.Translate -> showTranslate
         SmartToolId.Captions -> showVietContent
+        SmartToolId.Fortune -> showFortune
         else -> true
     }
 }
 
 /** What Home, the Smart Tools page and its search show — [smartTools] with the product flags. */
 internal val SMART_TOOLS: List<SmartTool> = smartTools()
+
+/**
+ * The tools Home previews: the five DAILY ones (safety check, scan, translate, currency, split bill), as iOS
+ * `SmartTool.home` (group == .daily). Owner decision 30/11: Tappy Together (group "discover") is NOT on Home - only in
+ * the full Smart Tools page - although the web registry still has `home: true` for it, so the catalogue's `home` flag
+ * for Together is false here. Tools hidden by a product flag drop out through [SMART_TOOLS], so Home shows only what is on.
+ */
+internal fun homeSmartTools(tools: List<SmartTool> = SMART_TOOLS): List<SmartTool> = tools.filter { it.home }
 
 /** The registry by group, in group order — `smartToolGroups()` on the web. */
 internal fun smartToolGroups(tools: List<SmartTool> = SMART_TOOLS): List<Pair<SmartToolGroup, List<SmartTool>>> =
@@ -240,6 +255,8 @@ internal fun SmartToolCard(
     val pressed by interaction.collectIsPressedAsState()
     val shape = RoundedCornerShape(18.dp)
     val title = stringResource(tool.titleRes)
+    // A visitor may look at these tools but not use them (web #357): the card says so until there is an account.
+    val showAuthHint = !rememberSignedIn() && tool.auth
 
     val badgeSize = if (compact) 40.dp else 48.dp
     val badgeRadius = if (compact) 12.dp else 14.dp
@@ -316,7 +333,7 @@ internal fun SmartToolCard(
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = if (compact) 4.dp else 6.dp, end = if (compact) 24.dp else 28.dp),
             )
-            if (tool.auth) {
+            if (showAuthHint) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(TappySpacing.xs),

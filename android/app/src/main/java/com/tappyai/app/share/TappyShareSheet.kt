@@ -29,12 +29,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Inbox
 import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.Repeat
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -147,6 +149,8 @@ fun TappyShareSheet(
     onNativeShare: (() -> Unit)? = null,
     /** A completed share through `channel` (web `onShared`) — e.g. the profile's "Đã share" history. */
     onShared: ((channel: String) -> Unit)? = null,
+    /** POST variant only: the "Repost to my profile" row; null → no row. */
+    repost: ShareRepostRow? = null,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -401,6 +405,16 @@ fun TappyShareSheet(
             // ── More options ──
             Text(stringResource(R.string.share_v6_other), color = pal.title, fontSize = 16.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(10.dp))
+            if (repost != null) {
+                OptionRow(
+                    pal,
+                    if (repost.reposted) Icons.Filled.Check else Icons.Filled.Repeat,
+                    if (repost.reposted) Color(0xFF16A34A) else pal.accent,
+                    stringResource(if (repost.reposted) R.string.share_v6_reposted else R.string.share_v6_repost),
+                    repost.error ?: stringResource(if (repost.reposted) R.string.share_v6_reposted_desc else R.string.share_v6_repost_desc),
+                    !repost.busy, "share-repost", repost.onClick,
+                )
+            }
             OptionRow(pal, Icons.Filled.Inbox, Color(0xFFF97316), stringResource(R.string.share_v6_inbox), stringResource(R.string.share_v6_inbox_desc), !linkPending, "share-target-inbox") { handle(TappyShare.Target.INBOX) }
             if (onPublicLink != null) {
                 OptionRow(pal, Icons.Filled.Link, pal.accent, stringResource(R.string.chat_share_public_link), stringResource(R.string.share_v6_public_desc), !linkPending, "share-public-link") { onPublicLink() }
@@ -444,6 +458,9 @@ private fun OptionRow(pal: SheetPalette, icon: ImageVector, iconTint: Color, lab
         Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = pal.muted)
     }
 }
+
+/** The "Repost to my profile" row of a post's share sheet; [error] (already worded for the person) replaces the sub-line when the last tap failed. */
+class ShareRepostRow(val reposted: Boolean, val busy: Boolean, val error: String?, val onClick: () -> Unit)
 
 /** The quick-app grid, in the web's mobile order. */
 internal val SHEET_APPS = listOf(

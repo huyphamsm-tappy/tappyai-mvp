@@ -30,6 +30,13 @@ import { attachRealtime } from './realtimeBooking'
 import type { ResolveDeps } from '@/lib/providers/realtime/resolve'
 import { normalizeVN } from '@/lib/ai/intent'
 import { linkDepthClass } from '@/lib/commerce/linkDepth'
+import { buildCoachLandingLink, buildVexereFlightLink, buildVexereTrainLandingLink, PLAIN_PLATFORM_LANDINGS } from '@/lib/platformLinks/travel'
+import type { VexereFlightRoute } from '@/lib/platformLinks/vexereFlightRoute'
+import { placeHasNoVexereAirport, trainRouteUnavailable, vexereTrainRouteUrl } from '@/lib/geo/vnAirports'
+import { agodaCityStayUrl } from '@/lib/recommendation/agodaCityStay'
+import { resolveAgodaHotelPage, type WebSearch } from './agodaHotelPage'
+import { serperSearch } from './common'
+import { entryFromCcp,landingEntry, merchantOfLink, orderLeadFirst, transportAsked, withoutPartnerSet, TRANSPORT_LEAD, HOTEL_LEAD, SHOPPING_LEAD, type PartnerEntry, type PartnerLink } from './partnerLinkSet'
 import { fetchEventPageText, scheduleFacts, scheduleIsPast, statedScheduleOf, type FetchTextFn } from './eventSchedule'
 
 // ── The Phase-6 seam: tool result → CCP → `commerce_links` on the row ────────
@@ -765,7 +772,9 @@ function fallbackIntentOf(plan: Plan, ctx: CommerceAttachContext, listingsAdded:
   // tool's lodging rows or get_hotel_prices' `hotel_list`, never the OTA snippets the model reads —
   // with no page of its own gets the one OTA whose search grammar lands on a results page for the
   // hotel's name (Booking.com, depth 2; Traveloka/Agoda only reach a front door and are refused).
-  if (plan.domain === 'travel' && plan.listKey !== 'search_results' && plan.intents.some(i => i.intentType === 'book_hotel')) return 'book_hotel'
+  // 19/11/2026 (owner): NO Booking.com search fallback on a hotel card any more — Booking.com is not an affiliate partner and its search
+  // button led the card (the "find rooms on Booking.com" label). The lead booking action is the hotel's own Agoda page (realtime offer, set by
+  // attachRealtime as `agoda_offer_url`) or a Commerce Link; a hotel with neither shows Maps / website only.
   return null
 }
 
@@ -845,7 +854,154 @@ export async function attachCommerceLinks(toolName: CommerceToolName, result: un
   }
   // Realtime booking data (src/lib/providers/realtime): adds offers + a check time ONLY when a provider is switched on, credentialed and able to
   // answer; otherwise the result is returned as the CCP left it (no flag, no change). Never replaces a link, a card or the consultative wording.
-  return attachRealtime(toolName, out, ctx)
+  const withRealtime = await attachRealtime(toolName, out, ctx)
+  if (toolName === 'get_hotel_prices' || toolName === 'search_places') await attachAgodaHotelPages(toolName, withRealtime, ctx)
+  if (toolName === 'get_hotel_prices') { attachAgodaCityLinks(withRealtime, ctx); attachHotelPartnerLinks(withRealtime, ctx) }
+  else if (toolName === 'search_places') {
+    attachAgodaCityLinksToLodgingRows(withRealtime, ctx)
+    // The same partner row ("Tham khảo thêm": Booking.com, Traveloka, Trip.com) for a hotel the model found through search_places (06/12: the row differed by the tool it picked).
+    if (isRecord(withRealtime) && Array.isArray(withRealtime.results) && withRealtime.results.length > 0 && isLodgingSearch(ctx, withRealtime)) attachHotelPartnerLinks(withRealtime, ctx)
+  }
+  return withRealtime
+}
+
+/**
+ * A hotel card's Agoda button opens THAT hotel (owner, 06/12/2026: "the button is not the right hotel, and it comes and goes"). A row with no
+ * realtime offer looks its own Agoda page up by name (agodaHotelPage.ts: accepted only when the page's text names the whole hotel AND a place of
+ * the hotel's own address); a row that cannot be proven keeps the honest city-results fallback below. At most MAX_PAGE_LOOKUPS rows per call.
+ */
+const MAX_PAGE_LOOKUPS = 6
+async function attachAgodaHotelPages(toolName: 'get_hotel_prices' | 'search_places', result: unknown, ctx: CommerceAttachContext): Promise<void> {
+  try {
+    if (!isRecord(result)) return
+    const named = requestedProvider(ctx)
+    if (named && named.providerId !== 'agoda') return
+    let rows: Row[] = []
+    if (toolName === 'get_hotel_prices') {
+      rows = Array.isArray(result.hotel_list) ? result.hotel_list.filter(isRecord) : []
+    } else if (Array.isArray(result.results)) {
+      const lodgingSearch = isLodgingSearch(ctx, result)
+      rows = result.results.filter(isRecord).filter(r => lodgingSearch || isLodgingSearch(ctx, r) || (Array.isArray(r.commerce_links) && (r.commerce_links as unknown[]).some(l => isRecord(l) && l.intentType === 'book_hotel')))
+    }
+    const todo = rows.filter(r => typeof r.agoda_offer_url !== 'string' && typeof r.agoda_page_url !== 'string' && typeof r.name === 'string' && r.name.trim()).slice(0, MAX_PAGE_LOOKUPS)
+    if (todo.length === 0) return
+    const search: WebSearch = ctx.search ?? (q => serperSearch(q))
+    await Promise.all(todo.map(async r => {
+      const url = await resolveAgodaHotelPage({ name: String(r.name), address: str(r.address) }, search)
+      if (url) r.agoda_page_url = url
+    }))
+  } catch { /* the city-results fallback still stands */ }
+}
+
+/**
+ * The same Agoda fallback for a hotel the model found through `search_places` instead of `get_hotel_prices` (live 06/12: the same question went to either tool,
+ * and only the second one's cards had an Agoda button). A lodging row is one of a lodging search (the query names a stay, or the row's place type is one) or
+ * one that carries a hotel booking Commerce Link; its city is the row's own address
+ * (else the turn's area), so a card is never sent to the wrong city.
+ */
+function attachAgodaCityLinksToLodgingRows(result: unknown, ctx: CommerceAttachContext): void {
+  try {
+    if (!isRecord(result) || !Array.isArray(result.results)) return
+    const named = requestedProvider(ctx)
+    const lodgingSearch = isLodgingSearch(ctx, result)
+    const stay = { checkIn: str(ctx.checkIn), checkOut: str(ctx.checkOut), adults: DEFAULT_ADULTS }
+    const rows = result.results.filter(isRecord).map(r => ({
+      r,
+      lodging: (lodgingSearch || isLodgingSearch(ctx, r) || (Array.isArray(r.commerce_links) && (r.commerce_links as unknown[]).some(l => isRecord(l) && l.intentType === 'book_hotel'))) && !(named && named.providerId !== 'agoda'),
+    }))
+    // the row's own address first (a card is never sent to the wrong city), then the turn's area, then the city most of the other rows are in
+    const own = rows.map(({ r, lodging }) => (lodging ? agodaCityStayUrl({ destination: str(r.address), ...stay }) ?? agodaCityStayUrl({ destination: str(ctx.location) ?? str(ctx.query), ...stay }) : null))
+    const tally = new Map<string, number>()
+    for (const u of own) if (u) tally.set(u, (tally.get(u) ?? 0) + 1)
+    const common = [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+    rows.forEach(({ r, lodging }, i) => {
+      const url = lodging ? own[i] ?? common : null
+      if (url) r.agoda_city_url = url
+      else delete r.agoda_city_url
+    })
+  } catch { /* a fallback button is never worth a failed answer */ }
+}
+
+/**
+ * Every hotel card gets Agoda's results for its city as a fallback booking action (owner, 06/12/2026): Agoda cannot search by hotel name, so a card
+ * with no page of its own on Agoda points at the city's results (dates when known, partner id on the URL) and the action layer marks it `search`.
+ * Rebuilt on every call of a memoised result; a turn that NAMED another merchant, or a city Agoda has no id for, gets nothing.
+ */
+function attachAgodaCityLinks(result: unknown, ctx: CommerceAttachContext): void {
+  try {
+    if (!isRecord(result) || !Array.isArray(result.hotel_list)) return
+    const named = requestedProvider(ctx)
+    const stay = { checkIn: str(ctx.checkIn), checkOut: str(ctx.checkOut), adults: DEFAULT_ADULTS }
+    const turnUrl = named && named.providerId !== 'agoda' ? null : agodaCityStayUrl({ destination: str(ctx.location) ?? str(ctx.query), ...stay })
+    // The question may name an AREA (an airport, a street, a landmark), not a city: then the city is read from the hotels' own addresses, and a hotel whose address names none takes
+    // the city most of the others are in. A city the question names always wins.
+    const rows = result.hotel_list.filter(isRecord)
+    const own = rows.map(h => (named && named.providerId !== 'agoda' ? null : agodaCityStayUrl({ destination: str(h.address), ...stay })))
+    const tally = new Map<string, number>()
+    for (const u of own) if (u) tally.set(u, (tally.get(u) ?? 0) + 1)
+    const common = [...tally.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null
+    rows.forEach((h, i) => {
+      const url = turnUrl ?? own[i] ?? common
+      if (url) h.agoda_city_url = url
+      else delete h.agoda_city_url
+    })
+  } catch { /* a fallback button is never worth a failed answer */ }
+}
+
+// ── The hotel answer's partner row (owner decision 17/11/2026) ───────────────────────────────────────────────────────────────
+//
+// `booking_links` of a hotel result = Agoda FIRST (the realtime offers' links when the realtime layer answered, else Agoda's tracked page from CCP),
+// then Booking.com (a dated results page for the destination when the stay is known), Traveloka and Trip.com — one entry per platform. The CCP
+// resolver validates every URL it composes; Trip.com has no composable destination page (city ids), so its public hotels page is linked as a landing
+// page and labelled so. A turn that NAMED a platform keeps the old, narrowed behaviour. Rebuilt on every call of a memoised result.
+function attachHotelPartnerLinks(result: unknown, ctx: CommerceAttachContext): void {
+  try {
+    if (!(ctx.enabled ?? CCP_ENABLED) || !isRecord(result) || requestedProvider(ctx)) return
+    const r = result
+    const now = ctx.now ?? new Date()
+    const subjectText = str(ctx.location) ?? str(ctx.query)
+    if (!subjectText) return
+    const checkIn = str(ctx.checkIn), checkOut = str(ctx.checkOut)
+    const dated = !!checkIn && !!checkOut && ISO_DATE.test(checkIn) && ISO_DATE.test(checkOut) && checkOut > checkIn
+    const request: CommerceRequest = {
+      domain: 'travel', intentType: 'book_hotel', capability: capabilityForIntent('book_hotel'), subject: subjectText.slice(0, 200),
+      ...(dated ? { configuration: { kind: 'hotel' as const, propertyRef: slug(subjectText), checkIn: checkIn!, checkOut: checkOut!, adults: DEFAULT_ADULTS } } : {}),
+      ...(ctx.location ? { constraints: { city: ctx.location.slice(0, 80) } } : {}),
+      context: { ...(ctx.platform ? { platform: ctx.platform } : {}), ...(ctx.locale ? { locale: ctx.locale } : {}), ...(ctx.actorHash ? { actorHash: ctx.actorHash } : {}), ...(ctx.actorSeal ? { actorSeal: ctx.actorSeal } : {}), allowTracking: true },
+    }
+    const out = (ctx.resolve ?? resolveCommerce)(request, { hints: [], now, enabled: true })
+    const ccp = 'links' in out ? out.links : []
+    const existing: PartnerEntry[] = withoutPartnerSet(Array.isArray(r.booking_links) ? (r.booking_links as unknown[]).filter(isRecord) as Array<{ name?: string; url?: string; platform?: string; _partnerSet?: unknown }> : [])
+      .filter(l => typeof l.url === 'string' && typeof l.name === 'string')
+      .map(l => ({ ...(l as Record<string, unknown>), merchant: merchantOfLink(l), name: l.name as string, url: l.url as string }))
+    const facts: RouteHandoffFacts[] = []
+    const fromCcp = (providerId: string): PartnerEntry[] => {
+      const l = ccp.find(x => x.providerId === providerId)
+      if (!l) return []
+      const row = projectCommerceLinkRow(l, 'links' in out ? out.requestId : '', 'book_hotel', dated ? ['adults'] : [], { primary: true })
+      facts.push(routeFacts(row))
+      return [entryFromCcp(row, ctx.locale)]
+    }
+    // 06/12/2026 (owner): when every hotel card carries its own Agoda button (the hotel's page, or the city's results), the generic "Agoda (trang chủ)"
+    // landing entry under the answer is a second, weaker door to the same partner — it steps aside. A deeper Agoda page (dated stay) stays.
+    const cardRows = Array.isArray(r.hotel_list) ? r.hotel_list : Array.isArray(r.results) ? r.results : []
+    const rowsCovered = cardRows.length > 0 && cardRows.every(h => isRecord(h) && (typeof h.agoda_offer_url === 'string' || typeof h.agoda_page_url === 'string' || typeof h.agoda_city_url === 'string'))
+    const agodaLanding = (e: PartnerEntry) => e.merchant === HOTEL_LEAD && /\((trang chủ|home page)\)$/.test(e.name)
+    const extras: PartnerEntry[] = [
+      ...(existing.some(e => e.merchant === HOTEL_LEAD) ? [] : fromCcp(HOTEL_LEAD).filter(e => !(rowsCovered && agodaLanding(e)))),
+      ...fromCcp('booking'),
+      ...fromCcp('traveloka'),
+      landingEntry(PLAIN_PLATFORM_LANDINGS.tripcomHotels, ctx.locale, 'hotels'),
+    ]
+    const ordered = orderLeadFirst([...existing, ...extras], HOTEL_LEAD)
+    if (ordered.length === 0) return
+    r.booking_links = ordered
+    // The marker streamEnrichment reads (an array) to collect these as system links; the facts of a previous call's partner links are replaced.
+    const kept = Array.isArray(r._tappy_commerce) ? (r._tappy_commerce as Array<Record<string, unknown>>).filter(f => !(isRecord(f) && f.partnerSet === true)) : []
+    r._tappy_commerce = [...kept, ...facts.map(f => ({ ...f, partnerSet: true }))]
+  } catch {
+    /* the partner row is a bonus: a failure never costs the user the tool result */
+  }
 }
 
 // ── Route-level handoffs: flights and coaches (Completion Pass, 14 Sep 2026) ─
@@ -891,7 +1047,18 @@ async function attachRouteLinks(toolName: 'get_flight_prices' | 'get_transport_o
     // Flights need IATA codes; coach routes are named by place SLUGS (the request schema refuses whitespace).
     const originRef = flight ? cityToIATA(origin) : slug(origin)
     const destinationRef = flight ? cityToIATA(destination) : slug(destination)
-    if (!originRef || !destinationRef) return r
+    if (!originRef || !destinationRef) {
+      // Vexere's own flight search answers "no airport" for this place (Sa Pa, Lào Cai, Phan Thiết ...): say so, and name the way out, instead of leaving a vague fare reference.
+      const missing = !originRef ? origin : destination
+      if (flight && placeHasNoVexereAirport(missing)) {
+        const en = /^en/i.test(ctx.locale ?? '')
+        r.vexere_flight_status = 'no_airport_at_place'
+        r.vexere_flight_note = en
+          ? `Vexere's flight search has no airport at "${missing}". Say so plainly, do not quote a reference fare, and offer the nearest airport the person can use (then search that route).`
+          : `Tìm vé máy bay của Vexere không có sân bay tại "${missing}". Nói rõ điều này với người dùng, không đưa giá tham khảo, và gợi ý sân bay gần nhất họ có thể dùng (rồi tra tuyến đó).`
+      }
+      return r
+    }
     const assumed: string[] = []
     let departDate = str(ctx.departDate)
     if (!departDate || !ISO_DATE.test(departDate)) { departDate = ISO_DAY(new Date(now.getTime() + DEFAULT_DEPART_OFFSET_MS)); assumed.push('departDate') }
@@ -920,29 +1087,90 @@ async function attachRouteLinks(toolName: 'get_flight_prices' | 'get_transport_o
     const request: CommerceRequest = { domain: 'travel', intentType, capability: capabilityForIntent(intentType), subject, configuration, ...(requested ? { constraints: { merchantAllowList: requested.merchantAllowList } } : {}), context }
     const out = (ctx.resolve ?? resolveCommerce)(request, { hints, now, enabled: true })
     // Trains (29 Oct 2026): the coach turn also asks for the dated train list of the same two places. Its own result, its own field.
-    const rail = flight ? { rows: [], page: null } : await railRouteRows(r, ctx, { configuration, subject, context, requested, assumed, now })
+    // Only when the person asked about trains: the search finds a train page for any two places (Hà Nội → Cao Bằng, 2/12/2026).
+    const rail = flight || !transportAsked(userTurns(ctx)).train ? { rows: [], page: null } : await railRouteRows(r, ctx, { configuration, subject, context, requested, assumed, now })
     const railRows = rail.rows
+    if (!flight && railRows.length === 0 && transportAsked(userTurns(ctx)).train && trainRouteUnavailable(origin, destination)) {
+      const en = /^en/i.test(ctx.locale ?? '')
+      r.vexere_train_status = 'no_train_service'
+      r.vexere_train_note = en
+        ? `Vexere lists no train service between "${origin}" and "${destination}" (one of them has no railway station on Vexere). Say so plainly, do not quote a train fare, and offer the coach or the nearest station.`
+        : `Vexere không có tàu hỏa giữa "${origin}" và "${destination}" (một trong hai nơi không có ga trên Vexere). Nói rõ điều này, không đưa giá vé tàu, và gợi ý xe khách hoặc ga gần nhất.`
+    }
     if (railRows.length > 0) {
       r.train_booking_link = railRows[0].url
       r._tappy_commerce = railRows.map(routeFacts)
       // The merchant's own route page behind that link (CCP's canonical, untracked): the transport tool reads its trains and fares.
       if (rail.page) r._tappy_rail_page = rail.page
     }
-    if (!('links' in out) || out.links.length === 0) return r
+    const routeLinks: CommerceLinkRow[] = 'links' in out ? out.links.map(l => projectCommerceLinkRow(l, out.requestId, intentType, assumed, { primary: true })) : []
     // A3.3: the dated route page or nothing — a merchant's front door with the route to be typed is not a route link.
-    const rows = dedupeLinks([], out.links.filter(l => l.depth >= MIN_ROUTE_LINK_DEPTH).map(l => projectCommerceLinkRow(l, out.requestId, intentType, assumed, { primary: true })), flight ? 4 : 1)
-    if (rows.length === 0) return r
+    const rows = dedupeLinks([], routeLinks.filter(l => l.depth >= MIN_ROUTE_LINK_DEPTH), flight ? 4 : 1)
     // Owner Q10 (29/09): a flight turn says "Xem giá trên Traveloka" — there is no fare source. The model copies
     // `[name](url)` verbatim, so the label IS that sentence (replay TRAVEL-3: "[Traveloka](…)" on every more /
     // reject / plan turn, the sentence missing although the prompt asked for it).
     const projected = rows.map(l => ({ name: flight ? (/^en/i.test(ctx.locale ?? '') ? `See prices on ${l.merchantName}` : `Xem giá trên ${l.merchantName}`) : l.merchantName, url: l.url }))
-    if (flight) r.booking_links = projected
-    else r.vexere_link = projected[0].url
-    r._tappy_commerce = [...rows.map(routeFacts), ...railRows.map(routeFacts)]
+    if (rows.length > 0) {
+      if (flight) r.booking_links = projected
+      else r.vexere_link = projected[0].url
+    }
+    // 17/11 (owner): the row leads with Vexere and carries 2-3 other platforms (a named platform keeps the narrowed set above).
+    // Flights: Vexere's own dated search for THIS route, date(s) and passengers (owner 2/12/2026), so its button opens the fare list, not a front door that remembers an old search.
+    // Only for a date the person gave: the default departure is an assumption, and a dated fare list for a day nobody named is not what they asked for (the plain flights page stays).
+    const flightRoute = flight && !assumed.includes('departDate')
+      ? { origin: originRef, destination: destinationRef, departDate, ...(returnDate && ISO_DATE.test(returnDate) && returnDate >= departDate ? { returnDate } : {}), ...(ctx.passengers && ctx.passengers > 0 ? { passengers: Math.floor(ctx.passengers) } : {}) }
+      : undefined
+    const partner = requested ? [] : routePartnerLinks({ flight, flightRoute, ctx, rows, routeLinks, railRows, trainResultsPresent: Array.isArray(r.train_search_results) && r.train_search_results.length > 0 })
+    if (partner.length > 0) r.booking_links = partner
+    if (rows.length > 0 || railRows.length > 0 || partner.length > 0) r._tappy_commerce = [...rows.map(routeFacts), ...railRows.map(routeFacts)]
     return r
   } catch {
     return r
   }
+}
+
+/**
+ * The `booking_links` of a flight / coach / train answer (owner decision 17/11/2026): Vexere first (our affiliate), then 2-3 other platforms.
+ *   flight: Vexere's flight landing (only while the direct programme is ON, as before), then CCP's dated fare lists (Trip.com, Traveloka).
+ *   coach:  Vexere's dated route page (else Vexere's front door), then FUTA Bus Lines and Baolau (public landing pages, labelled as such).
+ *   train:  Vexere's dated train list (else its train landing page), then the railway's own site (dsvn.vn) and Baolau.
+ * A coach+train answer carries both groups; a turn whose words ask only for one of them carries that group only. Empty = leave the result as it is.
+ */
+function routePartnerLinks(a: { flight: boolean; flightRoute?: VexereFlightRoute; ctx: CommerceAttachContext; rows: CommerceLinkRow[]; routeLinks: CommerceLinkRow[]; railRows: CommerceLinkRow[]; trainResultsPresent: boolean }): PartnerLink[] {
+  const { ctx } = a
+  const en = /^en/i.test(ctx.locale ?? '')
+  if (a.flight) {
+    const vexere = buildVexereFlightLink(a.flightRoute)
+    if (!vexere) return []
+    // The label claims a route only when the link carries one: the dated search says "See prices", the plain landing page says it is the flights page.
+    const dated = new URL(vexere).pathname.endsWith('/dat-ve-may-bay.vi')
+    const lead: PartnerEntry = { merchant: TRANSPORT_LEAD, name: dated ? (en ? 'See prices on Vexere' : 'Xem giá trên Vexere') : en ? 'See prices on Vexere (flights page)' : 'Xem giá trên Vexere (trang vé máy bay)', url: vexere, _partnerSet: true }
+    const others: PartnerEntry[] = a.rows.map(l => ({ merchant: l.providerId, name: en ? `See prices on ${l.merchantName}` : `Xem giá trên ${l.merchantName}`, url: l.url }))
+    return orderLeadFirst([lead, ...others], TRANSPORT_LEAD)
+  }
+  const asked = transportAsked(userTurns(ctx))
+  // Trains are offered when a real Vexere / railway page for the two places was found. Search results alone are not proof of a railway (the search returns pages for any two places:
+  // Hà Nội - Cao Bằng got a "Vexere vé tàu" tile although there is no railway there, 2/12/2026), so they count only when the person asked for trains and nothing else.
+  const trainAvailable = a.railRows.length > 0 || (a.trainResultsPresent && !asked.coach)
+  const wantCoach = asked.coach
+  const wantTrain = asked.train && trainAvailable
+  const groups: PartnerLink[] = []
+  if (wantCoach) {
+    const landing = a.routeLinks.find(l => l.providerId === TRANSPORT_LEAD)
+    const vexere: PartnerEntry = a.rows[0]
+      ? { merchant: TRANSPORT_LEAD, name: 'Vexere', url: a.rows[0].url, _partnerSet: true }
+      : landing ? entryFromCcp(landing, ctx.locale) : landingEntry({ merchant: TRANSPORT_LEAD, name: 'Vexere', url: buildCoachLandingLink() }, ctx.locale)
+    groups.push(...orderLeadFirst([vexere, landingEntry(PLAIN_PLATFORM_LANDINGS.futabus, ctx.locale), landingEntry(PLAIN_PLATFORM_LANDINGS.baolau, ctx.locale)], TRANSPORT_LEAD))
+  }
+  if (wantTrain) {
+    const vexere: PartnerEntry = a.railRows[0]
+      // The label says "trains" only when the coach link (also "Vexere") shares the row; a train-only row keeps the plain merchant name.
+      ? { merchant: TRANSPORT_LEAD, name: wantCoach ? (en ? 'Vexere (trains)' : 'Vexere (vé tàu)') : 'Vexere', url: a.railRows[0].url, _partnerSet: true }
+      : landingEntry({ merchant: TRANSPORT_LEAD, name: 'Vexere', url: buildVexereTrainLandingLink() }, ctx.locale, 'trains')
+    groups.push(...orderLeadFirst([vexere, landingEntry(PLAIN_PLATFORM_LANDINGS.dsvn, ctx.locale, 'trains'), landingEntry(PLAIN_PLATFORM_LANDINGS.baolau, ctx.locale)], TRANSPORT_LEAD))
+  }
+  const seen = new Set<string>()
+  return groups.filter(l => { const u = String(l.url); const k = `${String(l.name).toLowerCase()}|${u}`; if (seen.has(k) || seen.has(u)) return false; seen.add(k); seen.add(u); return true })
 }
 
 const routeFacts = (l: CommerceLinkRow): RouteHandoffFacts => ({
@@ -987,7 +1215,12 @@ async function railRouteRows(
     if (fromFetched.rows.length > 0) return fromFetched
     const origin = str(ctx.origin), destination = str(ctx.destination)
     const hits = await discoverBySubject('travel', 'book_transport', `tàu ${origin} ${destination}`, undefined, { search: ctx.search, perScope: 3, scopes })
-    return resolveFrom(hits.map(h => ({ url: h.url, title: h.title ?? base.subject })))
+    const discovered = resolveFrom(hits.map(h => ({ url: h.url, title: h.title ?? base.subject })))
+    if (discovered.rows.length > 0) return discovered
+    // 5/12/2026: nothing was discovered, so the train list page is composed from Vexere's own area ids (src/lib/geo, read from its pages) for any two places that have trains there.
+    // A place with no train service gets no page; the answer says so (see attachRouteLinks).
+    const tableTrain = vexereTrainRouteUrl(origin ?? '', destination ?? '')
+    return tableTrain ? resolveFrom([{ url: tableTrain, title: base.subject }]) : discovered
   } catch {
     return none
   }
@@ -1022,6 +1255,7 @@ async function eventScheduleOf(url: string, ctx: CommerceAttachContext, now: Dat
 
 /** Product pages the platform offers from one web search. */
 const MAX_WEB_PRODUCT_LINKS = 3
+const MAX_WEB_PRODUCT_CANDIDATES = 8
 
 /**
  * A web result that IS a product page of a registry shopping merchant (the model searched `site:<store> <product>` itself, in
@@ -1035,7 +1269,8 @@ function attachProductHandoffs(r: Row, ctx: CommerceAttachContext, now: Date): R
   const rows: CommerceLinkRow[] = []
   const names: string[] = []
   for (const h of results) {
-    if (rows.length >= MAX_WEB_PRODUCT_LINKS) break
+    // Scan past the display cap: the shopping affiliate partner (Lazada) leads the row even when its page ranks later in the web results.
+    if (rows.length >= MAX_WEB_PRODUCT_CANDIDATES) break
     const url = str(h?.link)
     const title = str(h?.title)
     if (!url || !title) continue
@@ -1051,8 +1286,10 @@ function attachProductHandoffs(r: Row, ctx: CommerceAttachContext, now: Date): R
     names.push(title)
   }
   if (rows.length === 0) return r
-  r.product_links = rows.map((l, i) => ({ name: names[i], platform: l.merchantName, url: l.url }))
-  r._tappy_commerce = rows.map((l): RouteHandoffFacts => ({
+  // Owner decision 19/11/2026: the partner (Lazada) first, the other platforms behind it in their found order; stable, nothing re-composed.
+  const order = rows.map((l, i) => i).sort((a, b) => (rows[a].providerId === SHOPPING_LEAD ? 0 : 1) - (rows[b].providerId === SHOPPING_LEAD ? 0 : 1) || a - b).slice(0, MAX_WEB_PRODUCT_LINKS)
+  r.product_links = order.map(i => ({ name: names[i], platform: rows[i].merchantName, url: rows[i].url }))
+  r._tappy_commerce = order.map(i => rows[i]).map((l): RouteHandoffFacts => ({
     merchantName: l.merchantName, providerId: l.providerId, kind: l.kind, depth: l.depth, guestDepth: l.guestDepth, authRequiredAt: l.authRequiredAt,
     linkId: l.linkId, requestId: l.requestId, assumedParams: l.assumedParams, limitations: l.limitations,
   }))

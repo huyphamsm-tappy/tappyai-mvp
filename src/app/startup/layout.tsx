@@ -1,13 +1,13 @@
 import type { Metadata } from 'next'
 import { OG_IMAGE, SITE_URL } from '@/components/landing/config'
+import { BRAND } from '@/lib/share/openGraph'
 
 // Startup landing page shell: SEO metadata for the route plus the dark surface
 // the landing sections render on. Isolated from the application shell — no app
 // navigation, no auth, no data fetching.
 const PAGE_URL = `${SITE_URL}/startup`
-const TITLE = 'TappyAI — AI Lifestyle Assistant for Vietnam'
-const DESCRIPTION =
-  'TappyAI combines a conversational AI assistant, a short-video review community, and everyday utilities in one bilingual product built for daily life in Vietnam.'
+const TITLE = 'TappyAI — Vietnam-first Personal AI Agent'
+const DESCRIPTION = `${BRAND.positioning.en} Available on web, Google Play and the App Store.`
 
 export const metadata: Metadata = {
   title: TITLE,

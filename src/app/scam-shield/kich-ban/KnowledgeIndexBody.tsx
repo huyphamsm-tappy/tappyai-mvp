@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useTranslation } from '@/lib/i18n/useTranslation'
 import { KNOWLEDGE_DATASETS, KNOWLEDGE_CATEGORIES, scenariosIn } from '@/lib/scam-shield/knowledge'
 import { scenarioPath } from '@/lib/scam-shield/knowledgePages'
+import { scenarioView, groupView } from '@/lib/scam-shield/knowledge/localize'
 import PublicFooter from '@/components/discovery/PublicFooter'
 
 // The index body: five official groups, each with its scenarios linked to
@@ -43,14 +44,14 @@ export default function KnowledgeIndexBody() {
           if (!group || items.length === 0) return null
           return (
             <section key={cat} className="mt-10" data-kb-group={cat}>
-              <h2 className="text-lg font-semibold">{group.officialNumber}. {group.label}</h2>
-              <p className="mt-2 text-sm leading-relaxed text-gray-700 dark:text-gray-300">{group.description}</p>
+              <h2 className="text-lg font-semibold">{group.officialNumber}. {groupView(group, locale).label}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-gray-700 dark:text-gray-300">{groupView(group, locale).description}</p>
               <ul className="mt-3 grid gap-2 sm:grid-cols-2">
                 {items.map((s) => (
                   <li key={s.id}>
                     <Link href={scenarioPath(s.id)} className="block rounded-2xl border border-gray-200 dark:border-gray-700 px-4 py-3 text-sm hover:border-primary-400">
-                      <span className="block font-medium leading-snug">{s.officialNumber}. {s.official.title}</span>
-                      <span className="mt-1 block text-xs text-gray-500">{s.official.summary}</span>
+                      <span className="block font-medium leading-snug">{s.officialNumber}. {scenarioView(s, locale).title}</span>
+                      <span className="mt-1 block text-xs text-gray-500">{scenarioView(s, locale).summary}</span>
                     </Link>
                   </li>
                 ))}

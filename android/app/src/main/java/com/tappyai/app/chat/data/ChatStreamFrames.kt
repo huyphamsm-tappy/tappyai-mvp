@@ -94,7 +94,8 @@ object ChatStreamFrames {
                 val obj = element as? JsonObject ?: return@mapNotNull null
                 runCatching {
                     when (obj["kind"]?.jsonPrimitive?.contentOrNull ?: obj["type"]?.jsonPrimitive?.contentOrNull) {
-                        PLACES_ANNOTATION_KIND -> json.decodeFromJsonElement<PlacesLiveView>(obj).takeIf { it.items.isNotEmpty() }?.let { ChatStreamEvent.Places(it) }
+                        PLACES_ANNOTATION_KIND -> json.decodeFromJsonElement<PlacesLiveView>(obj).takeIf { it.items.isNotEmpty() }?.let { ChatStreamEvent.Places(it, obj) }
+                        com.tappyai.app.history.AnswerMedia.SUBJECT_IMAGES -> com.tappyai.app.history.AnswerMedia.sanitizeSubjectImages(obj)?.let { ChatStreamEvent.SubjectImages(it) }
                         PROGRESS_ANNOTATION_KIND -> {
                             val text = obj["text"]?.jsonPrimitive?.contentOrNull.orEmpty()
                             val stage = obj["stage"]?.jsonPrimitive?.contentOrNull.orEmpty()
@@ -104,6 +105,8 @@ object ChatStreamFrames {
                         OneBrainFrames.CHARTS_TYPE -> OneBrainFrames.charts(obj).takeIf { it.isNotEmpty() }?.let { ChatStreamEvent.Charts(it) }
                         OneBrainFrames.DOC_MEDIA_KIND -> OneBrainFrames.docMedia(obj).takeIf { it.isNotEmpty() }?.let { ChatStreamEvent.DocMedia(it) }
                         OneBrainFrames.TURN_STATUS_KIND -> OneBrainFrames.turnStatus(obj)?.let { ChatStreamEvent.TurnStatus(it) }
+                        PresentationFrames.KIND -> PresentationFrames.read(obj)?.let { ChatStreamEvent.Presentation(it) }
+                        EmergencyFrames.KIND -> EmergencyFrames.cards(obj).takeIf { it.isNotEmpty() }?.let { ChatStreamEvent.Safety(it) }
                         else -> null
                     }
                 }.getOrNull()

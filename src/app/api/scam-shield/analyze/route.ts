@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { getRequestUser } from '@/lib/auth/getRequestUser'
+import { refuseWithoutAccount } from '@/lib/auth/accountRequired'
 import { getAccountRestriction, accountRestrictionCode, accountRestrictionMessage, accountRestrictionStatus } from '@/lib/account/accountStatus'
 import { clientIp } from '@/lib/security/rateLimit'
 import { publicRateLimit } from '@/lib/security/publicRateLimit'
@@ -10,6 +11,7 @@ import { analyzeMessage } from '@/lib/scam-shield/message'
 import { aiQuotaIdentity, consumeAiQuestion, quotaFor, refundAiQuestion, resolveAccountQuota, type AiQuotaSpend } from '@/lib/ai/quota/aiQuestionQuota'
 import { MESSAGE_MAX_CHARS, SCREENSHOT_ALLOWED_MIME, SCREENSHOT_MAX_BYTES, isScamShieldAiEnabled } from '@/lib/scam-shield/message/config'
 import { CHECK_RATE_LIMIT_WINDOW_MS } from '@/lib/scam-shield/config'
+import { loadKnowledgeMeta } from '@/lib/scam-shield/knowledge/versionStore'
 
 // POST /api/scam-shield/analyze — Scam Shield · Analyze Message.
 //
@@ -75,6 +77,8 @@ export async function POST(req: Request) {
   }
 
   const { user, supabase } = await getRequestUser(req)
+  const accountRefusal = refuseWithoutAccount(req, user)
+  if (accountRefusal) return accountRefusal
 
   // A suspended account cannot use AI anywhere in the app (Module 08). Anonymous sessions have no
   // account_status row to read.
@@ -160,8 +164,11 @@ export async function POST(req: Request) {
 
     // `quota` is null when no model was consulted (LEVEL 0) — nothing was spent, nothing to show.
     const q = quota as (AiQuotaSpend & { pro: boolean }) | null
+    // Freshness of the official knowledge (weekly sync, else the static dataset). Fails open and is cached: never blocks or fails the answer.
+    const knowledge = await loadKnowledgeMeta()
     return NextResponse.json({
       ...result,
+      knowledge,
       quota: q
         ? { kind: identity.kind, limit: q.limit, period: q.period, used: q.used, remaining: q.remaining, exhausted: !q.ok, pro: q.pro }
         : null,

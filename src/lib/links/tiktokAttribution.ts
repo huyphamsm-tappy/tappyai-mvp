@@ -1,5 +1,23 @@
 import { isValidTikTokContentUrl } from './tiktokReview'
-import { clausesOf, placeTokensFor, tokenPresent } from './placeAttribution'
+import {
+  areaPhrasesOf, clausesOf, hasStrongName, isGenericName, placeTokensFor, textNamesArea, textNamesWholeHeadName, tokenPresent,
+} from './placeAttribution'
+import { cityInText, textNamesCity } from '@/lib/ai/tools/vietnamCities'
+import { normalizeVN } from '@/lib/ai/intent'
+
+/**
+ * True only when the text POSITIVELY names the same known city as the venue's address. "Names no city" is not proof (07/12 owner check:
+ * a clip about the Vinh branch of a Hanoi brand, and one about another place entirely, passed because their snippet named no city).
+ */
+export function namesOwnCity(text: string, address: string | null | undefined, venueName: string): boolean {
+  const home = cityInText(address ?? '')
+  if (!home) return false
+  // The venue's own name often holds a city word ("Bún bò Huế …"): it must not count as the clip naming that city.
+  const fold = (s: string) => normalizeVN(s.toLowerCase())
+  const name = fold(venueName).trim()
+  const hay = name ? fold(text).split(name).join(' ') : text
+  return textNamesCity(hay, home)
+}
 
 /**
  * Decide WHICH place a TikTok search result is about — or admit that it is about none of them.
@@ -103,8 +121,17 @@ export interface TikTokAttribution {
 export function attributeTikTok(
   results: ReadonlyArray<TikTokSearchResult> | null | undefined,
   placeNames: readonly string[],
+  /**
+   * placeName → the venue's own address. When given, attribution is VERIFIED: besides the distinctive
+   * tokens, the text must carry the venue's whole head name AND name the area its address is in
+   * (street / ward / district); a venue named only with generic words ("Quán Nhà") is never verified.
+   * Without it the older, looser rule applies (kept for callers that hold no addresses).
+   */
+  addresses?: ReadonlyMap<string, string | null | undefined>,
+  /** Which links count as a clip. Default: a TikTok post; the YouTube lookup passes its own (a YouTube video). */
+  isClipUrl: (url: string | null | undefined) => boolean = isValidTikTokContentUrl,
 ): TikTokAttribution {
-  const valid = (results ?? []).filter((r) => isValidTikTokContentUrl(r?.link))
+  const valid = (results ?? []).filter((r) => isClipUrl(r?.link))
   if (valid.length === 0) return { perPlace: new Map(), batch: null }
 
   // How many places in this batch use each token? Only the ones used by exactly one can identify.
@@ -117,10 +144,24 @@ export function attributeTikTok(
     // Nothing long enough to identify this place. Not attributed — the URL stays unclaimed and is
     // still offered to the user as a batch-level related video.
     if (distinctive.length === 0) continue
+    if (addresses && isGenericName(name)) continue
+    const areaPhrases = addresses ? areaPhrasesOf(addresses.get(name)) : []
+    // Verified mode and no usable area on the venue's address: nothing can confirm the clip is about THIS venue.
+    if (addresses && areaPhrases.length === 0 && !hasStrongName(name)) continue
 
     for (const r of valid) {
       const url = r.link as string
       if (claimed.has(url)) continue
+      if (addresses) {
+        const title = r.title ?? ''
+        const snippet = r.snippet ?? ''
+        if (!textNamesWholeHeadName(title, snippet, name)) continue
+        // Area: the clip names a place of the venue's own address — or the venue's name is strong enough to stand alone AND the clip
+        // positively names the venue's own city. A clip that names no place at all is not proof (same brand, another branch).
+        const areaOk = textNamesArea(title, snippet, areaPhrases)
+          || (hasStrongName(name) && namesOwnCity(`${title}\n${snippet}`, addresses.get(name), name))
+        if (!areaOk) continue
+      }
 
       // EVERY distinctive token must appear, as a whole word, inside ONE clause. One shared word is
       // a coincidence; the full distinctive set together in a single clause is the evidence.

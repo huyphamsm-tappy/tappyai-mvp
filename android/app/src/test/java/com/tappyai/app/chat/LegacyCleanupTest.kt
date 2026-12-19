@@ -32,23 +32,23 @@ class LegacyCleanupTest {
     }
 
     @Test fun `the history - earlier photos are not sent again, earlier replies go as prose, the last reply as it arrived`() {
-        // a plain JVM test has no android.net.Uri: which turns carry a photo is given by the predicate the repository defaults to imageUri != null
-        val withPhoto = setOf(1L, 3L)
+        // 29/11: a turn carries its pictures as ChatAttachment (bytes + type; no android.net.Uri needed), so the compaction reads them directly
+        fun photo(id: String) = listOf(ChatAttachment(id, AttachKind.Image, "", "image/jpeg", ByteArray(3)))
         val msgs = listOf(
-            ChatMessage(1, TappyChatRole.User, "Ảnh này là gì?"),
+            ChatMessage(1, TappyChatRole.User, "Ảnh này là gì?", attachments = photo("a")),
             ChatMessage(2, TappyChatRole.Assistant, "Đó là phở.", raw = "Đó là phở. [FOLLOWUPS]a|b[/FOLLOWUPS]"),
-            ChatMessage(3, TappyChatRole.User, "Còn ảnh này?"),
+            ChatMessage(3, TappyChatRole.User, "Còn ảnh này?", attachments = photo("b")),
             ChatMessage(4, TappyChatRole.Assistant, "Bún chả.", raw = "Bún chả. [TAPPY_ASK]{}[/TAPPY_ASK]"),
             ChatMessage(5, TappyChatRole.User, "Ở đâu ngon?"),
         )
-        val out = compactHistory(msgs) { it.id in withPhoto }
+        val out = compactHistory(msgs)
         assertTrue(out[0].text, out[0].text == "Ảnh này là gì?\n[Attached with this message: photo]")
         assertEquals("", out[1].raw)
         assertTrue("an earlier photo turn says so too", out[2].text.endsWith("[Attached with this message: photo]"))
         assertEquals("Bún chả. [TAPPY_ASK]{}[/TAPPY_ASK]", out[3].raw)
         assertEquals(msgs[4], out[4])
         // the last user turn keeps its photo (and no note)
-        assertEquals(msgs[2], compactHistory(msgs.take(3)) { it.id in withPhoto }[2])
+        assertEquals(msgs[2], compactHistory(msgs.take(3))[2])
     }
 
     @Test fun `the live text is re-read at most every 50 ms or at a line break`() {

@@ -31,6 +31,12 @@ export const BRAND = {
     vi: 'TappyAI – Trợ lý AI thuần Việt',
     en: 'TappyAI – Your Personal AI Agent',
   },
+  // Official positioning (owner brief 2026-12-10): the one line every public surface agrees on —
+  // site metadata, the Organization node, /startup and /about. `tagline` stays the login/OG brand line.
+  positioning: {
+    vi: 'TappyAI là trợ lý AI cá nhân giúp biến nhu cầu hằng ngày thành những quyết định sáng suốt và hành động thực tế.',
+    en: 'TappyAI is a Vietnam-first Personal AI Agent that turns everyday intentions into informed decisions and real-world actions.',
+  },
 } as const
 
 export type ShareLocale = 'vi' | 'en'
@@ -133,7 +139,7 @@ export function buildSiteMetadata(
   path = '/'
 ): Metadata {
   const title = BRAND.title[locale]
-  const description = BRAND.tagline[locale]
+  const description = BRAND.positioning[locale]
 
   return {
     metadataBase: new URL(siteOrigin(env)),
@@ -251,7 +257,7 @@ export const ROUTE_TITLES: Record<string, { vi: string; en: string }> = {
   '/terms': { en: 'Terms of Service — TappyAI', vi: 'Điều khoản dịch vụ — TappyAI' },
   '/viet-content': { en: 'Social media content writer — TappyAI', vi: 'Viết content mạng xã hội — TappyAI' },
   '/scam-shield': { en: 'Scam Shield — free scam link checker — TappyAI', vi: 'Scam Shield — kiểm tra link lừa đảo miễn phí — TappyAI' },
-  '/about': { en: 'About TappyAI — what it is and how it answers', vi: 'Giới thiệu TappyAI — Tappy là gì và trả lời như thế nào' },
+  '/about': { en: 'About TappyAI | Vietnam-first Personal AI Agent', vi: 'Giới thiệu TappyAI | Personal AI Agent đa năng cho người Việt' },
   '/extension': { en: 'TappyAI browser extension — ask Tappy about any page', vi: 'Tiện ích TappyAI cho trình duyệt — hỏi Tappy về bất kỳ trang nào' },
   '/extension/welcome': { en: 'TappyAI extension installed — try it', vi: 'Đã cài tiện ích TappyAI — thử ngay' },
   '/extension/privacy': { en: 'Privacy policy — TappyAI browser extension', vi: 'Chính sách riêng tư — Tiện ích TappyAI' },

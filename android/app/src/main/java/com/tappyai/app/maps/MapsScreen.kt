@@ -395,7 +395,7 @@ private fun PlaceAction(
 private fun openPlaceInMaps(context: Context, place: MapPlace) {
     val url = place.mapsLink
         ?: "https://www.google.com/maps/search/?api=1&query=${Uri.encode("${place.name} ${place.address}")}"
-    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+    com.tappyai.app.openSafeWebUrl(context, url) // an outside link, gated; never crashes when no browser
 }
 
 /** Shares [place] as plain text via the system share sheet — mirrors `BookingsScreen.shareBooking`. */

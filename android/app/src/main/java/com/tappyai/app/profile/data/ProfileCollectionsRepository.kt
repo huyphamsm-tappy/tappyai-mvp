@@ -30,6 +30,12 @@ interface ProfileCollectionsRepository {
      * An anonymous session is refused with 403 (B17) — the caller treats that as "not recorded".
      */
     suspend fun recordShare(reviewId: String, channel: String): NetworkResult<Unit>
+
+    /** "Repost to my profile": `POST /api/reviews/{id}/share` with channel `profile` (200 also when it already existed; 400 `own_post` for one's own post). */
+    suspend fun repostToProfile(reviewId: String): NetworkResult<Unit>
+
+    /** Removes the caller's repost: `DELETE /api/reviews/{id}/share`. */
+    suspend fun removeRepost(reviewId: String): NetworkResult<Unit>
 }
 
 @Singleton
@@ -45,7 +51,22 @@ class RealProfileCollectionsRepository @Inject constructor(private val api: Prof
             api.recordShare(reviewId, RecordShareRequestDto(channel = channel.take(64)))
             Unit
         }
+
+    override suspend fun repostToProfile(reviewId: String): NetworkResult<Unit> =
+        safeApiCall {
+            api.recordShare(reviewId, RecordShareRequestDto(channel = REPOST_CHANNEL))
+            Unit
+        }
+
+    override suspend fun removeRepost(reviewId: String): NetworkResult<Unit> =
+        safeApiCall {
+            api.removeRepost(reviewId)
+            Unit
+        }
 }
+
+/** The `channel` of a repost row: web `{"channel":"profile"}`. */
+const val REPOST_CHANNEL = "profile"
 
 @Module
 @InstallIn(SingletonComponent::class)
