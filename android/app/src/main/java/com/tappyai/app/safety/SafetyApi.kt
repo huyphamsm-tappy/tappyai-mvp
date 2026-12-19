@@ -66,6 +66,8 @@ data class P8SafetyDto(
     val reports: Boolean = false,
     val userBlocks: Boolean = false,
     val commentModeration: Boolean = false,
+    /** MODERATION_ADMIN_ENABLED: violation notices and appeals (`GET /api/moderation/decisions`). */
+    val moderationNotices: Boolean = false,
 )
 
 @Serializable

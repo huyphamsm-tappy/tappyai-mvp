@@ -16,7 +16,8 @@ class SafetyWiringTest {
 
     @Test
     fun `the rail menu offers Report and Block only on someone else's post, and only when wired`() {
-        val card = src("reviews/ui/ReviewCard.kt")
+        // 01/12: the menu moved from the rail into the ⋯ button of the info column (iOS ReviewPostView); same two conditions.
+        val card = src("reviews/ui/ReviewFeedOverlay.kt")
         assertTrue(card.contains("if (!isMe && onReport != null)"))
         assertTrue(card.contains("if (!isMe && onBlockAuthor != null)"))
     }

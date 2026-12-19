@@ -63,7 +63,7 @@ data class ComparisonLabels(
  * Returns null below two entities: one option is not a comparison, and offering the control would
  * promise a decision aid that cannot exist.
  */
-fun shoppingComparisonFrom(view: ShoppingDecisionView?, labels: ComparisonLabels): ShoppingComparison? {
+fun shoppingComparisonFrom(view: ShoppingDecisionView?, labels: ComparisonLabels, copy: PlaceCardCopy = PlaceCardCopy.PASSTHROUGH): ShoppingComparison? {
     val source = view?.entities.orEmpty().take(COMPARISON_MAX_ENTITIES)
     if (source.size < 2) return null
 
@@ -97,7 +97,7 @@ fun shoppingComparisonFrom(view: ShoppingDecisionView?, labels: ComparisonLabels
     val recommended = source.firstOrNull { it.recommended }
     val rec = view?.recommendation
     val reasons = if (rec != null && recommended != null && rec.entityKey == recommended.key) rec.reasons else emptyList()
-    val reason = reasons.mapNotNull { it.evidence.takeIf(String::isNotBlank) }
+    val reason = reasons.map { copy.reasonText(it.attribute, it.evidence, it.params) }.filter { it.isNotBlank() }
         .joinToString(" · ")
         .takeIf { it.isNotBlank() }
 

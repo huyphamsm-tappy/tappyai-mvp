@@ -11,6 +11,17 @@
     <string name="reviews_comment_input_hint">Add a comment…</string>
     <string name="reviews_comment_send">Send comment</string>
     <string name="reviews_comment_delete">Delete comment</string>
+    <string name="reviews_clip_sound">Sound</string>
+    <string name="reviews_clip_toggle_play">Play or pause</string>
+    <string name="reviews_clip_fullscreen">Full screen</string>
+    <string name="reviews_watch_on_youtube">Watch on YouTube</string>
+    <string name="reviews_clip_mute">Turn sound off for this clip</string>
+    <string name="reviews_clip_unmute">Turn sound on for this clip</string>
+    <string name="reviews_comment_hide">Hide comment</string>
+    <string name="reviews_comment_unhide">Show comment again</string>
+    <string name="reviews_comment_hidden_owner">You hid this comment (only you and its author can see it)</string>
+    <string name="reviews_comment_hidden_review">This comment is under review after reports</string>
+    <string name="reviews_comment_hidden_for_you">The post owner hid this comment from others</string>
     <string name="reviews_comment_reply">Reply</string>
     <string name="reviews_comment_react">React</string>
     <string name="reviews_comment_replying_to">Replying to %1$s</string>
@@ -84,6 +95,7 @@
 
     <!-- Search -->
     <string name="reviews_search_placeholder">Search posts, places...</string>
+    <string name="reviews_feed_search_hint">Search posts and people</string>
     <string name="reviews_search_mode_reviews">Reviews</string>
     <string name="reviews_search_mode_users">Users</string>
     <string name="reviews_follow">Follow</string>
@@ -184,8 +196,12 @@
     <string name="reviews_composer_video_uploaded">Video uploaded</string>
     <string name="reviews_composer_video_remove">Remove</string>
     <string name="reviews_composer_video_unsupported">This video format isn\'t supported. Please record or export it as MP4 or MOV and try again.</string>
-    <string name="reviews_composer_video_too_large">Video is too large. Please choose a video up to 150MB.</string>
+    <string name="reviews_composer_video_too_large">Video is too large. Please choose a video up to %1$dMB.</string>
+    <string name="reviews_composer_video_too_large_compressed">The clip is still larger than %1$dMB after compression. Please choose a shorter clip.</string>
+    <string name="reviews_composer_video_codec_unsupported">This phone cannot convert this clip (AV1 format). Please export it again as H.264, or upload it from a computer.</string>
+    <string name="reviews_composer_video_compressing">Compressing clip… %1$d%%</string>
+    <string name="reviews_composer_video_compress_cancel">Cancel</string>
     <string name="reviews_composer_video_read_error">Couldn\'t read video info</string>
-    <string name="reviews_composer_video_too_long">Video is too long. Please choose a video up to 5 minutes 5 seconds.</string>
+    <string name="reviews_composer_video_too_long">Video is too long. Please choose a video up to %1$d minutes %2$d seconds.</string>
     <string name="reviews_composer_video_upload_error">Upload failed. Please try again.</string>
 </resources>

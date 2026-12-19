@@ -27,7 +27,7 @@ class DealsWebParityTest {
         assertEquals("Deal hôm nay", vi()["deals_v3_title"])
         assertEquals("Khám phá ưu đãi từ các sàn thương mại điện tử", vi()["deals_v3_subtitle"])
         assertEquals("Chưa có ưu đãi nào. Quay lại sau nhé!", vi()["deals_empty_title"])
-        assertTrue("the tab's app bar shows the page title", shell.contains("if (currentTab == HomeTab.Deals) stringResource(R.string.deals_v3_title)"))
+        assertTrue("the tab's app bar shows the page title", shell.contains("HomeTab.Deals -> stringResource(R.string.deals_v3_title)"))
     }
 
     @Test

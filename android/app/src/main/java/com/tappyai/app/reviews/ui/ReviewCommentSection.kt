@@ -16,6 +16,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -32,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -53,6 +56,8 @@ private val CommentAccent = Color(0xFFFE2C55)
 private val CommentPlaceholder = Color(0x66FFFFFF)
 private val CommentReactionBarBg = Color(0xFF2A2A2A)
 private val CommentReplyChipBg = Color(0xFF1A1A1A)
+/** The web's `text-amber-400/80` note under a hidden comment. */
+private val CommentHiddenNote = Color(0xCCFBBF24)
 
 /** Backend caps a comment at 300 chars (POST /api/reviews/{id}/comments) — enforce it client-side too. */
 private const val MAX_COMMENT_LEN = 300
@@ -117,6 +122,11 @@ internal fun ReviewCommentItem(
     onReact: (String) -> Unit = {},
     /** "Báo cáo" on SOMEONE ELSE's comment — non-null only where the server accepts comment reports. */
     onReport: (() -> Unit)? = null,
+    /**
+     * Hide / show again — non-null only for the POST's owner on someone else's comment that is not
+     * held by the system (web: `review.user_id === me && c.user_id !== me && (!hidden_at || hidden_by === 'owner')`).
+     */
+    onToggleHidden: (() -> Unit)? = null,
 ) {
     Row(
         modifier = Modifier
@@ -155,12 +165,28 @@ internal fun ReviewCommentItem(
                     fontSize = 12.sp,
                 )
             }
+            // A hidden comment (only its author and the post's owner receive it) is drawn muted and
+            // italic with a note saying why, like the web (`text-gray-500 italic` + amber note).
             Text(
                 text = comment.body,
-                color = CommentTextPrimary,
+                color = if (comment.isHidden) CommentTextSecondary else CommentTextPrimary,
+                fontStyle = if (comment.isHidden) FontStyle.Italic else FontStyle.Normal,
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
             )
+            if (comment.isHidden) {
+                Text(
+                    text = stringResource(
+                        if (comment.hiddenByOwner) {
+                            if (isOwn) R.string.reviews_comment_hidden_for_you else R.string.reviews_comment_hidden_owner
+                        } else {
+                            R.string.reviews_comment_hidden_review
+                        },
+                    ),
+                    color = CommentHiddenNote,
+                    fontSize = 11.sp,
+                )
+            }
             // Action row: react (+ reply on top-level) + reaction summary.
             Row(
                 horizontalArrangement = Arrangement.spacedBy(TappySpacing.lg),
@@ -237,6 +263,18 @@ internal fun ReviewCommentItem(
                 )
             }
         }
+        // The post's owner hides / shows again someone else's comment (web: eye toggle).
+        if (onToggleHidden != null) {
+            val label = stringResource(if (comment.isHidden) R.string.reviews_comment_unhide else R.string.reviews_comment_hide)
+            IconButton(onClick = onToggleHidden, modifier = Modifier.size(32.dp)) {
+                Icon(
+                    imageVector = if (comment.isHidden) Icons.Outlined.Visibility else Icons.Outlined.VisibilityOff,
+                    contentDescription = label,
+                    tint = CommentTextSecondary,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        }
     }
 }
 
@@ -256,7 +294,17 @@ internal fun LazyListScope.reviewCommentItems(
     onToggleReactionPicker: (String) -> Unit = {},
     onReact: (String, String) -> Unit = { _, _ -> },
     onReportComment: ((String) -> Unit)? = null,
+    /** True when the viewer owns the post these comments are under: they may hide / show others' comments. */
+    viewerOwnsPost: Boolean = false,
+    onToggleCommentHidden: ((String, Boolean) -> Unit)? = null,
 ) {
+    // Web rule: only the post's owner, on someone else's comment, and not one the system holds after reports.
+    fun toggleFor(c: ReviewComment): (() -> Unit)? =
+        if (viewerOwnsPost && onToggleCommentHidden != null && currentUserId != null && c.userId != currentUserId && (!c.isHidden || c.hiddenByOwner)) {
+            { onToggleCommentHidden(c.id, !c.isHidden) }
+        } else {
+            null
+        }
     item(key = "comments-header") {
         ReviewCommentsHeader(count = comments.size)
     }
@@ -275,6 +323,7 @@ internal fun LazyListScope.reviewCommentItems(
                 onToggleReactionPicker = { onToggleReactionPicker(comment.id) },
                 onReact = { key -> onReact(comment.id, key) },
                 onReport = onReportComment?.let { report -> { report(comment.id) } },
+                onToggleHidden = toggleFor(comment),
             )
         }
         repliesByParent[comment.id]?.forEach { reply ->
@@ -290,6 +339,7 @@ internal fun LazyListScope.reviewCommentItems(
                     onToggleReactionPicker = { onToggleReactionPicker(reply.id) },
                     onReact = { key -> onReact(reply.id, key) },
                     onReport = onReportComment?.let { report -> { report(reply.id) } },
+                    onToggleHidden = toggleFor(reply),
                 )
             }
         }

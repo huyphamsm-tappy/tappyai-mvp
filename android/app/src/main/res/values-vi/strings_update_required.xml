@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chỉ hiện khi GET /api/config yêu cầu bản ứng dụng mới hơn bản này (flags.androidMinVersion). -->
+    <string name="update_required_title">Cần cập nhật</string>
+    <string name="update_required_body">Phiên bản Tappy này đã quá cũ nên không dùng tiếp được. Hãy cập nhật ứng dụng để tiếp tục.</string>
+    <string name="update_required_button">Cập nhật trên Google Play</string>
+</resources>

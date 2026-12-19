@@ -17,6 +17,7 @@ class ScanErrorMessages @Inject constructor(
 ) {
     fun toUserMessage(error: NetworkError): String = when (error) {
         is NetworkError.NoConnectivity -> stringProvider.get(R.string.scan_error_no_connectivity)
+        is NetworkError.ServerUnreachable -> stringProvider.get(R.string.network_error_server_unreachable)
         is NetworkError.Timeout -> stringProvider.get(R.string.scan_error_timeout)
         is NetworkError.Http -> when (error.code) {
             429 -> stringProvider.get(R.string.scan_error_limit)

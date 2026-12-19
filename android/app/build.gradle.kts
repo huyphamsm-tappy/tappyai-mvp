@@ -258,8 +258,14 @@ android {
         // 2026-09-28 public launch: 10 (skips 9 so no earlier upload can collide), 1.0.0.
         // 2026-11-03: 13 / 1.0.1 - the live release is 12 (1.0.0). The brain-following chat (modes, research card, tables, read-aloud...) plus the
         // share-into-open-app fix.
-        versionCode = 13
-        versionName = "1.0.1"
+        // 2026-11-29: 14 / 1.1.0 - the live release on Play is 13 (1.0.1), so the code must go up (Play rejects a reused or lower
+        // versionCode; 6 and 7 are burnt, see above). Carries Google Play Billing (prices + purchase flow, server-gated).
+        // 2026-12-08: 15 / 1.1.1 - clip AV1/VP9 conversion + codec telemetry. vc15 was rejected by Play Console
+        // (Play Billing 7.1.1 < 8.0.0), so the same release is vc16 with Billing 8.0.0.
+        // 2026-12-14: 17 / 1.1.2 - scrubber (time + drag to seek) under Explore clips, shown on a tap and hidden after 5 s.
+        // 2026-12-14: 18 / 1.1.3 - same release plus the English translation of the 25 official scam scenarios (vc17 was still in review and is replaced by this one).
+        versionCode = 23
+        versionName = "1.1.8"
 
         vectorDrawables {
             useSupportLibrary = true
@@ -496,6 +502,12 @@ dependencies {
     // Real audio playback for the Music feature — the AudioPlayer seam's ExoPlayer implementation.
     implementation(libs.media3.exoplayer)
     implementation(libs.media3.common)
+    implementation(libs.media3.exoplayer.hls)
+    // On-device clip compression before upload (Explore video); same media3 version as above.
+    implementation(libs.media3.transformer)
+    implementation(libs.media3.effects)
+    // Google Play Billing: store prices and the purchase flow of the Plans screen.
+    implementation(libs.play.billing.ktx)
 
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.appcompat)

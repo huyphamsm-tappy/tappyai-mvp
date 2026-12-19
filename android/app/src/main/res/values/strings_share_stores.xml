@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The QR card's bottom panel: both stores, each with its own QR code (iOS share.card.appsTitle / googlePlay / appStore) -->
+    <string name="share_card_apps_title">Get the TappyAI app</string>
+    <string name="share_card_store_google_play" translatable="false">Google Play</string>
+    <string name="share_card_store_app_store" translatable="false">App Store</string>
+</resources>

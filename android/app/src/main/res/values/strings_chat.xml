@@ -1,4 +1,10 @@
 ﻿<resources>
+    <string name="chat_deep_exhausted">You have used all your Deep Research reports this month, so Tappy answered in Thinking mode. New reports arrive on %1$s.</string>
+    <string name="chat_jump_top">Jump to the start of the chat</string>
+    <string name="chat_jump_bottom">Jump to the latest message</string>
+    <string name="safety_emergency_title">Emergency numbers</string>
+    <string name="safety_emergency_hours">Open %1$s</string>
+    <string name="safety_emergency_free">Free</string>
     <string name="chat_category_general">TappyAI</string>
     <string name="chat_category_food">Food</string>
     <string name="chat_category_shopping">Shopping</string>
@@ -58,24 +64,52 @@
     <string name="chat_chip_trip">✈️ Plan a trip</string>
     <string name="chat_chip_price_watch">🎯 Price watch</string>
     <!-- Web parity: the nearby chip always sends the Vietnamese prompt, even in EN. -->
-    <string name="chat_chip_nearby_prompt">Gợi ý quán ăn và địa điểm vui chơi gần mình nhé</string>
+    <string name="chat_chip_nearby_prompt">Suggest places to eat and fun things to do near me</string>
     <string name="chat_chip_tonight_prompt">Tonight I want a relaxing spa then a nice dinner, 2 people, budget around 800k — plan it for me!</string>
     <string name="chat_chip_trip_prefill">"Itinerary for "</string>
     <string name="chat_chip_price_watch_prefill">"Tappy, track "</string>
     <string name="chat_action_voice_stop">Stop recording</string>
-    <string name="chat_clear_pending_image">Remove photo</string>
+    <string name="chat_clear_pending_image">Remove attachment</string>
     <string name="chat_voice_recognition_failed">Voice input isn\'t available right now.</string>
     <string name="chat_composer_placeholder">Message Tappy…</string>
     <string name="chat_action_stop">Stop</string>
     <string name="chat_action_send">Send</string>
 
     <string name="chat_error_generic">Something went wrong.</string>
-    <string name="chat_error_connection">Connection error. Please check your network and try again.</string>
+    <string name="chat_error_connection">No internet connection. Please check and try again.</string>
     <string name="chat_error_generic_with_code">Something went wrong (code %1$d)</string>
     <string name="chat_error_message_too_long">Message is too long. Please try again with shorter content.</string>
     <string name="chat_error_ai_service_down">The AI service is temporarily having issues. Please try again later.</string>
     <string name="chat_error_login_required">Sign in to keep chatting with Tappy.</string>
     <string name="chat_error_sign_in_cta">Sign in</string>
+    <string name="pres_pro_note">Use the Pro plan for smarter answers and more accurate data.</string>
+    <string name="pres_pro_note_cta">See the Pro plan</string>
+    <string name="chat_sources_button">Sources · %1$d</string>
+    <string name="chat_report_intro">Introduction</string>
+    <string name="chat_report_toc">Contents</string>
+    <string name="chat_report_fallback_title">Research report</string>
+    <string name="chat_report_source_count">Sources: %1$d</string>
+    <string name="chat_report_open_full">Read the full report</string>
+    <string name="chat_report_pdf">Download PDF</string>
+    <string name="chat_report_share">Share</string>
+    <string name="chat_report_tab_summary">Summary</string>
+    <string name="chat_report_tab_content">Content</string>
+    <string name="chat_report_tab_data">Data</string>
+    <string name="chat_report_tab_sources">Sources</string>
+    <string name="chat_report_no_data">This report has no tables or charts.</string>
+    <string name="chat_report_no_sources">This report lists no sources.</string>
+    <string name="chat_link_kind">Quick read</string>
+    <string name="chat_link_loading">Opening the page…</string>
+    <string name="chat_link_open">Open the original page</string>
+    <string name="chat_link_unreadable">This site does not let Tappy read it automatically (many news sites block this), so there is no preview. Open the original page to read it in full.</string>
+    <string name="chat_link_note">An excerpt taken as written from the original page; Tappy adds or verifies nothing else.</string>
+    <string name="chat_link_published">Published %1$s</string>
+    <string name="chat_link_close">Close</string>
+    <string name="pres_pick">Tappy\'s pick</string>
+    <string name="pres_profile_sources">Sources</string>
+    <string name="pres_booking_login">Needs a login on the partner site</string>
+    <string name="pres_booking_app">Opens in the partner\'s app</string>
+    <string name="pres_booking_book">Book with %1$s</string>
     <string name="chat_age_declaration_hint">Tappy is for people 18 and over. Tell us your birth year, or confirm you are an adult.</string>
     <string name="chat_age_declaration_year_placeholder">Birth year</string>
     <string name="chat_age_declaration_confirm_year">Continue</string>
@@ -129,6 +163,7 @@
     <string name="shopping_rating_only">★ %1$s</string>
     <string name="shopping_decision_unknown_seller">Seller unknown</string>
     <string name="shopping_decision_trade_off">Trade-off</string>
+    <string name="shopping_decision_in_short">In short</string>
     <string name="shopping_decision_conditional">Depends on your needs.</string>
     <string name="shopping_decision_options_title">Your options</string>
     <string name="shopping_decision_other_options">Other options</string>
@@ -226,7 +261,7 @@
     <string name="place_action_delivery_on">Order delivery on %1$s</string>
     <string name="place_action_delivery_login_on">Order delivery on %1$s · login required</string>
     <string name="place_action_delivery_app_on">View on %1$s · order in the app</string>
-    <string name="place_card_stars">%1$d-star hotel</string>
+    <string name="place_card_stars">%1$s-star hotel</string>
     <string name="place_card_reference_price">Reference price</string>
     <string name="shopping_decision_price_watch">Track this price</string>
     <string name="place_card_flag_wifi">Wi-Fi</string>
@@ -265,14 +300,14 @@
     <string name="place_band_range">%1$s–%2$s ₫</string>
 
     <!-- V3 (ported from A 77b0bb7): voice listening screen -->
-    <string name="voice_listening_cancel">Hủy</string>
-    <string name="voice_listening_hint_example">“Tìm cho tôi một quán cafe yên tĩnh có view đẹp ở Đà Lạt cuối tuần này”</string>
-    <string name="voice_listening_hint_label">Thử nói:</string>
-    <string name="voice_listening_pill">Đang nghe…</string>
-    <string name="voice_listening_send">Gửi</string>
-    <string name="voice_listening_subtitle">Hãy nói điều bạn cần, TappyAI luôn sẵn sàng hỗ trợ bạn!</string>
-    <string name="voice_listening_title_accent">lắng nghe…</string>
-    <string name="voice_listening_title_lead">Tôi đang</string>
+    <string name="voice_listening_cancel">Cancel</string>
+    <string name="voice_listening_hint_example">“Find me a quiet café with a nice view in Da Lat this weekend”</string>
+    <string name="voice_listening_hint_label">Try saying:</string>
+    <string name="voice_listening_pill">Listening…</string>
+    <string name="voice_listening_send">Send</string>
+    <string name="voice_listening_subtitle">Say what you need — TappyAI is always ready to help you!</string>
+    <string name="voice_listening_title_accent">listening…</string>
+    <string name="voice_listening_title_lead">I\'m</string>
 
     <!-- G1 share-out: a finished turn becomes a public result page (parity with the web's share preview). -->
     <string name="chat_share_public_link">Public link (share page)</string>
@@ -304,6 +339,18 @@
     <string name="chat_plan_v2_total_estimate">Estimated total</string>
     <string name="chat_plan_v2_full_cta">See the full plan on Tappy</string>
     <string name="chat_plan_v2_made_by">Made with TAPPY</string>
+    <string name="chat_plan_for">For</string>
+    <string name="chat_plan_assumptions">Assumptions</string>
+    <string name="chat_plan_stays">Where to stay</string>
+    <string name="chat_plan_dishes">What to try</string>
+    <string name="chat_plan_pdf">Download PDF</string>
+    <string name="chat_plan_pdf_item">Item</string>
+    <string name="chat_plan_pdf_cost">Cost</string>
+    <string name="chat_plan_pdf_total">Total</string>
+    <string name="chat_plan_pdf_tips">Tips for following the plan</string>
+    <string name="chat_plan_pdf_days">%1$d days</string>
+    <string name="chat_plan_pdf_stops">%1$d stops</string>
+    <string name="chat_plan_pdf_people">%1$d people</string>
     <string name="auth_callback_refused">This sign-in link is invalid or has expired. Please sign in again from the app.</string>
     <string name="ask_v2_title">What can I find for you today?</string>
     <string name="ask_v2_subtitle">Pick a few things, Tappy finds the rest.</string>
@@ -358,6 +405,7 @@
     <string name="chat_research_researching">Researching · %1$d sources</string>
     <string name="chat_research_writing">Writing the report · %1$d sources</string>
     <string name="chat_research_done">Research complete · %1$d sources</string>
+    <string name="chat_research_done_plain">Research complete</string>
     <string name="chat_tts_pause">Pause reading</string>
     <string name="chat_tts_play">Resume reading</string>
     <string name="chat_tts_back">Back 15 seconds</string>
@@ -366,11 +414,25 @@
     <string name="chat_research_saved">Report saved</string>
     <string name="chat_research_save_failed">Couldn\'t save the report. Try again or pick another place.</string>
     <string name="chat_research_failed">The research could not be completed</string>
+    <string name="chat_research_failed_note">This question has been refunded. Try again or ask more specifically.</string>
+    <string name="chat_research_retry">Try again</string>
+    <string name="chat_research_refine">Ask more specifically</string>
     <string name="chat_research_sources">Sources</string>
     <string name="chat_research_download">Download report:</string>
     <!-- 02/11: attaching, the web's words (composer.attach*, attach.*) -->
-    <string name="chat_attach">Add photos &amp; PDF files</string>
-    <string name="chat_attach_hint">Photos, screenshots, PDFs up to 3 MB</string>
-    <string name="chat_attach_unsupported">Tappy can read images (PNG, JPG, WEBP, GIF) and PDF files.</string>
-    <string name="chat_attach_pdf_too_large">This PDF is larger than 3 MB, so Tappy cannot read it yet. Try a smaller file or only the pages you need.</string>
+    <!-- 29/11 (iOS parity): several files, Word and Excel, text files -->
+    <string name="chat_attach">Add photos &amp; files</string>
+    <string name="chat_attach_hint">Up to 5 photos and 3 documents, 3 MB together</string>
+    <string name="chat_attach_unsupported">Tappy can read pictures (PNG, JPG, WEBP, GIF), PDF, Word (.docx), Excel (.xlsx) and plain text files.</string>
+    <string name="chat_attach_pdf_too_large">This file is larger than 3 MB, so Tappy cannot read it yet. Try a smaller file or only the pages you need.</string>
+    <string name="chat_attach_too_many_images">You can attach up to 5 pictures to one message.</string>
+    <string name="chat_attach_too_many_documents">You can attach up to 3 documents to one message.</string>
+    <string name="chat_attach_too_big">The files together are too large (3 MB at most). Remove one or choose smaller ones.</string>
+    <string name="chat_attach_text_unreadable">This text file could not be read.</string>
+    <string name="chat_attach_text_no_room">The message has no room left for this file.</string>
+    <string name="chat_attach_text_truncated">The file is long: only its beginning was added.</string>
+    <string name="chat_attach_read_failed">Could not read this file. Please try again.</string>
+    <string name="chat_attach_image_a11y">Attached photo</string>
+    <string name="chat_saved_picture_gone">Picture no longer available</string>
+    <string name="chat_new_conversation">New conversation</string>
 </resources>

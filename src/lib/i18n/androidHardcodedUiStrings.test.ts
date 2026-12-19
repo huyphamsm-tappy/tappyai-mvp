@@ -167,12 +167,30 @@ describe('Android string resources stay at EN/VI parity', () => {
   // wrong fix — so it is named here rather than silently tolerated by a looser assertion.
   const UNTRANSLATED_BY_DESIGN = new Set(['app_name'])
 
+  /** Keys the resource file itself declares `translatable="false"` (store brand names and the like). */
+  function nonTranslatableKeysIn(dir: string): Set<string> {
+    const keys = new Set<string>()
+    let files: string[] = []
+    try {
+      files = readdirSync(dir).filter((f) => f.startsWith('strings') && f.endsWith('.xml'))
+    } catch {
+      return keys
+    }
+    for (const file of files) {
+      const xml = readFileSync(join(dir, file), 'utf8')
+      for (const m of xml.matchAll(/<string(?:-array)?\s+name="([^"]+)"[^>]*\btranslatable="false"/g)) keys.add(m[1])
+    }
+    return keys
+  }
+
   for (const [en, vi] of STRING_DIRS) {
     it(`every English key in ${en} has a Vietnamese counterpart`, () => {
       const enKeys = keysIn(en)
       const viKeys = keysIn(vi)
+      // `translatable="false"` is Android's own way of saying "the same in every language".
+      const notTranslatable = nonTranslatableKeysIn(en)
       expect(enKeys.size).toBeGreaterThan(0)
-      const missing = [...enKeys].filter((k) => !viKeys.has(k) && !UNTRANSLATED_BY_DESIGN.has(k))
+      const missing = [...enKeys].filter((k) => !viKeys.has(k) && !UNTRANSLATED_BY_DESIGN.has(k) && !notTranslatable.has(k))
       expect(missing).toEqual([])
     })
 

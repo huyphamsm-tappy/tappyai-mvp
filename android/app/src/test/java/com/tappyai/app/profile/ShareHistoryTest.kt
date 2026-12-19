@@ -63,7 +63,8 @@ class ShareHistoryTest {
         val hubV3 = src("app/src/main/java/com/tappyai/app/profile/ProfileHubV3.kt")
         assertTrue(hubV3.contains("ProfileContentTab.Shared -> R.string.profile_v3_tab_shared") && hubV3.contains("ProfileContentTab.Shared -> R.string.profile_v3_empty_shared"))
         val tab = src("app/src/main/java/com/tappyai/app/profile/ProfileTab.kt")
-        assertTrue(tab.contains("ProfileContentTab.Liked, ProfileContentTab.Shared, ProfileContentTab.Places ->"))
+        // iOS 08ec3a2: Shared now opens the swipeable clip sequence (collection = "shared"), not the detail.
+        assertTrue(tab.contains("ProfileContentTab.Shared ->") && tab.contains("collection = \"shared\""))
         for (f in listOf("reviews/ui/ReviewsScreens.kt", "reviews/ui/SelfProfileScreen.kt")) {
             assertFalse("$f has no share collection", src("app/src/main/java/com/tappyai/app/$f").contains("getShared") || src("app/src/main/java/com/tappyai/app/$f").contains("ProfileContentTab"))
         }

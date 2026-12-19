@@ -173,6 +173,31 @@ class ScamShieldV3Test {
         assertFalse(isOfficialSourceUrl("https://bocongan.gov.vn.evil.com/x"))
     }
 
+    @Test
+    fun `the English twin of the dataset covers every record, line for line, and holds no Vietnamese letters in what it translates`() {
+        val vi = json.decodeFromString<KnowledgeBundle>(raw("app/src/main/assets/scam_knowledge/bocongan2026.json")).dataset
+        val en = json.decodeFromString<KnowledgeBundle>(raw("app/src/main/assets/scam_knowledge/bocongan2026.en.json")).dataset
+        val vietnamese = Regex("[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]", RegexOption.IGNORE_CASE)
+        assertEquals(vi.scenarios.map { it.id }, en.scenarios.map { it.id })
+        assertEquals(vi.groups.map { it.officialNumber }, en.groups.map { it.officialNumber })
+        // the source itself is not translated: the organisation and the published title stay as printed
+        assertEquals(vi.source.url, en.source.url)
+        vi.scenarios.zip(en.scenarios).forEach { (a, b) ->
+            assertEquals("${a.id} category", a.category, b.category)
+            assertEquals("${a.id} goal", a.attackerGoal, b.attackerGoal)
+            assertEquals("${a.id} warningSigns", a.guidance.warningSigns.size, b.guidance.warningSigns.size)
+            assertEquals("${a.id} commonRequests", a.guidance.commonRequests.size, b.guidance.commonRequests.size)
+            assertEquals("${a.id} whatToDo", a.guidance.whatToDo.size, b.guidance.whatToDo.size)
+            assertEquals("${a.id} whatNotToDo", a.guidance.whatNotToDo.size, b.guidance.whatNotToDo.size)
+            val translated = listOf(b.official.title, b.official.summary) + b.guidance.warningSigns + b.guidance.commonRequests + b.guidance.whatToDo + b.guidance.whatNotToDo
+            assertTrue("${b.id} still has Vietnamese letters", translated.none { vietnamese.containsMatchIn(it) })
+        }
+        assertTrue(en.groups.none { vietnamese.containsMatchIn(it.label) || vietnamese.containsMatchIn(it.description) })
+        assertEquals(vi.official.preventionMeasures.size, en.official.preventionMeasures.size)
+        assertTrue(en.official.preventionMeasures.none { vietnamese.containsMatchIn(it) } && !vietnamese.containsMatchIn(en.official.reportAdvice))
+        assertEquals("113", en.official.hotline)
+    }
+
     // ── 3. Recent checks: the web's device-local history ──
 
     @Test
@@ -272,14 +297,12 @@ class ScamShieldV3Test {
     // ── 6. Home: the section, immediately above Ưu đãi hôm nay, opening the same route ──
 
     @Test
-    fun `Home renders Cảnh báo lừa đảo as its own section directly under the discovery banner, once, without moving anything else`() {
+    fun `Cảnh báo lừa đảo is no longer a Home section (iOS HomeView 29-11) - its view stays and the Smart Tools card still opens it`() {
         val h = home
-        val column = h.substring(h.indexOf("V3DiscoverBanner("), h.indexOf("SmartToolsSection(\n"))
-        val order = listOf("V3DiscoverBanner(", "V3ScamShieldSection(", "CommunityVideosSection(", "CategoryChipsSection(", "SuggestionsSection(", "RecentActivitySection(")
-            .map { it to column.indexOf(it) }
-        order.forEach { (name, at) -> assertTrue("$name is on the Home column", at >= 0) }
-        assertEquals("the column order", order.map { it.first }, order.sortedBy { it.second }.map { it.first })
-        assertEquals("the scam section is rendered exactly once", 1, Regex("""V3ScamShieldSection\(onOpenScamShield""").findAll(column).count())
+        // Changed 29/11 (owner: Home like the latest iOS Home): Home draws the AI block, Smart Tools, "Hỏi Tappy thử" and
+        // "Tiếp tục" only. The section's composable stays defined (as on iOS); the tool is one of the Smart Tools cards.
+        val column = h.substring(h.indexOf("fun HomeScreen("), h.indexOf("\n}\n", h.indexOf("fun HomeScreen(")))
+        assertEquals("the scam section is not rendered on Home", 0, Regex("""V3ScamShieldSection\(onOpenScamShield""").findAll(column).count())
         assertEquals("the removed deals section is not rendered", 0, Regex("""V3DealsSection\(""").findAll(h).count())
         assertTrue("the section's title is the canonical name", h.contains("private fun V3ScamShieldSection(") && h.contains("stringResource(R.string.home_scam_shield_title)"))
         assertTrue("the same header rhythm as Ưu đãi hôm nay: 52dp tile, 21sp title, see-all", h.substring(h.indexOf("private fun V3ScamShieldSection(")).let { it.contains(".size(52.dp)") && it.contains("fontSize = 21.sp") && it.contains("V3SeeAll(") })

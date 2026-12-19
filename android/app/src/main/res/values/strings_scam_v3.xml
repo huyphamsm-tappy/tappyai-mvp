@@ -99,7 +99,7 @@
     <string name="scam_v3_kb_showLess">Show less</string>
     <string name="scam_v3_kb_close">Close</string>
     <string name="scam_v3_kb_count">%1$s scenarios</string>
-    <string name="scam_v3_kb_contentLanguage">Scenario content is shown in Vietnamese, as published by the source.</string>
+    <string name="scam_v3_kb_contentLanguage">English translation by TappyAI. The Vietnamese text published by the source is the official version.</string>
     <string name="scam_v3_kb_cat_impersonation">Government &amp; institutions</string>
     <string name="scam_v3_kb_cat_ai_deepfake">AI – Deepfake</string>
     <string name="scam_v3_kb_cat_investment_jobs">Investment &amp; jobs</string>

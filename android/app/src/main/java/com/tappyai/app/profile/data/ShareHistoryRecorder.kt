@@ -54,6 +54,7 @@ object ShareHistoryRecorder {
     @InstallIn(SingletonComponent::class)
     interface Deps {
         fun collectionsRepository(): ProfileCollectionsRepository
+        fun analytics(): com.tappyai.core.analytics.AnalyticsProvider
     }
 
     /**

@@ -30,6 +30,11 @@
     <string name="memory_sublabel_entertainment">Entertainment</string>
     <string name="memory_label_shopping">Shopping</string>
     <string name="memory_label_dislikes">Dislikes / avoid</string>
+    <string name="memory_label_destination">Destination of interest</string>
+    <string name="memory_remove_destination_cd">Remove destination</string>
+    <string name="memory_label_work">Work / field</string>
+    <string name="memory_label_projects">Working on</string>
+    <string name="memory_label_goals">Goals</string>
     <string name="memory_label_usual_budget">Usual budget</string>
     <string name="memory_remove_budget_cd">Remove %1$s budget</string>
     <string name="memory_label_topics">Topics you ask Tappy</string>

@@ -47,6 +47,11 @@
     <string name="share_v6_other">More options</string>
     <string name="share_v6_inbox">Tappy Inbox</string>
     <string name="share_v6_inbox_desc">Send via TappyAI</string>
+    <string name="share_v6_repost">Repost to my profile</string>
+    <string name="share_v6_repost_desc">Shows in the Shares tab of your profile</string>
+    <string name="share_v6_reposted">Added to your profile</string>
+    <string name="share_v6_reposted_desc">Tap to remove the repost</string>
+    <string name="share_v6_repost_failed">Couldn\'t repost. Please sign in and try again.</string>
     <string name="share_v6_save">Save to device</string>
     <string name="share_v6_save_desc">Save the image or link to your device</string>
     <string name="share_v6_more">Other apps</string>

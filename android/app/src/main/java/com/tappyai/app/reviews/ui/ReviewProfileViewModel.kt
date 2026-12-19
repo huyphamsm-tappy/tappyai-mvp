@@ -31,6 +31,8 @@ import javax.inject.Inject
 data class ReviewProfileUiState(
     val profile: ReviewProfile? = null,
     val reviews: List<Review> = emptyList(),
+    /** Posts this person reposted to their profile (`reshared=true`); merged into the "Chia sẻ" tab. */
+    val resharedReviews: List<Review> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
     val isTogglingFollow: Boolean = false,
@@ -38,6 +40,11 @@ data class ReviewProfileUiState(
     val isOpeningMessage: Boolean = false,
     /** The last "Nhắn tin" did not open a conversation. ONE sentence on purpose: "blocked", "not allowed to reach you" and "no such account" are indistinguishable — the web does the same. */
     val messageFailed: Boolean = false,
+    /**
+     * The viewer has BLOCKED this person (web `iBlocked`): the profile shows "Bạn đã chặn người này…" with a
+     * "Bỏ chặn" button instead of the profile or a generic load error.
+     */
+    val isBlocked: Boolean = false,
 )
 
 @HiltViewModel
@@ -85,7 +92,13 @@ class ReviewProfileViewModel @Inject constructor(
         viewModelScope.launch {
             combine(safety.blockedIds, safety.reportedIds) { blocked, reported -> blocked to reported }
                 .collect { (blocked, reported) ->
-                    _uiState.update { s -> s.copy(reviews = s.reviews.withoutHidden(blocked, reported, safety.me)) }
+                    _uiState.update { s ->
+                        s.copy(
+                            reviews = s.reviews.withoutHidden(blocked, reported, safety.me),
+                            resharedReviews = s.resharedReviews.withoutHidden(blocked, reported, safety.me),
+                            isBlocked = loadedUserId?.let { it in blocked } ?: false,
+                        )
+                    }
                 }
         }
     }
@@ -93,7 +106,18 @@ class ReviewProfileViewModel @Inject constructor(
     fun load(userId: String) {
         if (loadedUserId == userId) return
         loadedUserId = userId
+        _uiState.update { it.copy(isBlocked = userId in safety.blockedIds.value) }
         reload(userId)
+    }
+
+    /** "Bỏ chặn" on the blocked strip: lifts the block on the server, then reloads the profile. [onResult] gets whether it worked. */
+    fun unblock(onResult: (Boolean) -> Unit) {
+        val userId = loadedUserId ?: return
+        viewModelScope.launch {
+            val ok = safety.unblock(userId)
+            if (ok) reload(userId)
+            onResult(ok)
+        }
     }
 
     fun retry() {
@@ -123,11 +147,15 @@ class ReviewProfileViewModel @Inject constructor(
                 }
                 return@launch
             }
+            // The posts this person REPOSTED fill their "Chia sẻ" tab too. Best effort: a failure here is an empty list, never a broken profile.
+            val reshared = (repository.getFeed(page = 0, limit = REVIEWS_LIMIT, sort = "latest", userId = userId, reshared = true) as? NetworkResult.Success)?.data
+                ?: emptyList()
             // Fall back to the author info embedded in their reviews if the profile call failed.
             val resolvedProfile = profile ?: reviews?.firstOrNull()?.profiles ?: ReviewProfile(null, null)
             _uiState.update {
                 it.copy(
                     profile = resolvedProfile,
+                    resharedReviews = reshared.withoutHidden(safety.blockedIds.value, safety.reportedIds.value, safety.me),
                     // Posts this device already reported stay out of the grid (the viewer's own are never filtered).
                     reviews = (reviews ?: emptyList()).withoutHidden(safety.blockedIds.value, safety.reportedIds.value, safety.me),
                     isLoading = false,

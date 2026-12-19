@@ -19,13 +19,14 @@ suspend fun <T> safeApiCall(apiCall: suspend () -> T): NetworkResult<T> {
     return try {
         NetworkResult.Success(apiCall())
     } catch (e: HttpException) {
-        NetworkResult.Error(NetworkError.Http(code = e.code(), message = e.message()))
+        val body = ServerErrorBody.of(e)
+        NetworkResult.Error(NetworkError.Http(code = e.code(), message = e.message(), serverCode = body.code, serverMessage = body.message))
     } catch (e: SocketTimeoutException) {
         NetworkResult.Error(NetworkError.Timeout)
     } catch (e: SerializationException) {
         NetworkResult.Error(NetworkError.Serialization(e))
     } catch (e: IOException) {
-        NetworkResult.Error(NetworkError.NoConnectivity)
+        NetworkResult.Error(ioFailure(NetworkAvailability.isOnline()))
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

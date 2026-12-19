@@ -21,6 +21,11 @@ object ChatHistoryNetworkModule {
     @Singleton
     fun provideChatHistoryApi(retrofit: Retrofit): ChatHistoryApi =
         retrofit.create(ChatHistoryApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideChatMediaApi(retrofit: Retrofit): ChatMediaApi =
+        retrofit.create(ChatMediaApi::class.java)
 }
 
 @Module
@@ -30,4 +35,8 @@ abstract class ChatHistoryBindModule {
     @Binds
     @Singleton
     abstract fun bindChatHistoryRepository(impl: RealChatHistoryRepository): ChatHistoryRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindChatMediaRepository(impl: RealChatMediaRepository): ChatMediaRepository
 }

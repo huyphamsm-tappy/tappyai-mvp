@@ -120,7 +120,7 @@ class SafetyRepositoryTest {
         val prefs = MemPrefs()
         val api = FakeApi()
         val repo = SafetyRepository(api, prefs, Session())
-        val outcome = repo.reportReview("r1", ReportReason.Sensitive)
+        val outcome = repo.reportReview("r1", ReportReason.Sexual)
         assertEquals(ReportOutcome.Sent, outcome)
         assertTrue(api.calls.contains("reportReview:r1:inappropriate"))
         assertTrue("r1" in repo.reportedIds.value)
@@ -196,10 +196,10 @@ class SafetyRepositoryTest {
         val api = FakeApi().apply { cfg = { on } }
         val repo = SafetyRepository(api, MemPrefs(), Session())
         repo.refresh()
-        assertEquals(ReportOutcome.Sent, repo.report(ReportTarget.User, "u1", ReportReason.Sensitive))
+        assertEquals(ReportOutcome.Sent, repo.report(ReportTarget.User, "u1", ReportReason.Sexual))
         assertTrue(api.calls.contains("report:user:u1:sexual"))
-        assertEquals(ReportOutcome.Sent, repo.report(ReportTarget.Comment, "c1", ReportReason.Copyright))
-        assertTrue("copyright is a value of the web's comment route", api.calls.contains("report:comment:c1:copyright"))
+        assertEquals(ReportOutcome.Sent, repo.report(ReportTarget.Comment, "c1", ReportReason.SelfHarm))
+        assertTrue("self_harm is a value of the web's comment route", api.calls.contains("report:comment:c1:self_harm"))
         assertTrue("never the removed merged route", api.calls.none { it == "report" || it.startsWith("report:review") })
     }
 

@@ -65,9 +65,14 @@ class ChatWebFinal2a276adTest {
     }
 
     @Test
-    fun `the free tier says 10 a day, as Web FREE_DAILY_LIMIT`() {
-        assertTrue(res("res/values-vi/strings_membership.xml").contains("<string name=\"membership_free_feature_messages\">10 tin nhắn / ngày</string>"))
-        assertTrue(res("res/values/strings_membership.xml").contains("<string name=\"membership_free_feature_messages\">10 messages / day</string>"))
+    fun `the Plans screen no longer states a daily message count (owner decision 28 Nov, see MembershipCopyTest)`() {
+        // Was: the free tier said "10 messages / day". The owner removed every per-day number and every "unlimited"
+        // from the Plans screen (hidden cap, and the store can check the promise); the chat quota itself is untouched.
+        for (file in listOf("res/values-vi/strings_membership.xml", "res/values/strings_membership.xml")) {
+            val xml = res(file)
+            assertTrue(!xml.contains("membership_free_feature_messages"))
+            assertTrue(!Regex("""\d+\s*(tin nhắn|messages)\s*/\s*(ngày|day)""").containsMatchIn(xml))
+        }
     }
 
     @Test

@@ -32,12 +32,25 @@ class GuestAgeStore @Inject constructor(private val preferences: PreferencesData
         const val KEY = "guest_age_declaration"
         const val HEADER = "x-tappy-age-declared"
         const val ADULT = "18plus"
+        /** The refusal button ("I am under 18"); the server stores it as a durable refusal too. */
+        const val MINOR = "under18"
+
+        /**
+         * What the one-button screen stores. "I am under 18" always wins; the adult button never undoes a
+         * refusal already remembered on this device (the web route does the same).
+         */
+        fun answerToStore(current: String?, under18: Boolean, today: LocalDate = LocalDate.now()): String = when {
+            under18 -> MINOR
+            statusOf(current, today) == Status.Ineligible -> current!!.trim()
+            else -> ADULT
+        }
 
         /** Same evaluation the server runs (`evaluateGuestAge`): 18 on the day counts. */
         fun statusOf(raw: String?, today: LocalDate = LocalDate.now()): Status {
             val v = raw?.trim().orEmpty()
             if (v.isEmpty()) return Status.Unknown
             if (v == ADULT) return Status.Eligible
+            if (v == MINOR) return Status.Ineligible
             if (Regex("^\\d{4}$").matches(v)) {
                 // A bare year: `currentYear - year >= 18`, the server's own rule (`evaluateGuestAge`).
                 val age = today.year - v.toInt()

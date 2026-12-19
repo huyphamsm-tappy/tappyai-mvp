@@ -2,7 +2,15 @@ package com.tappyai.core.designsystem.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -68,16 +76,60 @@ import com.tappyai.core.designsystem.theme.TappySpacing
 fun TappyMarkdown(
     markdown: String,
     modifier: Modifier = Modifier,
+    /**
+     * iOS ee41fe7: an answer with three or more `##` headings is drawn as sections the reader can fold, every one OPEN by itself. The chat
+     * passes true for a whole reply (the view's shape must not change when streaming ends).
+     */
+    foldable: Boolean = false,
+    /** iOS numberHeadings: level-2 headings of the whole answer, and how many sit in the runs drawn before this one (null = this text alone). */
+    headingsTotal: Int? = null,
+    headingsBefore: Int = 0,
 ) {
     // Bold is balanced per line BEFORE parsing: the inline scan below emits an unterminated `**`
     // literally, so an unmatched one (model slip, guard cut, pair split by a line break) must be
     // gone by then (owner UAT 2026-09-28; mirrors web formatMessage).
-    val blocks = remember(markdown) { parseMarkdownBlocks(MarkdownNormalize.balanceBoldPerLine(markdown)) }
+    val blocks = remember(markdown, headingsTotal, headingsBefore) {
+        val parsed = parseMarkdownBlocks(MarkdownNormalize.balanceBoldPerLine(markdown))
+        val total = headingsTotal ?: parsed.count { it is MdBlock.Heading && it.level == 2 }
+        var k = 0
+        parsed.map { b ->
+            if (b is MdBlock.Heading && b.level == 2) b.copy(text = MarkdownPresentation.numberedHeading(b.text, k++, headingsBefore, total)) else b
+        }
+    }
+    val split = remember(blocks, foldable) {
+        if (foldable) MarkdownPresentation.sections(blocks) { it is MdBlock.Heading && it.level == 2 } else null
+    }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(TappySpacing.md),
     ) {
-        blocks.forEach { block -> MarkdownBlock(block) }
+        if (split == null) {
+            blocks.forEach { block -> MarkdownBlock(block) }
+        } else {
+            split.lead.forEach { block -> MarkdownBlock(block) }
+            split.sections.forEach { section -> FoldableSection(section.heading, section.body) }
+        }
+    }
+}
+
+/** One foldable section: its `##` heading is the button (chevron turns), the body shows while open. Starts open. */
+@Composable
+private fun FoldableSection(heading: MdBlock, body: List<MdBlock>) {
+    var folded by rememberSaveable { mutableStateOf(false) }
+    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.md)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(role = androidx.compose.ui.semantics.Role.Button) { folded = !folded },
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(modifier = Modifier.weight(1f)) { MarkdownBlock(heading) }
+            Icon(
+                imageVector = Icons.Filled.KeyboardArrowDown,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(20.dp).rotate(if (folded) -90f else 0f),
+            )
+        }
+        if (!folded) body.forEach { block -> MarkdownBlock(block) }
     }
 }
 
@@ -345,15 +397,12 @@ private fun buildInlineAnnotated(
                         // 02/11: a source link written right after a word or a full stop ("…thu hồi.[CNBC](…)") read "thu hồi.CNBC";
                         // the web draws it as a separate chip - here it gets a space before it.
                         else if (i > 0 && !text[i - 1].isWhitespace() && text[i - 1] !in "([\"'“‘") append(" ")
+                        val shownLabel = if (linkText.startsWith("http", ignoreCase = true) || ADDRESS_LABEL.matches(linkText.trim())) linkLabelFor(url)
+                            else buildInlineAnnotated(linkText, codeBackground, linkColor).text
                         withLink(
                             LinkAnnotation.Url(
                                 url = url,
-                                styles = TextLinkStyles(
-                                    style = SpanStyle(
-                                        color = linkColor,
-                                        textDecoration = TextDecoration.Underline,
-                                    ),
-                                ),
+                                styles = TextLinkStyles(style = linkSpanStyle(shownLabel, linkColor)),
                             ),
                         ) {
                             // A label that is itself a URL is never printed: the platform name instead. 02/11 (emulator, T31): also an
@@ -388,12 +437,7 @@ private fun buildInlineAnnotated(
                     withLink(
                         LinkAnnotation.Url(
                             url = url,
-                            styles = TextLinkStyles(
-                                style = SpanStyle(
-                                    color = linkColor,
-                                    textDecoration = TextDecoration.Underline,
-                                ),
-                            ),
+                            styles = TextLinkStyles(style = linkSpanStyle(linkLabelFor(url), linkColor)),
                         ),
                     ) {
                         // UAT 2026-09-28 (P1c): a raw URL is never printed — the place it goes to is.
@@ -412,8 +456,19 @@ private fun buildInlineAnnotated(
     }
 }
 
+/** iOS 4a70506 (mockup v206 "source pill"): a link whose label is a source name - at most 26 characters and three words. */
+fun isSourcePillLabel(label: String): Boolean {
+    val t = label.trim()
+    return t.isNotEmpty() && t.length <= 26 && t.split(' ').count { it.isNotEmpty() } <= 3
+}
+
+/** A short-label link is a tinted chip (sky blue at 16%) without the underline; a long label keeps the plain underlined link look. */
+private fun linkSpanStyle(label: String, linkColor: Color): SpanStyle =
+    if (isSourcePillLabel(label)) SpanStyle(color = linkColor, background = Color(0xFF38BDF8).copy(alpha = 0.16f))
+    else SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)
+
 private val LINK_LABELS: List<Pair<Regex, String>> = listOf(
-    Regex("""(^|\.)(google\.[a-z.]+|goo\.gl)$""") to "Google Maps",
+    Regex("""(^|\.)(google\.[a-z]{2,3}(\.[a-z]{2})?|goo\.gl)$""") to "Google Maps",
     Regex("""(^|\.)(facebook\.com|fb\.com|fb\.me)$""") to "Facebook",
     Regex("""(^|\.)instagram\.com$""") to "Instagram",
     Regex("""(^|\.)tiktok\.com$""") to "TikTok",
@@ -434,16 +489,17 @@ private val TABLE_COLUMN_WIDTH = 160.dp
 private const val MARKDOWN_ESCAPABLE = "\\`*_{}[]()#+-.!|~>"
 
 /** Only an http(s) address is a link the reader can open; any other scheme (intent:, tel:, sms:, javascript:, file:, content:, market:) is not. */
-fun isOpenableLink(url: String): Boolean = url.startsWith("https://", ignoreCase = true) || url.startsWith("http://", ignoreCase = true)
+fun isOpenableLink(url: String): Boolean = com.tappyai.core.common.SafeUrl.safeWebUrl(url) != null // + public host, no credentials, ≤2000, not an AI product (security review 02/12)
 
 /** A label that is an address without its scheme: `www.x.y…` or `host.tld/path…`, no spaces. */
 private val ADDRESS_LABEL = Regex("""(?i)(?:www\.\S+|[a-z0-9-]+(?:\.[a-z0-9-]+)+/\S*)""")
 
 /** A readable name for a link target — the platform, else the short host. Never the URL (web parity: linkLabelFor). */
 internal fun linkLabelFor(url: String): String {
-    val host = Regex("""^https?://([^/?#:]+)""", RegexOption.IGNORE_CASE).find(url)?.groupValues?.get(1)?.lowercase()?.removePrefix("www.")
+    // The host the PARSER sees, never a regex over the text: `https://google.com:x@evil.com` is evil.com, and its label must say so.
+    val host = runCatching { java.net.URI(url.trim()).host }.getOrNull()?.lowercase()?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
         ?: return "Link"
-    if (Regex("""(^|\.)google\.[a-z.]+$""").containsMatchIn(host) && !url.contains("/maps") && !host.startsWith("maps.")) return "Google"
+    if (Regex("""^([a-z0-9-]+\.)*google\.[a-z]{2,3}(\.[a-z]{2})?$""").containsMatchIn(host) && !url.contains("/maps") && !host.startsWith("maps.")) return "Google"
     LINK_LABELS.firstOrNull { it.first.containsMatchIn(host) }?.let { return it.second }
     return if (host.length > 28) host.take(26) + "…" else host
 }
@@ -488,7 +544,12 @@ private fun MarkdownBlock(block: MdBlock) {
         is MdBlock.Paragraph -> Text(text = inlineText(block.text))
         is MdBlock.CodeBlock -> MarkdownCodeBlock(block.code)
         is MdBlock.BulletList -> Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
-            block.items.forEach { item -> MarkdownListItem(marker = "•", text = item) }
+            MarkdownPresentation.bulletSegments(block.items).forEach { seg ->
+                when (seg) {
+                    is MarkdownPresentation.BulletSegment.Bullets -> seg.items.forEach { item -> MarkdownListItem(marker = "•", text = item) }
+                    is MarkdownPresentation.BulletSegment.Timeline -> MarkdownTimeline(seg.entries)
+                }
+            }
         }
         is MdBlock.NumberedList -> Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
             block.items.forEachIndexed { index, item ->
@@ -501,10 +562,76 @@ private fun MarkdownBlock(block: MdBlock) {
     }
 }
 
-/** A table that scrolls sideways when wider than the bubble (web: `overflow-x-auto`); the header row bold on a tinted row. */
+/** Three or more columns: one stacked card per body row (iOS 28/11); the first cell is the bold title, the rest "Column: value". */
+@Composable
+private fun MarkdownTableCards(table: MdBlock.Table) {
+    val border = MaterialTheme.colorScheme.outlineVariant
+    Column(verticalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
+        MarkdownTableLayout.cards(table.header, table.rows).forEach { card ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(TappyShapes.input)
+                    .border(1.dp, border, TappyShapes.input)
+                    .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                if (!MarkdownTableLayout.isEmptyCell(card.title)) {
+                    Text(text = inlineText(card.title), fontWeight = FontWeight.SemiBold)
+                }
+                card.fields.forEach { field ->
+                    Text(
+                        text = buildAnnotatedString {
+                            if (field.label.isNotEmpty()) append(field.label + ": ")
+                            append(inlineText(field.value))
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Two columns: a grid that scrolls sideways when wider than the bubble (web: `overflow-x-auto`); the header row bold on a tinted row. */
 @Composable
 private fun MarkdownTable(table: MdBlock.Table) {
+    if (MarkdownTableLayout.usesCards(table.header.size)) {
+        MarkdownTableCards(table)
+        return
+    }
     val border = MaterialTheme.colorScheme.outlineVariant
+    if (MarkdownTableLayout.fitsCard(table.header.size)) {
+        // iOS 4a70506 (mockup v206): two or three columns are ONE card, the columns sharing the width, a muted header row and the first column in sky blue
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(TappyShapes.input)
+                .border(1.dp, border, TappyShapes.input)
+                .padding(horizontal = TappySpacing.md),
+        ) {
+            val rows = listOf(table.header) + table.rows
+            rows.forEachIndexed { r, row ->
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = TappySpacing.sm), horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm)) {
+                    for (c in 0 until table.header.size) {
+                        Text(
+                            text = inlineText(row.getOrNull(c).orEmpty()),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = if (r == 0 || c == 0) FontWeight.SemiBold else null,
+                            color = when {
+                                r == 0 -> MaterialTheme.colorScheme.onSurfaceVariant
+                                c == 0 -> androidx.compose.ui.graphics.Color(0xFF38BDF8)
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+                if (r < rows.lastIndex) HorizontalDivider(color = border)
+            }
+        }
+        return
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -532,6 +659,34 @@ private fun MarkdownTable(table: MdBlock.Table) {
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+/** iOS e88c065 "Dòng thời gian": year-opening bullets as a row of cards on a line, scrolling sideways. */
+@Composable
+private fun MarkdownTimeline(entries: List<MarkdownPresentation.TimelineEntry>) {
+    val line = MaterialTheme.colorScheme.outlineVariant
+    Row(
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
+    ) {
+        entries.forEach { entry ->
+            Column(
+                modifier = Modifier
+                    .width(176.dp)
+                    .clip(TappyShapes.input)
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
+                    .padding(TappySpacing.md),
+                verticalArrangement = Arrangement.spacedBy(TappySpacing.xs),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(9.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primary))
+                    Box(Modifier.weight(1f).height(2.dp).background(line))
+                }
+                Text(text = entry.label, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.primary)
+                Text(text = inlineText(entry.text), style = MaterialTheme.typography.bodySmall, maxLines = 8)
             }
         }
     }

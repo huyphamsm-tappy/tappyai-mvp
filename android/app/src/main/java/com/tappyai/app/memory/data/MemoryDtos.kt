@@ -29,8 +29,13 @@ data class MemoryDto(
     val preferences: PreferencesDto? = null,
     val budget: Map<String, BudgetValueDto> = emptyMap(),
     val history: List<String> = emptyList(),
+    @SerialName("discovery_city") val discoveryCity: String? = null,
 )
 
+/**
+ * `work` / `projects` / `goals` are null when the server did not send the group; a null is a default, so it is NOT encoded on the PATCH (the server
+ * keeps what it stored for a group the request does not carry, `api/memory/route.ts`), while an empty list is encoded and removes the group.
+ */
 @Serializable
 data class PreferencesDto(
     val food: List<String> = emptyList(),
@@ -38,6 +43,9 @@ data class PreferencesDto(
     val entertainment: List<String> = emptyList(),
     val shopping: List<String> = emptyList(),
     val avoid: List<String> = emptyList(),
+    val work: List<String>? = null,
+    val projects: List<String>? = null,
+    val goals: List<String>? = null,
 )
 
 /** min/max nullable to tolerate partial rows on GET; carries real ints on the PATCH send. */
@@ -57,6 +65,7 @@ data class MemoryPatchDto(
     val preferences: PreferencesDto,
     val budget: Map<String, BudgetValueDto>,
     val history: List<String>,
+    @SerialName("discovery_city") val discoveryCity: String?,
 )
 
 @Serializable
@@ -76,12 +85,16 @@ fun MemoryDto.toDomain(): Memory = Memory(
             entertainment = it.entertainment,
             shopping = it.shopping,
             avoid = it.avoid,
+            work = it.work,
+            projects = it.projects,
+            goals = it.goals,
         )
     },
     budget = budget.map { (category, value) ->
         BudgetItem(category = category, min = value.min ?: 0, max = value.max ?: 0)
     },
     history = history,
+    discoveryCity = discoveryCity?.takeIf { it.isNotBlank() },
 )
 
 fun Memory.toPatchDto(): MemoryPatchDto = MemoryPatchDto(
@@ -95,7 +108,11 @@ fun Memory.toPatchDto(): MemoryPatchDto = MemoryPatchDto(
         entertainment = preferences.entertainment,
         shopping = preferences.shopping,
         avoid = preferences.avoid,
+        work = preferences.work,
+        projects = preferences.projects,
+        goals = preferences.goals,
     ),
     budget = budget.associate { it.category to BudgetValueDto(it.min, it.max) },
     history = history,
+    discoveryCity = discoveryCity,
 )

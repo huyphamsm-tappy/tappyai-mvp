@@ -19,13 +19,17 @@ class AttachmentSizeTest {
 
     @Test fun `a PDF over the limit is refused even when the system gave no size`() {
         val counted = countBytesUpTo(ByteArrayInputStream(ByteArray(3_000_100)), PDF_LIMIT_BYTES + 1)
-        assertEquals(AttachCheck.PdfTooLarge, attachmentCheck("application/pdf", counted))
-        assertEquals(AttachCheck.Pdf, attachmentCheck("application/pdf", countBytesUpTo(ByteArrayInputStream(ByteArray(1000)), PDF_LIMIT_BYTES + 1)))
+        assertEquals(AttachVerdict.PdfTooLarge, attachmentCheck("application/pdf", counted))
+        assertEquals(AttachVerdict.Ok(AttachKind.Pdf), attachmentCheck("application/pdf", countBytesUpTo(ByteArrayInputStream(ByteArray(1000)), PDF_LIMIT_BYTES + 1)))
     }
 
-    @Test fun `the chat screen reads the length itself when the size is unknown`() {
+    @Test fun `the view model measures the length itself when the size is unknown`() {
+        // Changed 29/11: picking is several files now and the view model reads each document (up to one byte past the limit) when it is
+        // chosen, so a file whose provider reports no size is measured from what was read — the same rule, in one place.
         val root = generateSequence(File(".").absoluteFile) { it.parentFile }.first { File(it, "docs/uat/evidence").isDirectory }
-        val screen = File(root, "android/app/src/main/java/com/tappyai/app/chat/ChatScreen.kt").readText()
-        assertTrue(screen.contains("countBytesUpTo("))
+        val vm = File(root, "android/app/src/main/java/com/tappyai/app/chat/ChatViewModel.kt").readText()
+        assertTrue(vm.contains("A provider that reported no size is measured from what was read.") && vm.contains("if (bytes.size > AttachLimits.DOCUMENT_BYTES)"))
+        val preparer = File(root, "android/app/src/main/java/com/tappyai/app/chat/AttachmentPreparer.kt").readText()
+        assertTrue("the read stops one byte past the cap", preparer.contains("minOf(buf.size.toLong(), cap + 1 - total)"))
     }
 }

@@ -7,6 +7,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.tappyai.app.messaging.data.ChatThreadSummary
 import com.tappyai.app.messaging.data.MessagingRepository
+import com.tappyai.app.messaging.data.RequestReason
+import com.tappyai.app.messaging.data.incomingRequests
+import com.tappyai.app.messaging.data.requestReason
+import com.tappyai.core.network.NetworkError
 import com.tappyai.app.reviews.data.ReviewErrorMessages
 import com.tappyai.app.reviews.data.ReviewsRepository
 import com.tappyai.app.reviews.data.UserSearchResult
@@ -48,6 +52,14 @@ class MessagesViewModel @Inject constructor(
     var error by mutableStateOf<String?>(null)
         private set
     var query by mutableStateOf("")
+        private set
+    /**
+     * "Tin nhắn chờ": the requests addressed to me (strangers who wrote first), kept apart - [threads] never contains them and [unreadTotal] never counts them. The ones I sent are
+     * already in [threads]. No push exists for them; the dot on the tab is the only signal.
+     */
+    var requests by mutableStateOf<List<ChatThreadSummary>>(emptyList())
+        private set
+    var showRequests by mutableStateOf(false)
         private set
     /** Null until auth resolves; tells my own messages from theirs. */
     var meId by mutableStateOf<String?>(null)
@@ -114,6 +126,19 @@ class MessagesViewModel @Inject constructor(
             }
             isLoading = false
         }
+        // The waiting list; a failure keeps the previous one (as the web does).
+        viewModelScope.launch {
+            (repository.getRequests() as? NetworkResult.Success)?.data?.let { requests = incomingRequests(it) }
+        }
+    }
+
+    fun openRequests(open: Boolean) { showRequests = open }
+
+    /** The rows of the "Tin nhắn chờ" tab, under the same filter box. */
+    fun visibleRequests(fallbackUser: String): List<ChatThreadSummary> {
+        val q = query.trim().lowercase()
+        if (q.isEmpty()) return requests
+        return requests.filter { t -> t.title(meId, fallbackUser).lowercase().contains(q) || (t.lastMessage?.body?.lowercase()?.contains(q) ?: false) }
     }
 
     /** Optimistic on the badge only; the server owns `last_read_at` and the refetch reconciles. */
@@ -152,7 +177,7 @@ class MessagesViewModel @Inject constructor(
     }
 
     /** One person → direct (deduplicated server-side); more → a group. Hands back the thread id. */
-    fun start(errorText: String, onStarted: (String) -> Unit) {
+    fun start(errorText: String, onStarted: (String) -> Unit, dailyLimitText: String = errorText) {
         if (selected.isEmpty() || starting) return
         starting = true; startError = null
         viewModelScope.launch {
@@ -161,13 +186,17 @@ class MessagesViewModel @Inject constructor(
             starting = false
             when (result) {
                 is NetworkResult.Success -> { val id = result.data; resetComposer(); refetch(); onStarted(id) }
-                is NetworkResult.Error -> { logger.e(TAG, "Start thread failed: ${result.error}"); startError = errorText }
+                is NetworkResult.Error -> { logger.e(TAG, "Start thread failed: ${result.error}"); startError = startErrorFor(result.error, errorText, dailyLimitText) }
             }
         }
     }
 
     companion object {
         private const val TAG = "MessagesVM"
+
+        /** What a refused "start a conversation" says: the 429 `request_daily_limit` has its own sentence (10 new requests per 24 h); everything else is the generic one. Pure. */
+        fun startErrorFor(error: NetworkError, generic: String, dailyLimit: String): String =
+            if ((error as? NetworkError.Http)?.code == 429 && error.requestReason() == RequestReason.DAILY_LIMIT) dailyLimit else generic
         const val MIN_QUERY = 2
         const val DEBOUNCE_MS = 350L
         /** Re-read cadence while the tab is showing — the realtime channel's stand-in. */
