@@ -56,7 +56,10 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check:control-bytes
+      # The type check of this repo outgrew Node's default 2 GB heap: 18/12 it died with "heap out of memory" (exit 134) and the gate went red on main.
       - run: npx tsc --noEmit
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
       - run: npm run lint
       - name: Ensure origin/main resolves for the SQL grants diff
         run: git fetch --no-tags origin main:refs/remotes/origin/main
