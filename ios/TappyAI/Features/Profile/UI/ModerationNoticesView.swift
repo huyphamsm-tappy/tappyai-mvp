@@ -77,7 +77,14 @@ struct ModerationNoticesView: View {
     @ViewBuilder
     private func appealArea(_ n: ModerationNotice) -> some View {
         if let state = n.appeal {
-            Text(verbatim: NSLocalizedString("notices.appeal.\(state.rawValue)", comment: ""))
+            // One literal key per state (no string-built key), so the catalogue check and Xcode can see every key used.
+            Text(verbatim: {
+                switch state {
+                case .pending: return NSLocalizedString("notices.appeal.pending", comment: "")
+                case .upheld: return NSLocalizedString("notices.appeal.upheld", comment: "")
+                case .reversed: return NSLocalizedString("notices.appeal.reversed", comment: "")
+                }
+            }())
                 .font(TappyFont.callout)
                 .foregroundStyle(TappyColor.textPrimary)
         } else if !n.canAppeal {

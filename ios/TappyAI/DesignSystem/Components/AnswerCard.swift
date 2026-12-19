@@ -178,14 +178,15 @@ struct AnswerAccordion<Content: View>: View {
 struct AnswerCard_Previews: PreviewProvider {
     static var previews: some View {
         VStack(spacing: Spacing.md) {
-            AnswerCard(title: "Ha Giang Aya Lodge", subtitle: "4,8 · 328 đánh giá",
+            // Preview-only sample data (DEBUG canvas, never shipped): not user-facing text.
+            AnswerCard(title: "Ha Giang Aya Lodge", subtitle: "4,8 · 328 đánh giá", // l10n:exempt
                        media: { AnswerImage(url: URL(string: "https://example.invalid/none.jpg")) },
-                       content: { Text("Thôn Nậm Hồng, Quản Bạ, Hà Giang").font(.footnote) },
-                       chips: { AnswerChip(text: "Bản đồ", symbol: "mappin.and.ellipse") },
+                       content: { Text("Thôn Nậm Hồng, Quản Bạ, Hà Giang").font(.footnote) }, // l10n:exempt
+                       chips: { AnswerChip(text: "Bản đồ", symbol: "mappin.and.ellipse") }, // l10n:exempt
                        footer: { EmptyView() })
-            AnswerCard(title: "Không có ảnh", subtitle: nil,
+            AnswerCard(title: "Không có ảnh", subtitle: nil, // l10n:exempt
                        media: { AnswerImage(url: nil) }, content: { EmptyView() }, chips: { EmptyView() }, footer: { EmptyView() })
-            AnswerAccordion(title: "Món nên thử", symbol: "fork.knife", count: 2) { Text("Thắng cố").font(.footnote) }
+            AnswerAccordion(title: "Món nên thử", symbol: "fork.knife", count: 2) { Text("Thắng cố").font(.footnote) } // l10n:exempt
         }
         .padding(AnswerStyle.margin)
         .background(ChatTheme.background)

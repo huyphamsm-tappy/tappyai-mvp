@@ -12994,6 +12994,60 @@
         "vi": { "stringUnit": { "state": "translated", "value": "Có một quyết định về nội dung của bạn" } }
       }
     },
+    "chat.planV2.traveler": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Who it's for" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Dành cho" } }
+      }
+    },
+    "deals.code.copy": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Copy" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Sao chép" } }
+      }
+    },
+    "deals.code.copied": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Copied" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đã sao chép" } }
+      }
+    },
+    "memory.card.work": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Work / field" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Công việc / lĩnh vực" } }
+      }
+    },
+    "memory.card.projects": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Working on" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Đang làm" } }
+      }
+    },
+    "memory.card.goals": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "Goals" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "Mục tiêu" } }
+      }
+    },
+    "sub.period.7d": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "7 days" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "7 ngày" } }
+      }
+    },
+    "sub.period.1m": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "1 month" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "1 tháng" } }
+      }
+    },
+    "sub.period.3m": {
+      "localizations": {
+        "en": { "stringUnit": { "state": "translated", "value": "3 months" } },
+        "vi": { "stringUnit": { "state": "translated", "value": "3 tháng" } }
+      }
+    },
     "notices.appeal.pending": {
       "localizations": {
         "en": { "stringUnit": { "state": "translated", "value": "Your appeal is being reviewed." } },

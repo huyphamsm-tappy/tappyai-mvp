@@ -34,7 +34,7 @@ struct SubscriptionView: View {
     // (a promise App Review can check, Guideline 3.1.2; `ExternalPurchaseGuardTests` keeps «unlimited» out of the old Pro keys).
     private let proFeatures = ["sub.plan.allAi"]
 
-    /// The character art of a plan (web `/subscription/*.webp`): the 7-day pack is MoMo, the 1- and 3-month Coco plans share Coco, Tappy has Tappy.
+    /// The character art of a plan (the web's `/subscription/` .webp images): the 7-day pack is MoMo, the 1- and 3-month Coco plans share Coco, Tappy has Tappy.
     private func planMascot(_ productId: String) -> String {
         switch productId {
         case ProductCatalog.pipId: return "PlanMomo"

@@ -344,7 +344,7 @@ struct ChatPlanCardView: View {
     /// Plan v2 «Dành cho» (web planV2 `traveler`): who the plan is built for, its pace and what the person enjoys. Drawn only when the server sent it.
     @ViewBuilder private var travelerPanel: some View {
         if let t = plan.traveler {
-            panel("Dành cho", id: "plan-traveler") {
+            panel("chat.planV2.traveler", id: "plan-traveler") {
                 VStack(alignment: .leading, spacing: 6) {
                     if let party = t.party { Text(party).font(.system(size: 13)).foregroundStyle(PlanPal.text) }
                     if let pace = t.pace { Text(pace).font(.system(size: 13)).foregroundStyle(PlanPal.muted) }
@@ -359,7 +359,7 @@ struct ChatPlanCardView: View {
     /// Plan v2 «Giả định» (web planV2 `assumptions`): what the plan took for granted because the person did not say. Drawn only when the server sent some.
     @ViewBuilder private var assumptionsPanel: some View {
         if let list = plan.assumptions, !list.isEmpty {
-            panel("Giả định", id: "plan-assumptions") {
+            panel("trip.assumptions", id: "plan-assumptions") {
                 ForEach(Array(list.enumerated()), id: \.offset) { _, a in
                     Text(verbatim: "• " + a).font(.system(size: 13)).foregroundStyle(PlanPal.muted)
                         .fixedSize(horizontal: false, vertical: true)

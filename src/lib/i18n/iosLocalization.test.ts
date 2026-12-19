@@ -108,6 +108,10 @@ describe('the iOS string catalogue is at EN/VI parity', () => {
       'currency.EUR', //                w3/currency.ts:31,68    vi 'Euro' (currency name, same in vi)
       'splitBill.tipShortLabel', //     w3/splitBill.ts:20,60   vi 'Tip' (loanword kept by Web)
       'vietcontent.copy', //            w3/vietContent.ts:43,89 vi 'Copy' (loanword kept by Web)
+      'sub.freeTier.name', //           payments.ts:98,287      'Pip' in BOTH languages (the Free plan's brand name)
+      'notices.ruleGroup.spam', //      communityGuidelines.ts:10,22  name 'Spam' in BOTH languages (loanword kept by Web)
+      'share.card.googlePlay', //       store brand name, never translated (Google Play)
+      'share.card.appStore', //         store brand name, never translated (App Store)
     ])
     const suspicious: string[] = []
     for (const [key, entry] of Object.entries(cat.strings)) {

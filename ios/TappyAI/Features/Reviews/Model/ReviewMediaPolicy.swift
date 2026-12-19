@@ -25,7 +25,8 @@ enum ReviewMediaPolicy {
         if s.range(of: #"^/placeholders/[A-Za-z0-9._-]+$"#, options: .regularExpression) != nil { return true }
         guard let url = safeImageURL(s), let host = url.host?.lowercased() else { return false }
         if host == "storage.googleapis.com" { return url.path.hasPrefix("/tappyai-media-prod/") }
-        if host.hasSuffix(".public.blob.vercel-storage.com") || host == "media.tappyai.com" { return true }
+        // No Vercel Blob host: the Blob write path is deleted (web #56), so a mobile client must not know that vendor at all.
+        if host == "media.tappyai.com" { return true }
         if host == "i.ytimg.com" || host == "img.youtube.com" { return true }
         return isYouTubeURL(s)
     }

@@ -123,7 +123,7 @@ describe('every ReviewsDestination case is registered in the shell', () => {
     const shell = code(SHELL)
     for (const c of cases) {
       expect(shell, `ProfileDestination.${c} has no case in the shell`)
-        .toMatch(new RegExp(`case \\.${c}\\s*:`))
+        .toMatch(new RegExp(`case \\.${c}\\s*[(:]`)) // `[(:]`: a case with a payload reads `case .x(let tab):`
     }
   })
 })
@@ -195,8 +195,9 @@ describe('taps go where the UI says they go', () => {
 
   it('a post tile opens that post', () => {
     const src = code(`${IOS}/Features/Reviews/UI/MyPostsView.swift`)
-    // The tile is a `ForEach(rows) { row in Button { ... } }`; the tapped row's own id opens that post.
-    expect(src).toMatch(/ForEach\(rows\) \{ row in[\s\S]*?ReviewsDestination\.reviewDetail\(id: row\.id\)/)
+    // The tile is a `ForEach(rows) { post in Button { ... } }`: the author's openable posts open as one clip
+    // sequence, STARTING AT the tapped post (found by its own id), as the web's `ClipViewer posts startIndex` does.
+    expect(src).toMatch(/ForEach\(rows\) \{ post in[\s\S]*?firstIndex \{ \$0\.id == post\.id \}[\s\S]*?ClipSeedStore\.destination\(posts: openable, start: start\)/)
   })
 })
 

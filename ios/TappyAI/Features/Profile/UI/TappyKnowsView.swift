@@ -304,17 +304,17 @@ struct TappyKnowsView: View {
 
             // About the person (web CONSULT_PERSON_MODEL): what they do, what they are building, what they want. Shown only when the person said it.
             if let work = m.preferences.work, !work.isEmpty {
-                memoryCard(icon: "briefcase", label: "Công việc / lĩnh vực", iconColor: .indigo) {
+                memoryCard(icon: "briefcase", label: NSLocalizedString("memory.card.work", comment: ""), iconColor: .indigo) {
                     tagList(work, color: .indigo) { idx in removeTag("work", idx) }
                 }
             }
             if let projects = m.preferences.projects, !projects.isEmpty {
-                memoryCard(icon: "hammer", label: "Đang làm", iconColor: .teal) {
+                memoryCard(icon: "hammer", label: NSLocalizedString("memory.card.projects", comment: ""), iconColor: .teal) {
                     tagList(projects, color: .teal) { idx in removeTag("projects", idx) }
                 }
             }
             if let goals = m.preferences.goals, !goals.isEmpty {
-                memoryCard(icon: "target", label: "Mục tiêu", iconColor: .orange) {
+                memoryCard(icon: "target", label: NSLocalizedString("memory.card.goals", comment: ""), iconColor: .orange) {
                     tagList(goals, color: .orange) { idx in removeTag("goals", idx) }
                 }
             }

@@ -19,7 +19,6 @@ final class ReviewMediaPolicyTests: XCTestCase {
         XCTAssertTrue(ReviewMediaPolicy.isOwnedMediaURL(""))
         XCTAssertTrue(ReviewMediaPolicy.isOwnedMediaURL("https://i.ytimg.com/vi/abcdefghijk/hqdefault.jpg"))
         XCTAssertTrue(ReviewMediaPolicy.isOwnedMediaURL("https://storage.googleapis.com/tappyai-media-prod/a/b.jpg"))
-        XCTAssertTrue(ReviewMediaPolicy.isOwnedMediaURL("https://abc123.public.blob.vercel-storage.com/x.jpg"))
         XCTAssertTrue(ReviewMediaPolicy.isOwnedMediaURL("https://media.tappyai.com/v/1.mp4"))
         XCTAssertTrue(ReviewMediaPolicy.isOwnedMediaURL("/placeholders/video-1.jpg"))
         for bad in ["https://p16-sign.tiktokcdn.com/a.jpg", "https://storage.googleapis.com/other-bucket/a.jpg", "http://i.ytimg.com/a.jpg",

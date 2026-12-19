@@ -222,7 +222,7 @@ struct DealsView: View {
                 UIPasteboard.general.string = code
                 copiedCode = code
             } label: {
-                Text(copiedCode == code ? "Đã sao chép" : "Sao chép")
+                Text(verbatim: NSLocalizedString(copiedCode == code ? "deals.code.copied" : "deals.code.copy", comment: ""))
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(TappyColor.primary)
             }
