@@ -8,12 +8,17 @@ final class PlanNameTests: XCTestCase {
         return try JSONDecoder().decode(SubscriptionStatusResponse.self, from: Data(json.utf8))
     }
 
+    /// The length reads in the app's language, so the expectation is read from the same catalogue keys, not typed in one language.
+    private func period(_ key: String) -> String { NSLocalizedString(key, comment: "") }
+
     func testEveryPlanIdHasItsName() {
-        XCTAssertEqual(ProductCatalog.planName(forPlanId: "pip"), "MoMo · 7 ngày")
-        XCTAssertEqual(ProductCatalog.planName(forPlanId: "momo"), "Coco · 1 tháng")
-        XCTAssertEqual(ProductCatalog.planName(forPlanId: "coco"), "Coco · 3 tháng")
-        XCTAssertEqual(ProductCatalog.planName(forPlanId: "promax1m"), "Tappy · 1 tháng")
-        XCTAssertEqual(ProductCatalog.planName(forPlanId: "promax3m"), "Tappy · 3 tháng")
+        XCTAssertEqual(ProductCatalog.planName(forPlanId: "pip"), "MoMo · " + period("sub.period.7d"))
+        XCTAssertEqual(ProductCatalog.planName(forPlanId: "momo"), "Coco · " + period("sub.period.1m"))
+        XCTAssertEqual(ProductCatalog.planName(forPlanId: "coco"), "Coco · " + period("sub.period.3m"))
+        XCTAssertEqual(ProductCatalog.planName(forPlanId: "promax1m"), "Tappy · " + period("sub.period.1m"))
+        XCTAssertEqual(ProductCatalog.planName(forPlanId: "promax3m"), "Tappy · " + period("sub.period.3m"))
+        // The key must resolve to a real string, not come back as the key itself.
+        for key in ["sub.period.7d", "sub.period.1m", "sub.period.3m"] { XCTAssertNotEqual(period(key), key) }
     }
 
     func testNoNameForFreeGuestUnknownOrTheOldPro() {
@@ -28,7 +33,7 @@ final class PlanNameTests: XCTestCase {
     }
 
     func testTheStatusReadsThePlanAndNamesItOnlyWhenPaid() throws {
-        XCTAssertEqual(try status(",\"plan\":\"coco\"").planDisplayName, "Coco · 3 tháng")
+        XCTAssertEqual(try status(",\"plan\":\"coco\"").planDisplayName, "Coco · " + period("sub.period.3m"))
         XCTAssertNil(try status("").planDisplayName, "a server that sends no plan: no name")
         let free = try JSONDecoder().decode(SubscriptionStatusResponse.self, from: Data(
             "{\"isPro\":false,\"freeDailyLimit\":0,\"todayMessageCount\":0,\"remaining\":0,\"plan\":\"coco\"}".utf8))
