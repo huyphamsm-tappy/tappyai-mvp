@@ -646,7 +646,7 @@ private fun youtubeEmbedHtml(videoId: String): String =
     // A Short is 9:16 and YouTube letterboxes it inside whatever frame it gets: the frame is at least as wide as 9:16 at the page's height,
     // so a Short fills the page (overflow at the sides is cut) instead of leaving black bars above and below.
     "<html><body style=\"margin:0;background:#000;overflow:hidden\">" +
-        "<iframe id=\"yt\" style=\"position:absolute;top:0;left:50%;transform:translateX(-50%);width:max(100vw,calc(100vh * 0.5625));height:100%\" frameborder=\"0\" allow=\"autoplay; encrypted-media\" " +
+        "<iframe id=\"yt\" style=\"position:absolute;top:0;left:0;width:100%;height:100%\" frameborder=\"0\" allow=\"autoplay; encrypted-media\" " +
         "src=\"https://www.youtube.com/embed/$videoId?enablejsapi=1&origin=https%3A%2F%2Fwww.tappyai.com&autoplay=1&mute=1&playsinline=1&loop=1&playlist=$videoId&controls=0&modestbranding=1&rel=0\">" +
         "</iframe>" +
         // The IFrame API reports "cannot play here" as an onError message; ask the player to send its events, relay the error code.
@@ -662,6 +662,10 @@ private fun youtubeEmbedHtml(videoId: String): String =
         // YouTube's own error box (e.g. «152 - 4») is drawn inside the frame and is not always reported as a code: a video that never starts is "cannot play here".
         "setTimeout(function(){if(!alive){YtBridge.onError('timeout');}},12000);" +
         "var f=document.getElementById('yt');" +
+        // The frame is sized from the window's real pixels, not from % / vh: in a WebView whose size is not known when the page loads those
+        // are 0, and the player was a zero-height frame (sound, no picture). A Short is 9:16: the frame is at least that wide, so it fills the page.
+        "function fit(){var w=window.innerWidth,h=window.innerHeight;if(!w||!h)return;var fw=Math.max(w,h*0.5625);f.style.width=fw+'px';f.style.height=h+'px';f.style.left=((w-fw)/2)+'px';}" +
+        "fit();window.addEventListener('resize',fit);[100,400,1000,2500].forEach(function(ms){setTimeout(fit,ms);});" +
         "function listen(){try{f.contentWindow.postMessage(JSON.stringify({event:'listening',id:1,channel:'widget'}),'*');}catch(_){}}" +
         "f.addEventListener('load',function(){listen();setTimeout(listen,800);});" +
         // Autoplay sometimes stays at "ready" without starting: ask the player to play (muted) a few times before the 12 s give-up.
