@@ -32,8 +32,8 @@ class PlanStopPhotoTest {
 
     @Test fun `the card draws the stop's photo before the key picture`() {
         val ui = source("TripPlanCard.kt")
-        assertTrue(ui.contains("photoUrl = stop.photoUrl"))
-        assertTrue(ui.contains("photoUrl ?: manifest.urlFor(key)"))
+        // 07/12 (iOS ItineraryBlock): one picture under the stop's name - its own photo first, then the stored key's
+        assertTrue(ui.contains("stop.photoUrl ?: manifest.urlFor(stop.imageKey)"))
     }
 
     @Test fun `a stop with no name still shows, as on the web`() {

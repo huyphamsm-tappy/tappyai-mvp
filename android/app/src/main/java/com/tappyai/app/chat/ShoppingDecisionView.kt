@@ -153,6 +153,8 @@ data class ShoppingRecommendationView(
 data class ShoppingReason(
     val attribute: String = "",
     val evidence: String = "",
+    /** The numbers behind the reason (web `reasonText.ts`); absent → [evidence] is shown as before. */
+    val params: kotlinx.serialization.json.JsonObject? = null,
 )
 
 @Serializable

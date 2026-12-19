@@ -16,6 +16,7 @@ class PreferencesErrorMessages @Inject constructor(
 ) {
     fun toUserMessage(error: NetworkError): String = when (error) {
         is NetworkError.NoConnectivity -> stringProvider.get(R.string.preferences_error_no_connectivity)
+        is NetworkError.ServerUnreachable -> stringProvider.get(R.string.network_error_server_unreachable)
         is NetworkError.Timeout -> stringProvider.get(R.string.preferences_error_timeout)
         is NetworkError.Http -> when (error.code) {
             401 -> stringProvider.get(R.string.preferences_error_session_expired)

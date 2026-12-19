@@ -43,7 +43,7 @@ class ChatViewModelTurnStateTest {
     // call onSend, which cancelled the streaming reply with nothing kept and left two user messages in a row in the history.
     @Test fun `sending by voice while a reply streams does not cancel it`() {
         val send = vm.indexOf("fun onSend()")
-        val body = vm.substring(send, vm.indexOf("sendUserMessage(text, image", send))
+        val body = vm.substring(send, vm.indexOf("sendUserMessage(text, files)", send))
         assertTrue(body.contains("_isAssistantResponding.value"))
     }
 

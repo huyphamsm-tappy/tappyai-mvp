@@ -28,7 +28,8 @@ class ChatScreenReviewTest {
     // removes the empty file when it failed.
     @Test fun `saving a report says how it went and leaves no empty file`() {
         val card = src("ResearchCard.kt")
-        assertEquals(3, Regex("""saveReport\(context, scope, target""").findAll(card).count())
+        // 4 since the HTML export (28/11): every export button, the new one too, must go through the same helper (the check itself is unchanged)
+        assertEquals(4, Regex("""saveReport\(context, scope, target""").findAll(card).count())
         assertTrue(card.contains("DocumentsContract.deleteDocument"))
         fun res(p: String) = File("src/main/res/$p").let { if (it.exists()) it else File("app/" + it.path) }.readText()
         for (file in listOf("values/strings_chat.xml", "values-vi/strings_chat.xml")) {

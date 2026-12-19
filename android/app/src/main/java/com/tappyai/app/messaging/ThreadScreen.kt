@@ -1,6 +1,7 @@
 package com.tappyai.app.messaging
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -45,6 +46,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -58,6 +60,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.tappyai.app.R
 import com.tappyai.app.home.HomeV3
 import com.tappyai.app.home.V3HomeTheme
+import com.tappyai.app.messaging.data.RequestComposer
 import com.tappyai.app.messaging.data.ThreadKind
 import com.tappyai.app.messaging.data.bubbleMetas
 import com.tappyai.app.personal.V3Loading
@@ -85,14 +88,20 @@ fun ThreadScreen(onBack: () -> Unit, viewModel: ThreadViewModel = hiltViewModel(
     var menuFor by remember { mutableStateOf<String?>(null) }
     var reportingId by remember { mutableStateOf<String?>(null) }
 
-    LifecycleResumeEffect(Unit) {
-        viewModel.poll()
-        onPauseOrDispose { }
+    // 403 ai_consent_required on a picture: the consent sheet; agree uploads that picture again.
+    if (viewModel.consentPhoto != null) {
+        com.tappyai.app.consent.AiConsentDialog(onDecided = viewModel::onConsentDecided)
     }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(ThreadViewModel.POLL_MS)
+
+    // Poll only while the screen is in front: in the background the loop would keep marking messages read that nobody saw (bug review 02/12).
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(androidx.lifecycle.Lifecycle.State.RESUMED) {
             viewModel.poll()
+            while (true) {
+                delay(ThreadViewModel.POLL_MS)
+                viewModel.poll()
+            }
         }
     }
     LaunchedEffect(viewModel.appendTick) {
@@ -179,7 +188,7 @@ fun ThreadScreen(onBack: () -> Unit, viewModel: ThreadViewModel = hiltViewModel(
                         else -> LazyColumn(
                             state = listState,
                             modifier = Modifier.fillMaxSize(),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 16.dp),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 16.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
                             if (viewModel.hasMore) {
@@ -204,15 +213,16 @@ fun ThreadScreen(onBack: () -> Unit, viewModel: ThreadViewModel = hiltViewModel(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Column(
                                             modifier = Modifier
-                                                .widthIn(max = 300.dp)
+                                                // iOS / web: a bubble is at most 78% of the screen width, so a long line wraps.
+                                                .widthIn(max = (LocalConfiguration.current.screenWidthDp * 0.78f).dp)
                                                 .clip(RoundedCornerShape(16.dp))
                                                 .background(if (mine) HomeV3.Purple else HomeV3.SurfaceVariant)
-                                                .padding(horizontal = if (message.media != null && message.body.isBlank()) 6.dp else 14.dp, vertical = if (message.media != null && message.body.isBlank()) 6.dp else 10.dp),
+                                                .padding(horizontal = if (message.media != null && message.body.isBlank()) 6.dp else 12.dp, vertical = if (message.media != null && message.body.isBlank()) 6.dp else 8.dp),
                                             verticalArrangement = Arrangement.spacedBy(6.dp),
                                         ) {
                                             message.media?.let { media -> MessagePhoto(messageId = message.id, media = media) }
                                             if (message.body.isNotBlank()) {
-                                                Text(text = message.body, color = if (mine) Color.White else HomeV3.OnSurface, fontSize = 13.5.sp, lineHeight = 18.sp)
+                                                Text(text = message.body, color = if (mine) Color.White else HomeV3.OnSurface, fontSize = 14.5.sp, lineHeight = 19.sp)
                                             }
                                         }
                                         // Report THIS message (only someone else's, and only while the server says it has reports). Blocking the person is the header's job.
@@ -241,22 +251,49 @@ fun ThreadScreen(onBack: () -> Unit, viewModel: ThreadViewModel = hiltViewModel(
                 }
 
                 viewModel.failed?.takeIf { it != ThreadViewModel.ThreadFailure.Load }?.let { failure ->
-                    Text(text = stringResource(failureTextRes(failure)), color = V3Tone.Rose, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                    Text(text = viewModel.failedSentence ?: stringResource(failureTextRes(failure)), color = V3Tone.Rose, fontSize = 12.sp, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                }
+
+                // A request addressed to ME: "not following each other - reply to start chatting, or ignore". A reply accepts it; ignoring tells the sender nothing.
+                if (viewModel.isIncomingRequest) {
+                    // iOS: the sentence, then "Bỏ qua" as an accent text button under it (not a pill beside it).
+                    Column(
+                        modifier = Modifier.fillMaxWidth().background(HomeV3.Surface).padding(horizontal = 16.dp, vertical = 8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Text(text = stringResource(R.string.msg_v3_request_banner), color = HomeV3.OnSurfaceVariant, fontSize = 12.sp, lineHeight = 16.sp)
+                        Text(
+                            text = stringResource(R.string.msg_v3_request_ignore),
+                            color = HomeV3.Purple,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.clickable(role = Role.Button) { if (!viewModel.declining) viewModel.decline(onBack) },
+                        )
+                    }
                 }
 
                 // ── Composer ──
                 HorizontalDivider(color = HomeV3.Outline)
-                if (viewModel.locked) {
+                if (!viewModel.locked && viewModel.composer == RequestComposer.Waiting) {
+                    // My 3 messages are used (or it was ignored): the same words the web shows. The server decides; this only reflects it.
+                    Text(
+                        text = stringResource(R.string.msg_v3_request_limit),
+                        color = HomeV3.OnSurfaceVariant,
+                        fontSize = 13.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.fillMaxWidth().background(HomeV3.Surface).padding(16.dp),
+                    )
+                } else if (viewModel.locked) {
                     // The same neutral sentence the web shows: the server never says whether it was a block, so neither does this screen.
                     Text(
                         text = stringResource(R.string.msg_v3_cannot_send),
                         color = HomeV3.OnSurfaceVariant,
                         fontSize = 13.sp,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.fillMaxWidth().background(HomeV3.Surface).padding(horizontal = 12.dp, vertical = 16.dp),
+                        modifier = Modifier.fillMaxWidth().background(HomeV3.Surface).padding(16.dp),
                     )
                 } else {
-                    Column(modifier = Modifier.fillMaxWidth().background(HomeV3.Surface).padding(horizontal = 12.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Column(modifier = Modifier.fillMaxWidth().background(HomeV3.Surface).padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         val photo = viewModel.photo
                         if (photo != null || viewModel.uploading) {
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -275,7 +312,8 @@ fun ThreadScreen(onBack: () -> Unit, viewModel: ThreadViewModel = hiltViewModel(
                             }
                         }
                         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val canAttach = !viewModel.uploading && !viewModel.sending
+                            // A waiting request I sent is text only (contract: no pictures until they reply): like iOS the attach button stays in place but is disabled.
+                            val canAttach = !viewModel.uploading && !viewModel.sending && viewModel.composer == RequestComposer.Open
                             Box(
                                 modifier = Modifier
                                     .size(44.dp)
@@ -322,9 +360,12 @@ internal fun failureTextRes(failure: ThreadViewModel.ThreadFailure): Int = when 
     ThreadViewModel.ThreadFailure.Send -> R.string.msg_v3_send_error
     ThreadViewModel.ThreadFailure.SendLocked -> R.string.msg_v3_cannot_send
     ThreadViewModel.ThreadFailure.SendTooFast -> R.string.msg_v3_send_too_fast
+    ThreadViewModel.ThreadFailure.SendRequestLimit -> R.string.msg_v3_request_limit
+    ThreadViewModel.ThreadFailure.SendRequestTextOnly -> R.string.msg_v3_request_text_only
     ThreadViewModel.ThreadFailure.PhotoType -> R.string.msg_v3_image_type
     ThreadViewModel.ThreadFailure.PhotoTooLarge -> R.string.msg_v3_image_too_large
     ThreadViewModel.ThreadFailure.PhotoBlocked -> R.string.msg_v3_image_blocked
     ThreadViewModel.ThreadFailure.PhotoScanUnavailable -> R.string.msg_v3_scan_unavailable
-    ThreadViewModel.ThreadFailure.PhotoConsent, ThreadViewModel.ThreadFailure.PhotoUpload -> R.string.msg_v3_upload_error
+    ThreadViewModel.ThreadFailure.PhotoConsent -> R.string.ai_consent_refusal
+    ThreadViewModel.ThreadFailure.PhotoUpload -> R.string.msg_v3_upload_error
 }

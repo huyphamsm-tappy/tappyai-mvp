@@ -21,15 +21,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.ChatBubble
 import androidx.compose.material.icons.filled.Edit
-import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.ImageNotSupported
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.QrCode2
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -37,10 +33,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -49,7 +45,6 @@ import androidx.compose.ui.unit.sp
 import com.tappyai.app.R
 import com.tappyai.app.account.AccountProfile
 import com.tappyai.app.home.HomeV3
-import com.tappyai.app.personal.V3AccentPill
 import com.tappyai.app.personal.V3Avatar
 import com.tappyai.app.personal.V3Chip
 import com.tappyai.app.personal.V3EmptyPanel
@@ -172,8 +167,9 @@ internal fun ProfileHeroV3(
                 // Statistics render only when the server actually sent them.
                 if (stats != null || likes != null) {
                     Row(horizontalArrangement = Arrangement.spacedBy(28.dp)) {
-                        stats?.let { HeroStat(it.followingCount, stringResource(R.string.profile_v3_stat_following)) }
+                        // iOS order: followers, following, likes.
                         stats?.let { HeroStat(it.followerCount, stringResource(R.string.profile_v3_stat_followers)) }
+                        stats?.let { HeroStat(it.followingCount, stringResource(R.string.profile_v3_stat_following)) }
                         likes?.let { HeroStat(it, stringResource(R.string.profile_v3_stat_likes)) }
                     }
                 }
@@ -216,22 +212,22 @@ internal fun ProfileContentV3(
             .background(HomeV3.Surface)
             .border(1.dp, HomeV3.Outline, V3PanelShape),
     ) {
+        // iOS parity (ProfileHubContent): the chips are ONE full-width horizontally scrolling row on
+        // their own — nothing shares the row, so no chip is squeezed or clipped by a neighbour. The
+        // "Đăng bài mới" pill sits on its own line below, only on the posts tab.
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            // The web's `ChipRow`: one scrolling row, never a cramped five-way split.
-            Row(
-                modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                HUB_CONTENT_TABS.forEach { t ->
-                    V3Chip(stringResource(t.labelRes), tab == t, { onSelectTab(t) })
-                }
+            HUB_CONTENT_TABS.forEach { t ->
+                V3Chip(stringResource(t.labelRes), tab == t, { onSelectTab(t) })
             }
-            V3AccentPill(text = stringResource(R.string.profile_v3_post_action), onClick = onCompose, minHeight = 32.dp)
         }
+        // Owner 07/12: the «Đăng bài mới» button under the tabs is removed (iOS has none); posting stays on the feed's «+».
         HorizontalDivider(color = HomeV3.Outline)
         Box(modifier = Modifier.padding(16.dp)) {
             val rows: List<Any>? = when (tab) {
@@ -252,7 +248,13 @@ internal fun ProfileContentV3(
                     PlaceList(rows as List<FavoritePlace>)
                 } else {
                     @Suppress("UNCHECKED_CAST")
-                    ReviewGrid(rows as List<Review>, hiddenBadge = tab == ProfileContentTab.Hidden) { onOpenReview(tab, it) }
+                    // iOS: restricted and hidden posts are dimmed, labelled and do not open.
+                    val lockedLabel = when (tab) {
+                        ProfileContentTab.Hidden -> R.string.profile_v3_tile_hidden
+                        ProfileContentTab.Restricted -> R.string.profile_v3_tile_unlisted
+                        else -> null
+                    }
+                    ReviewGrid(rows as List<Review>, lockedLabel = lockedLabel) { onOpenReview(tab, it) }
                 }
                 else -> V3Loading(height = 120.dp)
             }
@@ -294,89 +296,65 @@ private fun ContentEmpty(text: String) {
  * column: the play badge only on video posts, counts only when the row carries them.
  */
 @Composable
-private fun ReviewGrid(reviews: List<Review>, hiddenBadge: Boolean = false, onOpen: (String) -> Unit) {
+private fun ReviewGrid(reviews: List<Review>, lockedLabel: Int? = null, onOpen: (String) -> Unit) {
     // Two columns as rows of weighted cells, NOT a FlowRow: FlowRow breaks lines by asking each
     // tile's intrinsic width, and that query reaches the Coil `SubcomposeAsyncImage` inside the
     // tile — "asking for intrinsic measurements of SubcomposeLayout layouts is not supported" —
     // which crashed the Tôi tab the moment a collection had a row with a thumbnail
     // (Pixel 8, 2026-09-17). `Row` + `weight` never measures intrinsics.
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        reviews.chunked(2).forEach { pair ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                pair.forEach { r -> ReviewTile(r, hiddenBadge, onOpen, Modifier.weight(1f)) }
-                if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
+    // Owner 07/12 (iOS screenshot): three across, plain thumbnails (no border, no counts, no caption), a play glyph on videos.
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        reviews.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                row.forEach { r -> ReviewTile(r, lockedLabel, onOpen, Modifier.weight(1f)) }
+                repeat(3 - row.size) { Spacer(modifier = Modifier.weight(1f)) }
             }
         }
     }
 }
 
 @Composable
-private fun ReviewTile(r: Review, hiddenBadge: Boolean, onOpen: (String) -> Unit, modifier: Modifier) {
+private fun ReviewTile(r: Review, lockedLabel: Int?, onOpen: (String) -> Unit, modifier: Modifier) {
     run {
         run {
             val image = r.thumbnail ?: r.photos?.firstOrNull()
             val isVideo = r.contentType == ReviewContentType.Video
-            val shape = RoundedCornerShape(14.dp)
+            val shape = RoundedCornerShape(10.dp)
             Column(
                 modifier = modifier
                     .clip(shape)
                     .background(HomeV3.SurfaceVariant)
-                    .border(1.dp, HomeV3.Outline, shape)
-                    .clickable { onOpen(r.id) },
+                    .then(if (lockedLabel == null) Modifier.clickable { onOpen(r.id) } else Modifier.alpha(0.5f)),
             ) {
-                Box(modifier = Modifier.fillMaxWidth().aspectRatio(4f / 5f).background(HomeV3.SurfaceVariant)) {
+                Box(modifier = Modifier.fillMaxWidth().aspectRatio(3f / 4f).background(HomeV3.SurfaceVariant)) {
                     if (image != null) {
-                        TappyImage(url = image, contentDescription = null, modifier = Modifier.fillMaxSize())
+                        TappyImage(url = image, contentDescription = r.placeName, modifier = Modifier.fillMaxSize())
                     } else {
                         Icon(Icons.Filled.ImageNotSupported, contentDescription = null, tint = HomeV3.OnSurfaceVariant, modifier = Modifier.align(Alignment.Center).size(20.dp))
                     }
                     // The web's own-profile grid marks a hidden post with the eye-off glyph.
-                    if (hiddenBadge) {
-                        Icon(
-                            Icons.Filled.VisibilityOff,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(20.dp).clip(CircleShape).background(Color(0x99000000)).padding(4.dp),
+                    if (lockedLabel != null) {
+                        Text(
+                            text = stringResource(lockedLabel),
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.align(Alignment.TopEnd).padding(6.dp).clip(CircleShape).background(Color(0x99000000)).padding(horizontal = 8.dp, vertical = 3.dp),
                         )
                     }
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.BottomStart)
-                            .fillMaxWidth()
-                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
-                            .padding(start = 10.dp, end = 10.dp, top = 24.dp, bottom = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        if (isVideo && r.viewCount != null) Badge(Icons.Filled.PlayArrow, compact(r.viewCount))
-                        Badge(Icons.Filled.Favorite, compact(r.likeCount))
-                        Badge(Icons.Filled.ChatBubble, compact(r.commentCount))
-                    }
-                }
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(text = r.placeName, color = HomeV3.OnSurface, fontSize = 12.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
-                    if (r.rating > 0) {
-                        Icon(Icons.Filled.Star, contentDescription = null, tint = V3Tone.Amber, modifier = Modifier.size(10.dp))
-                        Text(text = r.rating.toString(), color = V3Tone.Amber, fontSize = 11.sp)
+                    if (isVideo) {
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(6.dp).size(22.dp),
+                        )
                     }
                 }
             }
         }
     }
 }
-
-@Composable
-private fun Badge(icon: ImageVector, text: String) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Icon(icon, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
-        Text(text = text, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-private fun compact(n: Int): String = if (n < 1000) n.toString() else String.format(java.util.Locale.US, if (n < 10000) "%.1fK" else "%.0fK", n / 1000.0)
 
 @Composable
 private fun PlaceList(places: List<FavoritePlace>) {

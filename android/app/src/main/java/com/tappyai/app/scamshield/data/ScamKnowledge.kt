@@ -1,6 +1,8 @@
 package com.tappyai.app.scamshield.data
 
 import android.content.Context
+import com.tappyai.app.language.AppLanguage
+import com.tappyai.app.language.AppLanguageResolver
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -106,11 +108,18 @@ fun isOfficialSourceUrl(url: String): Boolean = runCatching {
 @Singleton
 class ScamKnowledgeRepository @Inject constructor(@ApplicationContext private val context: Context, private val json: Json) {
 
-    private val bundle: KnowledgeBundle by lazy {
-        runCatching {
-            context.assets.open(ASSET).bufferedReader(Charsets.UTF_8).use { json.decodeFromString<KnowledgeBundle>(it.readText()) }
-        }.getOrElse { KnowledgeBundle() }
-    }
+    private fun load(asset: String): KnowledgeBundle? = runCatching {
+        context.assets.open(asset).bufferedReader(Charsets.UTF_8).use { json.decodeFromString<KnowledgeBundle>(it.readText()) }
+    }.getOrNull()
+
+    private val viBundle: KnowledgeBundle by lazy { load(ASSET) ?: KnowledgeBundle() }
+
+    /** TappyAI's English translation of the same dataset (generated from the web module); a missing or unreadable file falls back to the Vietnamese record. */
+    private val enBundle: KnowledgeBundle by lazy { load(ASSET_EN) ?: viBundle }
+
+    /** The dataset in the language the screen is rendering in (same authority as the outgoing Accept-Language header). */
+    private val bundle: KnowledgeBundle
+        get() = if (AppLanguageResolver.currentTag() == AppLanguage.English.tag) enBundle else viBundle
 
     val categories: List<String> get() = bundle.categories
     val dataset: KnowledgeDataset get() = bundle.dataset
@@ -126,5 +135,6 @@ class ScamKnowledgeRepository @Inject constructor(@ApplicationContext private va
 
     companion object {
         const val ASSET = "scam_knowledge/bocongan2026.json"
+        const val ASSET_EN = "scam_knowledge/bocongan2026.en.json"
     }
 }

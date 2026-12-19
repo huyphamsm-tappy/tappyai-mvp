@@ -3,6 +3,7 @@ package com.tappyai.app.profile.data
 import com.tappyai.app.reviews.data.FeedResponseDto
 import kotlinx.serialization.Serializable
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.POST
 import retrofit2.http.Path
@@ -29,6 +30,10 @@ interface ProfileCollectionsApi {
     /** Records one completed share of [reviewId]; the server pins the row to the bearer. */
     @POST("api/reviews/{id}/share")
     suspend fun recordShare(@Path("id") reviewId: String, @Body body: RecordShareRequestDto): RecordShareResponseDto
+
+    /** "Repost to my profile": removes the caller's repost of [reviewId] (`{shared:false}`). */
+    @DELETE("api/reviews/{id}/share")
+    suspend fun removeRepost(@Path("id") reviewId: String): RecordShareResponseDto
 }
 
 /** `POST /api/reviews/{id}/share` body: which target completed the share (`android:<package>`). */

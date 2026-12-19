@@ -18,10 +18,14 @@
 
     <string name="safety_reason_spam">Spam</string>
     <string name="safety_reason_harassment">Harassment or bullying</string>
-    <string name="safety_reason_sensitive">Sensitive content</string>
-    <string name="safety_reason_scam">Scam</string>
-    <string name="safety_reason_copyright">Copyright violation</string>
-    <string name="safety_reason_other">Other</string>
+    <string name="safety_reason_hate">Hate speech</string>
+    <string name="safety_reason_sexual">Sexual content</string>
+    <string name="safety_reason_violence">Violence or dangerous acts</string>
+    <string name="safety_reason_self_harm">Self-harm</string>
+    <string name="safety_reason_scam">Scam or fraud</string>
+    <string name="safety_reason_misinformation">False information</string>
+    <string name="safety_reason_impersonation">Impersonation</string>
+    <string name="safety_reason_other">Something else</string>
 
     <string name="safety_block_action">Block user</string>
     <string name="safety_block_title">Block %1$s?</string>
@@ -36,6 +40,7 @@
     <string name="safety_blocked_desc">See and unblock people you blocked</string>
     <string name="safety_blocked_empty">You have not blocked anyone.</string>
     <string name="safety_blocked_unblock">Unblock</string>
+    <string name="safety_profile_you_blocked">You blocked this person, so you cannot see their profile.</string>
     <string name="safety_unblock_done">Unblocked.</string>
     <string name="safety_unblock_failed">Could not unblock. Try again later.</string>
 

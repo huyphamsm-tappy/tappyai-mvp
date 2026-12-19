@@ -19,6 +19,10 @@ sealed interface ProfileRoute {
     @Serializable
     data object BlockedUsers : ProfileRoute
 
+    /** Settings → Thông báo kiểm duyệt (only reachable while the server's `p8.moderationNotices` is on). */
+    @Serializable
+    data object ModerationNotices : ProfileRoute
+
     /** The push-preference screen (Settings → Notifications). */
     @Serializable
     data object Notifications : ProfileRoute
@@ -66,6 +70,10 @@ sealed interface ProfileRoute {
     @Serializable
     data object Planner : ProfileRoute
 
+    /** Tìm người dùng (iOS `.userSearch`): the people / post search screen, entered from the Tôi hub's row. */
+    @Serializable
+    data object Search : ProfileRoute
+
     /** Following / Followers — the web `/social`. */
     @Serializable
     data object Social : ProfileRoute
@@ -82,6 +90,7 @@ sealed interface ProfileRoute {
         val userId: String?,
         val startReviewId: String,
         val saved: Boolean = false,
+        val collection: String? = null,
     ) : ProfileRoute
 
     @Serializable
@@ -96,9 +105,6 @@ sealed interface ProfileRoute {
     /** Feature usage guidance — the native counterpart of the web's /how-to-use. */
     @Serializable
     data object Guide : ProfileRoute
-
-    @Serializable
-    data object Terms : ProfileRoute
 
     /** Reused from the Reviews feature (`ReviewComposerHost`) — reachable here too since My
      *  Reviews' "Post your first review" empty-state action needs a real destination, matching

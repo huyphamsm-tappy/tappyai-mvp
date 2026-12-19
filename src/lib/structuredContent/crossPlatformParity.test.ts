@@ -192,8 +192,12 @@ describe('MUST MATCH — shopping owns its own decision surface (cross-platform 
     // The place list handed to the carousel is EMPTY on a shopping turn (`placeCards = if
     // (message.shopping == null) … else emptyList()`), and the section renders nothing for an
     // empty list — so the guard sits on the data, ahead of `PlaceDecisionSection(`.
-    expect(src, 'the place cards must be guarded by `message.shopping == null` on a shopping turn')
-      .toMatch(/message\.shopping == null[\s\S]{0,900}PlaceDecisionSection\(/)
+    // Two links: the list is built only when there is no shopping decision (else it is empty)...
+    expect(src, 'the place list must be guarded by `message.shopping == null` on a shopping turn')
+      .toMatch(/val placeCards = if \(message\.shopping == null\) \{[\s\S]*?\} else emptyList\(\)/)
+    // ...and that list, nothing else, is what the section draws (a section handed an empty list draws nothing).
+    expect(src, 'PlaceDecisionSection must be fed `placeCards`')
+      .toMatch(/PlaceDecisionSection\(\s*places = placeCards\b/)
   })
 })
 
@@ -205,13 +209,12 @@ describe('MUST MATCH — the assistant comes first on every platform (DD-002 / P
   // 🚨 WEB DIVERGES ON CONTINUE'S POSITION — recorded, not drifted.
   //
   // Owner decision on the V3 Home visual pass: Web reads ask → discover → do → resume, so
-  // Continue moved to the FOOT of the page. Android and iOS still put recent conversations
-  // above their quick actions.
+  // Continue moved to the FOOT of the page. Android and iOS followed (owner UAT 28/11 put Smart
+  // Tools above Continue on iOS; Android's Home has the same order), so on all three platforms the
+  // order is now: assistant, tools, Continue.
   //
   // The shared rule this describe block exists to protect is unchanged and still enforced on
-  // all three: THE ASSISTANT COMES FIRST, above the tools. Only Continue's position relative to
-  // the tools now differs, and only on Web. Deleting the web case would have been the easy move
-  // and would have left the assistant-first rule unguarded on the one platform that changed.
+  // all three: THE ASSISTANT COMES FIRST, above the tools.
   it('web puts the assistant above the tools, with Continue moved below them', () => {
     // Follows the ROUTE: the Home surface is `HomeV3`, not the pre-V3 `HomeView`. Asserting
     // against the old file would leave this guard green while checking a component nothing renders.
@@ -231,21 +234,23 @@ describe('MUST MATCH — the assistant comes first on every platform (DD-002 / P
     expect(cont, 'on WEB, Continue now sits BELOW the tools').toBeGreaterThan(tools)
   })
 
-  it('android puts the assistant and Continue above the tools', () => {
+  it('android puts the assistant above the tools, with Continue below them', () => {
     const src = read('android/app/src/main/java/com/tappyai/app/home/HomeScreen.kt')
     const heroAt = src.indexOf('V3HeroSection(')
     expect(heroAt).toBeGreaterThan(-1)
     const body = src.slice(heroAt)
     // V3 canonical home: the ask bar IS the assistant; Continue is the recent-activity section;
-    // the tools are the SmartTools drawer, which the mockup puts last.
+    // the tools are the SmartTools drawer. As on web and iOS, the order is assistant, tools, Continue.
     const [suggestions, cont, tools] = order(body, [
       'V3AskBar(',
       'RecentActivitySection(',
       'SmartToolsSection(',
     ])
     expect(suggestions).toBeGreaterThan(-1)
+    expect(tools).toBeGreaterThan(-1)
+    expect(cont).toBeGreaterThan(-1)
     expect(suggestions).toBeLessThan(tools)
-    expect(cont).toBeLessThan(tools)
+    expect(tools).toBeLessThan(cont)
   })
 
   it('ios puts the assistant and Continue above the tools', () => {

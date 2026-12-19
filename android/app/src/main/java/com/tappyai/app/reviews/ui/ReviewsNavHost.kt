@@ -77,11 +77,8 @@ fun ReviewsNavHost(
                     navController.navigate(ReviewsRoute.AuthorProfile(userId = userId))
                 },
                 onCompose = { navController.navigate(ReviewsRoute.Composer) },
-                onNotifications = { navController.navigate(ReviewsRoute.Notifications) },
-                onSearch = { navController.navigate(ReviewsRoute.Search) },
-                // Explore → My Profile (V3): the feed header's person button.
-                onProfile = { navController.navigate(ReviewsRoute.SelfProfile) },
                 onBack = onBack,
+                onSearch = { navController.navigate(ReviewsRoute.Search) },
                 requestedFeedType = requested?.let { ReviewFeedType.Following },
                 onAskTappy = askTappy,
             )
@@ -109,8 +106,10 @@ fun ReviewsNavHost(
                             navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId))
                         CreatorProfileTab.Saved ->
                             navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, saved = true))
-                        CreatorProfileTab.Liked, CreatorProfileTab.Shared ->
-                            navController.navigate(ReviewsRoute.Detail(reviewId = reviewId))
+                        CreatorProfileTab.Liked ->
+                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "liked"))
+                        CreatorProfileTab.Shared ->
+                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "shared"))
                     }
                 },
                 // Explore → My Profile → Sửa hồ sơ → Edit Profile → Save → My Profile. Never the Tôi tab.
@@ -176,8 +175,10 @@ fun ReviewsNavHost(
                             navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId))
                         CreatorProfileTab.Saved ->
                             navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, saved = true))
-                        CreatorProfileTab.Liked, CreatorProfileTab.Shared ->
-                            navController.navigate(ReviewsRoute.Detail(reviewId = reviewId))
+                        CreatorProfileTab.Liked ->
+                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "liked"))
+                        CreatorProfileTab.Shared ->
+                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "shared"))
                     }
                 },
                 onBack = { navController.popBackStack() },
@@ -235,6 +236,7 @@ fun ReviewsNavHost(
                 onOpenSettings = { navController.navigate(ReviewsRoute.NotificationSettings) },
                 onSignIn = onSignIn,
                 onOpenThread = { threadId -> navController.navigate(ReviewsRoute.MessageThread(threadId)) },
+                onOpenActor = { userId -> navController.navigate(ReviewsRoute.AuthorProfile(userId = userId)) },
             )
         }
 

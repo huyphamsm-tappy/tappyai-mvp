@@ -23,9 +23,12 @@ class PlanDayTabsTest {
     }
 
     @Test fun `the card draws day tabs and one day, not every day stacked`() {
+        // 07/12 (owner: follow iOS ItineraryBlock): the tabs are Tất cả · Ngày n · Dự toán, a day tab draws only that day, «Tất cả» draws every day
+        // on purpose (one timeline, stops numbered through the plan). The chosen tab stays inside what the plan has (effectiveTab).
         val ui = source()
-        assertTrue(ui.contains("DayTabs("))
-        assertTrue(ui.contains("dayTabIndex("))
-        assertFalse(ui.contains("view.days.forEach { day -> DayBlock("))
+        assertTrue(ui.contains("Tabs(view.days, hasBudgetTab, active)"))
+        assertTrue(ui.contains("effectiveTab(tab, view.days.size, hasBudgetTab)"))
+        assertTrue("one day for a day tab", ui.contains("else -> view.days.getOrNull(active)?.let { day -> DayView("))
+        assertFalse("the old stacked-days block is gone", ui.contains("view.days.forEach { day -> DayBlock("))
     }
 }

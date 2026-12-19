@@ -104,9 +104,11 @@ class SelfProfileCollectionsTest {
         val block = n.substringAfter("onCollectionReviewClick = { collection, reviewId ->").substringBefore("\n                },")
         assertTrue(block.contains("CreatorProfileTab.Posts, CreatorProfileTab.Hidden ->\n                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId))"))
         assertTrue(block.contains("CreatorProfileTab.Saved ->\n                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, saved = true))"))
-        assertTrue(block.contains("CreatorProfileTab.Liked, CreatorProfileTab.Shared ->\n                            navController.navigate(ReviewsRoute.Detail(reviewId = reviewId))"))
+        // iOS 08ec3a2: liked and shared page as a swipeable clip sequence via ProfileClips(collection = ...).
+        assertTrue(block.contains("CreatorProfileTab.Liked ->\n                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = \"liked\"))"))
+        assertTrue(block.contains("CreatorProfileTab.Shared ->\n                            navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = \"shared\"))"))
         assertEquals("both self-profile hosts (SelfProfile and is_self AuthorProfile) wire the same opener", 2, Regex("""onCollectionReviewClick = \{ collection, reviewId ->""").findAll(n).count())
-        assertFalse("no new route was invented", src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsRoute.kt").contains("Liked") )
+        assertFalse("no new route was invented", src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsRoute.kt").contains("object Liked") )
     }
 
     // ── 5b. the detail surface fetches an uncached row instead of calling it unavailable ──

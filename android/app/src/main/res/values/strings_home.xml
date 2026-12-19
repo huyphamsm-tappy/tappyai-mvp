@@ -19,7 +19,7 @@
     <string name="home_quick_deals">Deals</string>
 
     <string name="home_section_quick_actions">Quick actions</string>
-    <string name="home_section_suggested">Suggested for you</string>
+    <string name="home_section_suggested">Try asking Tappy</string>
     <string name="home_empty_suggestions_title">No suggestions yet</string>
     <string name="home_empty_suggestions_message">Personalized suggestions will appear here as Tappy gets to know you.</string>
     <string name="home_suggestion_1">\"What to eat?\" — the hardest question of the day. Let Tappy decide 🤔</string>
@@ -73,6 +73,19 @@
     <!-- V3 (ported from A 77b0bb7): Home mockup + video rail -->
     <string name="home_v3_ask_action">Ask TappyAI</string>
     <string name="home_v3_ask_placeholder">What do you want to ask or do?</string>
+    <!-- 29/11 iOS parity: hero eyebrow + sub-line, "Continue" heading, the ask box's "+" menu. -->
+    <string name="home_v3_eyebrow">Your personal AI agent</string>
+    <string name="home_v3_ask_sub">Tell Tappy what you need. Tappy will find it, plan it and help you do it.</string>
+    <string name="home_v3_continue">Continue</string>
+    <!-- The badge on a "Try asking Tappy" card's picture (web CATEGORY_LABEL). -->
+    <string name="home_suggest_cat_food">Food</string>
+    <string name="home_suggest_cat_travel">Travel</string>
+    <string name="home_suggest_cat_shopping">Shopping</string>
+    <string name="home_suggest_cat_entertainment">Entertainment</string>
+    <string name="home_suggest_cat_spa">Wellness</string>
+    <string name="home_ask_more">More</string>
+    <string name="home_ask_attach">Add photos &amp; files</string>
+    <string name="home_ask_deep">Deep Research</string>
     <string name="home_v3_banner_subtitle">Deals \u2022 Experiences \u2022 A better everyday</string>
     <string name="home_v3_banner_title">Discover more with TappyAI</string>
     <string name="home_v3_brand_ai">AI</string>

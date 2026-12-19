@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="safety_notices_title">Thông báo kiểm duyệt</string>
+    <string name="safety_notices_desc">Thông báo về nội dung của bạn và cách kháng nghị</string>
+    <string name="notices_title">Thông báo vi phạm</string>
+    <string name="notices_intro">Đây là các quyết định về nội dung của bạn. Mỗi quyết định được kháng nghị một lần trong %1$d ngày. Bạn cũng có thể viết cho support@tappyai.com.</string>
+    <string name="notices_empty">Bạn không có thông báo vi phạm nào.</string>
+    <string name="notices_error">Không tải được. Bạn thử lại sau nhé.</string>
+    <string name="notices_rule">Quy tắc</string>
+    <string name="notices_strike_until">Strike hết hạn: %1$s</string>
+    <string name="notices_outcome_warning">Cảnh cáo (không ảnh hưởng tài khoản)</string>
+    <string name="notices_outcome_content_removed">Nội dung bị gỡ và 1 strike</string>
+    <string name="notices_outcome_restricted">Hạn chế đăng bài và bình luận %1$d ngày</string>
+    <string name="notices_outcome_banned">Khoá tài khoản</string>
+    <string name="notices_outcome_other">Có một quyết định về nội dung của bạn</string>
+    <string name="notices_appeal_pending">Kháng nghị đang được xem xét.</string>
+    <string name="notices_appeal_upheld">Đã xem lại: quyết định được giữ nguyên.</string>
+    <string name="notices_appeal_reversed">Đã xem lại: quyết định được đảo ngược.</string>
+    <string name="notices_appeal_cta">Kháng nghị</string>
+    <string name="notices_appeal_label">Vì sao bạn cho rằng đây là nhầm lẫn? (ít nhất 10 ký tự)</string>
+    <string name="notices_appeal_send">Gửi kháng nghị</string>
+    <string name="notices_appeal_sent">Đã gửi. Mình sẽ báo kết quả trong Thông báo.</string>
+    <string name="notices_appeal_failed">Chưa gửi được. Bạn thử lại nhé.</string>
+    <string name="notices_appeal_closed">Đã quá thời hạn kháng nghị.</string>
+    <string name="notices_rule_spam">Spam</string>
+    <string name="notices_rule_harassment">Quấy rối và bắt nạt</string>
+    <string name="notices_rule_hate">Thù ghét</string>
+    <string name="notices_rule_sexual">Nội dung nhạy cảm / tình dục</string>
+    <string name="notices_rule_violence_selfharm">Bạo lực và tự hại</string>
+    <string name="notices_rule_scam_misinfo">Lừa đảo và thông tin sai gây hại</string>
+    <string name="notices_rule_impersonation">Mạo danh</string>
+    <string name="notices_rule_ip_privacy">Bản quyền và quyền riêng tư</string>
+    <string name="notices_rule_illegal_goods">Hàng và dịch vụ trái pháp luật</string>
+    <string name="notices_rule_child_safety">An toàn trẻ em</string>
+</resources>

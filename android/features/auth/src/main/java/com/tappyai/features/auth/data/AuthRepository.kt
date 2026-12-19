@@ -28,11 +28,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.emitAll
 import javax.inject.Named
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 import java.util.concurrent.atomic.AtomicBoolean
@@ -93,6 +96,15 @@ class AuthRepository @Inject constructor(
      *  auth.users row, so concurrent callers would create duplicate throwaway identities. */
     private val anonymousMintInFlight = AtomicBoolean(false)
 
+    private val _sessionNotice = MutableStateFlow<SessionNotice?>(null)
+
+    /** Set once, after a cold start whose saved real-account session could not be restored. */
+    val sessionNotice: StateFlow<SessionNotice?> = _sessionNotice.asStateFlow()
+
+    fun acknowledgeSessionNotice() {
+        _sessionNotice.value = null
+    }
+
     /**
      * The `AuthGate` (M6) observes this to decide the NavHost's start destination — and,
      * critically, to wait for [AuthSessionState.Loading] to resolve before picking one, rather
@@ -115,6 +127,9 @@ class AuthRepository @Inject constructor(
         if (!sessionRestored.getAndSet(true)) {
             val accessToken = tokenProvider.getAccessToken()
             val refreshToken = tokenProvider.getRefreshToken()
+            // A stored token of a REAL account (not a guest): if restoring it fails we must not
+            // quietly swap the person for a fresh guest. They land on Login with a notice instead.
+            var notice: SessionNotice? = null
             if (accessToken != null && refreshToken != null) {
                 runCatching {
                     val expiresAt = JwtDecoder.decode(accessToken)?.expiresAt ?: 0L
@@ -130,15 +145,25 @@ class AuthRepository @Inject constructor(
                 }.onFailure { e ->
                     if (e is CancellationException) throw e
                     logger.w(TAG, "Session restoration failed: ${e.message}")
-                    tokenProvider.clearTokens()
+                    if (shouldNotifySessionLost(accessToken) && isTransientNetworkFailure(e)) {
+                        // No connection at launch is not "the server refused": keep the saved session.
+                        notice = SessionNotice.Offline
+                    } else {
+                        if (shouldNotifySessionLost(accessToken)) notice = SessionNotice.Expired
+                        tokenProvider.clearTokens()
+                    }
                 }
             }
-            // First run, or a launch with nothing restorable: get an anonymous session before
-            // the first emission, so the nav host resolves straight to the shell instead of
-            // flashing Login and then jumping. A no-op when a session was restored just above,
-            // and a no-op (fail-open) if the endpoint is unavailable — in which case this flow
-            // emits Unauthenticated and the app behaves exactly as it does today.
-            ensureAnonymousSession()
+            if (notice != null) {
+                _sessionNotice.value = notice
+            } else {
+                // First run, or a launch with nothing restorable: get an anonymous session before
+                // the first emission, so the nav host resolves straight to the shell instead of
+                // flashing Login and then jumping. A no-op when a session was restored just above,
+                // and a no-op (fail-open) if the endpoint is unavailable — in which case this flow
+                // emits Unauthenticated and the app behaves exactly as it does today.
+                ensureAnonymousSession()
+            }
         }
         // sessionStatus is a StateFlow — replays the current value immediately, so there is no
         // gap between importSession completing and the first AuthSessionState emission.
@@ -165,6 +190,22 @@ class AuthRepository @Inject constructor(
             }
         )
     }
+
+    /**
+     * The id (`sub`) of the identity behind the session, `null` once signed out - one value per settled session change, nothing while the SDK is
+     * (re)initialising or a refresh failed (neither is a different person). Read from the SESSION the SDK announces, not from the stored token, so
+     * it never lags the change by the token-store write. The app clears what it keeps in memory about the previous person when it changes
+     * (iOS c662e4a; [com.tappyai.app.session.SessionIdentityGuard]).
+     */
+    val sessionUserId: Flow<String?> = supabaseClient.auth.sessionStatus.mapNotNull { status ->
+        when (status) {
+            is SessionStatus.Authenticated -> JwtDecoder.decode(status.session.accessToken)?.subject?.let { Optional(it) }
+            is SessionStatus.NotAuthenticated -> Optional(null)
+            else -> null
+        }
+    }.map { it.value }
+
+    private class Optional(val value: String?)
 
     init {
         // Keep EncryptedTokenStorage in sync when the Supabase SDK silently refreshes the

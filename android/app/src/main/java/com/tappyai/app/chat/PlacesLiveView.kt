@@ -124,8 +124,12 @@ data class LivePlace(
     val address: String? = null,
     val rating: Double? = null,
     val ratingCount: Int? = null,
-    /** Hotel CLASS, 1-5 — never a guest rating. Carried separately so the card cannot confuse them. */
-    val stars: Int? = null,
+    /**
+     * Hotel CLASS, 1-5 — never a guest rating. Carried separately so the card cannot confuse them.
+     * A number on the wire, NOT an integer (web `LivePlace.stars: number`, a provider may say 4.5): as an Int a
+     * half star made the decode of the WHOLE card set fail, so the cards of a reopened chat vanished.
+     */
+    val stars: Double? = null,
     val openingHours: String? = null,
     val openNow: Boolean? = null,
     val phone: String? = null,
@@ -134,6 +138,8 @@ data class LivePlace(
     val priceSignal: String? = null,
     /** The provider's own price band, shown plainly (web `priceRangeText`). */
     val priceRangeText: String? = null,
+    /** A hotel's realtime reference price (web `stayOffer`); kept raw and read leniently by [readStayOffer] so a malformed one cannot sink the card. */
+    val stayOffer: kotlinx.serialization.json.JsonElement? = null,
     /** Our own review aggregate, labelled "Tappy" so it is never read as the provider's rating. */
     val tappyRating: LiveTappyRating? = null,
     val distanceKm: Double? = null,
@@ -212,7 +218,7 @@ const val PLACES_ANNOTATION_KIND = "tappy.places.v1"
  * and the share sheet; the share model keeps its own thinner shape (reasons as sentences, no
  * commerce facts) so the artifact renderer is untouched by card-side changes.
  */
-fun PlacesLiveView.toShareView(): com.tappyai.app.share.PlacesLiveView =
+fun PlacesLiveView.toShareView(copy: PlaceCardCopy = PlaceCardCopy.PASSTHROUGH): com.tappyai.app.share.PlacesLiveView =
     com.tappyai.app.share.PlacesLiveView(
         domain = domain,
         items = items.map { p ->
@@ -227,7 +233,9 @@ fun PlacesLiveView.toShareView(): com.tappyai.app.share.PlacesLiveView =
                 phone = p.phone,
                 priceRangeText = p.priceRangeText,
                 categories = p.categories,
-                reasons = p.reasons.map { it.evidence }.filter { it.isNotBlank() },
+                // iOS (02/12): the shared text says the reasons in the reader's language from their params, like the card, and leaves out
+                // the rating facts when the shared line already has the stars.
+                reasons = copy.reasonList(p.reasons, hasRatingLine = p.rating != null),
                 actions = p.actions.map { a ->
                     com.tappyai.app.share.LiveAction(
                         kind = a.kind,
@@ -262,7 +270,7 @@ data class PlaceCardView(
     val address: String? = null,
     val rating: Double? = null,
     val ratingCount: Int? = null,
-    val stars: Int? = null,
+    val stars: Double? = null,
     val openingHours: String? = null,
     val openNow: Boolean? = null,
     val priceLevel: Int? = null,
@@ -272,6 +280,8 @@ data class PlaceCardView(
      * a plain fact — unlike [priceSignal], which is a number spotted in search prose.
      */
     val priceRangeText: String? = null,
+    /** A hotel's reference price from the realtime check, with platform and check time (web `stayOfferLine`). */
+    val stayOffer: StayOffer? = null,
     /** TappyAI's own community rating for this place, when we have reviews of it. */
     val tappyRating: LiveTappyRating? = null,
     /** The phone NUMBER as information — web prints it beside the dialler (`place-phone`). */
@@ -324,6 +334,7 @@ fun LivePlace.toCardView(): PlaceCardView = PlaceCardView(
     priceLevel = priceLevel,
     priceSignal = priceSignal,
     priceRangeText = priceRangeText,
+    stayOffer = readStayOffer(stayOffer),
     phone = phone,
     tappyRating = tappyRating,
     distanceKm = distanceKm,

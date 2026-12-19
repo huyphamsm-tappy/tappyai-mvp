@@ -33,6 +33,7 @@ import com.tappyai.app.reviews.ui.ReviewComposerHost
 import com.tappyai.app.reviews.ui.askTappySubject
 import com.tappyai.app.reviews.ui.ReviewDetailScreen
 import com.tappyai.app.reviews.ui.ReviewProfileScreen
+import com.tappyai.app.reviews.ui.ReviewSearchScreen
 import com.tappyai.app.saved.SavedScreen
 import com.tappyai.app.servicedetail.ServiceDetailScreen
 import com.tappyai.app.social.SocialScreen
@@ -105,6 +106,7 @@ fun ProfileTab(
                 onSignIn = onSignIn,
                 onOpenPlanner = { navController.navigate(ProfileRoute.Planner) },
                 onOpenSocial = { navController.navigate(ProfileRoute.Social) },
+                onOpenUserSearch = { navController.navigate(ProfileRoute.Search) },
                 // The Account graph's edit screen — navigating to the nested destination builds
                 // the graph (and its start) underneath, so Back lands on Account as it always has.
                 onEditProfile = { navController.navigate(ProfileRoute.AccountEdit) },
@@ -119,7 +121,12 @@ fun ProfileTab(
                             navController.navigate(ProfileRoute.ProfileClips(userId = null, startReviewId = reviewId))
                         ProfileContentTab.Saved ->
                             navController.navigate(ProfileRoute.ProfileClips(userId = null, startReviewId = reviewId, saved = true))
-                        ProfileContentTab.Liked, ProfileContentTab.Shared, ProfileContentTab.Places ->
+                        // iOS 08ec3a2: Liked and Shared page as one swipeable sequence too (`/liked`, `/shared`)
+                        ProfileContentTab.Liked ->
+                            navController.navigate(ProfileRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "liked"))
+                        ProfileContentTab.Shared ->
+                            navController.navigate(ProfileRoute.ProfileClips(userId = null, startReviewId = reviewId, collection = "shared"))
+                        ProfileContentTab.Places ->
                             navController.navigate(ProfileRoute.ReviewDetail(reviewId))
                     }
                 },
@@ -162,19 +169,23 @@ fun ProfileTab(
                 onOpenNotifications = { navController.navigate(ProfileRoute.Notifications) },
                 onOpenTappyKnows = { navController.navigate(ProfileRoute.TappyKnows) },
                 onOpenGuide = { navController.navigate(ProfileRoute.Guide) },
-                onOpenTerms = { navController.navigate(ProfileRoute.Terms) },
+                // The Terms are the published web page (Art. 4 zero tolerance + the 24 h report clock),
+                // one text for web, iOS and Android; the native English copy had drifted from it.
+                onOpenTerms = { openPublicPage(context, "/terms") },
+                onOpenGuidelines = { openPublicPage(context, "/community-guidelines") },
                 onOpenPrivacy = { openPrivacyPolicy(context) },
                 onOpenBlocked = { navController.navigate(ProfileRoute.BlockedUsers) },
+                onOpenNotices = { navController.navigate(ProfileRoute.ModerationNotices) },
             )
+        }
+        composable<ProfileRoute.ModerationNotices> {
+            com.tappyai.app.safety.ui.ModerationNoticesScreen(onBack = { navController.popBackStack() })
         }
         composable<ProfileRoute.BlockedUsers> {
             com.tappyai.app.safety.ui.BlockedUsersScreen(onBack = { navController.popBackStack() })
         }
         composable<ProfileRoute.Guide> {
             HowToUseScreen(onBack = { navController.popBackStack() })
-        }
-        composable<ProfileRoute.Terms> {
-            TermsOfServiceScreen(onBack = { navController.popBackStack() })
         }
         composable<ProfileRoute.Notifications> {
             NotificationsScreen(onBack = { navController.popBackStack() })
@@ -198,13 +209,14 @@ fun ProfileTab(
                 onOpenSettings = { navController.navigate(ProfileRoute.Notifications) },
                 onSignIn = onSignIn,
                 onOpenThread = { threadId -> navController.navigate(ProfileRoute.MessageThread(threadId)) },
+                onOpenActor = { userId -> navController.navigate(ProfileRoute.AuthorProfile(userId)) },
             )
         }
         composable<ProfileRoute.MessageThread> {
             ThreadScreen(onBack = { navController.popBackStack() })
         }
         composable<ProfileRoute.Membership> {
-            MembershipScreen(onBack = { navController.popBackStack() })
+            MembershipScreen(onBack = { navController.popBackStack() }, onSignIn = onSignIn)
         }
         composable<ProfileRoute.TappyKnows> {
             MemoryScreen(onBack = { navController.popBackStack() }, onStartChat = onOpenChat)
@@ -272,6 +284,14 @@ fun ProfileTab(
                 // The screen now hands up the review id (Explore's author profile went V3 on
                 // 2026-09-13 and shares this composable); this graph still opens its own detail.
                 onReviewClick = { reviewId -> navController.navigate(ProfileRoute.ReviewDetail(reviewId)) },
+                onBack = { navController.popBackStack() },
+            )
+        }
+        // The search the Explore header used to open (and Home's magnifier): same screen, entered from the "Tìm người dùng" row.
+        composable<ProfileRoute.Search> {
+            ReviewSearchScreen(
+                onResultClick = { review -> navController.navigate(ProfileRoute.ReviewDetail(review.id)) },
+                onUserClick = { userId -> navController.navigate(ProfileRoute.AuthorProfile(userId)) },
                 onBack = { navController.popBackStack() },
             )
         }
@@ -351,5 +371,17 @@ internal fun openPrivacyPolicy(context: android.content.Context) {
         )
     }
 }
+
+/** Opens a published web page of this build's canonical origin (e.g. `/terms`, `/community-guidelines`). */
+internal fun openPublicPage(context: android.content.Context, path: String) {
+    runCatching {
+        context.startActivity(
+            android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(publicPageUrl(path)))
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    }
+}
+
+internal fun publicPageUrl(path: String): String = "${com.tappyai.app.share.TappyShare.CANONICAL_ORIGIN}$path"
 
 internal val PRIVACY_POLICY_URL: String get() = "${com.tappyai.app.share.TappyShare.CANONICAL_ORIGIN}/privacy"

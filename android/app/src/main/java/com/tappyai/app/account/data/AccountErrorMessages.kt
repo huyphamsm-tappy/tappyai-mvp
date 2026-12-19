@@ -3,6 +3,7 @@ package com.tappyai.app.account.data
 import com.tappyai.app.R
 import com.tappyai.core.common.StringProvider
 import com.tappyai.core.network.NetworkError
+import com.tappyai.core.network.moderationMessage
 import javax.inject.Inject
 
 /**
@@ -14,8 +15,9 @@ import javax.inject.Inject
 class AccountErrorMessages @Inject constructor(
     private val stringProvider: StringProvider,
 ) {
-    fun toUserMessage(error: NetworkError): String = when (error) {
+    fun toUserMessage(error: NetworkError): String = error.moderationMessage() ?: when (error) {
         is NetworkError.NoConnectivity -> stringProvider.get(R.string.account_error_no_connectivity)
+        is NetworkError.ServerUnreachable -> stringProvider.get(R.string.network_error_server_unreachable)
         is NetworkError.Timeout -> stringProvider.get(R.string.account_error_timeout)
         is NetworkError.Http -> when (error.code) {
             401 -> stringProvider.get(R.string.account_error_session_expired)

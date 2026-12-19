@@ -338,7 +338,14 @@ internal fun ReviewProfileScreen(
         // Report / block this person — each item only while the server supports it (`/api/config` → p8).
         com.tappyai.app.safety.ui.AuthorSafetyMenu(userId = userId, userName = profile?.fullName)
 
+        val unblockDone = stringResource(R.string.safety_unblock_done)
+        val unblockFailed = stringResource(R.string.safety_unblock_failed)
         when {
+            // The viewer blocked this person: say so and offer "Bỏ chặn" (web `iBlocked` strip), never a bare load error.
+            uiState.isBlocked ->
+                BlockedProfileStrip(onUnblock = {
+                    viewModel.unblock { ok -> android.widget.Toast.makeText(toastContext, if (ok) unblockDone else unblockFailed, android.widget.Toast.LENGTH_SHORT).show() }
+                })
             uiState.isLoading && profile == null ->
                 TappyLoadingIndicator(modifier = Modifier.align(Alignment.CenterHorizontally))
             uiState.error != null && profile == null ->
@@ -349,7 +356,7 @@ internal fun ReviewProfileScreen(
                     onRetry = viewModel::retry,
                 )
             profile != null -> {
-                val split = remember(uiState.reviews) { splitVisitorPosts(uiState.reviews) }
+                val split = remember(uiState.reviews, uiState.resharedReviews) { splitVisitorPosts(uiState.reviews, uiState.resharedReviews) }
                 CreatorProfileContent(
                     facts = creatorProfileFacts(profile, uiState.reviews),
                     posts = split.posts,
@@ -377,6 +384,25 @@ internal fun ReviewProfileScreen(
                     },
                 )
             }
+        }
+    }
+}
+
+/** "Bạn đã chặn người này…" + "Bỏ chặn" — the profile of someone the viewer blocked (web `v3.publicProfile.youBlocked` + `safety.unblock`). */
+@Composable
+internal fun BlockedProfileStrip(onUnblock: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 64.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = stringResource(R.string.safety_profile_you_blocked),
+            color = SelfTextSecondary,
+            textAlign = TextAlign.Center,
+        )
+        androidx.compose.material3.Button(onClick = onUnblock) {
+            Text(stringResource(R.string.safety_blocked_unblock))
         }
     }
 }
@@ -448,10 +474,14 @@ internal data class VisitorPosts(val posts: List<Review>, val shares: List<Revie
 }
 
 /** "Chia sẻ" = rows with no real place (`isShareOnlyName`: clips/links posted as "Chia sẻ"); "Bài đăng" = the rest. */
-internal fun splitVisitorPosts(reviews: List<Review>): VisitorPosts {
+internal fun splitVisitorPosts(reviews: List<Review>, reposted: List<Review> = emptyList()): VisitorPosts {
     val (shares, posts) = reviews.partition { isShareOnlyName(it.placeName) }
-    return VisitorPosts(posts = posts, shares = shares)
+    return VisitorPosts(posts = posts, shares = mergeShares(shares, reposted))
 }
+
+/** The "Chia sẻ" rows: the person's own link-only posts first, then what they reposted, one row per review id. */
+internal fun mergeShares(ownLinkOnly: List<Review>, reposted: List<Review>): List<Review> =
+    (ownLinkOnly + reposted).distinctBy { it.id }
 
 /**
  * The profile body both screens draw: the header ([CreatorProfileHeader]) spanning the grid,

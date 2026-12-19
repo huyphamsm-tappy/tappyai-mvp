@@ -25,6 +25,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
+import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.ConfirmationNumber
+import androidx.compose.material.icons.filled.Directions
+import androidx.compose.material.icons.filled.Language
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Hotel
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
+import androidx.compose.material.icons.filled.People
+import androidx.compose.material.icons.filled.ShoppingBag
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Phone
@@ -56,6 +68,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.tappyai.app.R
 import com.tappyai.core.designsystem.component.TappyImage
 import com.tappyai.core.designsystem.component.isOpenableLink
@@ -192,10 +205,71 @@ data class GroupedActions(
     /** UAT4 P1-b: order / delivery / booking / reservation / ticket / purchase — rendered BEFORE Maps. */
     val books: List<PlaceCardAction>,
     val others: List<PlaceCardAction>,
+    /** iOS 62549dd: every usable action in the SERVER's order — the card draws one wrapping row of these. */
+    val ordered: List<PlaceCardAction> = emptyList(),
 )
 
 /** Web `BOOK_KINDS` (PlaceDecision.tsx): the actions that DO the thing. */
 internal val BOOK_KINDS = setOf("order", "delivery", "booking", "reservation", "ticket", "purchase")
+
+/**
+ * iOS `PlaceActionStyle.icon`: a symbol per KIND the server stated (it derives the kind from what the search returned: a phone → call,
+ * a site → website, a booking page → booking …); an unknown kind gets the globe a website has. Nothing is keyed to a place.
+ */
+internal fun placeActionIcon(kind: String): androidx.compose.ui.graphics.vector.ImageVector = when (kind) {
+    "maps" -> Icons.Filled.Place
+    "directions" -> Icons.Filled.Directions
+    "call" -> Icons.Filled.Call
+    "review" -> Icons.Filled.StarBorder
+    "order", "delivery" -> Icons.Filled.ShoppingBag
+    "booking", "reservation" -> Icons.Filled.CalendarMonth
+    "ticket" -> Icons.Filled.ConfirmationNumber
+    "purchase" -> Icons.Filled.ShoppingCart
+    "social" -> Icons.Filled.People
+    else -> Icons.Filled.Language
+}
+
+/**
+ * iOS `PlaceActionStyle.isLead`: when the card's FIRST action finishes a plan (order, book, buy, tickets) it is the filled button.
+ * A keyword search on a delivery/booking platform («Tìm trên GrabFood» for a venue that is not on it) is not a booking of THIS place:
+ * never the filled button (iOS 79b5485, owner UAT 05/12). Only a direct link may lead.
+ */
+internal fun isLeadAction(first: PlaceCardAction?): Boolean =
+    first != null && first.urlKind != "search" && (first.kind in BOOK_KINDS || first.commerce?.primary == true)
+
+/**
+ * What the card's button area draws, from the server's ordered actions (iOS `PlaceCardBlock`, 79b5485 / 6d63cf0): the filled lead; else the
+ * hotel's own booking page from the price check; further booking actions as outline buttons; ONE compact row Maps · Web · Call (· Save,
+ * drawn by the card); then the review buttons — only a review the server vouches belongs to THIS place (`attributed`), or the place's own
+ * social page (a direct link). A review action that is a keyword search on a platform returned other people's clips: not drawn.
+ */
+data class CardActionLayout(
+    val lead: PlaceCardAction?,
+    val stayBookUrl: String?,
+    val stayBookPlatform: String?,
+    val moreBooks: List<PlaceCardAction>,
+    val maps: PlaceCardAction?,
+    val website: PlaceCardAction?,
+    val call: PlaceCardAction?,
+    val reviews: List<PlaceCardAction>,
+)
+
+internal fun cardActionLayout(ordered: List<PlaceCardAction>, stayOffer: StayOffer?): CardActionLayout {
+    val lead = ordered.firstOrNull()?.takeIf { isLeadAction(it) }
+    val stayUrl = if (lead == null) stayOffer?.url?.takeIf { isOpenableLink(it) } else null
+    return CardActionLayout(
+        lead = lead,
+        stayBookUrl = stayUrl,
+        stayBookPlatform = if (stayUrl != null) stayOffer?.platform else null,
+        moreBooks = ordered.filter { it.kind in BOOK_KINDS && it !== lead },
+        maps = ordered.firstOrNull { it.kind == "maps" || it.kind == "directions" },
+        website = ordered.firstOrNull { it !== lead && it.kind !in UTILITY_SKIP_KINDS && it.kind !in BOOK_KINDS },
+        call = ordered.firstOrNull { it.kind == "call" },
+        reviews = ordered.filter { (it.kind == "review" && it.attributed == true) || (it.kind == "social" && it.urlKind != "search") },
+    )
+}
+
+private val UTILITY_SKIP_KINDS = setOf("maps", "directions", "call", "review", "social")
 
 /**
  * An action with no URL is not a button — it is a lie, and the live projection drops it for the
@@ -207,7 +281,7 @@ internal fun groupActions(actions: List<PlaceCardAction>): GroupedActions {
     val maps = usable.firstOrNull { it !== lead && (it.kind == "maps" || it.kind == "directions") }
     val books = usable.filter { it !== lead && it !== maps && it.kind in BOOK_KINDS }
     val others = usable.filter { it !== lead && it !== maps && it !in books }
-    return GroupedActions(lead, maps, books, others)
+    return GroupedActions(lead, maps, books, others, ordered = usable)
 }
 
 /** Web `actionLabel.ts` HOST_BRAND: the platform a URL's host names, when the action did not say. */
@@ -352,7 +426,7 @@ data class PlaceCardFacts(
     /** Shown only next to a rating, as on web. */
     val ratingCount: Int?,
     /** Shown only when there is no rating, as on web. */
-    val stars: Int?,
+    val stars: Double?,
     /** TappyAI's own aggregate — a second, labelled rating (web `tappy-rating`). */
     val tappyRating: LiveTappyRating?,
     val address: String?,
@@ -366,6 +440,8 @@ data class PlaceCardFacts(
     val priceRangeText: String?,
     /** A snippet price, always hedged as a reference (web `referencePrice`). */
     val priceSignal: String?,
+    /** A hotel's realtime reference price with platform and check time (web `stayOfferLine`). */
+    val stayOffer: StayOffer? = null,
     val chips: List<PlaceChip>,
     /** The ranker's positive case, joined like web: "Vì sao: a · b". */
     val reasons: List<String>,
@@ -396,19 +472,18 @@ internal fun placeCardFacts(place: PlaceCardView, position: Int, ranked: Boolean
         // F-050: the provider band as a reader understands it ("dưới 100.000 ₫", never "1-100.000 ₫").
         priceRangeText = copy.formatPriceBand(place.priceRangeText),
         priceSignal = place.priceSignal?.takeIf { it.isNotBlank() },
+        stayOffer = place.stayOffer,
         chips = amenities.map { PlaceChip.Amenity(it) } +
             place.categories.filter { it.isNotBlank() }.take(CATEGORY_CHIPS).map { PlaceChip.Category(it) },
         // F-050: the ranker's reason said in the reader's language, from its params (web reasonText).
-        reasons = copy.reasonList(place.reasons),
+        // iOS 9391ad6: the card's own line («4.3 · 255 đánh giá») already says rating and review count, so those reasons are not repeated.
+        reasons = copy.reasonList(place.reasons, hasRatingLine = place.rating != null),
         tradeOff = place.tradeOff?.let { copy.reasonText(it.attribute, it.evidence, it.params) }?.takeIf { it.isNotBlank() },
         actions = groupActions(place.actions),
     )
 }
 
 // ── The section ─────────────────────────────────────────────────────────────────────────────
-
-/** How much of the next card shows beside the current one — the hint that there is one. */
-private val PAGE_PEEK = 36.dp
 
 /**
  * The turn's place decision: filter chips, the merchant pager, its position dots, the map CTA.
@@ -440,69 +515,41 @@ fun PlaceDecisionSection(
     commerce: CommerceActionCallbacks = CommerceActionCallbacks(),
     /** Item 2: cards above the fold (server `shown`); null renders every card. */
     shown: Int? = null,
+    /** The card's «Lưu» (iOS 6d63cf0): saves the place to favorites; null draws no Save button (the streaming preview). */
+    onSavePlace: (suspend (placeId: String, name: String, address: String, type: String) -> Boolean)? = null,
+    /** The model's `profiles` points, matched to the cards by subject name (iOS `AnswerBlockAssembly.entries`). */
+    profiles: List<com.tappyai.app.chat.data.ProfileItem> = emptyList(),
 ) {
     if (places.isEmpty()) return
     val context = LocalContext.current
-    val filters = remember(places) { placeFilters(places) }
-    var activeId by rememberSaveable(places) { mutableStateOf(PlaceFilterId.All) }
     var expanded by rememberSaveable(places) { mutableStateOf(false) }
-    val active = filters.firstOrNull { it.id == activeId } ?: filters.first()
-    val (pages, hiddenCount) = remember(places, active, shown, expanded) { foldedPlaces(places, shown, expanded, active) }
-    // The pager reads the CURRENT page list: a chip changes it, and a state built over the first
-    // list would keep counting pages that no longer exist.
-    val currentPages = rememberUpdatedState(pages)
-    val pagerState = rememberPagerState(pageCount = { currentPages.value.size })
+    // iOS `PlaceBlockList` / the mockup: the cards stacked in the server's order (no carousel, no filter chips), the fold the server chose
+    // («Xem thêm N chỗ»), then the Maps link. A profile the model wrote for a place becomes the lines of that card's «ĐẶC TRƯNG NỔI BẬT» box.
+    val entries = remember(places, profiles) { AnswerBlockAssembly.entries(places, profiles) }
+    val foldable = shown != null && shown > 0 && entries.size > shown
+    val visible = if (foldable && !expanded) entries.take(shown!!) else entries
+    val hiddenCount = entries.size - visible.size
     // F-050: reason and price-band copy in the app language (web reasonText / formatPriceBandText).
     val copy = rememberPlaceCardCopy()
-    // A chip restarts the carousel at its first admitted merchant. The chip itself survives
-    // recomposition and configuration changes (rememberSaveable above).
-    LaunchedEffect(active.id) { if (pagerState.currentPage != 0) pagerState.scrollToPage(0) }
 
     Column(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(TappySpacing.md),
+        verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
     ) {
-        if (showsFilterRow(places, filters)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-            ) {
-                filters.forEach { f ->
-                    FilterChip(
-                        label = filterLabel(f.id, places.size),
-                        selected = f.id == active.id,
-                        onClick = { activeId = f.id },
-                    )
-                }
+        val keys = remember(visible) { pageKeys(visible.map { "${it.place.rank}:${it.place.name}" }) }
+        visible.forEachIndexed { i, entry ->
+            androidx.compose.runtime.key(keys[i]) {
+                PlaceCardBlock(
+                    facts = placeCardFacts(entry.place, position = places.indexOf(entry.place), ranked = ranked, copy = copy),
+                    points = entry.points,
+                    sources = entry.sources,
+                    commerce = commerce,
+                    onSave = onSavePlace,
+                )
             }
         }
 
-        if (pages.isNotEmpty()) {
-            val pageKeys = remember(pages) { pageKeys(pages.map { "${it.rank}:${it.name}" }) }
-            HorizontalPager(
-                state = pagerState,
-                // A stable identity per merchant, so a chip that removes page 0 does not hand
-                // page 0's state to whoever moves into its slot.
-                key = { page -> pageKeys[page] },
-                pageSpacing = TappySpacing.sm,
-                contentPadding = PaddingValues(end = if (pages.size > 1) PAGE_PEEK else 0.dp),
-                verticalAlignment = Alignment.Top,
-                modifier = Modifier.fillMaxWidth(),
-            ) { page ->
-                val place = pages[page]
-                // "#N" is the position in the SERVER's list, not in the filtered one: hiding #1
-                // behind a chip does not promote #2.
-                PlaceCard(facts = placeCardFacts(place, position = places.indexOf(place), ranked = ranked, copy = copy), commerce = commerce)
-            }
-            if (pages.size > 1) {
-                PagerDots(count = pages.size, current = pagerState.currentPage)
-            }
-        }
-
-        val foldable = shown != null && shown > 0 && places.size > shown && active.id == PlaceFilterId.All
-        if (foldable && (hiddenCount > 0 || expanded)) {
+        if (foldable) {
             TextButton(
                 onClick = { expanded = !expanded },
                 modifier = Modifier.fillMaxWidth().testTag("place-show-more"),
@@ -518,54 +565,6 @@ fun PlaceDecisionSection(
             ExploreMapFooter(onClick = { openUrl(context, mapsSearchUrl) })
         }
     }
-}
-
-@Composable
-private fun PagerDots(count: Int, current: Int) {
-    val colors = MaterialTheme.colorScheme
-    val position = stringResource(R.string.place_pager_position, current + 1, count)
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .semantics { contentDescription = position },
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.xs, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        repeat(count) { i ->
-            Box(
-                modifier = Modifier
-                    .size(if (i == current) 8.dp else 6.dp)
-                    .clip(CircleShape)
-                    .background(if (i == current) colors.primary else colors.outlineVariant),
-            )
-        }
-    }
-}
-
-@Composable
-private fun filterLabel(id: PlaceFilterId, total: Int): String = when (id) {
-    PlaceFilterId.All -> stringResource(R.string.place_filter_all, total)
-    PlaceFilterId.Open -> stringResource(R.string.place_filter_open)
-    PlaceFilterId.Rated -> stringResource(R.string.place_filter_rated)
-    PlaceFilterId.Wifi -> stringResource(R.string.place_card_flag_wifi)
-    PlaceFilterId.Outdoor -> stringResource(R.string.place_card_flag_outdoor)
-    PlaceFilterId.Vegetarian -> stringResource(R.string.place_card_flag_vegetarian)
-}
-
-@Composable
-private fun FilterChip(label: String, selected: Boolean, onClick: () -> Unit) {
-    val colors = MaterialTheme.colorScheme
-    Text(
-        text = label,
-        style = MaterialTheme.typography.labelMedium,
-        fontWeight = FontWeight.Medium,
-        color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
-        modifier = Modifier
-            .clip(TappyShapes.pill)
-            .background(if (selected) colors.primary else colors.surfaceVariant)
-            .clickable(onClick = onClick)
-            .padding(horizontal = TappySpacing.md, vertical = TappySpacing.xs),
-    )
 }
 
 @Composable
@@ -616,8 +615,13 @@ private fun openUrl(context: android.content.Context, url: String) {
     // A URL the server built. A device with nothing able to open it is not worth a crash on a
     // card the user can still read. Only http(s): the CTA buttons check the scheme too (review 02/11).
     if (!isOpenableLink(url)) return
+    // iOS parity (07/12): a clip opens in the installed TikTok / YouTube app, the web page when there is none (or it refuses the address).
+    val app = appDeepLink(url)
+    if (app != null && runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app))) }.isSuccess) return
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }
+
+internal fun openPlaceUrl(context: android.content.Context, url: String) = openUrl(context, url)
 
 /**
  * Opens the destination the server built and, for a commerce handoff, reports it.
@@ -627,352 +631,13 @@ private fun openUrl(context: android.content.Context, url: String) {
  * able to open it reports a failed handoff rather than crashing a card the user can still read.
  */
 internal fun openPlaceAction(context: android.content.Context, action: PlaceCardAction, callbacks: CommerceActionCallbacks) {
-    val opened = isOpenableLink(action.url) && runCatching {
+    // A review clip (no commerce handoff) opens in the installed TikTok / YouTube app (iOS parity 07/12); a commerce URL stays verbatim.
+    val app = if (action.commerce == null && isOpenableLink(action.url)) appDeepLink(action.url) else null
+    val opened = isOpenableLink(action.url) && ((app != null && runCatching {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(app)))
+    }.isSuccess) || runCatching {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(action.url)))
-    }.isSuccess
+    }.isSuccess)
     action.commerce?.let { callbacks.onHandoff(it, opened) }
 }
 
-// ── One card ────────────────────────────────────────────────────────────────────────────────
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PlaceCard(facts: PlaceCardFacts, commerce: CommerceActionCallbacks = CommerceActionCallbacks()) {
-    val context = LocalContext.current
-    val colors = MaterialTheme.colorScheme
-
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(TappyShapes.card)
-            .background(colors.surface)
-            .border(1.dp, if (facts.lead) colors.primary.copy(alpha = 0.6f) else colors.outlineVariant, TappyShapes.card)
-            // One TalkBack node per card, assembled from the child Text nodes, which are already
-            // localised where they are read.
-            .semantics(mergeDescendants = true) {},
-    ) {
-        // ── Photo with the rank and popular badges laid over it (web parity) ──
-        Box(modifier = Modifier.fillMaxWidth()) {
-            if (facts.image != null) {
-                TappyImage(
-                    url = facts.image,
-                    contentDescription = null,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(160.dp),
-                )
-            } else {
-                // No photo collapses to a thin band rather than a grey box pretending something
-                // is still loading.
-                Box(modifier = Modifier.fillMaxWidth().height(TappySpacing.md))
-            }
-            facts.rankLabel?.let { rank ->
-                Text(
-                    text = stringResource(R.string.place_rank, rank),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.TopStart)
-                        .padding(TappySpacing.sm)
-                        .clip(TappyShapes.chip)
-                        .background(Color.Black.copy(alpha = 0.7f))
-                        .padding(horizontal = TappySpacing.sm, vertical = 2.dp),
-                )
-            }
-            if (facts.popular) {
-                Text(
-                    text = "🔥 " + stringResource(R.string.place_card_popular),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.SemiBold,
-                    color = Color.White,
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(TappySpacing.sm)
-                        .clip(TappyShapes.chip)
-                        .background(tappyCategoryColors.amber.accent.copy(alpha = 0.9f))
-                        .padding(horizontal = TappySpacing.sm, vertical = 2.dp),
-                )
-            }
-        }
-
-        Column(
-            modifier = Modifier.padding(TappySpacing.md),
-            verticalArrangement = Arrangement.spacedBy(TappySpacing.xs),
-        ) {
-            Text(
-                text = facts.name,
-                style = MaterialTheme.typography.titleSmall,
-                fontWeight = FontWeight.SemiBold,
-                color = colors.onSurface,
-            )
-
-            // Rating with its count; a hotel CLASS only when there is no guest rating, so a
-            // 5-star hotel can never read as a 5.0 review score (web parity).
-            facts.rating?.let { rating ->
-                FactRow(icon = Icons.Filled.Star, tint = tappyCategoryColors.amber.accent) {
-                    Text(
-                        // Web prints `{rating}` with JS String(): 4.9 → "4.9", 5 → "5", never "5.0".
-                        text = numberText(rating),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.onSurface,
-                    )
-                    facts.ratingCount?.let { count ->
-                        Text(
-                            text = "(" + stringResource(R.string.place_card_rating_count, count) + ")",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-            facts.stars?.let { stars ->
-                FactRow(icon = Icons.Filled.Star, tint = tappyCategoryColors.amber.accent) {
-                    Text(
-                        text = stringResource(R.string.place_card_stars, stars),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.onSurface,
-                    )
-                }
-            }
-
-            facts.tappyRating?.let { tr ->
-                FactRow(icon = Icons.Filled.Star, tint = colors.primary) {
-                    Text(
-                        text = stringResource(R.string.place_card_tappy_rating, numberText(tr.avg), tr.count),
-                        style = MaterialTheme.typography.bodySmall,
-                        fontWeight = FontWeight.Medium,
-                        color = colors.onSurface,
-                    )
-                }
-            }
-
-            facts.address?.let {
-                FactRow(icon = Icons.Filled.Place) {
-                    // The whole address, wrapped — web wraps it too; a cut address is a wrong address.
-                    Text(
-                        text = it,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = colors.onSurfaceVariant,
-                    )
-                }
-            }
-
-            // The number itself, not only the dialler: it is what a user copies or reads out.
-            facts.phone?.let {
-                FactRow(icon = Icons.Filled.Phone) {
-                    Text(text = it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-                }
-            }
-
-            // Hours and the open/closed state share a line, and either half may be missing.
-            if (facts.openingHours != null || facts.openNow != null) {
-                FactRow(icon = Icons.Filled.Schedule) {
-                    facts.openingHours?.let { hours ->
-                        // Google sends the whole week ("Thứ Hai: 08:00–21:30; Thứ Ba: …"); web prints it
-                        // verbatim and so does this — clipping hours would hide the day the user asked about.
-                        Text(
-                            text = hours,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier.weight(1f, fill = false),
-                        )
-                    }
-                    facts.openNow?.let { open ->
-                        Text(
-                            text = (if (facts.openingHours != null) "· " else "") +
-                                stringResource(if (open) R.string.place_card_open_now else R.string.place_card_closed_now),
-                            style = MaterialTheme.typography.bodySmall,
-                            fontWeight = FontWeight.Medium,
-                            color = if (open) tappyCategoryColors.green.accent else colors.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
-
-            val distance = facts.distanceKm?.let { stringResource(R.string.place_card_away, it.toString()) }
-            if (facts.priceBand != null || distance != null) {
-                Text(
-                    text = listOfNotNull(facts.priceBand, distance).joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-
-            // The provider's own band — a structured fact, shown plainly.
-            facts.priceRangeText?.let {
-                Text(text = it, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
-            }
-            // A price seen in a search snippet: labelled as a reference, because that is what it is.
-            facts.priceSignal?.let {
-                Text(
-                    text = stringResource(R.string.place_card_reference_price) + ": " + it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.onSurfaceVariant,
-                )
-            }
-
-            // Amenities the provider stated, then provider categories — the same chips web draws.
-            // The server sends flag KEYS; the wording is the client's. Categories are the
-            // provider's strings, verbatim, as on web.
-            if (facts.chips.isNotEmpty()) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(TappySpacing.xs),
-                    verticalArrangement = Arrangement.spacedBy(TappySpacing.xs),
-                    modifier = Modifier.padding(top = 2.dp),
-                ) {
-                    facts.chips.forEach { chip ->
-                        Text(
-                            text = when (chip) {
-                                is PlaceChip.Amenity -> amenityLabel(chip.flag)
-                                is PlaceChip.Category -> chip.name
-                            },
-                            style = MaterialTheme.typography.labelSmall,
-                            color = colors.onSurfaceVariant,
-                            modifier = Modifier
-                                .clip(TappyShapes.pill)
-                                .border(1.dp, colors.outlineVariant, TappyShapes.pill)
-                                .padding(horizontal = TappySpacing.sm, vertical = 2.dp),
-                        )
-                    }
-                }
-            }
-
-            // WHY this one — the ranker's positive case, joined exactly as web joins it.
-            if (facts.reasons.isNotEmpty()) {
-                Text(
-                    text = stringResource(R.string.place_card_why) + ": " + facts.reasons.joinToString(" · "),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tappyCategoryColors.green.accent,
-                )
-            }
-
-            // The honest half of a recommendation: what it costs you.
-            facts.tradeOff?.let {
-                Text(
-                    text = stringResource(R.string.place_card_trade_off) + ": " + it,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colors.tertiary,
-                )
-            }
-        }
-
-        // ── Actions: the commerce handoff leads, then order/book (UAT4 P1-b), then the map, the rest secondary ──
-        val grouped = facts.actions
-        // CCP event 6: every commerce action on a drawn card is reported once.
-        LaunchedEffect(grouped) {
-            grouped.lead?.commerce?.let(commerce.onRendered)
-            (grouped.books + grouped.others).forEach { a -> a.commerce?.let(commerce.onRendered) }
-        }
-        if (grouped.lead != null || grouped.maps != null || grouped.books.isNotEmpty() || grouped.others.isNotEmpty()) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = TappySpacing.md, end = TappySpacing.md, bottom = TappySpacing.md),
-                verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-            ) {
-                grouped.lead?.let { lead ->
-                    ActionButton(
-                        label = actionLabel(lead),
-                        icon = Icons.Filled.ShoppingCart,
-                        border = colors.primary.copy(alpha = 0.6f),
-                        tint = colors.primary,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { commerce.onCardTap(facts.domain); openPlaceAction(context, lead, commerce) },
-                    )
-                }
-                if (grouped.books.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-                    ) {
-                        grouped.books.forEach { a ->
-                            ActionButton(
-                                label = actionLabel(a),
-                                icon = if (a.kind == "order" || a.kind == "delivery") Icons.Filled.Restaurant else Icons.Filled.ShoppingCart,
-                                border = tappyCategoryColors.red.accent.copy(alpha = 0.6f),
-                                tint = tappyCategoryColors.red.accent,
-                                onClick = { commerce.onCardTap(facts.domain); openPlaceAction(context, a, commerce) },
-                            )
-                        }
-                    }
-                }
-                grouped.maps?.let { maps ->
-                    ActionButton(
-                        label = actionLabel(maps),
-                        icon = Icons.Filled.Map,
-                        border = colors.outlineVariant,
-                        tint = colors.onSurface,
-                        modifier = Modifier.fillMaxWidth(),
-                        onClick = { commerce.onCardTap(facts.domain); openUrl(context, maps.url) },
-                    )
-                }
-                if (grouped.others.isNotEmpty()) {
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-                        verticalArrangement = Arrangement.spacedBy(TappySpacing.sm),
-                    ) {
-                        grouped.others.forEach { a ->
-                            ActionButton(
-                                label = actionLabel(a),
-                                icon = if (a.kind == "call") Icons.Filled.Call else null,
-                                border = colors.outlineVariant,
-                                tint = colors.onSurface,
-                                onClick = { commerce.onCardTap(facts.domain); openPlaceAction(context, a, commerce) },
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun amenityLabel(flag: String): String = when (flag) {
-    "wifi" -> stringResource(R.string.place_card_flag_wifi)
-    "outdoorSeating" -> stringResource(R.string.place_card_flag_outdoor)
-    else -> stringResource(R.string.place_card_flag_vegetarian)
-}
-
-@Composable
-private fun FactRow(
-    icon: ImageVector,
-    tint: Color = MaterialTheme.colorScheme.onSurfaceVariant,
-    content: @Composable RowScope.() -> Unit,
-) {
-    Row(
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.xs),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-        content()
-    }
-}
-
-@Composable
-private fun ActionButton(
-    label: String,
-    icon: ImageVector?,
-    border: Color,
-    tint: Color,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .clip(TappyShapes.chip)
-            .border(1.dp, border, TappyShapes.chip)
-            .clickable(onClick = onClick)
-            .padding(horizontal = TappySpacing.md, vertical = TappySpacing.sm),
-        horizontalArrangement = Arrangement.spacedBy(TappySpacing.xs, Alignment.CenterHorizontally),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        if (icon != null) {
-            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(14.dp))
-        }
-        Text(text = label, style = MaterialTheme.typography.labelLarge, color = tint)
-    }
-}

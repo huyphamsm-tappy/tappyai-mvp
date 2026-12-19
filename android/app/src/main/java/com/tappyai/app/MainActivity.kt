@@ -10,9 +10,18 @@ import androidx.activity.viewModels
 import androidx.appcompat.app.AppCompatActivity
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import com.tappyai.app.config.ProductFlagsRepository
+import com.tappyai.app.config.SoftUpdate
+import com.tappyai.app.config.SoftUpdateDialog
+import com.tappyai.app.config.SoftUpdateMemory
+import com.tappyai.app.config.openPlayStore
 import com.tappyai.app.growth.PublicLinkOpener
 import com.tappyai.app.navigation.AppNavHost
 import com.tappyai.app.navigation.AppNavHostViewModel
@@ -58,6 +67,9 @@ class MainActivity : AppCompatActivity() {
     @Inject
     lateinit var appearance: AppearanceStore
 
+    @Inject
+    lateinit var productFlags: ProductFlagsRepository
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // TappyAI is Vietnamese-first, but with no explicit choice AppCompat falls back to the
@@ -96,6 +108,17 @@ class MainActivity : AppCompatActivity() {
                 onDispose { }
             }
 
+            // Minimum-version flag (`flags.androidMinVersion`, not served by the web yet): read at start, FAIL-OPEN.
+            // 02/12 (iOS "suggest"): a newer minimum is a SOFT suggestion - a dialog that never blocks the app, "Later" silences that minimum for 24 h.
+            // The full-screen UpdateRequiredScreen is no longer shown from here.
+            LaunchedEffect(Unit) { productFlags.refresh() }
+            val minVersion by productFlags.androidMinVersion.collectAsStateWithLifecycle()
+            val softMemory = remember { SoftUpdateMemory(this@MainActivity) }
+            var snoozeTick by remember { mutableIntStateOf(0) }
+            val suggestUpdate = remember(minVersion, snoozeTick) {
+                SoftUpdate.shouldSuggest(minVersion, BuildConfig.VERSION_CODE, BuildConfig.VERSION_NAME, softMemory.snoozedMin, softMemory.snoozedAt, System.currentTimeMillis())
+            }
+
             TappyAITheme(darkTheme = isDark) {
                 AppNavHost(
                     isDarkTheme = isDark,
@@ -105,6 +128,12 @@ class MainActivity : AppCompatActivity() {
                     },
                     viewModel = navHostViewModel,
                 )
+                if (suggestUpdate) {
+                    SoftUpdateDialog(
+                        onUpdate = { openPlayStore(this@MainActivity) },
+                        onLater = { minVersion?.let { softMemory.snooze(it, System.currentTimeMillis()) }; snoozeTick++ },
+                    )
+                }
             }
         }
     }

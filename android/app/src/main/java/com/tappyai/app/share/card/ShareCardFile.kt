@@ -95,7 +95,15 @@ object ShareCardRenderer {
                 websiteLabel = s(R.string.share_card_website_label),
                 features = listOf(s(R.string.share_card_feat1), s(R.string.share_card_feat2), s(R.string.share_card_feat3), s(R.string.share_card_feat4)),
                 website = website,
-                googlePlay = if (!playBadgeEnabled()) null else GooglePlayCopy(s(R.string.share_card_play_badge_top), s(R.string.share_card_get_app_pre), s(R.string.share_card_get_app_post), s(R.string.share_card_get_app_sub), s(R.string.share_card_or_website)),
+                // 02/12 (owner, iOS ab66f66): both stores, each its logo + its own QR code (the App Store page is live; the Play page is the owner's link)
+                stores = StoreApps(
+                    title = s(R.string.share_card_apps_title),
+                    googlePlayLabel = s(R.string.share_card_store_google_play),
+                    appStoreLabel = s(R.string.share_card_store_app_store),
+                    googlePlayUrl = StoreLinks.GOOGLE_PLAY,
+                    appStoreUrl = StoreLinks.APP_STORE,
+                    orWebsite = s(R.string.share_card_or_website),
+                ),
             ))
             ShareCardLayout.REVIEW, ShareCardLayout.CLIP -> input.post?.let {
                 ContentCards.renderPostCard(context, it, a.url, contentCopy(if (input.layout == ShareCardLayout.CLIP) R.string.share_card_badge_clip else R.string.share_card_badge_review), images)

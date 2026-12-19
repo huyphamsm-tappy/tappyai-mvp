@@ -39,6 +39,8 @@ interface ReviewsApi {
         // Only sent (as true) for the Following tab; null is omitted from the query string, matching
         // the web which appends `&following=true` only for that tab.
         @Query("following") following: Boolean? = null,
+        // `reshared=true` with `userId`: the posts that user REPOSTED to their profile (omitted otherwise).
+        @Query("reshared") reshared: Boolean? = null,
     ): FeedResponseDto
 
     @POST("api/reviews/{id}/like")
@@ -66,6 +68,14 @@ interface ReviewsApi {
         @Path("id") reviewId: String,
         @Query("commentId") commentId: String,
     ): DeleteCommentResponseDto
+
+    /** The POST's owner hides (`hidden = true`) or shows again (`false`) a comment under their own post.
+     *  404 when the caller does not own the post; 409 `held_by_moderation` when the system hid it. */
+    @POST("api/comments/{commentId}/hide")
+    suspend fun hideComment(
+        @Path("commentId") commentId: String,
+        @Body body: HideCommentRequestDto,
+    ): HideCommentResponseDto
 
     /** Sets (or changes) the caller's single reaction on a comment. One row per (comment, user)
      *  server-side, so a repeat with a different key just updates it. Web: POST /api/comments/{id}/reactions. */
@@ -107,6 +117,10 @@ interface ReviewsApi {
      *  the Inbox's "Đánh dấu đã đọc". Scoped server-side to the bearer. */
     @POST("api/notifications/read")
     suspend fun markAllNotificationsRead(): MarkReadResponseDto
+
+    /** `POST /api/notifications/read` with `{ "ids": [...] }` marks ONLY those rows read (iOS d48c5ff: `{id}` is an unknown key and the server reads it as mark-ALL). */
+    @POST("api/notifications/read")
+    suspend fun markNotificationsRead(@Body body: MarkReadRequestDto): MarkReadResponseDto
 
     @POST("api/reviews")
     suspend fun createReview(@Body body: CreateReviewRequestDto): CreateReviewResponseDto

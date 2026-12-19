@@ -130,7 +130,7 @@ private fun SuperTuxWebView(
                         // to a third party) is handed off to the system browser instead of
                         // silently loading inside this WebView.
                         if (url.host == allowedHost) return false
-                        context.startActivity(Intent(Intent.ACTION_VIEW, url))
+                        com.tappyai.app.openSafeWebUrl(context, url.toString()) // gated + never crashes
                         return true
                     }
 

@@ -70,7 +70,7 @@ class ReviewCommentSheetTest {
         assertTrue(self.contains("navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId))"))
         assertTrue(author.contains("navController.navigate(ReviewsRoute.ProfileClips(userId = route.userId, startReviewId = reviewId))"))
         val card = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewCard.kt")
-        assertTrue("single tap on the clip toggles pause, as before", Regex("""onTap = \{\s*onRequestAudioUnlock\(\)\s*paused = !paused""").containsMatchIn(card))
+        assertTrue("single tap on the clip toggles pause, as before", Regex("""onTap = \{[\s\S]*?onRequestAudioUnlock\(\)\s*if \(!soundWasOff\) paused = !paused""").containsMatchIn(card))
         // The detail screen keeps its own inline composer and list — the sheet borrowed them, not moved them.
         val detail = screens.substring(screens.indexOf("internal fun ReviewDetailScreen("), screens.indexOf("internal fun ReloadOnResume("))
         assertTrue(detail.contains("ReviewCommentInputBar(") && detail.contains("reviewCommentItems("))

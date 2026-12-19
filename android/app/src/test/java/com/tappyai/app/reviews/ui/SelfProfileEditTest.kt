@@ -235,8 +235,12 @@ class SelfProfileEditTest {
     @Test
     fun `the clip opened from the profile plays with sound - the detail passes active and audioUnlocked, the player keeps volume 1`() {
         val surface = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewVideoSurface.kt")
-        assertTrue(surface.contains("volume = 1f"))
-        assertTrue(surface.contains("player.volume = if (audioUnlocked) 1f else 0f"))
+        // 14/12: the level is now the viewer's pill slider, defaulting to full (1f); unlocked = that level, locked = silent.
+        assertTrue(surface.contains("volume: Float = 1f"))
+        assertTrue(surface.contains("player.volume = clipPlayerVolume(audioUnlocked, volume)"))
+        val bar = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewPlaybackBar.kt")
+        assertTrue("the remembered level starts at full volume", bar.contains("var level by mutableFloatStateOf(1f)"))
+        assertTrue(bar.contains("if (soundOn) level.coerceIn(0f, 1f) else 0f"))
         assertFalse("no mute flag anywhere in the upload lane", surface.contains("setVolume(0f)") || surface.contains("isDeviceMuted = true"))
         val screens = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsScreens.kt")
         val detail = screens.substring(screens.indexOf("internal fun ReviewDetailScreen("), screens.indexOf("private fun ScreenHeader(").takeIf { it > 0 } ?: screens.length)

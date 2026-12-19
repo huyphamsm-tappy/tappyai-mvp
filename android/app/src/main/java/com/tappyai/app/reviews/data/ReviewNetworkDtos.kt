@@ -93,7 +93,18 @@ data class CommentDto(
     @SerialName("parent_comment_id") val parentCommentId: String? = null,
     val reactions: Map<String, Int> = emptyMap(),
     @SerialName("my_reaction") val myReaction: String? = null,
+    // Hidden comment (web 21/11/2026): present only on rows the server returns to the author and the post's owner.
+    @SerialName("hidden_at") val hiddenAt: String? = null,
+    @SerialName("hidden_by") val hiddenBy: String? = null,
 )
+
+/** POST /api/comments/{commentId}/hide request body: the post's owner hides (true) or shows again (false). */
+@Serializable
+data class HideCommentRequestDto(val hidden: Boolean)
+
+/** POST /api/comments/{commentId}/hide response: `{ ok, hidden }`. */
+@Serializable
+data class HideCommentResponseDto(val ok: Boolean = false, val hidden: Boolean = false)
 
 /** POST /api/reviews/{id}/comments request body — the new comment text (backend enforces 1–300).
  *  [parentId] replies to another comment; null (omitted, encodeDefaults=false) posts a top-level one. */
@@ -244,6 +255,10 @@ fun LikerDto.toDomain(): Liker = Liker(id = id, fullName = fullName, avatarUrl =
 @Serializable
 data class MarkReadResponseDto(val ok: Boolean = false)
 
+/** The body that marks specific notifications read: the key is `ids` (a list), nothing else. */
+@Serializable
+data class MarkReadRequestDto(val ids: List<String>)
+
 @Serializable
 data class NotificationActorDto(
     val id: String = "",
@@ -274,6 +289,8 @@ data class CreateReviewRequestDto(
     val thumbnail: String? = null,
     /** An uploaded clip's length (web `payload.duration`), for its original-sound record. */
     val duration: Double? = null,
+    /** Explore video pipeline: the id of a `ready` video (camelCase, like the web sends it). Null → omitted from the wire. */
+    val videoAssetId: String? = null,
 )
 
 /** GET /api/explore/oembed?url=… — server-side thumbnail/title proxy for TikTok/Facebook links
@@ -407,6 +424,8 @@ fun CommentDto.toDomain(): ReviewComment = ReviewComment(
     parentCommentId = parentCommentId,
     reactions = reactions,
     myReaction = myReaction,
+    hiddenAt = hiddenAt,
+    hiddenBy = hiddenBy,
 )
 
 /**

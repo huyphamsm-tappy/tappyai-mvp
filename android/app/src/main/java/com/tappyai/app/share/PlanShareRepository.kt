@@ -87,7 +87,8 @@ class RealPlanShareRepository(
                 else -> PlanShareOutcome.Failed
             }
             NetworkError.NoConnectivity, NetworkError.Timeout -> PlanShareOutcome.Offline
-            is NetworkError.Serialization, is NetworkError.Unknown -> PlanShareOutcome.Failed
+            // The phone is online but the server did not answer: not "no connection".
+            NetworkError.ServerUnreachable, is NetworkError.Serialization, is NetworkError.Unknown -> PlanShareOutcome.Failed
         }
     }
 }

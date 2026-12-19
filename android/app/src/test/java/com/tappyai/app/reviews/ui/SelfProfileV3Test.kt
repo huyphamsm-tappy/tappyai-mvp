@@ -149,7 +149,9 @@ class SelfProfileV3Test {
     @Test
     fun `Explore reaches SelfProfile from the feed header, and SelfProfile reaches its clip pager, search, notifications and the composer`() {
         val nav = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsNavHost.kt")
-        assertTrue("the entry point", nav.contains("onProfile = { navController.navigate(ReviewsRoute.SelfProfile) }"))
+        // 2026-11-30 (owner, iOS parity): the Explore header has no profile button any more (3 tabs + "+" only); the route and its screen stay
+        // registered (the profile is the Tôi tab's now), so only the feed-header entry point is asserted GONE.
+        assertFalse("no feed-header entry point any more", nav.contains("onProfile = { navController.navigate(ReviewsRoute.SelfProfile) }"))
         val self = nav.substring(nav.indexOf("composable<ReviewsRoute.SelfProfile>"), nav.indexOf("composable<ReviewsRoute.Detail>"))
         assertTrue("a tile opens the own-posts clip pager on that clip (2026-09-13), not a single Detail", self.contains("navController.navigate(ReviewsRoute.ProfileClips(userId = null, startReviewId = reviewId))"))
         assertTrue(self.contains("onBack = { navController.popBackStack() }"))
@@ -162,8 +164,7 @@ class SelfProfileV3Test {
 
         val feed = src("app/src/main/java/com/tappyai/app/reviews/ui/ReviewsScreens.kt")
         val bar = feed.substring(feed.indexOf("private fun FeedTopBar("), feed.indexOf("private fun ExploreHeaderAction("))
-        assertTrue("the person button in the feed header", bar.contains("onClick = onProfile") && bar.contains("Icons.Filled.PersonOutline"))
-        assertTrue(bar.contains("stringResource(R.string.reviews_self_profile_open)"))
+        assertFalse("no person button in the feed header any more (owner 30/11, iOS)", bar.contains("onClick = onProfile") || bar.contains("Icons.Filled.PersonOutline"))
         assertTrue("a post's author link still opens the AUTHOR", Regex("""onAuthorClick = \{ userId ->\s+navController\.navigate\(ReviewsRoute\.AuthorProfile\(userId = userId\)\)""").containsMatchIn(nav))
     }
 
