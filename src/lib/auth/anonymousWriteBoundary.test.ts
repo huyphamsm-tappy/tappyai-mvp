@@ -49,9 +49,13 @@ const MUTATING = /export async function (POST|PUT|PATCH|DELETE)\b/
 const EXEMPT: Record<string, string> = {
   // ── The anonymous tier itself. Refusing anonymous here would refuse everything. ──
   'auth/anonymous': 'mints the anonymous session; rate-limited 5/min + 30/day per IP',
-  'age-declaration': 'guest 18+ self-declaration for the chat trial; sets an HttpOnly cookie, writes nothing server-side; 10/min per IP',
+  'age-declaration': '18+ one-button answer: a guest (or anonymous session) only gets an HttpOnly cookie and nothing is stored server-side; a signed-in non-anonymous account is recorded through record_age_declaration() (auth.uid() only, fail closed 503); 10/min per IP',
   'auth/claim-anonymous': 'the anonymous→account handoff; the anonymous token IS the credential',
   'csp-report': 'the browser sends CSP violation reports with no credentials; nothing is stored (one log line per distinct violation); body capped at 20 KB, 30/min per IP',
+  // ── Remote MCP Gateway: its callers are external AI Hosts, not Tappy sessions. ──
+  'mcp': 'not a Tappy account session: every request carries a Host-issued token that is verified per request (default wiring denies all, no verifier exists yet); an unlinked caller is a limited anonymous Gateway principal by design (R13 10.7); tools are read-only and job creation is control-plane state; 404 unless MCP_GATEWAY=1, locked in production',
+  // ── Explore video playback: a PUBLIC post is watched by anyone, signed-in or not. ──
+  'video/playback/[assetId]': 'POST only SIGNS a short-lived cookie for the video of a PUBLIC post (404 unless published, approved and visible); it writes nothing; 240/min per user or IP; 404 while EXPLORE_VIDEO_PIPELINE_ENABLED is off',
 
   // ── Tappy Business: the customer is a guest by design. ──
   //
@@ -73,6 +77,7 @@ const EXEMPT: Record<string, string> = {
   // ── The product deliberately offers these to a visitor (see socialWriteAccess.ts). ──
   'chat': 'the anonymous tier IS chat — capped at ANON_LIFETIME_LIMIT per identity (five, once), server-side, from the shared AI question pool',
   'conversations': "the visitor's own chat history; claimed into the account on sign-in",
+  'chat-media': "the pictures of the visitor's own chat history (same owner as 'conversations'): private bucket, own folder ai/<user>/, 5 MB, 20 per minute; never shown to another user",
   'memory': "the visitor's own chat memory; private, never shown to another user",
   'preferences': "the visitor's own preferences; private",
   'preferences/profile': "the visitor's own preference profile; private",
@@ -162,6 +167,8 @@ const EXEMPT: Record<string, string> = {
   'payments/sepay': 'bank webhook (SePay): authenticated by an HMAC-SHA256 signature over the raw body + timestamp, idempotent by transaction id; no end user is present',
   'iap/apple/notifications': 'Apple server-to-server notification',
   'iap/apple/verify': 'receipt verification for the calling account',
+  'iap/google': 'Google Play purchase verification for the calling account: refuses a guest or anonymous session with 401 itself, and answers 503 while the Play service account is not configured',
+  'iap/google/notifications': 'Google Play real-time developer notification (Pub/Sub push): authenticated by a Google-signed OIDC token for the configured service account and audience, fails closed; no end user is present',
   'stripe/checkout': 'payment session for the calling account',
   'stripe/portal': 'billing portal for the calling account',
   'webhooks/stripe': 'Stripe webhook, signature-verified',

@@ -48,6 +48,11 @@ export function clientCaps(header: string | null | undefined): Set<string> {
   return new Set(String(header ?? '').toLowerCase().split(/[\s,;]+/).map(s => s.trim()).filter(Boolean))
 }
 
+/** 3/12/2026: a client that draws the `profiles` block says so in `x-tappy-caps: profiles`; only then does the server build one from an entity card (no duplicate card on a client that draws the Wikipedia card). */
+export function rendersServerProfiles(caps?: string | null): boolean {
+  return clientCaps(caps).has('profiles')
+}
+
 export function rendersAskBlock(surface: string | null | undefined, caps?: string | null): boolean {
   if (clientCaps(caps).has('ask')) return true
   return surface != null && ASK_BLOCK_SURFACES.has(surface)

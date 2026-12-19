@@ -3,7 +3,7 @@ import { serverMessage } from '@/lib/i18n/serverMessages'
 import { NextRequest, NextResponse } from 'next/server'
 import { getRequestUser } from '@/lib/auth/getRequestUser'
 import { clientIp } from '@/lib/security/rateLimit'
-import { publicRateLimit } from '@/lib/security/publicRateLimit'
+import { publicRateLimit, publicDailyRateLimit } from '@/lib/security/publicRateLimit'
 import { rateLimitedResponse } from '@/lib/security/rateLimitResponse'
 import { detectLang } from '@/lib/ai/intent'
 import { getTtsProvider, ttsMetricsSnapshot } from '@/lib/voice/tts/service'
@@ -29,6 +29,8 @@ export const maxDuration = 30
 
 /** Bounded so one caller cannot run up a synthesis bill. */
 const MAX_CHARS = 2000
+/** Calls per account per day (Vietnam time). Proposed 4/12/2026; the owner can change it. */
+const TTS_DAILY_CALLS = 100
 
 export async function POST(req: NextRequest) {
   // Deliver whatever earlier requests on this instance buffered. Deliberately
@@ -41,8 +43,14 @@ export async function POST(req: NextRequest) {
   const { user } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', requestLocale(req)) }, { status: 401 })
 
+  // 4/12/2026 (security audit, owner decision): synthesis is billed per character, and a guest session costs nothing to create. Read-aloud is for signed-in accounts; a guest gets a clear "sign in".
+  if (user.is_anonymous) return NextResponse.json({ error: 'account_required', message: serverMessage('auth.required', requestLocale(req)) }, { status: 403 })
+
   const rl = await publicRateLimit(`voice-tts:${user.id}`, 30, 60_000)
   if (!rl.ok) return rateLimitedResponse(req, rl, 'voice_tts')
+  // A per-day ceiling per account (VN calendar day): at 2000 characters a call this bounds one account's bill. 4/12/2026.
+  const day = await publicDailyRateLimit(`voice-tts-day:${user.id}`, TTS_DAILY_CALLS)
+  if (!day.ok) return rateLimitedResponse(req, day, 'voice_tts')
 
   let text: string
   let declared: string | undefined

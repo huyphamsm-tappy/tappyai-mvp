@@ -52,7 +52,7 @@ const DAY = 86_400_000
 const iso = (ms: number) => new Date(ms).toISOString()
 const OURS = (expiresDate: number) => ({
   bundleId: 'com.tappyai.ios', environment: 'Production', productId: 'com.tappyai.ios.pro.monthly',
-  originalTransactionId: '2000000123456789', expiresDate, type: 'Auto-Renewable Subscription',
+  originalTransactionId: '2000000123456789', expiresDate, type: 'Auto-Renewable Subscription', appAccountToken: 'u1', // the iOS client sets the buyer's account id at purchase
 })
 const post = () => verify(new Request('http://localhost/api/iap/apple/verify', {
   method: 'POST',

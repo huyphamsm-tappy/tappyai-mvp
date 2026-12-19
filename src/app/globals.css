@@ -3670,19 +3670,21 @@
     0 0 160px -20px rgba(251, 146, 60, 0.28),
     0 50px 100px -30px rgba(0, 0, 0, 0.95);
 }
-.v3-xp-card[data-role="near"] { filter: brightness(0.9); cursor: pointer; }
-.v3-xp-card[data-role="far"] { filter: brightness(0.78); cursor: pointer; }
+.v3-xp-card[data-role="near"] { filter: brightness(0.96); cursor: pointer; }
+.v3-xp-card[data-role="far"] { filter: brightness(0.88); cursor: pointer; }
+/* The stage draws its own scrim; the player's built-in shade would stack a second dark layer on the clip. */
+.v3-xp-card .v3-vp-shade { display: none; }
 .v3-xp-card[data-role="hidden"] { pointer-events: none; }
 .v3-xp-card[data-role="near"]:hover, .v3-xp-card[data-role="far"]:hover { filter: brightness(1); }
 .v3-xp-side-scrim {
   position: absolute; inset: 0; pointer-events: none; z-index: 3;
-  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.05) 45%, rgba(0, 0, 0, 0.35) 100%);
+  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.3) 0%, rgba(0, 0, 0, 0) 45%, rgba(0, 0, 0, 0.2) 100%);
 }
 /* The active card's scrim: light at the top for the header, heavy at the bottom for the caption
    zone — the middle stays open so the media reads. */
 .v3-xp-scrim {
   position: absolute; inset: 0; pointer-events: none; z-index: 3;
-  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.05) 22%, rgba(0, 0, 0, 0) 48%, rgba(0, 0, 0, 0.55) 72%, rgba(0, 0, 0, 0.9) 100%);
+  background-image: linear-gradient(to bottom, rgba(0, 0, 0, 0.55) 0%, rgba(0, 0, 0, 0.05) 22%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.25) 80%, rgba(0, 0, 0, 0.55) 100%);
 }
 /* Creator header on the active card. */
 .v3-xp-creator { color: #FFFFFF; }
@@ -3732,6 +3734,8 @@
 .v3-xp-rail-btn:active { transform: scale(0.95); }
 .v3-xp-rail-btn:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; border-radius: 10px; }
 .v3-xp-rail-btn[data-on="true"] { color: #FB7185; }
+.v3-xp-rail-btn[data-kind="repost"][data-on="true"] { color: #4ADE80; }
+.v3-xp-rail-btn:disabled { opacity: 0.6; }
 .v3-xp-rail-btn[data-on="true"][data-kind="save"] { color: #FDE68A; }
 /* Playback strip. */
 .v3-xp-track { position: relative; height: 3px; border-radius: 9999px; background-color: rgba(255, 255, 255, 0.28); overflow: hidden; }
@@ -3742,6 +3746,32 @@
   color: #FFFFFF; transition: background-color 150ms;
 }
 .v3-xp-play-btn:hover { background-color: rgba(255, 255, 255, 0.12); }
+/* The playback pill (play/pause · draggable scrubber · time · speaker · full screen), like the iOS player. */
+.v3-xp-bar {
+  display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 9999px;
+  background-color: rgba(30, 30, 34, 0.55); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.v3-xp-bar { transition: opacity 260ms ease; }
+.v3-xp-bar[data-shown="false"] { opacity: 0; pointer-events: none; }
+/* Speaker + volume: the slider unfolds beside the speaker on hover or keyboard focus. */
+.v3-xp-volgroup { display: inline-flex; align-items: center; }
+.v3-xp-seek.v3-xp-vol { flex: 0 0 auto; width: 0; opacity: 0; margin: 0; transition: width 180ms ease, opacity 180ms ease, margin 180ms ease; }
+.v3-xp-volgroup:hover .v3-xp-seek.v3-xp-vol, .v3-xp-volgroup:focus-within .v3-xp-seek.v3-xp-vol { width: 64px; opacity: 1; margin: 0 4px 0 2px; }
+.v3-xp-seek {
+  -webkit-appearance: none; appearance: none; flex: 1 1 auto; min-width: 0; height: 22px; margin: 0; cursor: pointer; background: transparent;
+}
+.v3-xp-seek::-webkit-slider-runnable-track {
+  height: 4px; border-radius: 9999px;
+  background: linear-gradient(to right, #FFFFFF var(--xp-pct, 0%), rgba(255, 255, 255, 0.3) var(--xp-pct, 0%));
+}
+.v3-xp-seek::-moz-range-track { height: 4px; border-radius: 9999px; background: rgba(255, 255, 255, 0.3); }
+.v3-xp-seek::-moz-range-progress { height: 4px; border-radius: 9999px; background: #FFFFFF; }
+.v3-xp-seek::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 12px; height: 12px; margin-top: -4px; border-radius: 9999px; background: #FFFFFF; border: 0; }
+.v3-xp-seek::-moz-range-thumb { width: 12px; height: 12px; border-radius: 9999px; background: #FFFFFF; border: 0; }
+.v3-xp-seek:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
+/* While the bar's speaker is shown, the player's own corner button is hidden (the bar clicks it, so there is one mute state). */
+.v3-xp-card[data-xp-bar] [data-testid="video-mute-toggle"] { display: none; }
 .v3-xp-play-btn:focus-visible { outline: 2px solid #FFFFFF; outline-offset: 2px; }
 /* Ask Tappy — the differentiator, in the bottom zone. */
 .v3-xp-ask {
@@ -4036,6 +4066,8 @@
 .v3-pb-row dt { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 12px; color: #8FB8FF; background-color: rgba(51, 145, 255, 0.14); }
 .v3-pb-row dd { font-size: 14px; font-weight: 600; color: var(--pb-fg); }
 .v3-pb-row-k { display: block; font-size: 12px; font-weight: 500; color: var(--pb-fg-3); }
+.v3-pb-row-wide { grid-template-columns: minmax(0, 1fr); }
+.v3-pb-tips { margin: 12px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 8px; font-size: 14px; line-height: 1.5; color: var(--pb-fg); }
 .v3-pb-hl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin: 14px 0 0; padding: 0; list-style: none; }
 .v3-pb-hl-item { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .v3-pb-hl-item img { width: 100%; aspect-ratio: 4 / 3; border-radius: 14px; object-fit: cover; background-color: rgba(255, 255, 255, 0.06); }
@@ -4546,6 +4578,8 @@
 .v3-pp-identity > .v3-pp-text { grid-area: text; }
 .v3-pp-identity > .v3-pp-stats { grid-area: stats; }
 .v3-pp-identity > .v3-pp-action { grid-area: action; }
+/* The "cannot message yet" hint has no named area: left to auto-placement it took a column and squeezed the name and the stats (UAT 21/11/2026). It gets its own full-width row. */
+.v3-pp-identity > [data-pp-message-error] { grid-area: auto; grid-column: 1 / -1; margin-top: 0; }
 @media (min-width: 640px) {
   .v3-pp-identity {
     margin-top: -56px; grid-template-columns: auto minmax(0, 1fr) auto;

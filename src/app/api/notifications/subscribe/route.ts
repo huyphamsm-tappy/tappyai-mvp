@@ -62,7 +62,8 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: 'invalid_input', message: serverMessage('notif.invalidSubscription', requestLocale(req)) }, { status: 400 })
       }
       provider = 'fcm'
-      subscription_data = { token }
+      // The app says which push service the token is for ('ios' | 'android'); anything else is not stored.
+      subscription_data = body.platform === 'ios' || body.platform === 'android' ? { token, platform: body.platform } : { token }
     } else {
       const { endpoint, keys } = body
       // The server POSTs to this URL on every notification: only a browser push service may be

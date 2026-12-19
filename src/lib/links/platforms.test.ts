@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   detectSource,
   extractYouTubeId,
+  canonicalYouTubeUrl,
   youTubeThumbnail,
   placeholderFor,
   posterFor,
@@ -29,6 +30,55 @@ describe('detectSource — V1 supports YouTube only', () => {
   })
   it('SUPPORTED_LINK_SOURCES is exactly [youtube]', () => {
     expect([...SUPPORTED_LINK_SOURCES]).toEqual(['youtube'])
+  })
+})
+
+describe('extractYouTubeId — every way a person copies a YouTube link', () => {
+  const ID = 'dQw4w9WgXcQ'
+  it.each([
+    `https://www.youtube.com/watch?feature=share&v=${ID}`,
+    `https://www.youtube.com/watch?app=desktop&v=${ID}`,
+    `https://www.youtube.com/watch?list=PL123&v=${ID}`,
+    `https://www.youtube.com/watch?v=${ID}&list=PL123&index=2`,
+    `https://m.youtube.com/watch?v=${ID}`,
+    `https://music.youtube.com/watch?v=${ID}&si=abc`,
+    `https://youtu.be/${ID}?list=RD${ID}`,
+    `youtu.be/${ID}`,
+    `youtube.com/watch?v=${ID}`,
+    `https://m.youtube.com/shorts/${ID}`,
+    `https://www.youtube.com/shorts/${ID}?feature=share`,
+    `https://www.youtube-nocookie.com/embed/${ID}`,
+    `https://www.youtube.com/live/${ID}?si=x`,
+    `https://www.youtube.com/v/${ID}`,
+    `https://www.youtube.com/e/${ID}`,
+    `https://www.youtube.com/attribution_link?a=x&u=%2Fwatch%3Fv%3D${ID}%26feature%3Dshare`,
+    `HTTPS://WWW.YOUTUBE.COM/watch?v=${ID}`,
+    `  https://youtu.be/${ID}  `,
+  ])('%s', (u) => { expect(extractYouTubeId(u)).toBe(ID) })
+
+  it.each([
+    'https://www.youtube.com/playlist?list=PL123',
+    'https://www.youtube.com/@somechannel',
+    'https://www.youtube.com/clip/UgkxABCDEF',
+    'https://www.youtube.com/',
+    'https://youtu.be/short',
+    'https://example.com/watch?v=dQw4w9WgXcQ',
+    'https://evil.example/?x=youtube.com/watch?v=dQw4w9WgXcQ',
+    'https://youtu.be/x"onload="alert(1)',
+  ])('not a single video: %s', (u) => { expect(extractYouTubeId(u)).toBeNull() })
+})
+
+describe('canonicalYouTubeUrl', () => {
+  it('stores every shape as watch?v=<id>, which every client version reads', () => {
+    for (const u of [
+      'https://www.youtube.com/shorts/dQw4w9WgXcQ?feature=share', 'https://youtu.be/dQw4w9WgXcQ?si=x',
+      'https://www.youtube.com/watch?feature=share&v=dQw4w9WgXcQ', 'youtu.be/dQw4w9WgXcQ',
+      'https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ',
+    ]) expect(canonicalYouTubeUrl(u)).toBe('https://www.youtube.com/watch?v=dQw4w9WgXcQ')
+    expect(canonicalYouTubeUrl('https://www.youtube.com/@channel')).toBeNull()
+  })
+  it('a nocookie link is detected as YouTube', () => {
+    expect(detectSource('https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ')).toBe('youtube')
   })
 })
 

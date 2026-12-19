@@ -43,7 +43,7 @@ export const vi: Record<string, string> = {
 
   // Guest (signed-out) Profile screen — src/app/(app)/profile/GuestProfileView.tsx
   'profile.guest.title': 'Bạn đang dùng thử',
-  'profile.guest.subtitle': 'Trang chủ, Chat, Khám phá và Ưu đãi dùng thoải mái, không cần đăng nhập.',
+  'profile.guest.subtitle': 'Bạn chat thử được 5 câu mỗi ngày và xem Trang chủ, Khám phá, Ưu đãi. Dùng các tính năng khác cần tài khoản.',
   'profile.guest.signIn': 'Đăng nhập để lưu lại',
   'profile.guest.locked': 'Cần đăng nhập',
 }
@@ -90,7 +90,7 @@ export const en: Record<string, string> = {
 
   // Guest (signed-out) Profile screen — src/app/(app)/profile/GuestProfileView.tsx
   'profile.guest.title': "You're exploring as a guest",
-  'profile.guest.subtitle': 'Home, Chat, Explore and Deals are open — no account needed.',
+  'profile.guest.subtitle': 'You can try 5 chat questions a day and browse Home, Explore and Deals. Other features need an account.',
   'profile.guest.signIn': 'Sign in to save your stuff',
   'profile.guest.locked': 'Sign in required',
 }

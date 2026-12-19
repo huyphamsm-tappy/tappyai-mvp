@@ -14,14 +14,16 @@ import VideoPlayer, { type VideoPlayerHandle } from '@/components/explore/VideoP
 import LinkPoster from '@/components/LinkPoster'
 import { createClient } from '@/lib/supabase/client'
 import { useNotifications } from '@/components/NotificationProvider'
+import { useMessageUnread, badgeTotal } from '@/lib/messaging/useMessageUnread'
 import { useTranslation } from '@/lib/i18n/useTranslation'
-import { isShareOnlyName, type Review } from './feedShared'
+import { isShareOnlyName, ShareModal, type Review } from './feedShared'
 import { ClipStage, useClipActions, Avatar, type Me } from './clipStage'
 
 // Kept importable from here: the unit tests and other modules know these by this path.
 export { shortCount, slotTransform, slotRole } from './clipStage'
 import { track } from '@/lib/tracking/tracker'
 import { askTappyPlaceEvent } from '@/lib/explore/clipVenueEvidence'
+import { SHOW_RECOMMENDATIONS } from '@/lib/config/product'
 
 // ── V3 Web · EXPLORE — the approved three-column composition (≥ 768px) ─────
 //
@@ -94,7 +96,9 @@ function feedUrl(sort: FeedSort, search: string): string {
 
 export default function ExploreStage() {
   const { t } = useTranslation()
-  const { unreadCount } = useNotifications()
+  // Same number as every other badge: notifications + unread messages, a message notification counted once.
+  const { unreadCount: notificationUnread } = useNotifications()
+  const unreadCount = badgeTotal(notificationUnread, useMessageUnread())
 
   const [rows, setRows] = useState<Review[]>([])
   const [loading, setLoading] = useState(true)
@@ -106,6 +110,7 @@ export default function ExploreStage() {
 
   // 🚨 The one index. See the note at the top.
   const [active, setActive] = useState(0)
+  const [shareOf, setShareOf] = useState<Review | null>(null)
 
   // Who is looking — for Follow (not on your own post) and the overflow menu (only on
   // your own post). Read from the session the way the phone feed reads it.
@@ -239,7 +244,10 @@ export default function ExploreStage() {
             onSave={r => void toggle(r, 'save')}
             onFollow={r => void follow(r)}
             onRemoved={remove}
+            // 15/12/2026 (owner: "no share arrow"): the rail's arrow was a plain link to the clip page, so the sheet (and "Đăng lại lên trang của tôi") never opened here.
+            onShare={r => { setShareOf(r); track('review_share', { review_id: r.id, place: r.place_name }) }}
           />
+          {shareOf && <ShareModal review={shareOf} onClose={() => setShareOf(null)} />}
 
           {/* ── RIGHT COLUMN: real discovery data ───────────────────────── */}
           <RightColumn rows={rows} me={me} onFollow={r => void follow(r)} t={t} />
@@ -322,7 +330,7 @@ function RightColumn({ rows, me, onFollow, t }: {
         <section className="v3-xp-panel" data-xp-recs>
           <div className="flex items-center justify-between">
             <h2 className="v3-xp-panel-title">{t('v3.explore.recTitle')}</h2>
-            <Link href="/recommendations" className="v3-xp-panel-link">{t('v3.explore.seeAll')}</Link>
+            {SHOW_RECOMMENDATIONS && <Link href="/recommendations" className="v3-xp-panel-link">{t('v3.explore.seeAll')}</Link>}
           </div>
           <div className="mt-1">
             {recs.map(r => (

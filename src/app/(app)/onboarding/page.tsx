@@ -5,6 +5,7 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import Image from 'next/image'
 import { MapPin, ArrowRight, Loader2, Check, Sparkles, Heart, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { safeReturnTo } from '@/lib/auth/returnTo'
 import { useTranslation } from '@/lib/i18n/useTranslation'
 // Single source: the same lists native clients receive via GET /api/config.
 import { ONBOARDING_INTERESTS as INTERESTS, ONBOARDING_CITIES as CITIES } from '@/lib/config/product'
@@ -64,7 +65,8 @@ function OnboardingPageInner() {
   const handleFinish = async () => {
     setLoading(true)
     setSaveError(false)
-    const next = searchParams.get('next') || '/'
+    // 4/12/2026 (security audit): `next` came straight from the query into router.replace(), so /onboarding?next=https://evil.example sent a person off-site after onboarding. Same-site paths only.
+    const next = safeReturnTo(searchParams.get('next'))
     try {
       const res = await fetch('/api/onboarding', {
         method: 'POST',

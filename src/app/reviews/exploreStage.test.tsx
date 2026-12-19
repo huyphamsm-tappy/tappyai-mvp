@@ -24,6 +24,7 @@ vi.mock('@/components/explore/VideoPlayer', async () => {
       return <div data-testid="player" data-url={url} data-active={String(!!active)}><video data-testid="video" /></div>
     }),
     isFeedAudioUnlocked: () => true,
+    consumeAudioUnlockTap: () => false,
   }
 })
 /** The off-screen poster: an image, never a player. */
@@ -446,7 +447,13 @@ describe('the approved composition is on screen', () => {
     expect(card.querySelector('[data-xp-like-count]')!.textContent).toBe('1.2k')
     expect(card.querySelector('[data-xp-comment-count]')!.textContent).toBe('128')
     expect(card.querySelector('[data-xp-comment]')!.getAttribute('href')).toBe('/reviews/a')
-    expect(card.querySelector('[data-xp-share]')!.getAttribute('href')).toBe('/reviews/a')
+    // 15/12/2026: the arrow opens the share sheet (with "Đăng lại lên trang của tôi") instead of navigating away to the clip page.
+    expect(card.querySelector('[data-xp-share]')!.tagName).toBe('BUTTON')
+    expect(card.querySelector('[data-xp-share]')!.getAttribute('href')).toBeNull()
+    // 15/12/2026 (owner): a one-tap repost button sits on the rail itself, so nobody has to find it inside the share sheet.
+    const repostBtn = card.querySelector('[data-xp-repost]') as HTMLButtonElement
+    expect(repostBtn.tagName).toBe('BUTTON')
+    expect(repostBtn.getAttribute('aria-pressed')).toBe('false')
     expect(card.querySelector('[data-xp-save]')).toBeTruthy()
     // A share-only clip never prints its sentinel as a place.
     expect(cards()[1].textContent).not.toContain('Chia sẻ')
@@ -548,7 +555,7 @@ describe('the three-column composition: shell sidebar · stage · right column',
     await waitFor(() => expect(document.querySelector('[data-xp-recs]')).toBeTruthy())
     const names = Array.from(document.querySelectorAll('[data-xp-recs] .v3-xp-rec-name')).map(e => e.textContent)
     expect(names).toEqual(['Cơm tấm Ba Ghiền', 'The Workshop', 'Bánh mì Huỳnh Hoa'])
-    expect(document.querySelector('[data-xp-recs] a[href="/recommendations"]')).toBeTruthy()
+    expect(document.querySelector('[data-xp-recs] a[href="/recommendations"]')).toBeNull() // the "see all" page is hidden (SHOW_RECOMMENDATIONS, owner 20/11/2026)
     const ask = document.querySelector('[data-xp-recs] a[href^="/chat?q="]')!
     expect(decodeURIComponent(ask.getAttribute('href')!)).toContain('Cơm tấm Ba Ghiền')
   })
@@ -752,17 +759,41 @@ describe('the playing clip can be paused, from the frame and from the playback s
   })
   it('the strip reads the player’s own <video> and pauses through the same session call', async () => {
     Object.defineProperty(HTMLMediaElement.prototype, 'duration', { configurable: true, get: () => 30 })
-    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get: () => 12, set: () => {} })
+    const seeked: number[] = []
+    Object.defineProperty(HTMLMediaElement.prototype, 'currentTime', { configurable: true, get: () => 12, set: (v: number) => { seeked.push(v) } })
     mockFeed(five())
     render(<ExploreStage />)
     await untilCards()
     const video = document.querySelector('video')!
     await act(async () => { video.dispatchEvent(new Event('loadedmetadata')) })
     await waitFor(() => expect(document.querySelector('[data-xp-time]')!.textContent).toBe('00:12 / 00:30'))
-    expect((document.querySelector('.v3-xp-track > span') as HTMLElement).style.width).toBe('40%')
+    const seek = document.querySelector('[data-xp-seek]') as HTMLInputElement
+    expect(seek.value).toBe('12')
+    expect(seek.style.getPropertyValue('--xp-pct')).toBe('40%')
+    // The scrubber is draggable: it moves the player's own <video>.
+    fireEvent.change(seek, { target: { value: '20' } })
+    expect(seeked).toContain(20)
     fireEvent.click(document.querySelector('[data-xp-pause]')!)
     expect(pauseToggle).toHaveBeenCalledTimes(1)
     expect(document.querySelector('[data-xp-fullscreen]')).toBeTruthy()
+    // The speaker sits in the same bar and is a real button.
+    expect(document.querySelector('[data-xp-sound]')).toBeTruthy()
+    // It really is a volume control, not only an on/off switch.
+    const vol = document.querySelector('[data-xp-volume]') as HTMLInputElement
+    expect(vol).toBeTruthy()
+    fireEvent.change(vol, { target: { value: '0.4' } })
+    expect(video.volume).toBeCloseTo(0.4)
+    // The bar shows when the clip arrives and is only faded (not removed) afterwards.
+    expect(document.querySelector('[data-xp-playback]')!.getAttribute('data-shown')).toBeTruthy()
+  })
+  it('a YouTube clip gets the same bar: time and length over the IFrame API, seek, volume and pause through its own player', () => {
+    const src = readFileSync('src/app/reviews/clipStage.tsx', 'utf8')
+    expect(src).toContain('iframe[src*="youtube.com/embed"]')
+    expect(src).toContain("event: 'listening'")
+    expect(src).toContain("m.event !== 'infoDelivery'")
+    expect(src).toContain("ytSend('seekTo', [sec, true])")
+    expect(src).toContain("ytSend('setVolume'")
+    expect(src).toContain("ytSend(userPaused ? 'playVideo' : 'pauseVideo')")
   })
   it('selects an inactive card rather than pausing it', async () => {
     mockFeed(five())

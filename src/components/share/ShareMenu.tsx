@@ -51,6 +51,7 @@
 
 import { playBadgeEnabled } from '@/lib/share/storeListing'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import type { RepostState } from '@/lib/share/useRepost'
 import { Copy, Check, Share2, X, Mail, Inbox, Download, Link2, ChevronRight } from 'lucide-react'
 import { useTranslation } from '@/lib/i18n/useTranslation'
 import {
@@ -166,7 +167,10 @@ export default function ShareMenu({
   profileName,
   post,
   videoUrl,
+  repost,
 }: {
+  /** A review's "Đăng lại lên trang của tôi" row (see `useRepost`). Absent everywhere else, so no other sheet changes. */
+  repost?: RepostState
   /** The canonical artifact. When absent, `url` + `title` are shared as a link (Reviews). */
   artifact?: ShareArtifact
   /** Canonical public URL. Anything else is refused by isShareableUrl. */
@@ -788,6 +792,11 @@ export default function ShareMenu({
 
       <h3 className="mb-2.5 text-[16px] font-bold text-gray-900 dark:text-gray-50">{t('share.profile.other')}</h3>
       <div className="mb-5 flex flex-col gap-2">
+        {repost && optionRow('share-target-repost', repost.reposted ? <Check size={24} className="text-green-600" /> : <Share2 size={24} className="text-primary-600" />,
+          repost.reposted ? t('share.reposted') : t('share.repost'), repost.reposted ? t('share.repostedDesc') : t('share.repostDesc'), () => { void repost.toggle() })}
+        {repost?.message !== undefined && repost?.message !== null && (
+          <p role="status" data-testid="share-repost-error" className="text-xs text-red-600 dark:text-red-400">{repost.message || t('share.repostFailed')}</p>
+        )}
         {optionRow('share-target-inbox', <Inbox size={24} className="text-orange-500" />, t('share.inbox'), t('share.profile.inboxDesc'), () => handle('inbox'))}
         {onPublicLink && publicShareEnabled && optionRow('share-target-public-link', <Link2 size={24} className="text-primary-600" />, t('share.publicResult'), t('share.card.publicDesc'), () => onPublicLink())}
         {optionRow('share-target-save', <Download size={24} className="text-gray-600 dark:text-gray-200" />, t('share.save'), t('share.profile.saveDesc'), () => handle('save'))}

@@ -17,6 +17,11 @@ final class HiddenToolsTests: XCTestCase {
         XCTAssertFalse(ProductFlags.showRecommendations)
     }
 
+    func testRegistryOmitsFortuneWhileHidden() {
+        XCTAssertFalse(SmartTool.all.map(\.id).contains(.fortune))
+        XCTAssertTrue(SmartTool.tools(showTranslate: false, showVietContent: false, showFortune: true).map(\.id).contains(.fortune))
+    }
+
     func testRegistryOmitsTheToolsTheWebHides() {
         let ids = SmartTool.all.map(\.id)
         for hidden in [SmartToolId.translate, .captions, .scan, .currency, .fortune] {

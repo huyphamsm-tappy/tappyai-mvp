@@ -1,11 +1,15 @@
 'use client'
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react'
-import { Play } from 'lucide-react'
+import { Play, Volume2, VolumeX } from 'lucide-react'
 import { extractYouTubeId, placeholderFor } from '@/lib/links/platforms'
+import { FIT_ASPECT_THRESHOLD, shouldFitClip, youTubeAspect } from '@/lib/explore/clipFit'
 import { DefaultPlaybackSession } from '@/lib/playback/PlaybackSession'
 import { createController } from '@/lib/playback/createController'
 import type { LegacyUploadHandle } from '@/lib/playback/UploadCompatAdapter'
 import type { PlaybackSession } from '@/lib/playback/types'
+import { useVideoPlayback } from './useVideoPlayback'
+import { OverlayOverVideo } from '@/components/video/overlay/OverlayOverVideo'
+import { useTranslation } from '@/lib/i18n/useTranslation'
 
 interface VideoPlayerProps {
   url: string
@@ -57,8 +61,8 @@ export type VideoPlayerHandle = PlaybackSession
    on iOS. Now only click triggers the notify, and every click re-notifies (no
    early return) so subsequent taps keep retrying if the first attempt fails.
    After the first successful unmuted play the page gains "audio permission" and
-   subsequent clips play with sound automatically. No mute button — sound is
-   always on once unlocked (owner's TikTok-style choice). */
+   subsequent clips play with sound automatically. Since 26/11/2026 the viewer can
+   turn the sound off, per clip, with the speaker button (see clipMuted in the player). */
 let feedAudioUnlocked = false
 
 /**
@@ -70,12 +74,37 @@ let feedAudioUnlocked = false
  */
 export function isFeedAudioUnlocked(): boolean { return feedAudioUnlocked }
 
+/**
+ * True only inside the click that UNLOCKED the page's audio (the first click of the session). A stage that pauses on a tap must skip
+ * that one tap: the unlock has just unmuted and played the clip, and a pause in the same click silenced it again — which is why sound
+ * only arrived on the SECOND tap (owner, 21/11/2026, Khám phá stage). Read it with `consumeAudioUnlockTap()`.
+ */
+let unlockTapPending = false
+export function consumeAudioUnlockTap(): boolean {
+  const was = unlockTapPending
+  unlockTapPending = false
+  return was
+}
+
+/** IFrame API error codes that mean "this video will not play in an embed": bad id, HTML5 error, removed/private,
+ *  embedding not allowed (101/150), player configuration (153). */
+const YT_PLAYBACK_ERRORS = new Set(['2', '5', '100', '101', '150', '152', '153'])
+/** A YouTube frame that has not reported "playing" after this long is treated as unable to play here. */
+const YT_START_TIMEOUT_MS = 12000
 const audioSubs = new Set<() => void>()
 function notifyAudio() { audioSubs.forEach(fn => { try { fn() } catch {} }) }
+
+/* ── Viewer's own mute choice, PER CLIP (owner 26/11/2026: "watch without sound", one clip at a time) ─────
+   Separate from the browser's autoplay unlock above. Each player keeps its own `clipMuted` (below): while it is true THAT clip makes no
+   sound (its own audio, an attached sound's companion track, a YouTube embed), whatever the unlock state. Other clips keep their sound. */
+const mutedClips = new Set<string>()
 if (typeof window !== 'undefined') {
   window.addEventListener('click', () => {
+    unlockTapPending = !feedAudioUnlocked
     feedAudioUnlocked = true
     notifyAudio()
+    // The click's own handlers run synchronously after this capture listener; whatever they did not consume is dropped.
+    if (unlockTapPending) setTimeout(() => { unlockTapPending = false }, 0)
   }, { capture: true, passive: true } as AddEventListenerOptions)
 }
 
@@ -83,10 +112,37 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
   { url, thumbnail, sourceType = 'upload', sourceUrl, active = false, onWatchProgress, onDurationKnown, soundUrl, soundVolume = 1, hasSound = false },
   ref
 ) {
+  const { t } = useTranslation()
   const videoRef = useRef<HTMLVideoElement>(null)
+  // Explore video pipeline: a post whose media_url is an HLS manifest is played through the playback endpoint + signed CDN cookie (native HLS on Safari/iOS, hls.js elsewhere).
+  // For every other URL (old MP4 posts, YouTube) this hook does nothing at all and the <video> below keeps `src={url}` exactly as before.
+  const hlsPlayback = useVideoPlayback({ url, videoRef })
+  // This clip's own mute (the speaker button). A ref too, because the audio effects below read it without re-running.
+  // Remembered per clip for the whole visit (module-level set keyed by the clip's url): the player is unmounted when the viewer swipes away, and coming back must keep it muted.
+  const [clipMuted, setClipMuted] = useState(() => mutedClips.has(url))
+  const clipMutedRef = useRef(clipMuted)
+  // The browser keeps every clip silent until the first tap on the page (autoplay rule). Until then the button must SAY it is silent, and its tap turns the sound on.
+  const [audioUnlocked, setAudioUnlocked] = useState(feedAudioUnlocked)
+  useEffect(() => {
+    const sync = () => setAudioUnlocked(feedAudioUnlocked)
+    audioSubs.add(sync)
+    sync()
+    return () => { audioSubs.delete(sync) }
+  }, [])
+  const shownMuted = clipMuted || !audioUnlocked
+  const toggleClipMuted = () => {
+    // What the button showed when it was tapped decides: silent -> sound on, sound -> silent.
+    const next = !shownMuted
+    clipMutedRef.current = next
+    if (next) mutedClips.add(url); else mutedClips.delete(url)
+    setClipMuted(next)
+    notifyAudio() // every clip's audio hooks re-read their own flag; only this one changed
+  }
   const startRef = useRef<number | null>(null)
   const watchedRef = useRef(0)
   const [playing, setPlaying] = useState(false)
+  // Set from the clip's real pixel size once known (see lib/explore/clipFit): true → shown whole over a blur instead of cropped to fill.
+  const [fitVideo, setFitVideo] = useState(false)
   const [showPlayIcon, setShowPlayIcon] = useState(false)
   const userPausedRef = useRef(false) // true only while the user long-pressed to pause
   const activeRef = useRef(active)
@@ -116,6 +172,29 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
     try { ytFrameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'command', func, args }), '*') } catch {}
   }
 
+  // YouTube says "cannot play here" (embedding switched off by the owner, removed, private, or the player refused the page)
+  // as an onError message from the IFrame API. Then the player is dropped and the card shows the cover with a
+  // "watch on YouTube" link (the same branch old external rows use) instead of YouTube's own grey error box.
+  const [ytFailed, setYtFailed] = useState(false)
+  useEffect(() => {
+    if (sourceType !== 'youtube') return
+    // YouTube's own error box (e.g. "Mã lỗi: 152 - 4") is drawn inside the frame and is not always reported as a code, so a
+    // frame that never reports "playing" within 12 s counts as "cannot play here" too.
+    let alive = false
+    const timer = ytActive ? window.setTimeout(() => { if (!alive) setYtFailed(true) }, YT_START_TIMEOUT_MS) : undefined
+    const onMessage = (e: MessageEvent) => {
+      if (e.source !== ytFrameRef.current?.contentWindow) return
+      try {
+        const d = typeof e.data === 'string' ? JSON.parse(e.data) : e.data
+        if (d?.event === 'onError' && YT_PLAYBACK_ERRORS.has(String(d.info))) setYtFailed(true)
+        if (d?.event === 'onStateChange' && d.info === 1) alive = true
+        if (d?.event === 'infoDelivery' && d.info?.playerState === 1) alive = true
+      } catch {}
+    }
+    window.addEventListener('message', onMessage)
+    return () => { window.removeEventListener('message', onMessage); if (timer) window.clearTimeout(timer) }
+  }, [sourceType, ytActive])
+
   // YouTube embeds only stream while in view — otherwise every mounted card
   // autoplayed its own iframe simultaneously (bandwidth/CPU/battery drain).
   useEffect(() => {
@@ -138,6 +217,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
     if (sourceType !== 'youtube') return
     const applyAudio = () => {
       if (!ytActiveRef.current || !feedAudioUnlocked) return
+      if (clipMutedRef.current) { ytCmd('mute'); return }
       ytCmd('unMute'); ytCmd('setVolume', [100])
     }
     audioSubs.add(applyAudio)
@@ -187,7 +267,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
       // borrowed track carries the audio from the companion Audio. Otherwise:
       // if audio is unlocked (page gained permission from a prior click), try
       // playing unmuted, falling back to muted if the browser rejects.
-      v.muted = hasSoundRef.current && !soundFailedRef.current ? true : !feedAudioUnlocked
+      v.muted = hasSoundRef.current && !soundFailedRef.current ? true : (!feedAudioUnlocked || clipMutedRef.current)
       v.play().catch(() => {
         if (feedAudioUnlocked) {
           v.muted = true
@@ -216,7 +296,10 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
   useEffect(() => {
     const onChange = () => {
       const v = videoRef.current
-      if (!v || !activeRef.current || !feedAudioUnlocked) return
+      if (!v || !activeRef.current) return
+      // The viewer chose "no sound" for THIS clip: keep (or put) it on mute whatever the unlock state.
+      if (clipMutedRef.current) { if (!v.muted) v.muted = true; return }
+      if (!feedAudioUnlocked) return
       // Attached sound replaces the video's audio — keep the <video> muted; the
       // companion effect starts the borrowed track on this same unlock signal.
       if (hasSoundRef.current && !soundFailedRef.current) return
@@ -264,6 +347,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
     // Silent until the page's audio is unlocked (first tap) — matching a normal
     // clip's muted autoplay; then the sound plays whenever the video is playing.
     const syncPlay = () => {
+      if (clipMutedRef.current) { audio.pause(); return }
       if (soundFailedRef.current || !feedAudioUnlocked || v.paused) return
       audio.play().catch(() => {})
     }
@@ -278,7 +362,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
       soundFailedRef.current = true
       audio.pause()
       // Fall back to the clip's own audio so it is never silent.
-      if (feedAudioUnlocked && !userPausedRef.current) v.muted = false
+      if (feedAudioUnlocked && !clipMutedRef.current && !userPausedRef.current) v.muted = false
     }
     v.addEventListener('play', syncPlay)
     v.addEventListener('pause', onPause)
@@ -309,7 +393,7 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
     if (!hadSoundRef.current) return
     hadSoundRef.current = false
     const v = videoRef.current
-    if (v && activeRef.current && feedAudioUnlocked && !userPausedRef.current) {
+    if (v && activeRef.current && feedAudioUnlocked && !clipMutedRef.current && !userPausedRef.current) {
       v.muted = false
       v.play().catch(() => {
         v.muted = true
@@ -418,25 +502,42 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
   }
 
   // YouTube: iframe embed, autoplay muted, tap-to-unmute via the IFrame API.
-  if (sourceType === 'youtube') {
+  if (sourceType === 'youtube' && !ytFailed) {
     const videoId = extractYouTubeId(url)
     const ytPoster = thumbnail || placeholderFor('youtube')
     if (!videoId) return <img src={ytPoster} alt="" className="absolute inset-0 w-full h-full object-cover" />
+    // A normal (landscape) YouTube link is shown whole, centred over a blurred copy of its cover; a Shorts link fills the page.
+    const ytAspect = youTubeAspect(url)
+    const ytFit = ytAspect > FIT_ASPECT_THRESHOLD
     return (
-      <div ref={ytContainerRef} className="absolute inset-0 bg-black">
-        <img src={ytPoster} alt="" className={`absolute inset-0 w-full h-full object-cover ${ytActive ? 'opacity-30' : 'opacity-100'}`} onError={e => { (e.currentTarget as HTMLImageElement).src = placeholderFor('youtube') }} />
+      <div ref={ytContainerRef} className="absolute inset-0 bg-black overflow-hidden">
+        {ytFit ? (
+          <>
+            <img src={ytPoster} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover blur-2xl scale-125 opacity-70" onError={e => { (e.currentTarget as HTMLImageElement).src = placeholderFor('youtube') }} />
+            {!ytActive && <img src={ytPoster} alt="" className="absolute left-0 right-0 top-1/2 -translate-y-1/2 w-full object-contain" style={{ aspectRatio: ytAspect }} />}
+          </>
+        ) : (
+          <img src={ytPoster} alt="" className={`absolute inset-0 w-full h-full object-cover ${ytActive ? 'opacity-30' : 'opacity-100'}`} onError={e => { (e.currentTarget as HTMLImageElement).src = placeholderFor('youtube') }} />
+        )}
         {ytActive && (
           <iframe
             ref={ytFrameRef}
             src={`https://www.youtube.com/embed/${videoId}?enablejsapi=1&autoplay=1&mute=1&playsinline=1&loop=1&playlist=${videoId}&controls=0&modestbranding=1`}
-            className="absolute inset-0 w-full h-full"
+            className={ytFit ? 'absolute left-0 right-0 top-1/2 -translate-y-1/2 w-full' : 'absolute inset-0 w-full h-full'}
+            style={ytFit ? { aspectRatio: ytAspect } : undefined}
             allow="autoplay; encrypted-media"
             allowFullScreen
             title="video"
-            onLoad={() => { if (feedAudioUnlocked) { ytCmd('unMute'); ytCmd('setVolume', [100]) } }}
+            onLoad={() => {
+              // Ask the player to report its events (including onError) back to this page.
+              const listen = () => { try { ytFrameRef.current?.contentWindow?.postMessage(JSON.stringify({ event: 'listening', id: 1, channel: 'widget' }), '*') } catch {} }
+              listen(); setTimeout(listen, 800)
+              if (feedAudioUnlocked && !clipMutedRef.current) { ytCmd('unMute'); ytCmd('setVolume', [100]) }
+            }}
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
+        <div className="v3-vp-shade absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
+        <MuteButton muted={shownMuted} onToggle={toggleClipMuted} />
       </div>
     )
   }
@@ -451,12 +552,13 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
         <img src={poster} alt="" className="absolute inset-0 w-full h-full object-cover" onError={e => { (e.currentTarget as HTMLImageElement).src = placeholderFor(sourceType) }} />
         <div className="absolute inset-0 bg-black/50" />
         <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
-        {sourceUrl && (
+        {/* Only an https link is ever offered: rows stored before the server checked the link may hold another scheme (e.g. javascript:). */}
+        {sourceUrl && /^https:\/\//i.test(sourceUrl) && (
           <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="relative z-10 flex flex-col items-center gap-2" onClick={e => e.stopPropagation()}>
             <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
               <Play size={28} className="text-white fill-white" />
             </div>
-            <span className="text-white text-sm font-semibold bg-black/50 px-3 py-1 rounded-full backdrop-blur-sm">Xem video</span>
+            <span className="text-white text-sm font-semibold bg-black/50 px-3 py-1 rounded-full backdrop-blur-sm">{t('video.player.watch')}</span>
           </a>
         )}
       </div>
@@ -466,14 +568,19 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
   // Native upload video. No tap handler here — the feed's gesture layer owns
   // taps (double-tap = like); pause is via long-press → togglePlay().
   return (
-    <div className="absolute inset-0 bg-black">
+    <div className="absolute inset-0 bg-black overflow-hidden">
+      {/* A square / landscape / pre-framed clip is shown whole: the blurred cover fills what the picture leaves. */}
+      {fitVideo && (
+        <img src={thumbnail || placeholderFor('upload')} alt="" aria-hidden className="absolute inset-0 w-full h-full object-cover blur-2xl scale-125 opacity-70" />
+      )}
       {!playing && (
-        <img src={thumbnail || placeholderFor('upload')} alt="" className="absolute inset-0 w-full h-full object-cover" onError={e => { (e.currentTarget as HTMLImageElement).src = placeholderFor('upload') }} />
+        <img src={thumbnail || placeholderFor('upload')} alt="" className={`absolute inset-0 w-full h-full ${fitVideo ? 'object-contain' : 'object-cover'}`} onError={e => { (e.currentTarget as HTMLImageElement).src = placeholderFor('upload') }} />
       )}
       <video
         ref={videoRef}
-        src={url}
-        className="absolute inset-0 w-full h-full object-cover"
+        // HLS: the hook attaches the stream (native or hls.js) once the server has allowed it; setting the manifest URL here would hit the CDN without its cookie.
+        src={hlsPlayback.isHls ? undefined : url}
+        className={`absolute inset-0 w-full h-full ${fitVideo ? 'object-contain' : 'object-cover'}`}
         muted
         playsInline
         loop
@@ -483,10 +590,31 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
         preload="auto"
         onPlay={() => setPlaying(true)}
         onPause={handlePause}
-        onLoadedMetadata={e => onDurationKnown?.(e.currentTarget.duration)}
-        onError={() => { console.error('[VideoPlayer] playback error:', url); setPlaying(false) }}
+        onLoadedMetadata={e => {
+          onDurationKnown?.(e.currentTarget.duration)
+          setFitVideo(shouldFitClip(e.currentTarget.videoWidth, e.currentTarget.videoHeight))
+        }}
+        onError={() => { setPlaying(false) }}
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
+      {/* The post's text layers (Explore video): drawn from the JSON the playback answer carried; mounted only when there is any, so other posts pay nothing. */}
+      {hlsPlayback.overlayDoc && <OverlayOverVideo doc={hlsPlayback.overlayDoc} videoRef={videoRef} />}
+      <div className="v3-vp-shade absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/20 pointer-events-none" />
+      {hlsPlayback.status === 'error' && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-black/60 px-6 text-center" data-testid="video-playback-error">
+          <span className="text-white text-sm">
+            {hlsPlayback.errorCode === 'unavailable' ? t('video.player.unavailable') : hlsPlayback.errorCode === 'unsupported' ? t('video.player.unsupported') : t('video.player.network')}
+          </span>
+          {hlsPlayback.errorCode !== 'unavailable' && hlsPlayback.errorCode !== 'unsupported' && (
+            <button
+              type="button"
+              className="rounded-full bg-white/20 px-4 py-1.5 text-sm font-semibold text-white backdrop-blur-sm"
+              onClick={e => { e.stopPropagation(); hlsPlayback.retry() }}
+            >
+              {t('video.player.retry')}
+            </button>
+          )}
+        </div>
+      )}
       {showPlayIcon && (
         <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
           <div className="w-16 h-16 bg-white/20 rounded-full flex items-center justify-center backdrop-blur-sm">
@@ -494,8 +622,30 @@ const VideoPlayer = forwardRef<VideoPlayerHandle, VideoPlayerProps>(function Vid
           </div>
         </div>
       )}
+      <MuteButton muted={shownMuted} onToggle={toggleClipMuted} />
     </div>
   )
 })
+
+/** The speaker button of ONE clip. Its tap never reaches the feed's gestures (no pause, no like). */
+function MuteButton({ muted, onToggle }: { muted: boolean; onToggle: () => void }) {
+  const { t } = useTranslation()
+  const label = t(muted ? 'video.player.soundOn' : 'video.player.soundOff')
+  return (
+    <button
+      type="button"
+      data-testid="video-mute-toggle"
+      aria-label={label}
+      aria-pressed={muted}
+      title={label}
+      onClick={e => { e.stopPropagation(); onToggle() }}
+      onPointerDown={e => e.stopPropagation()}
+      onTouchStart={e => e.stopPropagation()}
+      className="absolute right-3 top-14 z-20 flex h-9 w-9 items-center justify-center rounded-full bg-black/45 text-white backdrop-blur-sm"
+    >
+      {muted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+    </button>
+  )
+}
 
 export default VideoPlayer

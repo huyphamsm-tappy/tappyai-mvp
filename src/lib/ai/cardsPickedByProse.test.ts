@@ -156,6 +156,30 @@ describe('the cards above the fold are the venues the reply named', () => {
     } finally { err.mockRestore() }
   })
 
+  it('🚨 owner UAT 26/11: a reply about something else entirely (no word of any bold title is in any returned venue name) shows NO venue cards: the preliminary set is retracted', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const result = { source: 'serper_maps', count: NAMES.length, results: NAMES.map(row), _tappy_place_domain: 'food' }
+      const collector = createEnrichmentCollector()
+      collector.add(result.results)
+      collector.setPlacesRecommendations(placeRecommendations(result, 'TP HCM', undefined), producerSubject('search_places', 'food'))
+      collector.setRendersDecisionCard(rendersDecisionCard('android'))
+      const res = applyPlaceEnrichmentStreamFilter(
+        new Response([
+          '9:{"toolCallId":"t1","toolName":"search_places","args":{"query":"quán ăn ngon","location":"Quận 1"}}',
+          'a:' + JSON.stringify({ toolCallId: 't1', result }),
+          line0('**Chủ tịch nước** là chức danh nguyên thủ quốc gia. Mốc **Độc lập 1945** gắn với chức danh này.'),
+          END,
+        ].join('\n') + '\n'),
+        'vi', collector,
+      )
+      const out = await new Response(res.body).text()
+      const annotations = out.split('\n').filter(l => l.startsWith('8:')).map(l => JSON.parse(l.slice(2)) as unknown[]).flat() as PlacesLiveView[]
+      expect(readPlacesLiveView(annotations)).toBeNull() // the last place frame is the explicit "cleared"
+      expect(out).toContain('"cleared":true')
+    } finally { err.mockRestore() }
+  })
+
   it('a reply that names no venue at all is not that error (nothing to match)', async () => {
     const err = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
@@ -172,5 +196,29 @@ describe('the cards above the fold are the venues the reply named', () => {
     // "Phở Hòa" fits both rows equally: neither may be the pick by that header alone; the
     // unambiguous alternative is named, and the fold fills from the engine's order.
     expect(picked).toEqual(['Bún Bò Huế Cô Ba'])
+  })
+})
+
+describe('orphan header trace (owner 5/12: a recommended venue had no card, intermittently)', () => {
+  it('a bold title that shares words with the returned venues but matches none, beside one that matches, is logged by venue name only; the cards do not change', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const { picked } = await turn('Mình chọn **Béo Ơi Quán** (4.3⭐). Thêm nữa là **Cơm Chay Hoa Sen** nếu muốn đổi món.')
+      expect(picked[0]).toBe('Béo Ơi Quán - Món ngon Hà Nội')
+      const line = err.mock.calls.map(c => String(c[0])).find(l => l.includes('orphan_header'))
+      expect(line).toBeTruthy()
+      const parsed = JSON.parse(line!)
+      expect(parsed.type).toBe('tappyai_cards_error')
+      expect(parsed.matched).toBe(1)
+      expect(parsed.headers.length).toBeGreaterThan(1)
+    } finally { err.mockRestore() }
+  })
+
+  it('every bold title matched: no trace', async () => {
+    const err = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await turn(PROSE)
+      expect(err.mock.calls.some(c => String(c[0]).includes('orphan_header'))).toBe(false)
+    } finally { err.mockRestore() }
   })
 })
