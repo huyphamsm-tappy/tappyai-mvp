@@ -11,7 +11,8 @@ import { serverMessage } from '@/lib/i18n/serverMessages'
 export const dynamic = 'force-dynamic'
 
 // GET /api/music/tracks/[id]
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const track = await getTrack(params.id)
   if (!track) return NextResponse.json({ error: 'track_not_found', message: serverMessage('music.trackNotFound', requestLocale(req)) }, { status: 404 })
   return NextResponse.json(track)

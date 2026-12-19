@@ -17,8 +17,8 @@ const CATEGORY_META: Record<string, { emoji: string; label: string; color: strin
 }
 
 interface PageProps {
-  params: { id: string }
-  searchParams: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{
     name?: string
     address?: string
     type?: string
@@ -29,10 +29,12 @@ interface PageProps {
     maps?: string
     note?: string
     placeId?: string
-  }
+  }>
 }
 
-export default async function ServiceDetailPage({ params, searchParams }: PageProps) {
+export default async function ServiceDetailPage(props: PageProps) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) {

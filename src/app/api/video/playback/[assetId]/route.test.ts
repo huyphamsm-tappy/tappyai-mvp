@@ -23,7 +23,7 @@ import { POST } from './route'
 
 const ID = '22222222-2222-4222-8222-222222222222'
 const req = (body?: unknown) => new NextRequest(`https://www.tappyai.com/api/video/playback/${ID}`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '203.0.113.9' }, body: body === undefined ? undefined : JSON.stringify(body) })
-const call = (r: NextRequest) => POST(r, { params: { assetId: ID } })
+const call = (r: NextRequest) => POST(r, { params: Promise.resolve({ assetId: ID }) })
 const on = () => vi.stubEnv('EXPLORE_VIDEO_PIPELINE_ENABLED', 'true')
 
 beforeEach(() => {

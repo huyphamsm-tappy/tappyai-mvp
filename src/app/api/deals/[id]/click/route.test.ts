@@ -38,7 +38,7 @@ import { POST } from './route'
 
 const DEAL = '3f2b8c1e-7d4a-4c6b-9e2f-1a2b3c4d5e6f'
 const click = (id = DEAL, ip = '203.0.113.9') =>
-  POST(new Request(`http://localhost/api/deals/${id}/click`, { method: 'POST', headers: { 'x-vercel-forwarded-for': ip } }), { params: { id } })
+  POST(new Request(`http://localhost/api/deals/${id}/click`, { method: 'POST', headers: { 'x-vercel-forwarded-for': ip } }), { params: Promise.resolve({ id }) })
 
 beforeEach(() => {
   h.rpcCalls = []

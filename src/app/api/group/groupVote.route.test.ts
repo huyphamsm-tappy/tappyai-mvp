@@ -20,8 +20,8 @@ const CUONG = '55555555-5555-4555-8555-555555555555'
 const PENDING = '33333333-3333-4333-8333-333333333333'
 const OUTSIDER = '44444444-4444-4444-8444-444444444444'
 
-const voteReq = (optionId: unknown) => vote(new NextRequest(`http://t.test/api/group/${G}/vote`, { method: 'POST', body: JSON.stringify({ optionId }), headers: { 'content-type': 'application/json' } }), { params: { id: G } })
-const chooseReq = (optionId: unknown) => choose(new NextRequest(`http://t.test/api/group/${G}/choose`, { method: 'POST', body: JSON.stringify({ optionId }), headers: { 'content-type': 'application/json' } }), { params: { id: G } })
+const voteReq = (optionId: unknown) => vote(new NextRequest(`http://t.test/api/group/${G}/vote`, { method: 'POST', body: JSON.stringify({ optionId }), headers: { 'content-type': 'application/json' } }), { params: Promise.resolve({ id: G }) })
+const chooseReq = (optionId: unknown) => choose(new NextRequest(`http://t.test/api/group/${G}/choose`, { method: 'POST', body: JSON.stringify({ optionId }), headers: { 'content-type': 'application/json' } }), { params: Promise.resolve({ id: G }) })
 const group = () => h.db.groups[0]
 
 beforeEach(() => {

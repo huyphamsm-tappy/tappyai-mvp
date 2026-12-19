@@ -45,7 +45,8 @@ import { serverMessage } from '@/lib/i18n/serverMessages'
 const DEFAULT_LIMIT = 30
 const MAX_LIMIT = 50
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { supabase } = await getRequestUser(req)
 
   // Gate on the post itself, not on the likes — same filters as the single-review read.

@@ -29,9 +29,10 @@ import { transitionOrder } from '@/lib/business/repositories/orders'
 //
 // ERRORS 401 · 403 · 404 not_found · 409 order_not_pending · 422 validation_error · 500
 
-type Params = { params: { publicId: string } }
+type Params = { params: Promise<{ publicId: string }> }
 
-export async function POST(req: Request, { params }: Params) {
+export async function POST(req: Request, props: Params) {
+  const params = await props.params;
   try {
     const gate = await requireMerchant(req)
     if (!gate.ok) return gate.response

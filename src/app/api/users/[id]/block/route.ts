@@ -26,7 +26,8 @@ import { alertModerators } from '@/lib/safety/operatorAlert'
 
 const ok = (blocked: boolean) => NextResponse.json({ ok: true, blocked })
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!userBlocksEnabled()) return new NextResponse(null, { status: 404 })
   const locale = requestLocale(req)
   const { user, supabase } = await getRequestUser(req)
@@ -66,7 +67,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   return ok(true)
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!userBlocksEnabled()) return new NextResponse(null, { status: 404 })
   const locale = requestLocale(req)
   const { user, supabase } = await getRequestUser(req)

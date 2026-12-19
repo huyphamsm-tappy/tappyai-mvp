@@ -20,7 +20,8 @@ export function generateMetadata(): Metadata {
 // conversation from *before* the chat session, showing an empty or stale chat.
 export const dynamic = 'force-dynamic'
 
-export default async function ConversationPage({ params }: { params: { id: string } }) {
+export default async function ConversationPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) redirect(`/login?returnTo=/chat/${params.id}`)

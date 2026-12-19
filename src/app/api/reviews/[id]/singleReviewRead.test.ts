@@ -85,7 +85,7 @@ const get = async (id = 'r1') => {
     nextUrl: new URL(`http://localhost/api/reviews/${id}`),
     headers: new Headers(),
   }
-  const res = await GET(req as any, { params: { id } })
+  const res = await GET(req as any, { params: Promise.resolve({ id }) })
   return { status: res.status, body: await res.json() }
 }
 

@@ -22,9 +22,10 @@ import { toMerchantOrderDetail } from '@/lib/business/views'
 // PII           The merchant's OWN customer's name, phone, address and note.
 // ERRORS        401 · 403 · 404 not_found · 500
 
-type Params = { params: { publicId: string } }
+type Params = { params: Promise<{ publicId: string }> }
 
-export async function GET(req: Request, { params }: Params) {
+export async function GET(req: Request, props: Params) {
+  const params = await props.params;
   try {
     const gate = await requireMerchant(req)
     if (!gate.ok) return gate.response

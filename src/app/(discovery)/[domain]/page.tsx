@@ -24,9 +24,10 @@ export function generateStaticParams() {
   return HUB_DOMAINS.map((domain) => ({ domain }))
 }
 
-interface Props { params: { domain: string } }
+interface Props { params: Promise<{ domain: string }> }
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   if (!isHubDomain(params.domain)) return { robots: { index: false } }
   // Crawler-facing metadata is in the product locale; the page has one canonical URL.
   const copy = hubCopy(params.domain, 'vi')
@@ -41,7 +42,8 @@ export function generateMetadata({ params }: Props): Metadata {
   }
 }
 
-export default async function DomainHubPage({ params }: Props) {
+export default async function DomainHubPage(props: Props) {
+  const params = await props.params;
   if (!isHubDomain(params.domain)) notFound()
   const domain = params.domain
   const results = await listPublicSharedResults({ domain, limit: 24 })

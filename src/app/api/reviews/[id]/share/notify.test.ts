@@ -60,7 +60,7 @@ import { POST } from './route'
 async function share() {
   const res = await POST(new Request('https://x/api/reviews/rev-1/share', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ channel: 'copy' }),
-  }) as any, { params: { id: 'rev-1' } })
+  }) as any, { params: Promise.resolve({ id: 'rev-1' }) })
   await new Promise((r) => setTimeout(r, 0))
   return res
 }

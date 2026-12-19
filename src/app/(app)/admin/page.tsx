@@ -22,7 +22,8 @@ import { vnToday } from '@/lib/config/product'
 // registry + PDP (deriveNavigation), and PDP-GATED signals/attention. A field is
 // only populated if the actor is authorized — otherwise it is null (rendered as
 // "restricted"/"—"), never fabricated. No new authorization or audit path.
-export default async function AdminHomePage({ searchParams }: { searchParams?: { dept?: string | string[] } }) {
+export default async function AdminHomePage(props: { searchParams?: Promise<{ dept?: string | string[] }> }) {
+  const searchParams = await props.searchParams;
   // The `deniedRedirect: '/reviews'` override is gone, and deliberately so: the
   // default used to be '/admin', which for THIS page was the redirect loop. B5
   // changed the default to the denial page, which is outside the Controller — so

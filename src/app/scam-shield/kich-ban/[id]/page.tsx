@@ -24,9 +24,10 @@ export function generateStaticParams() {
   return scenarioPages().map(({ id }) => ({ id }))
 }
 
-interface Props { params: { id: string } }
+interface Props { params: Promise<{ id: string }> }
 
-export function generateMetadata({ params }: Props): Metadata {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const s = scenarioForParam(params.id)
   if (!s) return { robots: { index: false, follow: false } }
   const { title, description } = scenarioMeta(s)
@@ -41,7 +42,8 @@ export function generateMetadata({ params }: Props): Metadata {
   }
 }
 
-export default function ScamScenarioPage({ params }: Props) {
+export default async function ScamScenarioPage(props: Props) {
+  const params = await props.params;
   const s = scenarioForParam(params.id)
   if (!s) notFound()
   const jsonLd = [

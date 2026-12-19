@@ -72,7 +72,7 @@ describe('/r/[slug] — the page the attack targeted, built from a real payload'
     } satisfies PublicSharedResult
 
     const { default: SharedResultPage } = await import('@/app/r/[slug]/page')
-    const html = renderToStaticMarkup(await SharedResultPage({ params: { slug: 'AbCdEfGh12' } }))
+    const html = renderToStaticMarkup(await SharedResultPage({ params: Promise.resolve({ slug: 'AbCdEfGh12' }) }))
 
     expect(html).not.toContain('<script>alert(1)</script>')
     expect(html).not.toContain('</script><script>')

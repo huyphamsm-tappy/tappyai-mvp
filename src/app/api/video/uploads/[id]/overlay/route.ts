@@ -15,7 +15,8 @@ import { unsupportedInTexts } from '@/lib/media/video/overlay/fonts'
  * nothing. `warnings.unsupported_chars` lists characters the download renderer's font cannot draw (the save still succeeds; the download of such text reports its own code).
  * The original video is never touched: this stores JSON next to it.
  */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const g = await guardVideoRoute(req, params.id, { key: 'video-overlay-read', max: 120 })
   if (!isGuarded(g)) return g
   try {
@@ -26,7 +27,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
   }
 }
 
-export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PUT(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const g = await guardVideoRoute(req, params.id, { key: 'video-overlay-save', max: 60 })
   if (!isGuarded(g)) return g
   const anonRefusal = refuseAnonymousSocialWrite(req, g.user)

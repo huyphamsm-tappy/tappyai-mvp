@@ -35,14 +35,15 @@ import { toMerchantProduct } from '@/lib/business/views'
 //               · 404 not_found · 422 validation_error · 400 invalid_image
 //               · 500 server_error
 
-type Params = { params: { publicId: string } }
+type Params = { params: Promise<{ publicId: string }> }
 
 // 🔑 A SHOP BELONGS TO A REAL ACCOUNT. A Supabase anonymous session is still a
 // `user`, so `getRequestUser` returning one does not mean the caller has an
 // account — `refuseAnonymousSocialWrite` is what draws that line. U02's
 // whole-surface guard is what made this explicit rather than assumed.
 
-export async function GET(req: Request, { params }: Params) {
+export async function GET(req: Request, props: Params) {
+  const params = await props.params;
   try {
     const gate = await requireMerchant(req)
     if (!gate.ok) return gate.response
@@ -61,7 +62,8 @@ export async function GET(req: Request, { params }: Params) {
   }
 }
 
-export async function PATCH(req: Request, { params }: Params) {
+export async function PATCH(req: Request, props: Params) {
+  const params = await props.params;
   try {
     const gate = await requireMerchant(req)
     if (!gate.ok) return gate.response
@@ -93,7 +95,8 @@ export async function PATCH(req: Request, { params }: Params) {
   }
 }
 
-export async function DELETE(req: Request, { params }: Params) {
+export async function DELETE(req: Request, props: Params) {
+  const params = await props.params;
   try {
     const gate = await requireMerchant(req)
     if (!gate.ok) return gate.response

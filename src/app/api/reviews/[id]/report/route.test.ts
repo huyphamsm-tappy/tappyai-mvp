@@ -22,7 +22,7 @@ vi.mock('@/lib/safety/operatorAlert', async (orig) => ({ ...((await orig()) as R
 import { POST } from './route'
 
 const call = (reason: unknown) =>
-  POST(new Request('https://www.tappyai.com/api/reviews/x/report', { method: 'POST', body: JSON.stringify({ reason }) }) as never, { params: { id: '22222222-2222-4222-8222-222222222222' } })
+  POST(new Request('https://www.tappyai.com/api/reviews/x/report', { method: 'POST', body: JSON.stringify({ reason }) }) as never, { params: Promise.resolve({ id: '22222222-2222-4222-8222-222222222222' }) })
 
 beforeEach(() => {
   h.user = { id: '11111111-1111-4111-8111-111111111111', is_anonymous: false }

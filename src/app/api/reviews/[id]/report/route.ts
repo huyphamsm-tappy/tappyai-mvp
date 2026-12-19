@@ -25,7 +25,8 @@ import { rateLimitedResponse } from '@/lib/security/rateLimitResponse'
 // The accepted reasons live in `@/lib/reviews/reportReasons` so the feed UI offers exactly the set
 // this route accepts — the client can never present a reason that 400s here.
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', requestLocale(req)) }, { status: 401 })
   const anonRefusal = refuseAnonymousSocialWrite(req, user)

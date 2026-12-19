@@ -90,7 +90,7 @@ const REVIEW_ID = 'rev-1'
 
 async function get(qs = '') {
   const req = new Request(`https://x/api/reviews/${REVIEW_ID}/likes${qs}`) as any
-  const res = await GET(req, { params: { id: REVIEW_ID } })
+  const res = await GET(req, { params: Promise.resolve({ id: REVIEW_ID }) })
   return { status: res.status, body: await res.json() }
 }
 

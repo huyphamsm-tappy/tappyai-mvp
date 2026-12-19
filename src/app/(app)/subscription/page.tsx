@@ -17,7 +17,7 @@ export default async function SubscriptionPage() {
   // SUBSCRIPTIONS (P7): the five plans. A guest (or anonymous session) can LOOK at every plan; buying asks them to sign in.
   // All state is server-side: plan, period, quota and the one-time Pip are read here, never taken from the client.
   if (subscriptionsEnabled()) {
-    const ip = clientIp({ headers: headers() })
+    const ip = clientIp({ headers: await headers() })
     if (!user || user.is_anonymous === true) {
       const q = await peekAiQuestionQuota(aiQuotaIdentity(user, ip))
       const used = q.used ?? q.limit
@@ -33,7 +33,7 @@ export default async function SubscriptionPage() {
   }
 
   // Payments not open yet: the same five plans, read-only. Quota from the ONE authority; no subscription tables touched.
-  const ip = clientIp({ headers: headers() })
+  const ip = clientIp({ headers: await headers() })
   const q = await peekAiQuestionQuota(aiQuotaIdentity(user && user.is_anonymous !== true ? user : null, ip))
   const used = q.used ?? q.limit
   const signedIn = !!user && user.is_anonymous !== true

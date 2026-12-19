@@ -283,7 +283,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 function ImageField({ label, value, busy, inputRef, onPick, onClear }: {
-  label: string; value: string; busy: boolean; inputRef: RefObject<HTMLInputElement>
+  label: string; value: string; busy: boolean; inputRef: RefObject<HTMLInputElement | null>
   onPick: (f: File) => void; onClear: () => void
 }) {
   const guard = useGuardedActionProps()

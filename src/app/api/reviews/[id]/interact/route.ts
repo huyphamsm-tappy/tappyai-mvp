@@ -6,7 +6,8 @@ import { publicRateLimit } from '@/lib/security/publicRateLimit'
 // POST /api/reviews/[id]/interact  { watch_seconds, completion_rate }
 // Records watch time and updates watch_time_avg on the review.
 // Unauthenticated requests are silently ignored.
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ ok: true })
 

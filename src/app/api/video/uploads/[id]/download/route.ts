@@ -42,7 +42,8 @@ const unavailable = (g: GuardedVideoRequest) => NextResponse.json({ error: 'down
 const asJson = (o: DownloadOutcome, g: GuardedVideoRequest) =>
   NextResponse.json(o.status === 404 ? { ...o.body, message: serverMessage('server.notFound', g.locale) } : o.body, { status: o.status, headers: { 'Cache-Control': 'private, no-store' } })
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const g = await guardVideoRoute(req, params.id, { key: 'video-download-start', max: 10 })
   if (!isGuarded(g)) return g
   const anonRefusal = refuseAnonymousSocialWrite(req, g.user)
@@ -56,7 +57,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
   }
 }
 
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const g = await guardVideoRoute(req, params.id, { key: 'video-download-status', max: 120 })
   if (!isGuarded(g)) return g
   const ctx = await context(g, req)

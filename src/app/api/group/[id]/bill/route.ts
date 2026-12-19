@@ -18,7 +18,7 @@ import { readBillRow, toBillView } from '@/lib/group/billView'
 // People are named by opaque keys ('leader', member row ids); account ids never leave the server.
 const MAX_ITEMS = 20
 
-type Ctx = { params: { id: string } }
+type Ctx = { params: Promise<{ id: string }> }
 type MsgKey = Parameters<typeof serverMessage>[0]
 type Begun =
   | { response: Response }
@@ -43,7 +43,8 @@ async function begin(req: NextRequest, groupId: string): Promise<Begun> {
   return { user, admin, group, people, me, locale }
 }
 
-export async function PUT(req: NextRequest, { params }: Ctx): Promise<Response> {
+export async function PUT(req: NextRequest, props: Ctx): Promise<Response> {
+  const params = await props.params;
   const ctx = await begin(req, params.id)
   if ('response' in ctx) return ctx.response
   const { user, admin, group, people, me, locale } = ctx
@@ -68,7 +69,8 @@ export async function PUT(req: NextRequest, { params }: Ctx): Promise<Response> 
   return NextResponse.json({ ok: true, bill: stored ? toBillView(stored, people, user.id) : null })
 }
 
-export async function PATCH(req: NextRequest, { params }: Ctx): Promise<Response> {
+export async function PATCH(req: NextRequest, props: Ctx): Promise<Response> {
+  const params = await props.params;
   const ctx = await begin(req, params.id)
   if ('response' in ctx) return ctx.response
   const { user, admin, group, people, locale } = ctx
@@ -90,7 +92,8 @@ export async function PATCH(req: NextRequest, { params }: Ctx): Promise<Response
   return NextResponse.json({ ok: true, bill: stored ? toBillView(stored, people, user.id) : null })
 }
 
-export async function DELETE(req: NextRequest, { params }: Ctx): Promise<Response> {
+export async function DELETE(req: NextRequest, props: Ctx): Promise<Response> {
+  const params = await props.params;
   const ctx = await begin(req, params.id)
   if ('response' in ctx) return ctx.response
   const { user, admin, group, locale } = ctx

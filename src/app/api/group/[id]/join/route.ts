@@ -15,7 +15,8 @@ import { actorShortName, groupRequestNotice } from '@/lib/i18n/socialNotices'
 
 // POST /api/group/[id]/join — opening the invite link FILES A REQUEST (owner 20/11: a group is private; a Tappy account and the leader's acceptance are both needed).
 // The person is written as 'pending'; they read nothing of the group until the leader accepts them (POST /api/group/[id]/members). Opening the link never makes a membership.
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const groupId = params.id
   if (!groupId) return NextResponse.json({ error: 'missing_fields', message: serverMessage('validation.missingFields', requestLocale(req)) }, { status: 400 })
 

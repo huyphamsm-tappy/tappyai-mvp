@@ -63,12 +63,12 @@ const VIDEO_NO_MEDIA = { ...BASE, content_type: 'video', media_url: null, photos
 
 /** The component the route decided to render, by name. */
 async function renderedComponent(id = 'r1'): Promise<string> {
-  const el: any = await ReviewDetailPage({ params: { id } })
+  const el: any = await ReviewDetailPage({ params: Promise.resolve({ id }) })
   return el?.type?.name ?? String(el?.type)
 }
 
 async function refuses(run: () => Promise<unknown>): Promise<boolean> {
-  try { await run(); return false } catch (e: any) { return /NEXT_NOT_FOUND/.test(e?.digest ?? e?.message ?? '') }
+  try { await run(); return false } catch (e: any) { return /NEXT_NOT_FOUND|NEXT_HTTP_ERROR_FALLBACK;404/.test(e?.digest ?? e?.message ?? '') }
 }
 
 beforeEach(() => { h.review = null })
@@ -81,7 +81,7 @@ describe('every entry point to a VIDEO post lands in the clip viewer', () => {
 
   it('the clip view is handed THIS review — never a feed to pick from', async () => {
     h.review = VIDEO
-    const el: any = await ReviewDetailPage({ params: { id: 'r1' } })
+    const el: any = await ReviewDetailPage({ params: Promise.resolve({ id: 'r1' }) })
     expect(el.props.review.id).toBe('r1')
     expect(el.props.review.content_type).toBe('video')
     // The viewer's own state comes from the server read, so nothing else is fetched to render it.
@@ -103,18 +103,18 @@ describe('every entry point to a VIDEO post lands in the clip viewer', () => {
 describe('BUG-004 is upstream of the media branch and stays intact', () => {
   it('a deleted / missing review still refuses before anything is rendered', async () => {
     h.review = null
-    expect(await refuses(() => ReviewDetailPage({ params: { id: 'gone' } }))).toBe(true)
+    expect(await refuses(() => ReviewDetailPage({ params: Promise.resolve({ id: 'gone' }) }))).toBe(true)
   })
 
   it('a malformed id refuses the same way', async () => {
     h.review = null
-    expect(await refuses(() => ReviewDetailPage({ params: { id: 'not-a-uuid' } }))).toBe(true)
+    expect(await refuses(() => ReviewDetailPage({ params: Promise.resolve({ id: 'not-a-uuid' }) }))).toBe(true)
   })
 
   it('an under-review / hidden row refuses — visibility is not relaxed by the new branch', async () => {
     // `getReview` applies the hidden + publication filters; a refused row arrives as null and the
     // media branch is never consulted.
     h.review = null
-    expect(await refuses(() => ReviewDetailPage({ params: { id: 'held' } }))).toBe(true)
+    expect(await refuses(() => ReviewDetailPage({ params: Promise.resolve({ id: 'held' }) }))).toBe(true)
   })
 })

@@ -20,7 +20,8 @@ export const dynamic = 'force-dynamic'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export async function DELETE(req: Request, { params }: { params: { sessionId: string } }) {
+export async function DELETE(req: Request, props: { params: Promise<{ sessionId: string }> }) {
+  const params = await props.params;
   try {
     const ctx = await requirePermission(req, PERMISSIONS.SECURITY_SESSIONS_REVOKE)
     const { user } = ctx

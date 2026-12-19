@@ -65,7 +65,7 @@ import { POST } from './route'
 async function post(body: Row) {
   const res = await POST(new Request('https://x/api/reviews/rev-1/comments', {
     method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
-  }) as any, { params: { id: 'rev-1' } })
+  }) as any, { params: Promise.resolve({ id: 'rev-1' }) })
   // emit is fire-and-forget; let its promise chain settle
   await new Promise((r) => setTimeout(r, 0))
   return res

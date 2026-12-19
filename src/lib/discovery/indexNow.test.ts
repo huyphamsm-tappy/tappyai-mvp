@@ -54,16 +54,16 @@ describe('IndexNow — env-gated, same-host, never on the request path', () => {
     expect(() => notifyIndexNow(['/r/AbCdEfGh12'], OFF)).not.toThrow()
   })
 
-  it('the key file answers only the configured key and is noindex; anything else is 404', () => {
+  it('the key file answers only the configured key and is noindex; anything else is 404', async () => {
     const prev = process.env.INDEXNOW_KEY
     process.env.INDEXNOW_KEY = 'a1b2c3d4e5f6a7b8'
     try {
-      expect(GET(new Request('https://x'), { params: { key: 'a1b2c3d4e5f6a7b8.txt' } }).status).toBe(200)
-      expect(GET(new Request('https://x'), { params: { key: 'a1b2c3d4e5f6a7b8' } }).status).toBe(404)
-      expect(GET(new Request('https://x'), { params: { key: 'ffffffffffffffff.txt' } }).status).toBe(404)
-      expect(GET(new Request('https://x'), { params: { key: 'a1b2c3d4e5f6a7b8.txt' } }).headers.get('x-robots-tag')).toBe('noindex')
+      expect((await GET(new Request('https://x'), { params: Promise.resolve({ key: 'a1b2c3d4e5f6a7b8.txt' }) })).status).toBe(200)
+      expect((await GET(new Request('https://x'), { params: Promise.resolve({ key: 'a1b2c3d4e5f6a7b8' }) })).status).toBe(404)
+      expect((await GET(new Request('https://x'), { params: Promise.resolve({ key: 'ffffffffffffffff.txt' }) })).status).toBe(404)
+      expect((await GET(new Request('https://x'), { params: Promise.resolve({ key: 'a1b2c3d4e5f6a7b8.txt' }) })).headers.get('x-robots-tag')).toBe('noindex')
       delete process.env.INDEXNOW_KEY
-      expect(GET(new Request('https://x'), { params: { key: 'a1b2c3d4e5f6a7b8.txt' } }).status).toBe(404)
+      expect((await GET(new Request('https://x'), { params: Promise.resolve({ key: 'a1b2c3d4e5f6a7b8.txt' }) })).status).toBe(404)
     } finally {
       if (prev === undefined) delete process.env.INDEXNOW_KEY; else process.env.INDEXNOW_KEY = prev
     }

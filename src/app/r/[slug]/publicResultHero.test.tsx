@@ -35,7 +35,7 @@ vi.mock('@/lib/share/renderCardImage', () => ({ renderArtifactImage: async () =>
 
 import SharedResultPage from './page'
 
-const render = async () => renderToStaticMarkup(await SharedResultPage({ params: { slug: 'AbCdEfGh12' } }))
+const render = async () => renderToStaticMarkup(await SharedResultPage({ params: Promise.resolve({ slug: 'AbCdEfGh12' }) }))
 const jsonLdOf = (html: string) => [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]).join('\n')
 
 describe('G3 · /r/<slug> HTML (G-T4)', () => {

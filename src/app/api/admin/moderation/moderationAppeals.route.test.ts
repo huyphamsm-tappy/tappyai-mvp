@@ -56,7 +56,7 @@ import { GET as DESK } from './desk/route'
 import { POST as DECIDE } from './[id]/decide/route'
 import { hideProvenanceNotes } from '@/lib/safety/postHideProvenance'
 
-const resolve = (body: unknown) => RESOLVE(new Request('https://www.tappyai.com/x', { method: 'POST', body: JSON.stringify(body) }), { params: { id: APPEAL } })
+const resolve = (body: unknown) => RESOLVE(new Request('https://www.tappyai.com/x', { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ id: APPEAL }) })
 const NOTE = 'Checked the whole thread again'
 const dec = (over: Record<string, unknown> = {}) => ({ id: DEC, queue_id: null, subject_user_id: SUBJECT, reviewer_id: '99999999-9999-4999-8999-999999999999', outcome: 'content_removed', restrict_days: null, content_type: 'comment', content_id: 'cm1', content_snapshot: { review_id: 'rv1', body: 'my comment', created_at: '2026-10-01T00:00:00Z', parent_comment_id: null }, created_at: '2026-10-01T00:00:00Z', ...over })
 
@@ -78,9 +78,9 @@ describe('who reaches the desk, and appeals', () => {
     const bodies = { method: 'POST', body: '{}' }
     const rs = await Promise.all([
       DESK(new Request('https://www.tappyai.com/x')),
-      DECIDE(new Request('https://www.tappyai.com/x', bodies), { params: { id: DEC } }),
+      DECIDE(new Request('https://www.tappyai.com/x', bodies), { params: Promise.resolve({ id: DEC }) }),
       CREATE(new Request('https://www.tappyai.com/x', bodies)),
-      RESOLVE(new Request('https://www.tappyai.com/x', bodies), { params: { id: APPEAL } }),
+      RESOLVE(new Request('https://www.tappyai.com/x', bodies), { params: Promise.resolve({ id: APPEAL }) }),
     ])
     expect(rs.map((r) => r.status)).toEqual([403, 403, 403, 403])
     expect(h.ops).toEqual([]); expect(h.permission).not.toHaveBeenCalled()

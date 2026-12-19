@@ -4,7 +4,7 @@ import { buildProfileMetadata, isProfileId } from '@/lib/share/profileOg'
 import UserProfileView from './UserProfileView'
 
 interface Props {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
 /**
@@ -29,7 +29,8 @@ interface Props {
  * anything a visitor could not already see. A profile that cannot be read falls back to a generic
  * title rather than failing the page: a missing preview is a smaller problem than a 500.
  */
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   try {
     if (!isProfileId(params.id)) return buildProfileMetadata(params.id, null)
     const supabase = createClient()
@@ -48,6 +49,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   }
 }
 
-export default function UserProfilePage({ params }: Props) {
+export default async function UserProfilePage(props: Props) {
+  const params = await props.params;
   return <UserProfileView userId={params.id} />
 }

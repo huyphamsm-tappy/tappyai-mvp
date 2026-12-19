@@ -51,7 +51,8 @@ function qrDataUrl(text: string): string {
   return `data:image/svg+xml;base64,${btoa(svg)}`
 }
 
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(_req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const [p, font, mark] = await Promise.all([readName(params.id), ogFont(), ogMark()])
   const family = font ? OG_FONT_FAMILY : 'sans-serif'
   const qr = p ? qrDataUrl(absoluteUrl(`/users/${params.id}`)) : null

@@ -7,7 +7,7 @@ import ReviewClipView from './ReviewClipView'
 import type { Review } from '@/app/reviews/feedShared'
 
 interface Props {
-  params: { id: string }
+  params: Promise<{ id: string }>
 }
 
 async function getLikeStatus(reviewId: string): Promise<boolean> {
@@ -55,7 +55,8 @@ async function getCommentCount(reviewId: string): Promise<number> {
   return count ?? 0
 }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   const review = await getReview(params.id)
   if (!review) return { title: 'Review | TappyAI' }
 
@@ -86,7 +87,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
  * decide whether to mount a player, so the route and the view can never disagree about what a clip
  * is. A row typed video with no media falls through to the detail page rather than a black screen.
  */
-export default async function ReviewDetailPage({ params }: Props) {
+export default async function ReviewDetailPage(props: Props) {
+  const params = await props.params;
   const [review, initialLiked, initialSaved, commentCount, viewerId] = await Promise.all([
     getReview(params.id),
     getLikeStatus(params.id),

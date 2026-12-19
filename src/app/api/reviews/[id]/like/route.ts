@@ -11,10 +11,8 @@ import { serverMessage } from '@/lib/i18n/serverMessages'
 import { refuseAnonymousSocialWrite } from '@/lib/auth/socialWriteAccess'
 
 // POST /api/reviews/[id]/like  → toggle like (optimistic insert, delete on 23505)
-export async function POST(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', requestLocale(req)) }, { status: 401 })
   // B17 — an anonymous session is authenticated but is not an account; social writes need one.
@@ -49,28 +47,28 @@ export async function POST(
 
   // Log the like event (fire-and-forget)
   ;(async () => {
-    try {
-      await supabase.from('user_events').insert({
-        user_id: user.id,
-        event_type: 'like',
-        review_id: reviewId,
-        place_id: null,
-        metadata: {},
-      })
+      try {
+        await supabase.from('user_events').insert({
+          user_id: user.id,
+          event_type: 'like',
+          review_id: reviewId,
+          place_id: null,
+          metadata: {},
+        })
 
-      // Every 5 like events, re-infer preferred_style from recent behavior.
-      // Delegates to the canonical writer in userMemory.ts (server client injected).
-      const { count: likeCount } = await supabase
-        .from('user_events')
-        .select('*', { count: 'exact', head: true })
-        .eq('user_id', user.id)
-        .eq('event_type', 'like')
+        // Every 5 like events, re-infer preferred_style from recent behavior.
+        // Delegates to the canonical writer in userMemory.ts (server client injected).
+        const { count: likeCount } = await supabase
+          .from('user_events')
+          .select('*', { count: 'exact', head: true })
+          .eq('user_id', user.id)
+          .eq('event_type', 'like')
 
-      if (likeCount && likeCount % 5 === 0) {
-        await inferPreferencesFromEvents(user.id, supabase)
-      }
-    } catch { /* non-blocking */ }
-  })()
+        if (likeCount && likeCount % 5 === 0) {
+          await inferPreferencesFromEvents(user.id, supabase)
+        }
+      } catch { /* non-blocking */ }
+    })()
 
   // Notification + milestone (only on successful insert)
   const { data: review } = await supabase

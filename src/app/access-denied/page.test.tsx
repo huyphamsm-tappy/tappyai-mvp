@@ -14,43 +14,43 @@ import { DENIAL_REASONS } from '@/lib/admin/denial'
 
 type Props = { reason: string; canReturnToController: boolean; permission?: { roles: readonly string[] } }
 
-const propsFor = (searchParams: Record<string, string | string[] | undefined>): Props =>
-  (AccessDeniedPage({ searchParams }) as { props: Props }).props
+const propsFor = async (searchParams: Record<string, string | string[] | undefined>): Promise<Props> =>
+  ((await AccessDeniedPage({ searchParams: Promise.resolve(searchParams) })) as unknown as { props: Props }).props
 
 describe('the way back is offered only where it leads somewhere', () => {
-  it('offers the Controller after a permission denial — the visitor IS an admin', () => {
-    expect(propsFor({ reason: 'missing_permission' }).canReturnToController).toBe(true)
+  it('offers the Controller after a permission denial — the visitor IS an admin', async () => {
+    expect((await propsFor({ reason: 'missing_permission' })).canReturnToController).toBe(true)
   })
 
   it.each(DENIAL_REASONS.filter((r) => r !== 'missing_permission'))(
     'does NOT offer the Controller for %s — it is closed to them',
-    (reason) => {
-      expect(propsFor({ reason }).canReturnToController).toBe(false)
+    async (reason) => {
+      expect((await propsFor({ reason })).canReturnToController).toBe(false)
     }
   )
 
-  it('does NOT offer the Controller for an unrecognised reason', () => {
+  it('does NOT offer the Controller for an unrecognised reason', async () => {
     // Fail closed on the link too: an unknown reason gives no reason to believe
     // the visitor was ever admitted.
-    expect(propsFor({ reason: 'anything-else' }).canReturnToController).toBe(false)
-    expect(propsFor({}).canReturnToController).toBe(false)
+    expect((await propsFor({ reason: 'anything-else' })).canReturnToController).toBe(false)
+    expect((await propsFor({})).canReturnToController).toBe(false)
   })
 
-  it('cannot be talked into the link by a forged permission parameter', () => {
+  it('cannot be talked into the link by a forged permission parameter', async () => {
     // The query string is user-controlled; the link must follow the REASON, not
     // the presence of a permission the visitor typed in.
-    expect(propsFor({ reason: 'not_corporate', permission: 'audit.log.read' }).canReturnToController).toBe(false)
+    expect((await propsFor({ reason: 'not_corporate', permission: 'audit.log.read' })).canReturnToController).toBe(false)
   })
 })
 
 describe('the permission handed to the view is registry-resolved, never echoed', () => {
-  it('passes the roles that hold the permission', () => {
-    const props = propsFor({ reason: 'missing_permission', permission: 'security.roles.read' })
+  it('passes the roles that hold the permission', async () => {
+    const props = await propsFor({ reason: 'missing_permission', permission: 'security.roles.read' })
 
     expect(props.permission?.roles).toContain('super_admin')
   })
 
-  it('passes nothing when the registry does not declare the id', () => {
-    expect(propsFor({ reason: 'missing_permission', permission: 'made.up.permission' }).permission).toBeUndefined()
+  it('passes nothing when the registry does not declare the id', async () => {
+    expect((await propsFor({ reason: 'missing_permission', permission: 'made.up.permission' })).permission).toBeUndefined()
   })
 })

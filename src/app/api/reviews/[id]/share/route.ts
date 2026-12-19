@@ -23,7 +23,8 @@ const CHANNEL_RE = /^[a-z0-9][a-z0-9._:-]{0,63}$/i
 // Not a toggle: every successful share is a new history row (`review_shares` has no unique
 // pair). Same gates as like/save: 401 without a session, 403 for an anonymous session (B17),
 // and the row is pinned to the bearer — the body carries no user id to trust.
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', requestLocale(req)) }, { status: 401 })
   const anonRefusal = refuseAnonymousSocialWrite(req, user)
@@ -100,7 +101,8 @@ export async function POST(req: NextRequest, { params }: { params: { id: string 
 
 // DELETE /api/reviews/[id]/share — take the caller's repost off their profile ("Bỏ đăng lại"). Only the 'profile' rows of the CALLER go; the history of
 // outside shares (copy, Facebook, Zalo…) stays. The row is pinned to the bearer by the owner-only delete policy.
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', requestLocale(req)) }, { status: 401 })
   const { error } = await supabase.from('review_shares').delete().eq('review_id', params.id).eq('user_id', user.id).eq('channel', 'profile')

@@ -38,7 +38,7 @@ const CTX = {
   status: 'ACTIVE' as const,
 }
 const ORDER = '01BX5ZZKBKACTAV9WEVGEMMVRZ'
-const params = { params: { publicId: ORDER } }
+const params = { params: Promise.resolve({ publicId: ORDER }) }
 
 const post = (body?: unknown) =>
   new Request(`https://tappyai.com/api/business/orders/${ORDER}/accept`, {
@@ -98,7 +98,7 @@ describe('accept', () => {
   })
 
   it('404 for a malformed public id, without touching the database', async () => {
-    const res = await accept(post(), { params: { publicId: 'not-a-ulid' } })
+    const res = await accept(post(), { params: Promise.resolve({ publicId: 'not-a-ulid' }) })
     expect(res.status).toBe(404)
     expect(h.transitionOrder).not.toHaveBeenCalled()
   })

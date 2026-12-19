@@ -76,10 +76,8 @@ async function attachReactions<T extends { id: string }>(
 }
 
 // GET /api/reviews/[id]/comments?limit=30
-export async function GET(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const limit = Math.min(50, parseInt(searchParam(req, 'limit') || '30'))
   const supabase = createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -102,10 +100,8 @@ export async function GET(
 }
 
 // POST /api/reviews/[id]/comments
-export async function POST(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', requestLocale(req)) }, { status: 401 })
   // B17 — an anonymous session is authenticated but is not an account; social writes need one.
@@ -212,10 +208,8 @@ export async function POST(
 }
 
 // DELETE /api/reviews/[id]/comments?commentId=xxx
-export async function DELETE(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const commentId = searchParam(req, 'commentId')
   if (!commentId) return NextResponse.json({ error: 'missing_fields', message: serverMessage('validation.missingFields', requestLocale(req)) }, { status: 400 })
 
@@ -229,8 +223,8 @@ export async function DELETE(
     .from('review_comments')
     .delete()
     .eq('id', commentId)
-    // No `.eq('user_id', …)` here (owner 01/10): RLS decides — the comment's AUTHOR, or the creator of the post it is on
-    // (20261001_user_blocks.sql). A comment that is not the caller's to delete matches no row and nothing is deleted.
+  // No `.eq('user_id', …)` here (owner 01/10): RLS decides — the comment's AUTHOR, or the creator of the post it is on
+  // (20261001_user_blocks.sql). A comment that is not the caller's to delete matches no row and nothing is deleted.
 
   if (error) return NextResponse.json({ error: 'delete_failed', message: serverMessage('server.deleteFailed', requestLocale(req)) }, { status: 500 })
 

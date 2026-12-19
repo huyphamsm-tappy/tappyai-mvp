@@ -17,7 +17,7 @@ const plan = (extra: Record<string, unknown>) => ({ type: 'trip', title: 'Ha Noi
 
 async function html(extra: Record<string, unknown>): Promise<string> {
   h.row = { id: ID, plan: JSON.parse(JSON.stringify(toPlanShareSnapshot(plan(extra) as never))), created_at: '2026-11-20T00:00:00Z' }
-  return renderToStaticMarkup((await PlanSharePage({ params: { shareId: ID } })) as ReactElement)
+  return renderToStaticMarkup((await PlanSharePage({ params: Promise.resolve({ shareId: ID }) })) as ReactElement)
 }
 
 beforeEach(() => { h.row = null; vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://www.tappyai.com') })

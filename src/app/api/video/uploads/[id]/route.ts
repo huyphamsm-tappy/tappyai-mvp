@@ -21,7 +21,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
  * the transcode forward (no Pub/Sub yet): it claims an uploaded video, polls a running job, and replaces a failed one, all idempotent, so the app can simply poll this.
  * The answer is { assetId, state } and nothing else: no key, no job id, no error detail.
  */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const locale = requestLocale(req)
   if (!exploreVideoPipelineEnabled()) {
     return NextResponse.json({ error: 'not_found', message: serverMessage('server.notFound', locale) }, { status: 404 })

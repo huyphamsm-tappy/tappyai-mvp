@@ -64,11 +64,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-export default async function AgeCheckPage({
-  searchParams,
-}: {
-  searchParams?: { next?: string | string[] }
-}) {
+export default async function AgeCheckPage(
+  props: {
+    searchParams?: Promise<{ next?: string | string[] }>
+  }
+) {
+  const searchParams = await props.searchParams;
   // Same restriction the auth callback and the view both apply: a relative path
   // only, so a crafted link cannot turn either redirect below into an open one.
   const rawNext = Array.isArray(searchParams?.next) ? searchParams?.next[0] : searchParams?.next

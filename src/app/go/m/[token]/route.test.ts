@@ -7,7 +7,7 @@ const SECRET = 'test-secret-test-secret-test-secret-0123456789'
 const BASE = 'https://tappy.example'
 const link = (dest = 'https://www.agoda.com/hotel/x') => buildTrackedLink({ baseUrl: BASE, secret: SECRET, host: 'claude', tool: 'search_hotels', ref: 'r1', dest, now: new Date() })!
 const tokenOf = (l: string) => l.split('/go/m/')[1]
-const get = (token: string, headers: Record<string, string> = {}) => GET(new NextRequest(`${BASE}/go/m/${token}`, { headers }), { params: { token } })
+const get = (token: string, headers: Record<string, string> = {}) => GET(new NextRequest(`${BASE}/go/m/${token}`, { headers }), { params: Promise.resolve({ token }) })
 const on = () => { vi.stubEnv('MCP_GATEWAY', '1'); vi.stubEnv('MCP_ATTRIBUTION_SECRET', SECRET); vi.stubEnv('MCP_RESOURCE_URL', `${BASE}/api/mcp`) }
 afterEach(() => vi.unstubAllEnvs())
 

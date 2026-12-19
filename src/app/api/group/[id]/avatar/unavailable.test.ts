@@ -30,7 +30,7 @@ describe('POST /api/group/[id]/avatar — storage failure is truthful', () => {
   it('WIF refusal -> 503 upload_unavailable, row untouched', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     h.err = Object.assign(new Error('x'), { name: 'WifExchangeError', stage: 'sts' })
-    const res = await POST(req(), { params: { id: 'g1' } })
+    const res = await POST(req(), { params: Promise.resolve({ id: 'g1' }) })
     expect(res.status).toBe(503)
     expect((await res.json()).error).toBe('upload_unavailable')
     expect(h.updates).toBe(0)
@@ -38,7 +38,7 @@ describe('POST /api/group/[id]/avatar — storage failure is truthful', () => {
   it('other failure -> 500 upload_failed, row untouched', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     h.err = new Error('disk')
-    const res = await POST(req(), { params: { id: 'g1' } })
+    const res = await POST(req(), { params: Promise.resolve({ id: 'g1' }) })
     expect(res.status).toBe(500)
     expect(h.updates).toBe(0)
   })

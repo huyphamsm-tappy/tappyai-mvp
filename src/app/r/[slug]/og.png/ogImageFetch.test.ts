@@ -29,7 +29,7 @@ beforeEach(() => {
 import { GET } from './route'
 const run = async (list: string[]) => {
   images.list = list
-  const res = await GET(new Request('https://www.tappyai.com/r/AbCdEfGh12/og.png'), { params: { slug: 'AbCdEfGh12' } }) as unknown as { element: unknown }
+  const res = await GET(new Request('https://www.tappyai.com/r/AbCdEfGh12/og.png'), { params: Promise.resolve({ slug: 'AbCdEfGh12' }) }) as unknown as { element: unknown }
   return JSON.stringify(res.element)
 }
 

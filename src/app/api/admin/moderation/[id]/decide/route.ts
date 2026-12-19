@@ -47,7 +47,8 @@ const ACTION_FOR: Record<Outcome, string> = {
   no_violation: 'dismiss_report', hold: 'hide_content', warning: 'warn', remove: 'hide_content', restrict: 'suspend_user', ban: 'ban_user',
 }
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!moderationAdminEnabled()) return new Response(null, { status: 404 })
   try {
     const { user, actor } = await requireAdminIdentity(req)

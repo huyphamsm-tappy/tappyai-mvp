@@ -30,7 +30,7 @@ vi.mock('@/lib/media/video/processing', () => ({
 
 import { GET } from './route'
 
-const call = (id = ID) => GET(new NextRequest(`https://www.tappyai.com/api/video/uploads/${id}`), { params: { id } })
+const call = (id = ID) => GET(new NextRequest(`https://www.tappyai.com/api/video/uploads/${id}`), { params: Promise.resolve({ id }) })
 beforeEach(() => {
   vi.unstubAllEnvs()
   Object.assign(h.s, { user: { id: OWNER }, rlOk: true, asset: { id: ID, owner_id: OWNER, state: 'uploaded' }, bucket: 'tappyai-video-source', advanced: { assetId: ID, state: 'processing', action: 'started' }, advanceThrows: false, advanceCalls: [], order: [] })

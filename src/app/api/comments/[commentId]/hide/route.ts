@@ -14,7 +14,8 @@ export const maxDuration = 30
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-export async function POST(req: NextRequest, { params }: { params: { commentId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ commentId: string }> }) {
+  const params = await props.params;
   const locale = requestLocale(req)
   const { user } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', locale) }, { status: 401 })

@@ -36,7 +36,7 @@ async function brochureOf(replyText: string): Promise<string> {
   const { plan } = parsePlan(replyText)
   expect(plan).not.toBeNull()
   h.row = { id: ID, plan: JSON.parse(JSON.stringify(toPlanShareSnapshot(plan))), created_at: '2026-10-17T00:00:00Z' }
-  return renderToStaticMarkup((await PlanSharePage({ params: { shareId: ID } })) as ReactElement)
+  return renderToStaticMarkup((await PlanSharePage({ params: Promise.resolve({ shareId: ID }) })) as ReactElement)
 }
 
 beforeEach(() => { h.row = null; vi.stubEnv('NEXT_PUBLIC_SITE_URL', 'https://www.tappyai.com') })

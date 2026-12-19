@@ -51,11 +51,11 @@ function quyNhon(): TappyPlan {
 const stored = (plan: TappyPlan) => ({ id: ID, plan: JSON.parse(JSON.stringify(toPlanShareSnapshot(plan))), created_at: '2026-09-13T00:00:00Z' })
 
 async function refuses(run: () => Promise<unknown>): Promise<boolean> {
-  try { await run(); return false } catch (e: any) { return /NEXT_NOT_FOUND/.test(e?.digest ?? e?.message ?? '') }
+  try { await run(); return false } catch (e: any) { return /NEXT_NOT_FOUND|NEXT_HTTP_ERROR_FALLBACK;404/.test(e?.digest ?? e?.message ?? '') }
 }
 
 async function html(params = { shareId: ID }): Promise<string> {
-  const el = (await PlanSharePage({ params })) as ReactElement
+  const el = (await PlanSharePage({ params: Promise.resolve(params) })) as ReactElement
   return renderToStaticMarkup(el)
 }
 
@@ -85,8 +85,8 @@ describe('the public lookup', () => {
 
 describe('the page', () => {
   it('🚨 an unknown or malformed id triggers notFound() — a real 404, and no loading.tsx at the app root to soften it', async () => {
-    expect(await refuses(() => PlanSharePage({ params: { shareId: 'NoSuchPlan00' } }))).toBe(true)
-    expect(await refuses(() => PlanSharePage({ params: { shareId: 'bad id' } }))).toBe(true)
+    expect(await refuses(() => PlanSharePage({ params: Promise.resolve({ shareId: 'NoSuchPlan00' }) }))).toBe(true)
+    expect(await refuses(() => PlanSharePage({ params: Promise.resolve({ shareId: 'bad id' }) }))).toBe(true)
     expect(existsSync('src/app/loading.tsx')).toBe(false)
   })
 
@@ -208,7 +208,7 @@ describe('the page', () => {
 describe('metadata + social image', () => {
   it('title, description, canonical and OG describe THIS plan; the image is the route’s own composition', async () => {
     h.row = stored(quyNhon())
-    const m = await generateMetadata({ params: { shareId: ID } })
+    const m = await generateMetadata({ params: Promise.resolve({ shareId: ID }) })
     expect(m.title).toBe('Quy Nhơn 3 ngày 2 đêm | Tappy Plan')
     expect(m.description).toBe('Biển xanh, ẩm thực ngon, nhịp sống bình yên.')
     expect(m.alternates?.canonical).toBe(`https://www.tappyai.com/plan/${ID}`)
@@ -231,7 +231,7 @@ describe('metadata + social image', () => {
   })
 
   it('a missing plan gets a non-indexed not-found title', async () => {
-    const m = await generateMetadata({ params: { shareId: 'NoSuchPlan00' } })
+    const m = await generateMetadata({ params: Promise.resolve({ shareId: 'NoSuchPlan00' }) })
     expect(m.title).toBe('Không tìm thấy kế hoạch này | TappyAI')
     expect(m.robots).toEqual({ index: false, follow: false })
   })
@@ -239,7 +239,7 @@ describe('metadata + social image', () => {
   it('a plan without a summary describes itself by its day count', async () => {
     const p = quyNhon(); delete p.share_text
     h.row = stored(p)
-    expect((await generateMetadata({ params: { shareId: ID } })).description).toBe('2 ngày · Kế hoạch từ TappyAI')
+    expect((await generateMetadata({ params: Promise.resolve({ shareId: ID }) })).description).toBe('2 ngày · Kế hoạch từ TappyAI')
   })
 
   // The rendered PNG itself is asserted in planOgImage.test.ts (node environment —

@@ -30,7 +30,7 @@ import { GET } from './route'
 
 describe('G3 · GET /api/shared-results/[slug] (G-T5)', () => {
   it('images carries only allowed URLs, in order', async () => {
-    const res = await GET(new NextRequest(new Request('https://www.tappyai.com/api/shared-results/AbCdEfGh12'), {}), { params: { slug: 'AbCdEfGh12' } })
+    const res = await GET(new NextRequest(new Request('https://www.tappyai.com/api/shared-results/AbCdEfGh12'), {}), { params: Promise.resolve({ slug: 'AbCdEfGh12' }) })
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(JSON.stringify(body)).not.toContain('attacker.example')

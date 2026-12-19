@@ -69,7 +69,7 @@ describe('POST /api/group/[id]/avatar — metadata never reaches storage', () =>
   })
 
   it('🚨 stores the picture WITHOUT its EXIF / GPS block', async () => {
-    const res = await POST(upload(await jpegWithGps()) as never, { params: { id: 'g1' } })
+    const res = await POST(upload(await jpegWithGps()) as never, { params: Promise.resolve({ id: 'g1' }) })
     expect(res.status).toBe(200)
     expect(h.state.stored).not.toBeNull()
     expect(await hasGpsMetadata(h.state.stored!)).toBe(false)
@@ -82,14 +82,14 @@ describe('POST /api/group/[id]/avatar — metadata never reaches storage', () =>
 
   it('refuses bytes that pass the signature check but cannot be decoded — never stores them as-is', async () => {
     const fake = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(64, 7)])
-    const res = await POST(upload(fake) as never, { params: { id: 'g1' } })
+    const res = await POST(upload(fake) as never, { params: Promise.resolve({ id: 'g1' }) })
     expect(res.status).toBe(400)
     expect(h.state.stored).toBeNull()
   })
 
   it('a non-creator is refused before any bytes are stored', async () => {
     h.state.creatorId = 'someone-else'
-    const res = await POST(upload(await jpegWithGps()) as never, { params: { id: 'g1' } })
+    const res = await POST(upload(await jpegWithGps()) as never, { params: Promise.resolve({ id: 'g1' }) })
     expect(res.status).toBe(403)
     expect(h.state.stored).toBeNull()
   })

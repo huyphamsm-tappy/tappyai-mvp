@@ -138,16 +138,16 @@ const ctx = (over = {}) => ({
 
 const list = (qs = '') => LIST(new Request(`https://www.tappyai.com/api/admin/users${qs}`))
 const detail = (id = SUBJECT) =>
-  DETAIL(new Request(`https://www.tappyai.com/api/admin/users/${id}`), { params: { id } })
+  DETAIL(new Request(`https://www.tappyai.com/api/admin/users/${id}`), { params: Promise.resolve({ id }) })
 const post =
-  (handler: (req: Request, c: { params: { id: string } }) => Promise<Response>, path: string) =>
+  (handler: (req: Request, c: { params: Promise<{ id: string }> }) => Promise<Response>, path: string) =>
   (body: unknown, id = SUBJECT) =>
     handler(
       new Request(`https://www.tappyai.com/api/admin/users/${id}/${path}`, {
         method: 'POST',
         body: JSON.stringify(body),
       }),
-      { params: { id } }
+      { params: Promise.resolve({ id }) }
     )
 
 const suspend = post(SUSPEND, 'suspend')

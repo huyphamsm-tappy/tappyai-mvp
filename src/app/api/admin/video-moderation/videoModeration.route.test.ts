@@ -47,9 +47,9 @@ const detail = (over: Record<string, unknown> = {}) => ({
 })
 const url = (p: string) => `https://www.tappyai.com/api/admin/video-moderation${p}`
 const list = () => LIST(new Request(url('')))
-const one = (id = ID) => GET_ONE(new Request(url(`/${id}`)), { params: { id } })
-const frame = (id = ID) => FRAME(new Request(url(`/${id}/frame`)), { params: { id } })
-const decide = (body: unknown, id = ID) => DECIDE(new Request(url(`/${id}/decide`), { method: 'POST', body: JSON.stringify(body) }), { params: { id } })
+const one = (id = ID) => GET_ONE(new Request(url(`/${id}`)), { params: Promise.resolve({ id }) })
+const frame = (id = ID) => FRAME(new Request(url(`/${id}/frame`)), { params: Promise.resolve({ id }) })
+const decide = (body: unknown, id = ID) => DECIDE(new Request(url(`/${id}/decide`), { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ id }) })
 const on = () => vi.stubEnv('EXPLORE_VIDEO_PIPELINE_ENABLED', 'true')
 
 beforeEach(() => {

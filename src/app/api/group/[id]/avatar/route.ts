@@ -26,7 +26,8 @@ const MAX_AVATAR_BYTES = 3 * 1024 * 1024
 // auth.uid() = creator_id) on the UPDATE, so a future caller that skips this route still
 // cannot set another creator's picture. The UPDATE runs as the caller, never as service
 // role.
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const groupId = params.id
   if (!groupId) return NextResponse.json({ error: 'missing_fields', message: serverMessage('validation.missingFields', requestLocale(req)) }, { status: 400 })
 

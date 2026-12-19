@@ -32,7 +32,7 @@ import SharedResultPage from './page'
 
 describe('F-A-pub · /r/<slug> HTML (TP6)', () => {
   it('carries no trace of the unlisted stop photo; the R1-allowed photo renders; both stops render', async () => {
-    const html = renderToStaticMarkup(await SharedResultPage({ params: { slug: 'AbCdEfGh12' } }))
+    const html = renderToStaticMarkup(await SharedResultPage({ params: Promise.resolve({ slug: 'AbCdEfGh12' }) }))
     expect(html).not.toContain('attacker.example')
     expect(html).toContain(`src="${TBN.replace(/&/g, '&amp;')}"`)
     expect(html).toContain('Quán A')

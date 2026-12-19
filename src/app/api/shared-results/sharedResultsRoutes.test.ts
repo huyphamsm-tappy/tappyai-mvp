@@ -40,17 +40,17 @@ beforeEach(() => { vi.clearAllMocks(); auth.user = null; moderation.refusal = nu
 
 describe('GET /api/shared-results/[slug]', () => {
   it('404s an invalid slug without touching the store', async () => {
-    const res = await GET(req('/api/shared-results/bad'), { params: { slug: 'bad' } })
+    const res = await GET(req('/api/shared-results/bad'), { params: Promise.resolve({ slug: 'bad' }) })
     expect(res.status).toBe(404)
     expect(store.getPublicSharedResult).not.toHaveBeenCalled()
   })
   it('404s a missing or withdrawn share', async () => {
     store.getPublicSharedResult.mockResolvedValueOnce(null)
-    expect((await GET(req('/api/shared-results/AbCdEfGh12'), { params: { slug: 'AbCdEfGh12' } })).status).toBe(404)
+    expect((await GET(req('/api/shared-results/AbCdEfGh12'), { params: Promise.resolve({ slug: 'AbCdEfGh12' }) })).status).toBe(404)
   })
   it('returns the frozen payload with public columns only, cacheable, no auth needed', async () => {
     store.getPublicSharedResult.mockResolvedValueOnce({ ...row, owner_id: 'LEAK' })
-    const res = await GET(req('/api/shared-results/AbCdEfGh12'), { params: { slug: 'AbCdEfGh12' } })
+    const res = await GET(req('/api/shared-results/AbCdEfGh12'), { params: Promise.resolve({ slug: 'AbCdEfGh12' }) })
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(Object.keys(body).sort()).toEqual(['created_at', 'og_version', 'payload', 'slug'])
@@ -61,15 +61,15 @@ describe('GET /api/shared-results/[slug]', () => {
 
 describe('DELETE /api/shared-results/[slug]', () => {
   it('requires auth', async () => {
-    expect((await DELETE(req('/api/shared-results/AbCdEfGh12', { method: 'DELETE' }), { params: { slug: 'AbCdEfGh12' } })).status).toBe(401)
+    expect((await DELETE(req('/api/shared-results/AbCdEfGh12', { method: 'DELETE' }), { params: Promise.resolve({ slug: 'AbCdEfGh12' }) })).status).toBe(401)
   })
   it('withdraws only the caller-owned share (store answers false → 404)', async () => {
     auth.user = { id: 'u1' }
     store.withdrawSharedResult.mockResolvedValueOnce(false)
-    expect((await DELETE(req('/api/shared-results/AbCdEfGh12', { method: 'DELETE' }), { params: { slug: 'AbCdEfGh12' } })).status).toBe(404)
+    expect((await DELETE(req('/api/shared-results/AbCdEfGh12', { method: 'DELETE' }), { params: Promise.resolve({ slug: 'AbCdEfGh12' }) })).status).toBe(404)
     expect(store.withdrawSharedResult).toHaveBeenCalledWith('AbCdEfGh12', 'u1')
     store.withdrawSharedResult.mockResolvedValueOnce(true)
-    expect((await DELETE(req('/api/shared-results/AbCdEfGh12', { method: 'DELETE' }), { params: { slug: 'AbCdEfGh12' } })).status).toBe(200)
+    expect((await DELETE(req('/api/shared-results/AbCdEfGh12', { method: 'DELETE' }), { params: Promise.resolve({ slug: 'AbCdEfGh12' }) })).status).toBe(200)
   })
 })
 

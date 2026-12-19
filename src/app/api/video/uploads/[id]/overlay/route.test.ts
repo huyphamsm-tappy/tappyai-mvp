@@ -40,8 +40,8 @@ import { defaultTextLayer } from '@/lib/media/video/overlay/schema'
 const URL_ = `https://www.tappyai.com/api/video/uploads/${ID}/overlay`
 const layer = (over: Record<string, unknown> = {}) => ({ ...defaultTextLayer('a1'), text: 'Xin chào', start_ms: 0, end_ms: 3000, ...over })
 const body = (doc: unknown, version: unknown = 0, extra: Record<string, unknown> = {}) => JSON.stringify({ version, doc, ...extra })
-const get = (id = ID) => GET(new NextRequest(URL_), { params: { id } })
-const put = (raw: string, id = ID, headers: Record<string, string> = {}) => PUT(new NextRequest(URL_, { method: 'PUT', body: raw, headers }), { params: { id } })
+const get = (id = ID) => GET(new NextRequest(URL_), { params: Promise.resolve({ id }) })
+const put = (raw: string, id = ID, headers: Record<string, string> = {}) => PUT(new NextRequest(URL_, { method: 'PUT', body: raw, headers }), { params: Promise.resolve({ id }) })
 
 beforeEach(() => {
   vi.unstubAllEnvs()

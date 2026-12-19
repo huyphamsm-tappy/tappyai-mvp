@@ -25,7 +25,8 @@ export const dynamic = 'force-dynamic'
  * on the CDN host. A NATIVE player (body { "client": "native" }) also gets the cookie name and value in the JSON, because it must send it as a Cookie header itself.
  * Never cached. The signing key never leaves the server.
  */
-export async function POST(req: NextRequest, { params }: { params: { assetId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ assetId: string }> }) {
+  const params = await props.params;
   const locale = requestLocale(req)
   if (!exploreVideoPipelineEnabled()) {
     return NextResponse.json({ error: 'not_found', message: serverMessage('server.notFound', locale) }, { status: 404 })

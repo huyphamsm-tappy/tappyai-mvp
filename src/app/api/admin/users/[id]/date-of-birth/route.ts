@@ -43,7 +43,8 @@ import { CorrectDateOfBirthSchema } from '../../schema'
 
 export const dynamic = 'force-dynamic'
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     // `users.date_of_birth.correct` — `super_admin` only (Owner, 2026-09-09).
     // The PDP is the single decision path; this file compares no roles.

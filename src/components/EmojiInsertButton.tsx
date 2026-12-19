@@ -26,7 +26,7 @@ export function insertAtSelection(value: string, start: number | null, end: numb
 }
 
 export default function EmojiInsertButton({ inputRef, value, onChange, maxLength }: {
-  inputRef: RefObject<HTMLInputElement | HTMLTextAreaElement>
+  inputRef: RefObject<HTMLInputElement | HTMLTextAreaElement | null>
   value: string
   onChange: (next: string) => void
   maxLength: number

@@ -35,10 +35,8 @@ async function readPublicProfile(supabase: Awaited<ReturnType<typeof getRequestU
 }
 
 // GET /api/users/[id] → public profile info + follow status
-export async function GET(
-  req: NextRequest,
-  { params }: { params: { id: string } }
-) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
 
   const profile = await readPublicProfile(supabase, params.id)

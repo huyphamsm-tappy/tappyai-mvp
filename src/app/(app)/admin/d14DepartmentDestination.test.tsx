@@ -81,7 +81,7 @@ const setActor = (opts: { role?: string; isOwner?: boolean; memberships?: Return
 
 const visitAdmin = async (dept?: string): Promise<ReactElement> => {
   const { default: AdminHomePage } = await import('./page')
-  return (await AdminHomePage({ searchParams: dept === undefined ? {} : { dept } })) as ReactElement
+  return (await AdminHomePage({ searchParams: Promise.resolve(dept === undefined ? {} : { dept }) })) as ReactElement
 }
 
 /**

@@ -22,7 +22,8 @@ export const dynamic = 'force-dynamic'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const notCounted = () => NextResponse.json({ success: true, counted: false })
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const ip = clientIp(req)
     if (!(await publicRateLimit(`deal-click:${ip}`, 60, 60_000)).ok) return notCounted()

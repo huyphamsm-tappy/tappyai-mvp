@@ -48,7 +48,7 @@ const REF = `admin:${ACTOR}:44444444-4444-4444-4444-444444444444`
 const REASON = 'cấp nhầm gói, thu hồi theo yêu cầu của chủ dự án'
 
 const post = async (body: unknown, id = SUBJECT) => {
-  const res = await POST(new Request(`http://localhost/api/admin/users/${id}/plan/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), { params: { id } })
+  const res = await POST(new Request(`http://localhost/api/admin/users/${id}/plan/revoke`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), { params: Promise.resolve({ id }) })
   return { status: res.status, body: (await res.json()) as Record<string, any> }
 }
 

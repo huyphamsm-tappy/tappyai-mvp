@@ -6,7 +6,8 @@ import { refuseAnonymousSocialWrite } from '@/lib/auth/socialWriteAccess'
 
 // DELETE /api/group/[id] — the creator deletes the group (its members, requests, votes and bills go with it: ON DELETE CASCADE). Owner 20/11: a group can be closed from the app.
 // Read and written with the caller's own client: the creator policy ("Creators manage own groups") is the boundary, so a non-creator never even sees the row (404).
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const locale = requestLocale(req)
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', locale) }, { status: 401 })

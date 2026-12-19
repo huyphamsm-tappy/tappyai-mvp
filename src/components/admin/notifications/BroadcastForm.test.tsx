@@ -166,6 +166,8 @@ describe('4. the dry run expires', () => {
     await waitFor(() => expect(screen.getByTestId('broadcast-review')).toBeTruthy())
     expect(screen.getByTestId('broadcast-send')).toBeTruthy()
 
+    // Let the effect that arms the expiry timer run first: React 19 may still hold it back after the dry run's render, and it would then be armed only after the clock had moved on.
+    await act(async () => {})
     await act(async () => { vi.advanceTimersByTime(DRY_RUN_TTL_MS + 1000) })
 
     expect(screen.queryByTestId('broadcast-send')).toBeNull()

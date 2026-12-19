@@ -146,7 +146,7 @@ describe('POST /api/video/uploads', () => {
 })
 
 describe('POST /api/video/uploads/[id]/complete', () => {
-  const call = (id = ID) => complete(req({}, `https://www.tappyai.com/api/video/uploads/${id}/complete`), { params: { id } })
+  const call = (id = ID) => complete(req({}, `https://www.tappyai.com/api/video/uploads/${id}/complete`), { params: Promise.resolve({ id }) })
 
   it('🚨 is OFF by default: 404 and nothing runs', async () => {
     const res = await call()

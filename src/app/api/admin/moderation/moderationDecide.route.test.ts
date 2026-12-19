@@ -117,7 +117,7 @@ const SUBJECT = '44444444-4444-4444-8444-444444444444'
 const TARGET = '55555555-5555-4555-8555-555555555555'
 const REASON = 'Confirmed after reading the thread'
 
-const decide = (body: unknown) => DECIDE(new Request(`https://www.tappyai.com/api/admin/moderation/${QID}/decide`, { method: 'POST', body: JSON.stringify(body) }), { params: { id: QID } })
+const decide = (body: unknown) => DECIDE(new Request(`https://www.tappyai.com/api/admin/moderation/${QID}/decide`, { method: 'POST', body: JSON.stringify(body) }), { params: Promise.resolve({ id: QID }) })
 const target = (over: Record<string, unknown> = {}) => ({ kind: 'comment', subjectId: SUBJECT, feature: 'comment', exists: true, context: { summary: 'x', body: 'bad words', reviewId: 'rv1', createdAt: '2026-10-01T00:00:00Z', parentCommentId: null }, ...over })
 
 describe('moderation desk routes', () => {
@@ -144,7 +144,7 @@ describe('moderation desk routes', () => {
     const r1 = await decide({ outcome: 'no_violation', reason: REASON })
     const r2 = await DESK(new Request('https://www.tappyai.com/api/admin/moderation/desk'))
     const r3 = await APPEAL_CREATE(new Request('https://www.tappyai.com/x', { method: 'POST', body: '{}' }))
-    const r4 = await APPEAL_RESOLVE(new Request('https://www.tappyai.com/x', { method: 'POST', body: '{}' }), { params: { id: QID } })
+    const r4 = await APPEAL_RESOLVE(new Request('https://www.tappyai.com/x', { method: 'POST', body: '{}' }), { params: Promise.resolve({ id: QID }) })
     for (const r of [r1, r2, r3, r4]) { expect(r.status).toBe(404); expect(await r.text()).toBe('') }
     expect(h.requireAdminIdentity).not.toHaveBeenCalled()
     expect(h.ops).toEqual([])
@@ -428,7 +428,7 @@ describe('moderation desk routes', () => {
   })
 
   it('with the desk on, the old resolve route refuses content actions (they must reach the ledger) but still dismisses', async () => {
-    const legacy = (kind: string) => LEGACY_RESOLVE(new Request('https://www.tappyai.com/x', { method: 'POST', body: JSON.stringify({ kind, reason: REASON }) }), { params: { id: QID } })
+    const legacy = (kind: string) => LEGACY_RESOLVE(new Request('https://www.tappyai.com/x', { method: 'POST', body: JSON.stringify({ kind, reason: REASON }) }), { params: Promise.resolve({ id: QID }) })
     expect((await legacy('hide')).status).toBe(409)
     expect((await legacy('delete')).status).toBe(409)
     expect(h.ops).toEqual([])

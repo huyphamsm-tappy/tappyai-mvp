@@ -11,7 +11,8 @@ import { optionIdsOf, voteSummary } from '@/lib/group/voteSummary'
 // POST /api/group/[id]/vote   { optionId }   (owner 20/11)
 // One vote per person, changeable until the decision. The participants are the creator and the accepted members; a pending person or a stranger can not vote. As soon as MORE THAN HALF of the
 // participants vote for one place it is chosen, in the same step (the votes are written by the service role: a caller has no write access to the table).
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const locale = requestLocale(req)
   const groupId = params.id
   const { user } = await getRequestUser(req)

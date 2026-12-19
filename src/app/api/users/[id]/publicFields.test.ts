@@ -38,7 +38,7 @@ vi.mock('@/lib/auth/getRequestUser', () => ({ getRequestUser: () => Promise.reso
 
 import { GET } from './route'
 
-const call = async () => (await GET({ headers: new Headers() } as any, { params: { id: 'author-1' } })).json()
+const call = async () => (await GET({ headers: new Headers() } as any, { params: Promise.resolve({ id: 'author-1' }) })).json()
 
 beforeEach(() => {
   h.state.columns = new Set(['id', 'full_name', 'avatar_url', 'follower_count', 'following_count', 'bio', 'cover_url', 'language', 'onboarded'])
@@ -68,7 +68,7 @@ describe('public presentation fields', () => {
   it('a missing profile is still a 404', async () => {
     h.state.columns.delete('full_name')
     h.state.columns.delete('id')
-    const res = await GET({ headers: new Headers() } as any, { params: { id: 'author-1' } })
+    const res = await GET({ headers: new Headers() } as any, { params: Promise.resolve({ id: 'author-1' }) })
     expect(res.status).toBe(404)
   })
 })

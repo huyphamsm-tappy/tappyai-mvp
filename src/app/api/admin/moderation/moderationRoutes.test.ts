@@ -117,7 +117,7 @@ const resolve = (body: unknown, id = QUEUE_ID) =>
       method: 'POST',
       body: JSON.stringify(body),
     }),
-    { params: { id } }
+    { params: Promise.resolve({ id }) }
   )
 
 beforeEach(() => {

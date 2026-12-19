@@ -35,8 +35,8 @@ const RESTORE_WINDOW_MS = 2500
 export function useReadingState(o: {
   enabled: boolean
   conversationId: string | undefined
-  scrollRef: RefObject<HTMLElement>
-  contentRef: RefObject<HTMLElement>
+  scrollRef: RefObject<HTMLElement | null>
+  contentRef: RefObject<HTMLElement | null>
   pinned: { current: boolean }
   input: string
   setInput: (v: string) => void

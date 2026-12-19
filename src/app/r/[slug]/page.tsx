@@ -26,16 +26,18 @@ import JsonLd from '@/components/JsonLd'
 export const revalidate = 3600
 export const dynamicParams = true
 
-interface Props { params: { slug: string } }
+interface Props { params: Promise<{ slug: string }> }
 
-export async function generateMetadata({ params }: Props): Promise<Metadata> {
+export async function generateMetadata(props: Props): Promise<Metadata> {
+  const params = await props.params;
   if (!isValidSlug(params.slug)) return { robots: { index: false, follow: false } }
   const row = await getPublicSharedResult(params.slug)
   if (!row) return { robots: { index: false, follow: false } }
   return buildSharedResultMetadata(row)
 }
 
-export default async function SharedResultPage({ params }: Props) {
+export default async function SharedResultPage(props: Props) {
+  const params = await props.params;
   if (!isValidSlug(params.slug)) notFound()
   const row = await getPublicSharedResult(params.slug)
   if (!row) notFound()

@@ -39,7 +39,8 @@ import { refuseAnonymousSocialWrite } from '@/lib/auth/socialWriteAccess'
  * Anonymous callers are allowed — this is a public read. `liked_by_me`/`saved_by_me` are computed
  * for whoever is asking and are simply false when nobody is.
  */
-export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
 
   const { data: review, error } = await supabase
@@ -113,7 +114,8 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
  * id — the ownership check would become an existence oracle. The caller learns only "there is no
  * such review of yours", which is all they are entitled to know and all they can act on.
  */
-export async function DELETE(req: NextRequest, { params }: { params: { id: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', requestLocale(req)) }, { status: 401 })
   // B17 — an anonymous session is authenticated but is not an account; social writes need one.
@@ -133,7 +135,8 @@ export async function DELETE(req: NextRequest, { params }: { params: { id: strin
 }
 
 // PATCH /api/reviews/[id] - hide/unhide
-export async function PATCH(req: NextRequest, { params }: { params: { id: string } }) {
+export async function PATCH(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', requestLocale(req)) }, { status: 401 })
   // B17 — an anonymous session is authenticated but is not an account; social writes need one.

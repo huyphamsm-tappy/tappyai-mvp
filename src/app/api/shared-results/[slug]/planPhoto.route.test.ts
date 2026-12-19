@@ -32,7 +32,7 @@ const req = (url: string) => new NextRequest(new Request(`https://www.tappyai.co
 
 describe('F-A-pub · GET /api/shared-results/[slug] (TP9)', () => {
   it('returns the frozen payload without the unlisted stop photo; every other field as stored', async () => {
-    const res = await GET(req('/api/shared-results/AbCdEfGh12'), { params: { slug: 'AbCdEfGh12' } })
+    const res = await GET(req('/api/shared-results/AbCdEfGh12'), { params: Promise.resolve({ slug: 'AbCdEfGh12' }) })
     expect(res.status).toBe(200)
     const body = await res.json()
     expect(JSON.stringify(body)).not.toContain('attacker.example')

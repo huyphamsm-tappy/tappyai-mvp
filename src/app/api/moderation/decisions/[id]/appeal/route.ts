@@ -15,7 +15,8 @@ import { withinAppealWindow } from '@/lib/safety/moderationDecisions'
 
 export const dynamic = 'force-dynamic'
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!moderationAdminEnabled()) return new NextResponse(null, { status: 404 })
   const locale = requestLocale(req)
   const { user } = await getRequestUser(req)

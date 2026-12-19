@@ -6,7 +6,8 @@ import HarnessClient from './HarnessClient'
 // and it answers the framework's 404 in production (a preview deployment is a production build too). Nothing in the product links to it.
 export const dynamic = 'force-dynamic'
 
-export default function V206HarnessPage({ searchParams }: { searchParams?: { s?: string; bar?: string } }) {
+export default async function V206HarnessPage(props: { searchParams?: Promise<{ s?: string; bar?: string }> }) {
+  const searchParams = await props.searchParams;
   if (process.env.NODE_ENV === 'production') notFound()
   // ONE clock for the server render and the hydration (the sidebar's "x phút trước" must read the same in both)
   return <HarnessClient scenarioParam={searchParams?.s} showBar={searchParams?.bar !== '0'} nowMs={Date.now()} />

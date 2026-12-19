@@ -13,7 +13,8 @@ import { runExecute, view } from '../execute'
 
 export const dynamic = 'force-dynamic'
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!moderationAdminEnabled()) return new Response(null, { status: 404 })
   try {
     const { user, actor } = await requireAdminIdentity(req)

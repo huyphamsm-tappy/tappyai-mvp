@@ -17,7 +17,8 @@ import { MAX_MEMBERS } from '@/lib/group/limits'
 const ACTIONS = ['approve', 'decline', 'remove'] as const
 type Action = (typeof ACTIONS)[number]
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const groupId = params.id
   const locale = requestLocale(req)
   if (!groupId) return NextResponse.json({ error: 'missing_fields', message: serverMessage('validation.missingFields', locale) }, { status: 400 })

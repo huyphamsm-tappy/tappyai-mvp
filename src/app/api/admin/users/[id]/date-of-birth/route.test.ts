@@ -107,7 +107,7 @@ const post = async (body: unknown, targetId = SUBJECT) => {
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   })
-  const res = await POST(req, { params: { id: targetId } })
+  const res = await POST(req, { params: Promise.resolve({ id: targetId }) })
   const text = await res.text()
   return { status: res.status, text, body: text ? JSON.parse(text) : null }
 }

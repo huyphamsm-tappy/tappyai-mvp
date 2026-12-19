@@ -44,7 +44,8 @@ const PERMISSION_FOR: Record<Resolution['kind'], PermissionId> = {
   delete: PERMISSIONS.MODERATION_CONTENT_DELETE,
 }
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     // 🔑 NOTHING IS PARSED BEFORE THE CALLER IS KNOWN.
     //

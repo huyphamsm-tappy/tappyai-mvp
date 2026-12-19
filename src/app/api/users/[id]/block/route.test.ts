@@ -41,7 +41,7 @@ import { POST, DELETE } from './route'
 
 const ME = '11111111-1111-4111-8111-111111111111'
 const OTHER = '22222222-2222-4222-8222-222222222222'
-const call = (fn: typeof POST, id: string) => fn(new Request(`http://localhost/api/users/${id}/block`, { method: 'POST' }) as never, { params: { id } })
+const call = (fn: typeof POST, id: string) => fn(new Request(`http://localhost/api/users/${id}/block`, { method: 'POST' }) as never, { params: Promise.resolve({ id }) })
 
 describe('POST/DELETE /api/users/[id]/block', () => {
   const prev = process.env.USER_BLOCKS_ENABLED

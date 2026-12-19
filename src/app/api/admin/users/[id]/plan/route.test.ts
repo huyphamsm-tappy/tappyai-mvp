@@ -69,11 +69,11 @@ const SUBJECT = '33333333-3333-3333-3333-333333333333'
 const REASON = 'cấp cho tài khoản của chủ dự án để thử gói Tappy'
 
 const post = async (body: unknown, id = SUBJECT) => {
-  const res = await POST(new Request(`http://localhost/api/admin/users/${id}/plan`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), { params: { id } })
+  const res = await POST(new Request(`http://localhost/api/admin/users/${id}/plan`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), { params: Promise.resolve({ id }) })
   return { status: res.status, body: (await res.json()) as Record<string, any> }
 }
 const get = async (id = SUBJECT) => {
-  const res = await GET(new Request(`http://localhost/api/admin/users/${id}/plan`), { params: { id } })
+  const res = await GET(new Request(`http://localhost/api/admin/users/${id}/plan`), { params: Promise.resolve({ id }) })
   return { status: res.status, body: (await res.json()) as Record<string, any> }
 }
 

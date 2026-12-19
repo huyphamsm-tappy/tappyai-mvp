@@ -66,7 +66,7 @@ const PUBLISHED = {
 
 /** `notFound()` throws a sentinel Next recognises; this is how a unit test observes the refusal. */
 async function refuses(run: () => Promise<unknown>): Promise<boolean> {
-  try { await run(); return false } catch (e: any) { return /NEXT_NOT_FOUND/.test(e?.digest ?? e?.message ?? '') }
+  try { await run(); return false } catch (e: any) { return /NEXT_NOT_FOUND|NEXT_HTTP_ERROR_FALLBACK;404/.test(e?.digest ?? e?.message ?? '') }
 }
 
 beforeEach(() => { h.review = null })
@@ -74,19 +74,19 @@ beforeEach(() => { h.review = null })
 describe('BUG-004 — the page refuses a review it must not serve', () => {
   it('an existing published review renders', async () => {
     h.review = PUBLISHED
-    await expect(ReviewDetailPage({ params: { id: 'r1' } })).resolves.toBeTruthy()
+    await expect(ReviewDetailPage({ params: Promise.resolve({ id: 'r1' }) })).resolves.toBeTruthy()
   })
 
   it('🚨 a DELETED review triggers notFound()', async () => {
     h.review = null
-    expect(await refuses(() => ReviewDetailPage({ params: { id: 'gone' } }))).toBe(true)
+    expect(await refuses(() => ReviewDetailPage({ params: Promise.resolve({ id: 'gone' }) }))).toBe(true)
   })
 
   it('🚨 a MALFORMED id triggers notFound()', async () => {
     // `getReview` finds nothing for a non-uuid, so it takes the same path — the route must not
     // answer differently for a shape it cannot parse.
     h.review = null
-    expect(await refuses(() => ReviewDetailPage({ params: { id: 'not-a-uuid' } }))).toBe(true)
+    expect(await refuses(() => ReviewDetailPage({ params: Promise.resolve({ id: 'not-a-uuid' }) }))).toBe(true)
   })
 
   it('🚨 an UNDER_REVIEW / hidden review triggers notFound() — visibility is NOT relaxed', async () => {
@@ -94,14 +94,14 @@ describe('BUG-004 — the page refuses a review it must not serve', () => {
     // exactly like a deleted one. Verified on production data too: the one real UNDER_REVIEW row
     // answers 404, not 200.
     h.review = null
-    expect(await refuses(() => ReviewDetailPage({ params: { id: 'held' } }))).toBe(true)
+    expect(await refuses(() => ReviewDetailPage({ params: Promise.resolve({ id: 'held' }) }))).toBe(true)
   })
 })
 
 describe('BUG-004 — metadata', () => {
   it('an existing review keeps its real title, description and OG card', async () => {
     h.review = PUBLISHED
-    const meta: any = await generateMetadata({ params: { id: 'r1' } })
+    const meta: any = await generateMetadata({ params: Promise.resolve({ id: 'r1' }) })
     expect(meta.title).toContain('Quán A')
     expect(meta.openGraph.title).toBe('Quán A — 5/5 sao')
     expect(meta.description).toContain('ngon lắm')
@@ -113,7 +113,7 @@ describe('BUG-004 — metadata', () => {
     // as a real one. With the status fixed the not-found route supplies the head instead; this
     // asserts nothing here fabricates review metadata for a row that does not exist.
     h.review = null
-    const meta: any = await generateMetadata({ params: { id: 'gone' } })
+    const meta: any = await generateMetadata({ params: Promise.resolve({ id: 'gone' }) })
     expect(meta.openGraph).toBeUndefined()
     expect(meta.description).toBeUndefined()
     expect(meta.twitter).toBeUndefined()

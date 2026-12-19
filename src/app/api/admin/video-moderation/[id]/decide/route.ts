@@ -21,7 +21,8 @@ import { DecideSchema, isUuid } from '../../schema'
 
 export const dynamic = 'force-dynamic'
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!exploreVideoPipelineEnabled()) return new Response(null, { status: 404 })
   try {
     const { user, actor } = await requireAdminIdentity(req)

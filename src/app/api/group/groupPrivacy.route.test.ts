@@ -60,8 +60,8 @@ const PENDING = '33333333-3333-4333-8333-333333333333'
 const OUTSIDER = '44444444-4444-4444-8444-444444444444'
 
 const get = () => GET(new NextRequest(`http://t.test/api/group?id=${G}`))
-const joinReq = (body: Record<string, unknown> = { name: 'Cuong', area: 'Quan 3', budget: '200k' }) => join(new NextRequest(`http://t.test/api/group/${G}/join`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }), { params: { id: G } })
-const decideReq = (body: Record<string, unknown>) => decide(new NextRequest(`http://t.test/api/group/${G}/members`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }), { params: { id: G } })
+const joinReq = (body: Record<string, unknown> = { name: 'Cuong', area: 'Quan 3', budget: '200k' }) => join(new NextRequest(`http://t.test/api/group/${G}/join`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }), { params: Promise.resolve({ id: G }) })
+const decideReq = (body: Record<string, unknown>) => decide(new NextRequest(`http://t.test/api/group/${G}/members`, { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }), { params: Promise.resolve({ id: G }) })
 
 beforeEach(() => {
   h.emitted = []; h.emitFails = false

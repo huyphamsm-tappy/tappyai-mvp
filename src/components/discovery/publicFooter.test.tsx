@@ -38,7 +38,7 @@ describe('PublicFooter — the crawlable link block on discovery pages', () => {
     expect(container.textContent).toContain(dictEn['footer.aboutTappy'])
   })
   it('is mounted on /about, /extension, every hub, the scam index — and, by owner decision (2026-09-19, Option A), on Home', async () => {
-    for (const el of [<AboutPage key="a" />, <ExtensionPage key="e" />, <ScamKnowledgeIndexPage key="k" />, await DomainHubPage({ params: { domain: 'food' } })]) {
+    for (const el of [<AboutPage key="a" />, <ExtensionPage key="e" />, <ScamKnowledgeIndexPage key="k" />, await DomainHubPage({ params: Promise.resolve({ domain: 'food' }) })]) {
       const { container } = render(el)
       expect(container.querySelector('[data-testid="public-footer"]')).not.toBeNull()
       cleanup()

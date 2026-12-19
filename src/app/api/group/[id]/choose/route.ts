@@ -10,7 +10,8 @@ import { optionIdsOf, voteSummary } from '@/lib/group/voteSummary'
 
 // POST /api/group/[id]/choose   { optionId }   (owner 20/11: the group decides by majority)
 // The LEADER's choice exists only for the one case the majority rule leaves open: everyone has voted and no place has more than half. The leader never overrides a majority and never decides early.
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const locale = requestLocale(req)
   const groupId = params.id
   const { user } = await getRequestUser(req)

@@ -24,7 +24,8 @@ import { scanChatImage } from '@/lib/messaging/imageScan'
  * Not decided here: a picture uploaded and never sent stays in the bucket until a clean-up job (not written yet) removes it; a block between the participants is enforced
  * when the MESSAGE is sent (row-level security), not at upload.
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const locale = requestLocale(req)
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', locale) }, { status: 401 })

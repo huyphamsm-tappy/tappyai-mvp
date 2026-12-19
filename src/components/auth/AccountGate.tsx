@@ -16,8 +16,7 @@ export default function AccountGate({ children }: { children: React.ReactNode })
   const pathname = usePathname()
   const { t } = useTranslation()
   if (status !== 'visitor') return <>{children}</>
-  // `inert` is not typed by React 18: set as an empty-string attribute, which is how React 18 passes it through to the DOM.
-  const inert = { inert: '' } as Record<string, string>
+  // React 19 types `inert` as a boolean and renders `inert=""` for true; an empty-string value (what React 18 needed) is FALSE in React 19 and would leave the gated tool usable.
   return (
     <div>
       <div
@@ -28,7 +27,7 @@ export default function AccountGate({ children }: { children: React.ReactNode })
         <span className="inline-flex items-center gap-2"><Lock size={16} aria-hidden="true" />{t('v3.gate.banner')}</span>
         <Link href={loginPathFor(pathname || '/')} className="rounded-full bg-[#007AFF] px-4 py-1.5 font-semibold text-white">{t('v3.gate.cta')}</Link>
       </div>
-      <div data-testid="account-gate-content" aria-disabled="true" className="pointer-events-none select-none opacity-60" {...inert}>{children}</div>
+      <div data-testid="account-gate-content" aria-disabled="true" className="pointer-events-none select-none opacity-60" inert>{children}</div>
     </div>
   )
 }

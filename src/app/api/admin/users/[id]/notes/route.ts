@@ -29,7 +29,8 @@ import { AddNoteSchema, isUuid } from './schema'
 
 export const dynamic = 'force-dynamic'
 
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const ctx = await requirePermission(req, PERMISSIONS.USERS_NOTES_READ)
     const { user } = ctx
@@ -64,7 +65,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   }
 }
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const ctx = await requirePermission(req, PERMISSIONS.USERS_NOTES_WRITE)
     const { user } = ctx

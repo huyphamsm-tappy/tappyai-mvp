@@ -60,11 +60,11 @@ describe('public acquisition surfaces — the crawlable set', () => {
     expect(robots().sitemap).toBe(`${ORIGIN}/sitemap.xml`)
   })
 
-  it('the env-gated association files are 404 until the owner configures them (nothing invented)', () => {
+  it('the env-gated association files are 404 until the owner configures them (nothing invented)', async () => {
     for (const k of ['ANDROID_APP_LINKS_SHA256', 'IOS_UNIVERSAL_LINKS_APP_ID', 'INDEXNOW_KEY']) delete process.env[k]
     expect(getAssetLinks().status).toBe(404)
     expect(getAasa().status).toBe(404)
-    expect(getIndexNowKey(new Request('https://x'), { params: { key: 'deadbeefdeadbeef.txt' } }).status).toBe(404)
+    expect((await getIndexNowKey(new Request('https://x'), { params: Promise.resolve({ key: 'deadbeefdeadbeef.txt' }) })).status).toBe(404)
   })
 
   it('the machine-readable surfaces answer and list only public pages', async () => {

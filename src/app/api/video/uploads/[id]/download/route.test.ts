@@ -68,8 +68,8 @@ vi.mock('@/lib/media/video/overlay/overlayStore', () => ({
 import { GET, POST } from './route'
 
 const URL_ = `https://www.tappyai.com/api/video/uploads/${ID}/download`
-const post = (id = ID) => POST(new NextRequest(URL_, { method: 'POST' }), { params: { id } })
-const get = (qs = '', id = ID) => GET(new NextRequest(URL_ + qs), { params: { id } })
+const post = (id = ID) => POST(new NextRequest(URL_, { method: 'POST' }), { params: Promise.resolve({ id }) })
+const get = (qs = '', id = ID) => GET(new NextRequest(URL_ + qs), { params: Promise.resolve({ id }) })
 const okAsset = (over: Record<string, unknown> = {}) => ({
   id: ID, owner_id: OWNER, state: 'published', moderation_state: 'approved', source_object_key: `vsrc/${OWNER}/o.mp4`, has_audio: true, duration_ms: 6000, width: 720, height: 1280, ...over,
 })

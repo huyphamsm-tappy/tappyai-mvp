@@ -115,7 +115,7 @@ const setContext = (opts: {
 /** Call the real page function exactly as the App Router would. */
 const visitAdmin = async (dept?: string): Promise<ReactElement> => {
   const { default: AdminHomePage } = await import('./page')
-  return (await AdminHomePage({ searchParams: dept === undefined ? {} : { dept } })) as ReactElement
+  return (await AdminHomePage({ searchParams: Promise.resolve(dept === undefined ? {} : { dept }) })) as ReactElement
 }
 
 /** The department ids the Home was actually handed. */

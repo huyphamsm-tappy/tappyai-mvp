@@ -19,13 +19,13 @@ describe('/dev/v206 is development only', () => {
   it('development: the page renders the harness', async () => {
     vi.stubEnv('NODE_ENV', 'development')
     const Page = await load()
-    expect(() => Page({ searchParams: { s: '2' } })).not.toThrow()
+    await expect(Page({ searchParams: Promise.resolve({ s: '2' }) })).resolves.toBeDefined()
   })
 
   it('test environment is not production either (the harness can be rendered by tests)', async () => {
     vi.stubEnv('NODE_ENV', 'test')
     const Page = await load()
-    expect(() => Page({ searchParams: {} })).not.toThrow()
+    await expect(Page({ searchParams: Promise.resolve({}) })).resolves.toBeDefined()
   })
 
   it('production: the page throws the framework\'s not-found, whatever the query', async () => {
@@ -33,8 +33,9 @@ describe('/dev/v206 is development only', () => {
     const Page = await load()
     for (const q of [undefined, { s: '3' }, { s: '3', bar: '0' }]) {
       let err: unknown
-      try { Page({ searchParams: q }) } catch (e) { err = e }
-      expect((err as { digest?: string } | undefined)?.digest).toBe('NEXT_NOT_FOUND')
+      try { await Page({ searchParams: Promise.resolve(q ?? {}) }) } catch (e) { err = e }
+      // Next 14 threw digest NEXT_NOT_FOUND; Next 15 throws NEXT_HTTP_ERROR_FALLBACK;404 — the same 404.
+      expect((err as { digest?: string } | undefined)?.digest).toMatch(/^(NEXT_NOT_FOUND|NEXT_HTTP_ERROR_FALLBACK;404)$/)
     }
   })
 })

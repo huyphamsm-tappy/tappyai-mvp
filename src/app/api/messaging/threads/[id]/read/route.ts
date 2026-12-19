@@ -17,7 +17,8 @@ import { refuseAnonymousSocialWrite } from '@/lib/auth/socialWriteAccess'
  * refusal, the locale-aware errors and the auth handling look like every other
  * social write in the app rather than being the one place that does not.
  */
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
   if (!user) {
     return NextResponse.json(

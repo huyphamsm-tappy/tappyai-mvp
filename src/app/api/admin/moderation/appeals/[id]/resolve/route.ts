@@ -58,7 +58,8 @@ async function restorePostHiddenByThisDecision(admin: ReturnType<typeof createAd
   return (upd.data ?? []).length > 0
 }
 
-export async function POST(req: Request, { params }: { params: { id: string } }) {
+export async function POST(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   if (!moderationAdminEnabled()) return new Response(null, { status: 404 })
   try {
     const { user, actor } = await requireAdminIdentity(req)

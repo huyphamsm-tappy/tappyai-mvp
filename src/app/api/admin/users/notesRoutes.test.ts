@@ -115,7 +115,7 @@ const noteRow = (over = {}) => ({
 })
 
 const list = (id = SUBJECT) =>
-  GET(new Request(`https://www.tappyai.com/api/admin/users/${id}/notes`), { params: { id } })
+  GET(new Request(`https://www.tappyai.com/api/admin/users/${id}/notes`), { params: Promise.resolve({ id }) })
 
 const add = (body: unknown, id = SUBJECT) =>
   POST(
@@ -123,7 +123,7 @@ const add = (body: unknown, id = SUBJECT) =>
       method: 'POST',
       body: JSON.stringify(body),
     }),
-    { params: { id } }
+    { params: Promise.resolve({ id }) }
   )
 
 beforeEach(() => {

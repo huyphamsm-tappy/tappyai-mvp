@@ -19,8 +19,8 @@ const PENDING = '33333333-3333-4333-8333-333333333333'
 const OUTSIDER = '44444444-4444-4444-8444-444444444444'
 
 const createReq = (body: unknown) => create(new NextRequest('http://t.test/api/group', { method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }))
-const removeReq = () => remove(new NextRequest(`http://t.test/api/group/${G}`, { method: 'DELETE' }), { params: { id: G } })
-const leaveReq = () => leave(new NextRequest(`http://t.test/api/group/${G}/leave`, { method: 'POST' }), { params: { id: G } })
+const removeReq = () => remove(new NextRequest(`http://t.test/api/group/${G}`, { method: 'DELETE' }), { params: Promise.resolve({ id: G }) })
+const leaveReq = () => leave(new NextRequest(`http://t.test/api/group/${G}/leave`, { method: 'POST' }), { params: Promise.resolve({ id: G }) })
 
 beforeEach(() => {
   h.denyRate = false

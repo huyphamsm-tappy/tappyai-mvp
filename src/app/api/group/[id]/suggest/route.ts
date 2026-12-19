@@ -12,7 +12,8 @@ import { fenceUntrusted } from '@/lib/ai/security/fence'
 import { searchPlaces } from '@/lib/ai/tools/food'
 import { pickArea, foodQuery, buildPickPrompt, parsePicks, cardsFrom, renderSuggestionText, type Candidate, type SuggestionCard } from '@/lib/group/suggestCards'
 
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const groupId = params.id
   if (!groupId) return NextResponse.json({ error: 'missing_fields', message: serverMessage('validation.missingFields', requestLocale(req)) }, { status: 400 })
 

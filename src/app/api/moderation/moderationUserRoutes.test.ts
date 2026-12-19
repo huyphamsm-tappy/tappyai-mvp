@@ -47,7 +47,7 @@ import { GET as DECISIONS } from './decisions/route'
 import { POST as APPEAL } from './decisions/[id]/appeal/route'
 
 const get = (fn: (r: never) => Promise<Response>) => fn(new Request('http://localhost/x') as never)
-const appeal = (message: unknown, id = D1) => APPEAL(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({ message }) }) as never, { params: { id } })
+const appeal = (message: unknown, id = D1) => APPEAL(new Request('http://localhost/x', { method: 'POST', body: JSON.stringify({ message }) }) as never, { params: Promise.resolve({ id }) })
 
 describe('violation notices and appeals', () => {
   const prev = { m: process.env.MODERATION_ADMIN_ENABLED, r: process.env.REPORTS_ENABLED }

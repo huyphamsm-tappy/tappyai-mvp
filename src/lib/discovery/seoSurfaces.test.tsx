@@ -105,14 +105,14 @@ describe('home — one canonical, stated by the page, not the layout', () => {
 
 describe('hubs and public results — breadcrumbs (crawl depth ≤ 2)', () => {
   it('a hub renders FAQPage ×2 and a Home › hub BreadcrumbList', async () => {
-    const el = await DomainHubPage({ params: { domain: 'food' } })
+    const el = await DomainHubPage({ params: Promise.resolve({ domain: 'food' }) })
     const { container } = render(el)
     const lds = jsonLdOf(container)
     expect(lds.map((l) => l['@type'])).toEqual(['FAQPage', 'FAQPage', 'BreadcrumbList'])
     const crumbs = lds[2].itemListElement as Array<{ position: number; name: string; item: string }>
     expect(crumbs.map((c) => c.item)).toEqual(['https://www.tappyai.com/', 'https://www.tappyai.com/food'])
     expect(crumbs[1].name).toBe(hubVi['hub.food.h1'])
-    const meta = hubMetadata({ params: { domain: 'food' } })
+    const meta = await hubMetadata({ params: Promise.resolve({ domain: 'food' }) })
     expect(meta.alternates?.canonical).toBe('https://www.tappyai.com/food')
   })
 

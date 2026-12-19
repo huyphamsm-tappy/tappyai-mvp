@@ -20,11 +20,12 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 }
 
-export default function AccessDeniedPage({
-  searchParams,
-}: {
-  searchParams: Record<string, string | string[] | undefined>
-}) {
+export default async function AccessDeniedPage(
+  props: {
+    searchParams: Promise<Record<string, string | string[] | undefined>>
+  }
+) {
+  const searchParams = await props.searchParams;
   const denial = parseDenial(searchParams)
 
   return (

@@ -27,7 +27,7 @@ const LINH = '22222222-2222-4222-8222-222222222222'
 const BAO = '33333333-3333-4333-8333-333333333333'
 const PENDING = '44444444-4444-4444-8444-444444444444'
 
-const call = () => POST(new NextRequest(`http://t.test/api/group/${G}/suggest`, { method: 'POST' }), { params: { id: G } })
+const call = () => POST(new NextRequest(`http://t.test/api/group/${G}/suggest`, { method: 'POST' }), { params: Promise.resolve({ id: G }) })
 const group = () => h.db.groups[0]
 
 beforeEach(() => {

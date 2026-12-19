@@ -64,13 +64,13 @@ const CASES: Case[] = [
   { route: 'scam-shield/share', key: /^ss-share:/, refused: 429,
     call: async () => (await import('@/app/api/scam-shield/share/route')).POST(req('/api/scam-shield/share', 'POST', { url: 'https://example.com' })) },
   { route: 'shared-results/[slug] GET', key: /^share-get:/, refused: 429,
-    call: async () => (await import('@/app/api/shared-results/[slug]/route')).GET(req('/api/shared-results/AbCdEfGh12', 'GET'), { params: { slug: 'AbCdEfGh12' } }) },
+    call: async () => (await import('@/app/api/shared-results/[slug]/route')).GET(req('/api/shared-results/AbCdEfGh12', 'GET'), { params: Promise.resolve({ slug: 'AbCdEfGh12' }) }) },
   { route: 'shared-results/[slug] DELETE', key: /^share-delete:/, refused: 429,
-    call: async () => (await import('@/app/api/shared-results/[slug]/route')).DELETE(req('/api/shared-results/AbCdEfGh12', 'DELETE'), { params: { slug: 'AbCdEfGh12' } }) },
+    call: async () => (await import('@/app/api/shared-results/[slug]/route')).DELETE(req('/api/shared-results/AbCdEfGh12', 'DELETE'), { params: Promise.resolve({ slug: 'AbCdEfGh12' }) }) },
   { route: 'track', key: /^track:/, refused: 'silent',
     call: async () => (await import('@/app/api/track/route')).POST(req('/api/track', 'POST', { events: [] })) },
   { route: 'reviews/[id]/interact', key: /^interact:user-1$/, refused: 'silent',
-    call: async () => (await import('@/app/api/reviews/[id]/interact/route')).POST(req('/api/reviews/r1/interact', 'POST', { watch_seconds: 3 }), { params: { id: 'r1' } }) },
+    call: async () => (await import('@/app/api/reviews/[id]/interact/route')).POST(req('/api/reviews/r1/interact', 'POST', { watch_seconds: 3 }), { params: Promise.resolve({ id: 'r1' }) }) },
 ]
 
 beforeEach(() => {

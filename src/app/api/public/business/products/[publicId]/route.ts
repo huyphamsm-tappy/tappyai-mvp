@@ -31,9 +31,10 @@ import { toPublicProduct } from '@/lib/business/views'
 // better answer than a dead end. `status: 'RETIRED'` and `isOrderable: false`
 // carry that, and a genuinely unknown id is still a 404.
 
-type Params = { params: { publicId: string } }
+type Params = { params: Promise<{ publicId: string }> }
 
-export async function GET(req: Request, { params }: Params) {
+export async function GET(req: Request, props: Params) {
+  const params = await props.params;
   try {
     // Unauthenticated and world-reachable, so the limit is per IP. A 26-char
     // ULID is not searchable, but a miss-rate spike is still worth throttling.

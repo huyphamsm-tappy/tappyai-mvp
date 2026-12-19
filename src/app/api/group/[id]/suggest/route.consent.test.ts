@@ -54,7 +54,7 @@ const member = (over: Record<string, unknown>) => ({
 
 async function suggest() {
   const { POST } = await import('@/app/api/group/[id]/suggest/route')
-  return POST(new Request('http://localhost/api/group/g1/suggest', { method: 'POST' }) as never, { params: { id: 'g1' } })
+  return POST(new Request('http://localhost/api/group/g1/suggest', { method: 'POST' }) as never, { params: Promise.resolve({ id: 'g1' }) })
 }
 
 const CREATOR = member({ user_id: 'creator', name: 'Linh_CREATOR', budget: '111111', food_preferences: 'pho_CREATOR', area: 'Quan1_CREATOR' })

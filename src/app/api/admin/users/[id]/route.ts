@@ -35,7 +35,8 @@ interface ProfileDetailRow {
   following_count: number | null
 }
 
-export async function GET(req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   try {
     const ctx = await requirePermission(req, PERMISSIONS.USERS_DETAIL_READ)
     const { user } = ctx

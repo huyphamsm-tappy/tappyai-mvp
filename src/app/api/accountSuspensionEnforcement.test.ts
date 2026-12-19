@@ -107,7 +107,7 @@ const commentReq = () =>
     body: JSON.stringify({ body: 'hay quá' }),
   }) as never
 
-const commentCtx = { params: { id: 'r1' } }
+const commentCtx = { params: Promise.resolve({ id: 'r1' }) }
 
 beforeEach(() => {
   vi.clearAllMocks()

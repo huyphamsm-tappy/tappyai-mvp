@@ -15,7 +15,8 @@ import { publicRateLimit } from '@/lib/security/publicRateLimit'
 //   DELETE  owner withdraws the share (status → 'removed'). Page 404s after.
 export const dynamic = 'force-dynamic'
 
-export async function GET(req: NextRequest, { params }: { params: { slug: string } }) {
+export async function GET(req: NextRequest, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   if (!(await publicRateLimit(`share-get:${clientIp(req)}`, 120, 60_000)).ok) return apiError(req, 'rate_limit', 'rate.tooFast', 429)
   if (!isValidSlug(params.slug)) return apiError(req, 'not_found', 'server.notFound', 404)
   const row = await getPublicSharedResult(params.slug)
@@ -26,7 +27,8 @@ export async function GET(req: NextRequest, { params }: { params: { slug: string
   )
 }
 
-export async function DELETE(req: NextRequest, { params }: { params: { slug: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ slug: string }> }) {
+  const params = await props.params;
   if (!(await publicRateLimit(`share-delete:${clientIp(req)}`, 30, 60_000)).ok) return apiError(req, 'rate_limit', 'rate.tooFast', 429)
   const { user } = await getRequestUser(req)
   if (!user) return apiError(req, 'unauthorized', 'auth.required', 401)

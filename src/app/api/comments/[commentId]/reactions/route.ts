@@ -11,7 +11,8 @@ const ALLOWED = new Set(['like', 'love', 'haha', 'wow', 'sad', 'angry'])
 // POST /api/comments/[commentId]/reactions  { reaction: 'like' }
 // Sets (or changes) the caller's single reaction on a comment. One row per (comment, user) via a
 // UNIQUE constraint, so a repeat POST with a different key just updates it.
-export async function POST(req: NextRequest, { params }: { params: { commentId: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ commentId: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', requestLocale(req)) }, { status: 401 })
   // B17 — an anonymous session is authenticated but is not an account; social writes need one.
@@ -39,7 +40,8 @@ export async function POST(req: NextRequest, { params }: { params: { commentId: 
 }
 
 // DELETE /api/comments/[commentId]/reactions  — removes the caller's reaction.
-export async function DELETE(req: NextRequest, { params }: { params: { commentId: string } }) {
+export async function DELETE(req: NextRequest, props: { params: Promise<{ commentId: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', requestLocale(req)) }, { status: 401 })
   // B17 — an anonymous session is authenticated but is not an account; social writes need one.

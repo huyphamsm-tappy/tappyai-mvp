@@ -47,9 +47,10 @@ import { transitionOrder } from '@/lib/business/repositories/orders'
 // A CONFLICTING retry — accepting an order that is already REJECTED — is a 409
 // carrying the state that won. It is not silently reinterpreted as success.
 
-type Params = { params: { publicId: string } }
+type Params = { params: Promise<{ publicId: string }> }
 
-export async function POST(req: Request, { params }: Params) {
+export async function POST(req: Request, props: Params) {
+  const params = await props.params;
   try {
     const gate = await requireMerchant(req)
     if (!gate.ok) return gate.response

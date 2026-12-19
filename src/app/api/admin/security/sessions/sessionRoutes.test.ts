@@ -58,7 +58,7 @@ function rpcPlan(plan: Record<string, unknown>) {
 
 const del = (id = SESSION) =>
   DELETE(new Request(`https://www.tappyai.com/api/admin/security/sessions/${id}`, { method: 'DELETE' }), {
-    params: { sessionId: id },
+    params: Promise.resolve({ sessionId: id }),
   })
 
 const force = (body: unknown) =>

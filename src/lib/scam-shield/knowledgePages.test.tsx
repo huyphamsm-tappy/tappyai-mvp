@@ -39,9 +39,9 @@ describe('scenario pages — exactly the dataset, nothing generated', () => {
     expect(generateStaticParams().map((p) => p.id)).toEqual(pages.map((p) => p.id))
     for (const p of pages) expect(p.path).toMatch(/^\/scam-shield\/kich-ban\/bca-2026-\d{2}$/)
   })
-  it('junk ids resolve to nothing (404), never to a guess', () => {
+  it('junk ids resolve to nothing (404), never to a guess', async () => {
     for (const bad of ['', 'x', '../etc', 'bca-2026-99', 'BCA-2026-01', 'bca-2026-01/', 42, null]) expect(scenarioForParam(bad as string), String(bad)).toBeNull()
-    expect(generateMetadata({ params: { id: 'nope-nope' } }).robots).toEqual({ index: false, follow: false })
+    expect((await generateMetadata({ params: Promise.resolve({ id: 'nope-nope' }) })).robots).toEqual({ index: false, follow: false })
   })
   it('every scenario cites a source on an official domain, and the Article JSON-LD is based on it', () => {
     for (const s of allScenarios()) {
@@ -57,16 +57,16 @@ describe('scenario pages — exactly the dataset, nothing generated', () => {
 
 describe('scenario page — render', () => {
   const s = allScenarios()[0]
-  it('has canonical, index + Discover directive, article OG, and the dataset title', () => {
-    const meta = generateMetadata({ params: { id: s.id } })
+  it('has canonical, index + Discover directive, article OG, and the dataset title', async () => {
+    const meta = await generateMetadata({ params: Promise.resolve({ id: s.id }) })
     expect(meta.alternates?.canonical).toBe(`https://www.tappyai.com${scenarioPath(s.id)}`)
     expect(meta.robots).toEqual({ index: true, follow: true, 'max-image-preview': 'large' })
     expect(meta.title).toBe(scenarioMeta(s).title)
     expect(String(meta.title)).toContain(s.official.title)
     expect((meta.openGraph as { type: string }).type).toBe('article')
   })
-  it('renders official text and TappyAI guidance in separate labelled blocks, with the official source link', () => {
-    const { container } = render(<ScamScenarioPage params={{ id: s.id }} />)
+  it('renders official text and TappyAI guidance in separate labelled blocks, with the official source link', async () => {
+    const { container } = render(await ScamScenarioPage({ params: Promise.resolve({ id: s.id }) }))
     expect(container.querySelector('h1')?.textContent).toBe(s.official.title)
     expect(container.querySelector('[data-kb-official]')).not.toBeNull()
     expect(container.querySelector('[data-kb-guidance]')).not.toBeNull()
@@ -80,8 +80,8 @@ describe('scenario page — render', () => {
     const crumbs = (jsonLdOf(container)[1].itemListElement as Array<{ item: string }>).map((c) => c.item)
     expect(crumbs).toEqual(['https://www.tappyai.com/', 'https://www.tappyai.com/scam-shield', `https://www.tappyai.com${SCAM_KB_PATH}`, `https://www.tappyai.com${scenarioPath(s.id)}`])
   })
-  it('links into Scam Shield, the extension and the index; siblings in the same group', () => {
-    const { container } = render(<ScamScenarioPage params={{ id: s.id }} />)
+  it('links into Scam Shield, the extension and the index; siblings in the same group', async () => {
+    const { container } = render(await ScamScenarioPage({ params: Promise.resolve({ id: s.id }) }))
     const hrefs = [...container.querySelectorAll('a')].map((a) => a.getAttribute('href'))
     expect(hrefs).toContain('/scam-shield')
     expect(hrefs).toContain('/extension')
@@ -89,8 +89,8 @@ describe('scenario page — render', () => {
     expect(hrefs.filter((h) => h?.startsWith(`${SCAM_KB_PATH}/`)).length).toBeGreaterThan(0)
     expect(hrefs).not.toContain(scenarioPath(s.id)) // a page does not list itself
   })
-  it('reconciles to English: chrome and scenario are English, and the published Vietnamese stays in the page', () => {
-    const { container } = render(<ScamScenarioPage params={{ id: s.id }} />)
+  it('reconciles to English: chrome and scenario are English, and the published Vietnamese stays in the page', async () => {
+    const { container } = render(await ScamScenarioPage({ params: Promise.resolve({ id: s.id }) }))
     expect(container.querySelector('h1')?.textContent).toBe(s.official.title)
     act(() => { setLocale('en') })
     expect(container.textContent).toContain(dictEn['kb.page.checkTitle'])

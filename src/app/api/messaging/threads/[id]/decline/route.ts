@@ -9,7 +9,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 // POST /api/messaging/threads/:id/decline - the RECIPIENT ignores/deletes a waiting message request (migration 20261210).
 // The sender is told nothing: their thread simply stops accepting messages. Answers { declined: true } when it changed, 404 otherwise
 // (not a request, not the recipient, or already handled: one neutral answer, no oracle).
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { user, supabase } = await getRequestUser(req)
   if (!user) {
     return NextResponse.json(

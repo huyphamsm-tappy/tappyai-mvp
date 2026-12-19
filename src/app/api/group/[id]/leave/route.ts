@@ -7,7 +7,8 @@ import { refuseAnonymousSocialWrite } from '@/lib/auth/socialWriteAccess'
 
 // POST /api/group/[id]/leave — a member leaves the group, or a person withdraws their pending request (owner 20/11). The creator does not leave: they delete the group.
 // The row is deleted with the caller's own client (the policy "delete your own membership"); the service role only checks that there is a row to leave.
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const locale = requestLocale(req)
   const { user, supabase } = await getRequestUser(req)
   if (!user) return NextResponse.json({ error: 'unauthorized', message: serverMessage('auth.required', locale) }, { status: 401 })

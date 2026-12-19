@@ -72,7 +72,7 @@ const review = (publication_state: string | null, is_hidden = false): Row => ({
 
 const countFor = async (viewer: string | null) => {
   h.state.user = viewer ? { id: viewer } : null
-  const res = await GET({} as any, { params: { id: 'author-1' } })
+  const res = await GET({} as any, { params: Promise.resolve({ id: 'author-1' }) })
   return (await res.json()).review_count as number
 }
 

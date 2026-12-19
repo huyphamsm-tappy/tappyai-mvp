@@ -51,7 +51,7 @@ import { POST } from './route'
 async function post(body: unknown, id = 'rev-1') {
   const init: RequestInit = { method: 'POST' }
   if (body !== undefined) Object.assign(init, { body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' } })
-  const res = await POST(new Request(`https://x/api/reviews/${id}/share`, init) as any, { params: { id } })
+  const res = await POST(new Request(`https://x/api/reviews/${id}/share`, init) as any, { params: Promise.resolve({ id }) })
   return { status: res.status, body: await res.json() }
 }
 

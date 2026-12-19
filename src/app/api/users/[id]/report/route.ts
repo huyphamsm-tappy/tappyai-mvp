@@ -6,7 +6,8 @@ import { rateLimitedResponse } from '@/lib/security/rateLimitResponse'
 
 // POST /api/users/{id}/report — report a user. Behind REPORTS_ENABLED (404 while off). See lib/safety/userReports.ts.
 // SEC4 slice 5: a shared-store cap per IP in front of the handler (which also keeps its own per-user cap): every report can alert the moderators.
-export async function POST(req: NextRequest, { params }: { params: { id: string } }) {
+export async function POST(req: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const rl = await publicRateLimit(`report:${clientIpKey(req)}`, 60, 600_000)
   if (!rl.ok) return rateLimitedResponse(req, rl, 'user_report')
   return handleReport(req, 'user', params.id)

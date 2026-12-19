@@ -20,9 +20,9 @@ const PENDING = '33333333-3333-4333-8333-333333333333'
 const OUTSIDER = '44444444-4444-4444-8444-444444444444'
 
 const req = (method: string, body?: unknown) => new NextRequest(`http://t.test/api/group/${G}/bill`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body), headers: { 'content-type': 'application/json' } }) })
-const put = (body: unknown) => PUT(req('PUT', body), { params: { id: G } })
-const patch = (body: unknown) => PATCH(req('PATCH', body), { params: { id: G } })
-const del = () => DELETE(req('DELETE'), { params: { id: G } })
+const put = (body: unknown) => PUT(req('PUT', body), { params: Promise.resolve({ id: G }) })
+const patch = (body: unknown) => PATCH(req('PATCH', body), { params: Promise.resolve({ id: G }) })
+const del = () => DELETE(req('DELETE'), { params: Promise.resolve({ id: G }) })
 const get = () => GET(new NextRequest(`http://t.test/api/group?id=${G}`))
 const bill = () => h.db.group_bills[0]
 
