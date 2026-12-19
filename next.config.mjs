@@ -40,11 +40,11 @@ const nextConfig = {
     // taken before the user chatted, so savedMessages is outdated.
     // Setting dynamic to 0 forces every navigation (including Back) to re-fetch.
     staleTimes: { dynamic: 0 },
-    // Explore video download: the watermark/overlay renderer reads its bundled font and logo with fs, which the file tracer cannot see, so the files are listed for the routes
-    // that render text (Next 14.2 keeps this option under `experimental`). Without it the font is missing in the serverless bundle and the render fails closed.
-    outputFileTracingIncludes: {
-      '/api/video/uploads/[id]/download': ['./src/lib/media/video/overlay/fonts/**', './src/lib/media/video/overlay/assets/**'],
-    },
+  },
+  // Explore video download: the watermark/overlay renderer reads its bundled font and logo with fs, which the file tracer cannot see, so the files are listed for the routes
+  // that render text. Without it the font is missing in the serverless bundle and the render fails closed. (Next 15: top-level option; Next 14.2 kept it under `experimental`.)
+  outputFileTracingIncludes: {
+    '/api/video/uploads/[id]/download': ['./src/lib/media/video/overlay/fonts/**', './src/lib/media/video/overlay/assets/**'],
   },
   // Bake the deploy's commit SHA into the client bundle so a running tab can
   // tell when a newer version has shipped and reload itself (see VersionWatcher).
